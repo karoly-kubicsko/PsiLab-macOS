@@ -328,6 +328,10 @@ same calculations run in the terminal on Linux and macOS
   Convergence tabs was right). Now exactly N·(2·ns1 + np − 2) + 2·(nb − 1)·ns1²·np² (N the basis
   functions, nb the K blocks), tested against the built matrix; the memory estimate follows
   (12.8 GB for that calculation, with the 8 bytes per row of the ILU level schedule).
+- **Releases on the page of the *releases* workflow**: the workflow `releases.yml` now publishes
+  every new version (job *publish*, after each successful app build of `main`; 22.0: a step of the
+  app workflow, so the releases of 8.0 to 22.0 appear only among the app runs, and the page of
+  `releases.yml` ended with its run 10 of 16 November). 23.0 is the first release published there.
 - **README title and introduction**: they now name both kinds of calculation, the electronic
   structure and the nuclear motion. The title and the introduction of 22.0, word for word:
 
@@ -2599,10 +2603,14 @@ XcodeGen project spec in `xcode/project.yml`. See [`app/SETUP.md`](app/SETUP.md)
   Szabo–Ostlund calculation; without any `-psilab…` argument the app opens with the H₂ example)
   and the viewer settings `-viewer3D.*` (12.0); screenshots on the runner's 1024-pt-wide screen,
   where the window has its minimum width of 1000 pt) and publishes the **ΨLab-app** download.
-  The first build of `main` with a new app version is published as a GitHub Release (tag
-  `v<version>`, asset `PsiLab-<version>.app.zip`). A published release is not changed by later
-  builds: a new release needs a new `MARKETING_VERSION`.
-- `.github/workflows/releases.yml` lists the builds of versions 1.0 to 4.0, 6.0 and 7.0 (CI
+- `.github/workflows/releases.yml`, job *publish* (23.0): after every successful build of `main`
+  by the app workflow it publishes the first build with a new app version as a GitHub Release
+  (tag `v<version>` at the built commit, asset `PsiLab-<version>.app.zip`, marked as the latest);
+  each of these runs is listed on the workflow's page (*Publish the build of app run …*). A
+  published release is not changed by later builds: a new release needs a new
+  `MARKETING_VERSION`. Until 22.0 the app workflow published the releases itself, so the releases
+  of 8.0 to 22.0 do not appear among the runs of `releases.yml`.
+- `.github/workflows/releases.yml`, job *repair*, lists the builds of versions 1.0 to 4.0, 6.0 and 7.0 (CI
   artifacts) and makes their releases hold them. For a tag at the version's commit it creates a
   missing release on the tag, or attaches the build and sets the notes of a release that lacks
   them. It never creates, moves or deletes a tag; a tag that is missing or at another commit is

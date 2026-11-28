@@ -1,6 +1,15 @@
 name: releases
 
-# Makes the GitHub Releases of the versions below hold their own app builds (CI artifacts, deleted
+# 23.0: publishes every new version. After each successful build of main by the app workflow
+# (workflow_run), the job "publish" reads MARKETING_VERSION of the built commit; if there is no
+# release v<version> yet, it creates the tag at that commit and the release with the build of
+# that run (PsiLab-<version>.app.zip) and marks it as the latest. A release that exists is left
+# unchanged (the stages of a version keep the previous version's number until their last stage,
+# and their builds must not replace its release). Until 22.0 the app workflow published the
+# releases itself, so they did not appear among the runs of this workflow (the last was run 10,
+# the repair below). GitHub runs workflow_run workflows from the file on the default branch.
+#
+# The job "repair" (until 22.0 the only job) makes the GitHub Releases of the versions below hold their own app builds (CI artifacts, deleted
 # after 90 days; the releases stay). Runs when this file changes on main (once, after it is
 # merged) or by hand. The app workflow publishes each new version (a new MARKETING_VERSION) once
 # and does not change existing releases.
@@ -26,7 +35,16 @@ name: releases
 # (commit c11b1d7), without the orbital viewer. Both tags were set by run 43783518143 (v7.0 moved
 # from d0b5770), and run 43783621017 attached their builds.
 
+run-name: >-
+  ${{ github.event_name == 'workflow_run'
+      && format('Publish the build of app run {0} ({1})', github.event.workflow_run.run_number, github.event.workflow_run.head_sha)
+      || 'Repair the releases of versions 1.0 to 7.0' }}
+
 on:
+  workflow_run:
+    workflows: [app]
+    types: [completed]
+    branches: [main]
   push:
     branches: [main]
     paths:
@@ -38,7 +56,44 @@ permissions:
   actions: read
 
 jobs:
-  releases:
+  publish:
+    # a successful build of a push to main (not of a pull request whose branch is named main)
+    if: >-
+      github.event_name == 'workflow_run'
+      && github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Publish the build as the release of its version (new versions only)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+          RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          VERSION=$(sed -n 's/^ *MARKETING_VERSION: "\(.*\)"/\1/p' xcode/project.yml)
+          test -n "$VERSION"
+          TAG="v$VERSION"
+          echo "app run $RUN_NUMBER (id $RUN) built $SHA, version $VERSION"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "Release $TAG exists and is left unchanged (this build: app run $RUN_NUMBER, artifact ΨLab-app)."
+            exit 0
+          fi
+          ASSET="PsiLab-$VERSION.app.zip"
+          gh run download "$RUN" --name "ΨLab-app" --dir download
+          mv "download/ΨLab.app.zip" "$ASSET"
+          NOTES="ΨLab $VERSION for macOS 14 and later (Apple Silicon and Intel), built from $SHA by run $RUN. Unzip $ASSET; the app is not notarized: right-click ΨLab.app ▸ Open the first time, or run xattr -dr com.apple.quarantine ΨLab.app. What is new: README, section Versions."
+          gh release create "$TAG" "$ASSET" --target "$SHA" --title "ΨLab $VERSION" --notes "$NOTES" --latest
+          echo "Release: $(gh release view "$TAG" --json url --jq .url)"
+
+  repair:
+    if: github.event_name != 'workflow_run'
     runs-on: ubuntu-latest
     steps:
       - name: Attach the builds of these versions to their releases
