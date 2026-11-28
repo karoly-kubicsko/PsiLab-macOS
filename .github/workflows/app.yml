@@ -25,7 +25,7 @@ jobs:
   build-app:
     runs-on: macos-26
     permissions:
-      contents: write   # the release step (push to main only)
+      contents: read
     steps:
       - uses: actions/checkout@v4
 
@@ -101,29 +101,9 @@ jobs:
           name: ΨLab-app
           path: ΨLab.app.zip
 
-      # The first build of main with a new app version is published as a GitHub Release (tag
-      # v<MARKETING_VERSION>, asset PsiLab-<version>.app.zip): artifacts are deleted after 90 days,
-      # releases stay. A release, once published, is not changed by later builds: a version
-      # developed in several stages keeps the previous version's number until its last stage, and
-      # those builds must not replace the previous release. To publish, raise MARKETING_VERSION;
-      # to repair a release, list its build in releases.yml.
-      - name: Publish the app as a GitHub Release (main only, new versions only)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          VERSION=$(sed -n 's/^ *MARKETING_VERSION: "\(.*\)"/\1/p' xcode/project.yml)
-          test -n "$VERSION"
-          TAG="v$VERSION"
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            echo "Release $TAG exists and is left unchanged (this build: run $GITHUB_RUN_ID, artifact ΨLab-app)."
-            exit 0
-          fi
-          ASSET="PsiLab-$VERSION.app.zip"
-          cp "ΨLab.app.zip" "$ASSET"
-          NOTES="ΨLab $VERSION for macOS 14 and later (Apple Silicon and Intel), built from $GITHUB_SHA by run $GITHUB_RUN_ID. Unzip $ASSET; the app is not notarized: right-click ΨLab.app ▸ Open the first time, or run xattr -dr com.apple.quarantine ΨLab.app. What is new: README, section Versions."
-          gh release create "$TAG" "$ASSET" --target "$GITHUB_SHA" --title "ΨLab $VERSION" --notes "$NOTES" --latest
-          echo "Release: $(gh release view "$TAG" --json url --jq .url)"
+      # 23.0: a new version is published by the workflow "releases" (releases.yml), which runs
+      # after every successful build of main and takes the artifact ΨLab-app of this run (22.0:
+      # this job published it itself).
 
       # Launch the app on the runner, screenshot each tab and dump the visible text.
       # Evidence only: this step never fails the job (accessibility / screen-recording
