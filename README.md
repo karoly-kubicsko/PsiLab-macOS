@@ -281,7 +281,8 @@ same calculations run in the terminal on Linux and macOS
   has its own: one tab can show an electronic-structure calculation while another shows a
   nuclear-motion calculation, or a second nuclear-motion calculation, each with its own inputs,
   results, progress and *Cancel*, and both can run at the same time (on the same cores). *File ▸
-  New Window* (⌘N), *File ▸ New Tab* (⌘T; the + of the tab bar does the same); the title (the label
+  New Window* (⌘N), *File ▸ New Tab* (⌘T; the + of the tab bar does the same; it opens the window
+  and adds it as a tab of the front window); the title (the label
   of the tab) is “ΨLab · Electronic structure” or “ΨLab · Nuclear motion”; the menus act on the
   window or tab in front (all but New Window and New Tab are disabled when none is). The molecules
   kept in the molecule menu are one list in all windows (a molecule saved in one tab appears in

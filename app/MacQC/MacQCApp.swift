@@ -74,6 +74,30 @@ struct PsiLabCommands: Commands {
         commands(focused ?? AppModel.placeholder, off: focused == nil)
     }
 
+    /// 23.0: File ▸ New Tab: a new window with its own calculation, added as a tab of the front
+    /// window (without one: a window of its own). The window appears after openWindow returns, so
+    /// it is looked for for up to a second. (The first version sent the tab bar's + action,
+    /// newWindowForTab:, through the responder chain; nothing answered it and a separate window
+    /// opened, as the UI smoke test showed.)
+    private func openTab() {
+        let host = NSApp.keyWindow ?? NSApp.mainWindow
+        let before = Set(NSApp.windows.map(ObjectIdentifier.init))
+        openWindow(id: PsiLabWindow.id)
+        guard let host else { return }
+        Task { @MainActor in
+            for _ in 0..<40 {
+                if let window = NSApp.windows.first(where: { !before.contains(ObjectIdentifier($0)) && $0.canBecomeMain }) {
+                    if window.tabGroup !== host.tabGroup || host.tabGroup == nil {
+                        host.addTabbedWindow(window, ordered: .above)
+                    }
+                    window.makeKeyAndOrderFront(nil)
+                    return
+                }
+                try? await Task.sleep(for: .milliseconds(25))
+            }
+        }
+    }
+
     @CommandsBuilder
     private func commands(_ model: AppModel, off: Bool) -> some Commands {
         // File > (23.0) New Window, New Tab, Open Structure File…, Open Output File… (13.0), Save
@@ -87,10 +111,7 @@ struct PsiLabCommands: Commands {
             .keyboardShortcut("n", modifiers: [.command])
 
             Button("New Tab") {
-                // the action of the + button of the tab bar; without a ΨLab window a new window
-                if !NSApp.sendAction(#selector(NSResponder.newWindowForTab(_:)), to: nil, from: nil) {
-                    openWindow(id: PsiLabWindow.id)
-                }
+                openTab()
             }
             .keyboardShortcut("t", modifiers: [.command])
 
