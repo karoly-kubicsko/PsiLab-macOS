@@ -98,6 +98,33 @@ struct PsiLabCommands: Commands {
         }
     }
 
+    /// 24.0: File ▸ New Window: a window of its own, never a tab. openWindow alone let macOS add the
+    /// new window as a tab of the front window (automatic window tabbing: the windows of a
+    /// WindowGroup share a tabbing identifier, and with "Prefer tabs when opening documents" or a
+    /// window already showing tabs AppKit tabs the next one in), so 23.0's New Window opened a tab.
+    /// Automatic tabbing is switched off while the window opens, and should it still land in a tab
+    /// group it is moved to a window of its own. Tabs stay available: File ▸ New Tab and the + of
+    /// the tab bar.
+    private func openSeparateWindow() {
+        let before = Set(NSApp.windows.map(ObjectIdentifier.init))
+        let automatic = NSWindow.allowsAutomaticWindowTabbing
+        NSWindow.allowsAutomaticWindowTabbing = false
+        openWindow(id: PsiLabWindow.id)
+        Task { @MainActor in
+            defer { NSWindow.allowsAutomaticWindowTabbing = automatic }
+            for _ in 0..<40 {
+                if let window = NSApp.windows.first(where: { !before.contains(ObjectIdentifier($0)) && $0.canBecomeMain }) {
+                    if let group = window.tabGroup, group.windows.count > 1 {
+                        window.moveTabToNewWindow(nil)
+                    }
+                    window.makeKeyAndOrderFront(nil)
+                    return
+                }
+                try? await Task.sleep(for: .milliseconds(25))
+            }
+        }
+    }
+
     @CommandsBuilder
     private func commands(_ model: AppModel, off: Bool) -> some Commands {
         // File > (23.0) New Window, New Tab, Open Structure File…, Open Output File… (13.0), Save
@@ -106,7 +133,7 @@ struct PsiLabCommands: Commands {
         CommandGroup(replacing: .newItem) {
             // 23.0: a new window or a new tab of the front window, each with its own calculation
             Button("New Window") {
-                openWindow(id: PsiLabWindow.id)
+                openSeparateWindow()   // 24.0: never a tab (23.0 opened one)
             }
             .keyboardShortcut("n", modifiers: [.command])
 

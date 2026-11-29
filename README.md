@@ -270,6 +270,12 @@ same calculations run in the terminal on Linux and macOS
   - The nuclear-motion estimate (size and memory) is remembered for its inputs (23.0: asked from the
     backend at every redraw of the sidebar), and the electronic-structure estimate is not asked
     again when the sidebar is shown again with unchanged inputs.
+- **File ▸ New Window** (⌘N) opens a window of its own again. In 23.0 macOS added the new window as
+  a tab of the front window (automatic window tabbing: the windows of ΨLab share a tabbing
+  identifier, and with *Prefer tabs when opening documents* or a window that already shows tabs
+  AppKit tabs the next one in). Automatic tabbing is now switched off while the window opens, and
+  a window that still lands in a tab group is moved to a window of its own. Tabs stay available:
+  *File ▸ New Tab* (⌘T) and the + of the tab bar.
 - **Versions**: the reference of the MSc thesis behind the nuclear-motion program is given at 20.0,
   the version that built the program into ΨLab (before: at 21.0).
 
