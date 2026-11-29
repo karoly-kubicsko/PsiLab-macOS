@@ -77,9 +77,10 @@ struct CalculationKindPicker: View {
             ForEach(CalculationKind.allCases) { kind in
                 let selected = model.calculation == kind
                 Button {
-                    withAnimation(.snappy(duration: 0.25)) {
-                        model.calculation = kind
-                    }
+                    // 24.0: no animation of the window: 23.0 switched inside withAnimation, so the
+                    // whole sidebar and detail column (charts, tables, 3D viewers) were animated
+                    // into place; now only the capsule moves (.animation below)
+                    model.calculation = kind
                 } label: {
                     Text(kind.title)
                         .font(.system(size: 13, weight: selected ? .semibold : .medium))
@@ -104,6 +105,7 @@ struct CalculationKindPicker: View {
                 .accessibilityAction { model.calculation = kind }
             }
         }
+        .animation(.snappy(duration: 0.25), value: model.calculation)
         .padding(3)
         .glassCapsule()
         .disabled(locked)

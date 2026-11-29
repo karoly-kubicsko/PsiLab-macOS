@@ -77,7 +77,10 @@ struct NuclearMatrixView: View {
     @State private var colouring: MatrixColouring = .pattern
     @State private var zoom: CGFloat = 1
     @State private var pinchStart: CGFloat?
-    @State private var hover: String = ""
+    @State private var hover = HoverReadout()   // 24.0: redraws only the footer's readout
+    /// 24.0: the image of the picture and its decoded densities, made again only when the picture,
+    /// the colouring or the appearance change (23.0: at every redraw, i.e. at every move of the pointer)
+    @State private var cache = MatrixImageCache()
     @State private var showInfo = false
     @Environment(\.colorScheme) private var colorScheme
 
@@ -177,7 +180,7 @@ struct NuclearMatrixView: View {
             if colouring == .magnitude {
                 legend(p)
             }
-            Text(hover)
+            HoverReadoutText(readout: hover)
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -220,7 +223,8 @@ struct NuclearMatrixView: View {
     // MARK: Picture
 
     private func matrix(_ r: NuclearResult, _ p: NuclearMatrixPicture, side: CGFloat) -> some View {
-        let image = Self.image(p, colouring: colouring, dark: colorScheme == .dark)
+        let image = cache.image(p, colouring: colouring, dark: colorScheme == .dark)
+        let density = cache.density(p)
         let nx = (r.input?.radialPoints ?? 0) * (r.input?.radialPoints ?? 0) * (r.input?.angularPoints ?? 0)
         let blocks = (r.kValues?.count ?? 1)
         return ZStack(alignment: .topLeading) {
@@ -253,16 +257,16 @@ struct NuclearMatrixView: View {
         .onContinuousHover { phase in
             switch phase {
             case .active(let point):
-                hover = Self.hoverText(p, at: point, side: side)
+                hover.set(Self.hoverText(p, density: density, at: point, side: side))
             case .ended:
-                hover = ""
+                hover.set("")
             }
         }
         .accessibilityLabel("Structure of the Hamiltonian matrix")
     }
 
-    private static func hoverText(_ p: NuclearMatrixPicture, at point: CGPoint, side: CGFloat) -> String {
-        guard side > 0, let density = Data(base64Encoded: p.density) else { return "" }
+    private static func hoverText(_ p: NuclearMatrixPicture, density: Data?, at point: CGPoint, side: CGFloat) -> String {
+        guard side > 0, let density, density.count == p.bins * p.bins, p.bins > 0 else { return "" }
         let bi = min(p.bins - 1, max(0, Int(point.y / side * CGFloat(p.bins))))
         let bj = min(p.bins - 1, max(0, Int(point.x / side * CGFloat(p.bins))))
         func range(_ b: Int) -> (Int, Int) {
@@ -291,7 +295,7 @@ struct NuclearMatrixView: View {
     }
 
     /// The picture as an image: one pixel per bin.
-    private static func image(_ p: NuclearMatrixPicture, colouring: MatrixColouring, dark: Bool) -> CGImage? {
+    fileprivate static func image(_ p: NuclearMatrixPicture, colouring: MatrixColouring, dark: Bool) -> CGImage? {
         guard p.bins > 0, let density = Data(base64Encoded: p.density), let magnitude = Data(base64Encoded: p.magnitude),
               density.count == p.bins * p.bins, magnitude.count == p.bins * p.bins else { return nil }
         let n = p.bins
@@ -329,5 +333,33 @@ struct NuclearMatrixView: View {
         return CGImage(width: n, height: n, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 4 * n, space: space,
                        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: provider,
                        decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+    }
+}
+
+/// 24.0: the last image of the matrix picture and the decoded densities of the hover readout. A
+/// plain class in a @State: reading or filling it does not redraw the view.
+@MainActor
+private final class MatrixImageCache {
+    private var imageKey: (density: String, magnitude: String, bins: Int, colouring: MatrixColouring, dark: Bool)?
+    private var cachedImage: CGImage?
+    private var densityKey: String?
+    private var cachedDensity: Data?
+
+    /// Strings compare quickly when they share their storage (the same picture of the same result).
+    func image(_ p: NuclearMatrixPicture, colouring: MatrixColouring, dark: Bool) -> CGImage? {
+        if let k = imageKey, k.bins == p.bins, k.colouring == colouring, k.dark == dark,
+           k.density == p.density, k.magnitude == p.magnitude {
+            return cachedImage
+        }
+        cachedImage = NuclearMatrixView.image(p, colouring: colouring, dark: dark)
+        imageKey = (p.density, p.magnitude, p.bins, colouring, dark)
+        return cachedImage
+    }
+
+    func density(_ p: NuclearMatrixPicture) -> Data? {
+        if densityKey == p.density { return cachedDensity }
+        cachedDensity = Data(base64Encoded: p.density)
+        densityKey = p.density
+        return cachedDensity
     }
 }
