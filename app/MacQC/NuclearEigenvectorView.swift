@@ -27,19 +27,65 @@ private enum WavePlane: String, CaseIterable, Identifiable {
     }
 }
 
-/// 23.0: the size of the heat maps of the R₁ – θ and R₂ – θ planes. `.square` (23.0, the default): as
-/// large as the R₁ – R₂ map (at least 560 pt high) with square cells, i.e. a horizontal step of the
-/// grid as long as a vertical one (the plot area's width : height = R points : θ points; a square
-/// for ns1 = np). `.v22`: the size of 22.0, kept for an undo: as wide as the panel, at least
-/// 380 pt high (the cells stretched sideways). Chosen with the context menu of the map (Plot Size)
-/// or `defaults write org.psilab.PsiLab eigenvectorPlotLayout v22`.
+/// The size of the heat maps of the R₁ – θ and R₂ – θ planes.
+/// - `.equalSteps` (24.0, the default; stored as "square", the default of 23.0): drawn like the
+///   R₁ – R₂ map — a step between two tick marks of the horizontal axis is exactly as long on the
+///   screen as a step of the vertical axis, so the grid lines of the plot form squares. The axes
+///   have different units (Å and degrees), so the tick steps are chosen together: a round step in
+///   Å, a round step in degrees close to (θ range / R range) times it, and the plot area's
+///   width : height = (R range / R step) : (θ range / θ step), close to the square of R₁ – R₂.
+/// - `.squareCells` (23.0): square cells of the grid (width : height = R points : θ points). The
+///   grid is not uniform in either coordinate (Hermite points in R, Legendre points in cos θ), so
+///   the tick steps of the two axes had different lengths.
+/// - `.v22`: as wide as the panel, at least 380 pt high (22.0).
+/// Chosen with the context menu of the map (Plot Size) or
+/// `defaults write org.psilab.PsiLab eigenvectorPlotLayout squareCells` (or `v22`, `square`).
 enum EigenvectorPlotLayout: String, CaseIterable, Identifiable {
-    case square, v22
+    case equalSteps = "square", squareCells, v22
     static let storageKey = "eigenvectorPlotLayout"
     var id: String { rawValue }
-    var title: String { self == .square ? "Square Cells, as Large as R₁ – R₂ (23.0)" : "Panel Width, 380 pt High (22.0)" }
-    /// the minimum height of the map of a plane (R₁ – R₂: 560 pt in both layouts, as in 22.0)
-    func minHeight(equalUnits: Bool) -> CGFloat { equalUnits || self == .square ? 560 : 380 }
+    var title: String {
+        switch self {
+        case .equalSteps: return "Equal Axis Steps, like R₁ – R₂ (24.0)"
+        case .squareCells: return "Square Grid Cells (23.0)"
+        case .v22: return "Panel Width, 380 pt High (22.0)"
+        }
+    }
+    /// the minimum height of the map of a plane (R₁ – R₂: 560 pt in every layout, as in 22.0)
+    func minHeight(equalUnits: Bool) -> CGFloat { equalUnits || self != .v22 ? 560 : 380 }
+}
+
+/// 24.0: the tick marks of the eigenvector maps. Charts chooses the ticks of each axis on its own,
+/// so their steps had different lengths on the screen; the maps now give the tick values and the
+/// shape of the plot area together.
+enum AxisSteps {
+    /// a round step (1, 2, 2.5 or 5 × 10ⁿ) near `rough`
+    static func nice(_ rough: Double) -> Double {
+        guard rough > 0, rough.isFinite else { return 1 }
+        let p = pow(10, floor(log10(rough)))
+        let m = rough / p
+        let f: Double = m < 1.5 ? 1 : (m < 2.25 ? 2 : (m < 3.5 ? 2.5 : (m < 7.5 ? 5 : 10)))
+        return f * p
+    }
+
+    /// a round step in degrees (1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90) nearest to `rough` on a logarithmic scale
+    static func niceDegrees(_ rough: Double) -> Double {
+        let steps: [Double] = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90]
+        guard rough > 0, rough.isFinite else { return 30 }
+        return steps.min { abs(log($0 / rough)) < abs(log($1 / rough)) } ?? 30
+    }
+
+    /// the multiples of `step` within `domain`
+    static func ticks(_ domain: ClosedRange<Double>, step: Double) -> [Double] {
+        guard step > 0 else { return [] }
+        var out: [Double] = []
+        var k = (domain.lowerBound / step).rounded(.up)
+        while k * step <= domain.upperBound + 1e-9 * step, out.count < 200 {
+            out.append(abs(k * step) < 1e-12 * step ? 0 : k * step)
+            k += 1
+        }
+        return out
+    }
 }
 
 private enum WaveQuantity: String, CaseIterable, Identifiable {
@@ -61,8 +107,10 @@ private struct WaveField {
     var marker: (x: Double, y: Double)?
     /// 22.0: both axes in the same unit (R₁ – R₂, Å): one Å as long on both (a square for equal ranges)
     var equalUnits = false
-    /// 23.0: square cells (R – θ planes in the layout `.square`): width : height = xs.count : ys.count
+    /// 23.0: square cells (R – θ planes in the layout `.squareCells`): width : height = xs.count : ys.count
     var squareCells = false
+    /// 24.0: R – θ planes in the layout `.equalSteps`: a tick step of θ as long as one of R
+    var equalSteps = false
 
     func value(_ ix: Int, _ iy: Int) -> Double { values[ix * ys.count + iy] }
 
@@ -91,11 +139,11 @@ struct NuclearEigenvectorView: View {
     @State private var level = 0
     @State private var plane: WavePlane = .r1r2
     @State private var quantity: WaveQuantity = .psi
-    @State private var hover = ""
-    @AppStorage(EigenvectorPlotLayout.storageKey) private var layoutRaw = EigenvectorPlotLayout.square.rawValue
+    @State private var hover = HoverReadout()   // 24.0: redraws only its line
+    @AppStorage(EigenvectorPlotLayout.storageKey) private var layoutRaw = EigenvectorPlotLayout.equalSteps.rawValue
     @Environment(\.colorScheme) private var colorScheme
 
-    private var layout: EigenvectorPlotLayout { EigenvectorPlotLayout(rawValue: layoutRaw) ?? .square }
+    private var layout: EigenvectorPlotLayout { EigenvectorPlotLayout(rawValue: layoutRaw) ?? .equalSteps }
 
     var body: some View {
         if let r = model.result, !r.levels.isEmpty {
@@ -237,7 +285,8 @@ struct NuclearEigenvectorView: View {
         }
         return WaveField(xs: xs, ys: ys, values: values, xLabel: xLabel, yLabel: yLabel, valueLabel: valueLabel,
                          diverging: psi, scale: scale > 0 ? scale : 1, marker: marker, equalUnits: plane == .r1r2,
-                         squareCells: plane != .r1r2 && layout == .square)
+                         squareCells: plane != .r1r2 && layout == .squareCells,
+                         equalSteps: plane != .r1r2 && layout == .equalSteps)
     }
 
     // MARK: Colours (diverging blue – gray – red for ψ; one blue ramp for ρ)
@@ -277,9 +326,24 @@ struct NuclearEigenvectorView: View {
         // 23.0: R – θ: square cells (a horizontal step of the grid as long as a vertical one), the
         // map as large as that of R₁ – R₂ for ns1 = np (EigenvectorPlotLayout; 22.0: the panel's width)
         let xSpan = xDomain.upperBound - xDomain.lowerBound, ySpan = yDomain.upperBound - yDomain.lowerBound
+        // 24.0: the tick steps given with the shape: R₁ – R₂ the same round step in Å on both axes;
+        // R – θ a round step in Å and one in degrees, the plot area shaped so that both are equally
+        // long (the grid lines form squares, as in R₁ – R₂)
+        var xTicks: [Double]? = nil, yTicks: [Double]? = nil
         let aspect: CGFloat?
         if f.equalUnits && xSpan > 0 && ySpan > 0 {
+            let step = AxisSteps.nice(max(xSpan, ySpan) / 6)
+            xTicks = AxisSteps.ticks(xDomain, step: step)
+            yTicks = AxisSteps.ticks(yDomain, step: step)
             aspect = CGFloat(xSpan / ySpan)
+        } else if f.equalSteps && xSpan > 0 && ySpan > 0 {
+            let sx = AxisSteps.nice(xSpan / 6)
+            // the θ step that would make the plot a square (as R₁ – R₂ for equal ranges), rounded
+            let sy = AxisSteps.niceDegrees(sx * ySpan / xSpan)
+            xTicks = AxisSteps.ticks(xDomain, step: sx)
+            yTicks = AxisSteps.ticks(yDomain, step: sy)
+            // width / height = (xSpan / sx) / (ySpan / sy): sx in points = sy in points
+            aspect = CGFloat((xSpan / sx) / (ySpan / sy))
         } else if f.squareCells && !f.xs.isEmpty && !f.ys.isEmpty {
             aspect = CGFloat(f.xs.count) / CGFloat(f.ys.count)
         } else {
@@ -299,6 +363,12 @@ struct NuclearEigenvectorView: View {
             }
             .chartXScale(domain: xDomain)
             .chartYScale(domain: yDomain)
+            .chartXAxis {
+                if let xTicks { AxisMarks(values: xTicks) } else { AxisMarks() }
+            }
+            .chartYAxis {
+                if let yTicks { AxisMarks(values: yTicks) } else { AxisMarks() }
+            }
             .chartPlotStyle { plot in
                 if let aspect {
                     plot.aspectRatio(aspect, contentMode: .fit)
@@ -341,13 +411,13 @@ struct NuclearEigenvectorView: View {
                                       let y = proxy.value(atY: location.y - o.y, as: Double.self),
                                       let ix = xe.indices.first(where: { xe[$0].0 <= x && x < xe[$0].1 }),
                                       let iy = ye.indices.first(where: { ye[$0].0 <= y && y < ye[$0].1 }) else {
-                                    hover = ""
+                                    hover.set("")
                                     return
                                 }
-                                hover = String(format: "%@ = %.4f, %@ = %.4f:  %@ = %.4g", f.xLabel, f.xs[ix], f.yLabel, f.ys[iy],
-                                               f.valueLabel, f.value(ix, iy))
+                                hover.set(String(format: "%@ = %.4f, %@ = %.4f:  %@ = %.4g", f.xLabel, f.xs[ix], f.yLabel, f.ys[iy],
+                                                 f.valueLabel, f.value(ix, iy)))
                             case .ended:
-                                hover = ""
+                                hover.set("")
                             }
                         }
                 }
@@ -356,7 +426,7 @@ struct NuclearEigenvectorView: View {
             // the colour scale on its own line (in a narrow panel the readout squeezed its labels
             // to one character), the readout of the cell under the pointer below it
             colorBar(f)
-            Text(hover.isEmpty ? "Point at a cell for its value; + marks the largest |ψ|." : hover)
+            HoverReadoutText(readout: hover, placeholder: "Point at a cell for its value; + marks the largest |ψ|.")
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
                 .lineLimit(2)

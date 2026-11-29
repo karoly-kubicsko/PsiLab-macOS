@@ -150,12 +150,11 @@ struct NuclearLevelsView: View {
                         .disabled(r.exportId == nil)
                         .help("Export the eigenvalues, the eigenvectors and/or the Gaussian start vector as text")
                     }
-                    // the table at its own width (scrolls sideways in a narrow window), the diagram below
-                    ScrollView(.horizontal) {
-                        levelTable(r)
-                            .fixedSize()
-                            .dataPanel()
-                    }
+                    // 24.0: lazy rows (only the rows on screen are built), at most 760 pt wide; the
+                    // diagram below
+                    levelTable(r)
+                        .frame(maxWidth: 760, alignment: .leading)
+                        .dataPanel()
                     levelDiagram(r)
                         .frame(height: 320)
                         .dataPanel()
@@ -184,49 +183,65 @@ struct NuclearLevelsView: View {
         }
     }
 
+    /// 24.0: the level table as lazy rows (23.0: a Grid of every cell, about 600 cells with selectable
+    /// text for the 100 levels of the startup example, built and laid out whenever the interface
+    /// was shown: switching to Nuclear motion waited for it). The columns share the width; the
+    /// numbers shrink a little in a narrow window instead of scrolling sideways.
+    private static let nWidth: CGFloat = 40
+
+    private func levelCell(_ text: String, color: Color = .primary) -> some View {
+        Text(text)
+            .foregroundStyle(color)
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
     private func levelTable(_ r: NuclearResult) -> some View {
         let e1 = r.levels.first?.energy ?? 0
         let kValues = r.kValues ?? [0]
         let showK = kValues.count > 1
-        return Grid(alignment: .trailing, horizontalSpacing: 18, verticalSpacing: 6) {
+        let tolerance = r.input?.residualTolerance ?? 1e-8
+        let levels = r.levels
+        return VStack(alignment: .leading, spacing: 6) {
             // 21.0: the order of the output file and of the export: E (E_h) first
-            GridRow {
-                Text("n")
-                Text("E (E_h)")
-                Text("E (cm⁻¹)")
-                Text("E − E₁ (cm⁻¹)")
-                Text("‖Hx − Ex‖ (E_h)")
-                if showK { Text("main K") }
+            HStack(spacing: 18) {
+                Text("n").frame(width: Self.nWidth, alignment: .trailing)
+                levelCell("E (E_h)")
+                levelCell("E (cm⁻¹)")
+                levelCell("E − E₁ (cm⁻¹)")
+                levelCell("‖Hx − Ex‖ (E_h)")
+                if showK { levelCell("main K") }
             }
             .font(.caption.weight(.semibold))
             .foregroundStyle(.secondary)
             Divider()
-            ForEach(Array(r.levels.enumerated()), id: \.offset) { k, l in
-                GridRow {
-                    Text("\(k + 1)")
-                    Text(String(format: "%.10f", l.energy))
-                    Text(String(format: "%.4f", l.energy * NuclearUnits.hartreeToCm))
-                    Text(String(format: "%.4f", (l.energy - e1) * NuclearUnits.hartreeToCm))
-                    if let res = l.residual {
-                        Text(String(format: "%.1e", res))
-                            .foregroundStyle(res < (r.input?.residualTolerance ?? 1e-8) ? Color.primary : Color.orange)
-                    } else {
-                        Text("—")
-                            .foregroundStyle(.secondary)
-                    }
-                    if showK {
-                        if let i = l.kWeights.indices.max(by: { l.kWeights[$0] < l.kWeights[$1] }), i < kValues.count {
-                            Text(String(format: "%d (%.0f %%)", kValues[i], 100 * l.kWeights[i]))
+            LazyVStack(alignment: .leading, spacing: 6) {
+                ForEach(levels.indices, id: \.self) { k in
+                    let l = levels[k]
+                    HStack(spacing: 18) {
+                        Text("\(k + 1)").frame(width: Self.nWidth, alignment: .trailing)
+                        levelCell(String(format: "%.10f", l.energy))
+                        levelCell(String(format: "%.4f", l.energy * NuclearUnits.hartreeToCm))
+                        levelCell(String(format: "%.4f", (l.energy - e1) * NuclearUnits.hartreeToCm))
+                        if let res = l.residual {
+                            levelCell(String(format: "%.1e", res), color: res < tolerance ? .primary : .orange)
                         } else {
-                            Text("—")
-                                .foregroundStyle(.secondary)
+                            levelCell("—", color: .secondary)
+                        }
+                        if showK {
+                            if let i = l.kWeights.indices.max(by: { l.kWeights[$0] < l.kWeights[$1] }), i < kValues.count {
+                                levelCell(String(format: "%d (%.0f %%)", kValues[i], 100 * l.kWeights[i]))
+                            } else {
+                                levelCell("—", color: .secondary)
+                            }
                         }
                     }
+                    .monospacedDigit()
                 }
-                .monospacedDigit()
-                .textSelection(.enabled)
             }
         }
+        .textSelection(.enabled)
     }
 
     /// A stick diagram of the levels above the first.

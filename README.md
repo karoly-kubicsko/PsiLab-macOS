@@ -1,6 +1,6 @@
 # ΨLab — a native macOS quantum-chemistry app: electronic structure and nuclear motion
 
-**Current version: 23.0** — see [Versions](#versions).
+**Current version: 24.0** — see [Versions](#versions).
 
 ΨLab does two kinds of calculation, chosen at the top of the sidebar (23.0: one in each window or
 tab): the **electronic structure** of small molecules and (20.0) the **nuclear motion** of water —
@@ -236,6 +236,45 @@ same calculations run in the terminal on Linux and macOS
 
 ## Versions
 
+### 24.0
+**Eigenvector maps with equal axis steps in every plane, a faster switch between the two kinds of calculation and faster nuclear-motion tabs.**
+
+- **Eigenvectors tab: the R₁ – θ and R₂ – θ maps are drawn like the R₁ – R₂ map.** In R₁ – R₂
+  (both axes in Å) a step between two tick marks is as long across as up, so the grid lines form
+  squares. 23.0 gave the R – θ maps square *cells*, but the grid is not uniform in either
+  coordinate (Hermite points in R, Legendre points in cos θ), and Charts chose the ticks of each
+  axis on its own, so a tick step of R and one of θ had different lengths on the screen. Now the
+  tick values and the shape of the plot area are chosen together: a round step s_R in Å (about six
+  steps across the range ΔR), a round step s_θ in degrees (1, 2, 3, 5, 10, 15, 20, 30, 45, 60 or
+  90°) nearest to s_R · Δθ/ΔR, and the plot area's width : height = (ΔR/s_R) : (Δθ/s_θ), so that
+  one step is exactly as long on both axes and the map is nearly square, like R₁ – R₂ (e.g. ΔR =
+  1.0 Å, Δθ = 170°: steps of 0.2 Å and 30°, width : height = 5 : 5.67). The R₁ – R₂ map gets the
+  same round step on both axes explicitly. The 23.0 square cells and the 22.0 panel width stay in
+  the context menu of a map (*Plot Size of R₁ – θ and R₂ – θ*; `defaults write org.psilab.PsiLab
+  eigenvectorPlotLayout squareCells` or `v22`).
+- **Speed.**
+  - *Electronic structure ⇄ Nuclear motion*: the switch at the top of the sidebar no longer
+    animates the window. 23.0 changed the kind inside an animation, so the whole sidebar and
+    detail column (tables, charts, 3D viewers) were animated into place; now only the capsule
+    of the switch moves.
+  - *Levels tab* (the first tab of Nuclear motion): lazy rows, only the rows on screen are built
+    (23.0: a Grid of about 600 cells with selectable text for the 100 levels of the startup example,
+    built and laid out whenever the interface was shown). The columns share the width (at most
+    760 pt).
+  - *Matrix tab*: the image of the Hamiltonian is made only when the picture, the colouring or the
+    appearance change, the densities of the readout are decoded once (23.0: the image, up to a
+    million pixels, was decoded and coloured again at every move of the pointer).
+  - *Matrix and Eigenvectors tabs*: the readout of the cell under the pointer is an object of its
+    own, so a move of the pointer redraws only its line (23.0: the whole tab, with every cell of
+    the map).
+  - The nuclear-motion estimate (size and memory) is remembered for its inputs (23.0: asked from the
+    backend at every redraw of the sidebar), and the electronic-structure estimate is not asked
+    again when the sidebar is shown again with unchanged inputs.
+- **Versions**: the reference of the MSc thesis behind the nuclear-motion program is given at 20.0,
+  the version that built the program into ΨLab (before: at 21.0).
+
+**About ΨLab** shows Version 24.0 (24); psilab --version prints 24.0.
+
 ### 23.0
 **Every processor core for the nuclear-motion calculation, a window or tab per calculation, the nuclear-motion interface opening with the results of H₂¹⁶O for J = 10, nuclear-motion results as JSON, square R – θ eigenvector maps, one-line headers on the Geometry tab.**
 
@@ -413,11 +452,7 @@ archive and its matrix pictures, the pictures of 105 levels); a CTest runs the e
 **Nuclear motion: Radau coordinates, the eigenvalues alone or with the eigenvectors, an Eigenvectors tab, inverse power and Rayleigh quotient iteration, every linear solver for every eigensolver, the Gaussian start vector of Algorithm 5.**
 
 The nuclear-motion calculation of 20.0 gains the parts of the original program
-cpp_DOPI_expval_array.cpp and of the MSc thesis behind it (Károly Kubicskó, *Nagyméretű
-rezgési-forgási Hamilton-mátrixok sajátértékeinek és sajátvektorainak effektív számítása*
-[Efficient computation of the eigenvalues and eigenvectors of large vibration–rotation Hamiltonian
-matrices], MSc thesis in chemistry, Eötvös Loránd University (ELTE), Budapest, 2017; supervisors
-Attila G. Császár and Tibor Furtenbacher) that 20.0 did not have yet:
+cpp_DOPI_expval_array.cpp and of the MSc thesis behind it (see 20.0) that 20.0 did not have yet:
 
 - **Eigenvalues, or eigenvalues and eigenvectors** (the original's `sv`): two switches under
   *Levels*, one always on. With the eigenvalues only, Lánczos forms no Ritz vectors and stops when
@@ -565,7 +600,11 @@ chooses the kind of calculation: *Electronic structure* (the interface of the
 earlier versions, unchanged) or *Nuclear motion*, which has its own sidebar and tabs (Levels,
 Geometry, Matrix, Convergence, Output); View ▸ Electronic Structure Calculation (⌃⌘E) and
 Nuclear-Motion Calculation (⌃⌘N) switch as well. It is the program cpp_DOPI_expval_array.cpp (kept in
-`reference/nuclear_motion`) built into ΨLab:
+`reference/nuclear_motion`) of the MSc thesis (Károly Kubicskó, *Nagyméretű
+rezgési-forgási Hamilton-mátrixok sajátértékeinek és sajátvektorainak effektív számítása*
+[Efficient computation of the eigenvalues and eigenvectors of large vibration–rotation Hamiltonian
+matrices], MSc thesis in chemistry, Eötvös Loránd University (ELTE), Budapest, 2017; supervisors
+Attila G. Császár and Tibor Furtenbacher) built into ΨLab:
 
 - *Potential*: the CVRQD surfaces of H₂¹⁶O, H₂¹⁷O, H₂¹⁸O and D₂¹⁶O (Barletta, Shirin, Zobov,
   Polyansky, Tennyson, Valeev and Császár, J. Chem. Phys. 125, 204307 (2006)), translated from the

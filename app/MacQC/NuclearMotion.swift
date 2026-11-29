@@ -446,8 +446,15 @@ final class NuclearModel {
            let i = Isotopologue.allCases.first(where: { $0.rawValue == s || $0.title == s }) { input.isotopologue = i }
     }
 
-    /// The size of the calculation for the current inputs.
-    var estimate: NuclearEstimate { NuclearEngine.estimate(input) }
+    /// The size of the calculation for the current inputs. 24.0: remembered for the inputs it was
+    /// made for (23.0 called the backend, with JSON both ways, at every redraw of the sidebar).
+    var estimate: NuclearEstimate {
+        if let c = estimateCache, c.input == input { return c.estimate }
+        let e = NuclearEngine.estimate(input)
+        estimateCache = (input, e)
+        return e
+    }
+    @ObservationIgnored private var estimateCache: (input: NuclearInput, estimate: NuclearEstimate)?
 
     var refusal: String? {
         let e = estimate

@@ -90,6 +90,9 @@ struct SidebarView: View {
         }
         .task(id: model.estimateKey) {
             // Size and time of the calculation, refreshed shortly after an input changes.
+            // 24.0: not again when the sidebar is shown again (Nuclear motion ▸ Electronic
+            // structure) with the estimate of these inputs: 23.0 asked the backend every time
+            if model.estimate != nil && model.estimatedKey == model.estimateKey { return }
             try? await Task.sleep(for: .milliseconds(200))
             guard !Task.isCancelled else { return }
             await model.refreshEstimate()
