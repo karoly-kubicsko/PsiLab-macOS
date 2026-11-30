@@ -445,8 +445,7 @@ private struct HydrogenFunctionCard: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 LaTeX.text(o.latexName, size: 22, weight: .semibold)
-                Text("n = \(o.n), l = \(o.l), m " + (o.real ? "(real) = " : "= ") + "\(o.m)"
-                     + (o.real && o.m != 0 ? "  (" + o.phiDescription + ")" : ""))
+                Text(quantumNumbers(o))
                     .foregroundStyle(.secondary)
             }
             ScrollView(.horizontal, showsIndicators: false) {
@@ -481,6 +480,13 @@ private struct HydrogenFunctionCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .dataPanel()
+    }
+
+    private func quantumNumbers(_ o: HydrogenOrbital) -> String {
+        var text = "n = \(o.n), l = \(o.l), m"
+        text += o.real ? " (real) = \(o.m)" : " = \(o.m)"
+        if o.real && o.m != 0 { text += "  (\(o.phiDescription))" }
+        return text
     }
 
     private func realCombination(_ o: HydrogenOrbital) -> String {
@@ -574,8 +580,7 @@ private struct HydrogenRadialSection: View {
                 Toggle("All l of n = \(o.n)", isOn: $state.allL)
                     .toggleStyle(.checkbox)
                 if !state.allL {
-                    Text(String(format: "%@: maximum of P(r) at %.3f bohr, ⟨r⟩ = %.2f bohr", o.plainName, c.rMax, c.mean)
-                         + (c.nodes.isEmpty ? ", no radial node" : ", radial nodes at " + c.nodes.map { String(format: "%.3f", $0) }.joined(separator: ", ") + " bohr"))
+                    Text(radialCaption(o, c))
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
                         .textSelection(.enabled)
@@ -587,6 +592,17 @@ private struct HydrogenRadialSection: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .dataPanel()
+    }
+
+    private func radialCaption(_ o: HydrogenOrbital, _ c: Curves) -> String {
+        var text = String(format: "%@: maximum of P(r) at %.3f bohr, ⟨r⟩ = %.2f bohr", o.plainName, c.rMax, c.mean)
+        if c.nodes.isEmpty {
+            text += ", no radial node"
+        } else {
+            let list: [String] = c.nodes.map { String(format: "%.3f", $0) }
+            text += ", radial nodes at " + list.joined(separator: ", ") + " bohr"
+        }
+        return text
     }
 
     private func chart(_ points: [RadialPoint], y: String, nodes: [Double], marks: [(String, Double)], zeroLine: Bool) -> some View {
