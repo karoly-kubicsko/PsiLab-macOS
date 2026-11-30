@@ -46,9 +46,9 @@ struct HydrogenSummaryView: View {
                 }
 
                 section("The Schrödinger equation") {
-                    equation(#"\hat{H}\psi(r,\vartheta,\varphi) = E\,\psi(r,\vartheta,\varphi)"#)
+                    equation(#"\hat{H}\Psi(r,\vartheta,\varphi) = E\,\Psi(r,\vartheta,\varphi)"#)
                     note("In spherical coordinates (x = r sin ϑ cos φ, y = r sin ϑ sin φ, z = r cos ϑ) the whole equation reads")
-                    equation(#"-\frac{1}{2}\left[\frac{1}{r^2}\frac{\partial}{\partial r}\left(r^2\frac{\partial\psi}{\partial r}\right) + \frac{1}{r^2\mathrm{sin}\,\vartheta}\frac{\partial}{\partial\vartheta}\left(\mathrm{sin}\,\vartheta\frac{\partial\psi}{\partial\vartheta}\right) + \frac{1}{r^2\mathrm{sin}^2\vartheta}\frac{\partial^2\psi}{\partial\varphi^2}\right] - \frac{1}{r}\psi = E\,\psi"#, size: 16)
+                    equation(#"-\frac{1}{2}\left[\frac{1}{r^2}\frac{\partial}{\partial r}\left(r^2\frac{\partial\Psi}{\partial r}\right) + \frac{1}{r^2\mathrm{sin}\,\vartheta}\frac{\partial}{\partial\vartheta}\left(\mathrm{sin}\,\vartheta\frac{\partial\Psi}{\partial\vartheta}\right) + \frac{1}{r^2\mathrm{sin}^2\vartheta}\frac{\partial^2\Psi}{\partial\varphi^2}\right] - \frac{1}{r}\Psi = E\,\Psi"#, size: 16)
                     note("With the operator of the square of the angular momentum")
                     equation(#"\hat{l}^2 = -\hbar^2\left[\frac{1}{\mathrm{sin}\,\vartheta}\frac{\partial}{\partial\vartheta}\left(\mathrm{sin}\,\vartheta\frac{\partial}{\partial\vartheta}\right) + \frac{1}{\mathrm{sin}^2\vartheta}\frac{\partial^2}{\partial\varphi^2}\right],\qquad \hat{l}_z = -i\hbar\frac{\partial}{\partial\varphi}"#)
                     note("the Hamiltonian is")
@@ -57,7 +57,7 @@ struct HydrogenSummaryView: View {
 
                 section("Separation of the variables") {
                     note("Ĥ commutes with l̂² and l̂_z, which act on ϑ and φ only, so the three operators have common eigenfunctions:")
-                    equation(#"\left[\hat{H},\hat{l}^2\right] = 0,\qquad \left[\hat{H},\hat{l}_z\right] = 0\qquad \Rightarrow \qquad \psi(r,\vartheta,\varphi) = R(r)\,Y_l^m(\vartheta,\varphi)"#)
+                    equation(#"\left[\hat{H},\hat{l}^2\right] = 0,\qquad \left[\hat{H},\hat{l}_z\right] = 0\qquad \Rightarrow \qquad \Psi(r,\vartheta,\varphi) = R(r)\,Y_l^m(\vartheta,\varphi)"#)
                     equation(#"\hat{l}^2\,Y_l^m = l(l+1)\hbar^2\,Y_l^m,\qquad \hat{l}_z\,Y_l^m = m\hbar\,Y_l^m"#)
                     note("What is left is an equation for the radial function, with the effective potential V_eff (Coulomb attraction and, for l ≠ 0, the centrifugal term):")
                     equation(#"\left[-\frac{1}{2}\frac{d^2}{dr^2} - \frac{1}{r}\frac{d}{dr} + \frac{l(l+1)}{2r^2} - \frac{1}{r}\right]R(r) = E\,R(r),\qquad V_{\mathrm{eff}}(r) = -\frac{1}{r} + \frac{l(l+1)}{2r^2}"#)
@@ -89,7 +89,7 @@ struct HydrogenSummaryView: View {
                 }
 
                 section("Eigenfunctions") {
-                    equation(#"\psi_{nlm}(r,\vartheta,\varphi) = R_{nl}(r)\,Y_l^m(\vartheta,\varphi)"#)
+                    equation(#"\Psi_{nlm}(r,\vartheta,\varphi) = R_{nl}(r)\,Y_l^m(\vartheta,\varphi)"#)
                     equation(#"R_{nl}(r) = \sqrt{\left(\frac{2}{n}\right)^3\frac{(n-l-1)!}{2n\,(n+l)!}}\;e^{-r/n}\left(\frac{2r}{n}\right)^l L_{n-l-1}^{2l+1}\left(\frac{2r}{n}\right)"#)
                     equation(#"Y_l^m(\vartheta,\varphi) = \sqrt{\frac{2l+1}{4\pi}\,\frac{(l-|m|)!}{(l+|m|)!}}\;P_l^{|m|}(\mathrm{cos}\,\vartheta)\,e^{im\varphi}"#)
                     note("with the associated Laguerre polynomials (degree n − l − 1: n − l − 1 radial nodes) and the associated Legendre functions (l angular nodes):")

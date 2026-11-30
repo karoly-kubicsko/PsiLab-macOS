@@ -178,7 +178,7 @@ private nonisolated struct PrimePower: Equatable {
 
 nonisolated enum HydrogenFormula {
     /// ψ_nlm in closed form as LaTeX, in the form of the lecture notes, e.g.
-    /// "\psi_{310} = \frac{\sqrt{2}}{81\sqrt{\pi}}\,r(6 - r)\,e^{-r/3}\,\cos\vartheta". The prefactor is
+    /// "\Psi_{310} = \frac{\sqrt{2}}{81\sqrt{\pi}}\,r(6 - r)\,e^{-r/3}\,\cos\vartheta". The prefactor is
     /// sqrt(rational/π) written as (a√b)/(c√(dπ)); the radial polynomial (the Laguerre polynomial in
     /// ρ = 2r/n times ρ^l) and the polynomial in cos ϑ (d^|m|P_l/dx^|m|) have integer coefficients
     /// without a common factor.
@@ -225,7 +225,7 @@ nonisolated enum HydrogenFormula {
         let angularInts = angular.map { (($0.0 / ga).integer.map { $0 * angularSign }, $0.1) }
         guard let oNum = on.integer, let oDen = od.integer, let iNum = inNum.integer, let iDen = inDen.integer,
               radialInts.allSatisfy({ $0.0 != nil }), angularInts.allSatisfy({ $0.0 != nil }) else {
-            return "\\psi_{\(n)\(l)\(o.m)} = R_{\(n)\(l)}(r)\\,Y_{\(l)}^{\(o.m)}(\\vartheta,\\varphi)"
+            return "\\Psi_{\(n)\(l)\(o.m)} = R_{\(n)\(l)}(r)\\,Y_{\(l)}^{\(o.m)}(\\vartheta,\\varphi)"
         }
 
         // the prefactor (a√b)/(c√(dπ))
@@ -233,7 +233,7 @@ nonisolated enum HydrogenFormula {
         if iNum != 1 { numerator += "\\sqrt{\(iNum)}" }
         var denominator = oDen == 1 ? "" : "\(oDen)"
         denominator += iDen == 1 ? "\\sqrt{\\pi}" : "\\sqrt{\(iDen)\\pi}"
-        var s = "\\psi_{\(n)\(l)\(subscriptM(o))} = " + (angularSign < 0 ? "-" : "")
+        var s = "\\Psi_{\(n)\(l)\(subscriptM(o))} = " + (angularSign < 0 ? "-" : "")
         s += "\\frac{\(numerator)}{\(denominator)}\\,"
         // r^l (polynomial)
         if l == 1 { s += "r" } else if l > 1 { s += "r^{\(l)}" }

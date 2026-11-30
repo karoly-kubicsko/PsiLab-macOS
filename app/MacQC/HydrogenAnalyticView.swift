@@ -36,8 +36,8 @@ final class HydrogenViewState {
     var scale: GrotrianScale = .energy
     var allL = false
     var plane: DirectionalPlane = .automatic
-    /// pictures of the gallery, by orbital, density factor and appearance
-    var thumbnails: [String: NSImage] = [:]
+    /// the surfaces of the gallery, by orbital and density factor (live 3D viewers)
+    var gallery: [String: HydrogenGalleryEntry] = [:]
 
     var orbital: HydrogenOrbital { HydrogenOrbital(n: n, l: l, m: m, real: real) }
     var densityFactor: Double { pow(10, logDensityFactor) }
@@ -652,6 +652,7 @@ private struct HydrogenDirectionalSection: View {
     var body: some View {
         let o = state.orbital
         VStack(alignment: .leading, spacing: 10) {
+            FormulaLine(orbital: o)
             HStack(alignment: .top, spacing: 18) {
                 VStack(alignment: .leading, spacing: 6) {
                     ZStack {
@@ -816,6 +817,8 @@ private struct HydrogenDensitySection: View {
     var body: some View {
         let o = state.orbital
         let density = state.density(n: o.n)
+        VStack(alignment: .leading, spacing: 10) {
+        FormulaLine(orbital: o)
         HStack(alignment: .top, spacing: 18) {
             ZStack {
                 if !meshes.isEmpty, let info {
@@ -839,7 +842,7 @@ private struct HydrogenDensitySection: View {
 
             VStack(alignment: .leading, spacing: 10) {
                 LaTeX.text(o.latexName, size: 18, weight: .semibold)
-                MathView(String(format: #"|\psi|^2 = %@\cdot\frac{0.05}{n^6} = %@"#,
+                MathView(String(format: #"|\Psi|^2 = %@\cdot\frac{0.05}{n^6} = %@"#,
                                 factorText, scientific(density)), size: 15)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Density of the surface")
@@ -879,6 +882,7 @@ private struct HydrogenDensitySection: View {
                     .frame(maxWidth: 300)
             }
         }
+        }
         .dataPanel()
         .task(id: Key(orbital: o, density: density, points: state.quality.points)) {
             // a short pause while the slider moves
@@ -917,30 +921,50 @@ private struct HydrogenDensitySection: View {
     }
 }
 
+/// The chosen eigenfunction in closed form (Ψ_nlm = …, LaTeX fonts) above a 3D viewer.
+private struct FormulaLine: View {
+    var orbital: HydrogenOrbital
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            LaTeX.text(orbital.latexName, size: 15, weight: .semibold)
+            ScrollView(.horizontal, showsIndicators: false) {
+                MathView(HydrogenFormula.latex(orbital), size: 16)
+                    .padding(.vertical, 4)
+            }
+        }
+    }
+}
+
 // MARK: - Gallery of a shell
 
+/// The |ψ|² surface of one function of the gallery.
+struct HydrogenGalleryEntry {
+    var meshes: [ColoredMesh]
+    var halfWidth: Double
+}
+
+/// Every function of a shell as a live 3D viewer (rotate and zoom each one; the name below draws
+/// it in the large viewer above). The surfaces are computed when a viewer comes on screen (grid
+/// 50³) and kept for the session.
 private struct HydrogenGallerySection: View {
     @Bindable var state: HydrogenViewState
-    @State private var renderer: SCNRenderer?
-    let thumb: CGFloat = 132
+    let side: CGFloat = 170
 
-    private func key(_ o: HydrogenOrbital, dark: Bool) -> String {
-        "\(o.id)-\(String(format: "%.3f", state.logDensityFactor))-\(dark)"
+    private func key(_ o: HydrogenOrbital) -> String {
+        "\(o.id)-\(String(format: "%.3f", state.logDensityFactor))"
     }
-
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let n = state.galleryN
         let functions = HydrogenOrbital.shell(n, real: state.real)
-        let dark = colorScheme == .dark
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 14) {
                 Picker("Shell n", selection: $state.galleryN) {
                     ForEach(1...HydrogenOrbital.maxN, id: \.self) { Text("\($0)").tag($0) }
                 }
                 .fixedSize()
-                Text("\(functions.count) functions (" + (state.real ? "real" : "complex") + "), |ψ|² = \(state.densityFactor == 1 ? "" : String(format: "%.3g · ", state.densityFactor))0.05/n⁶, grid 50³ (the notebook: n ≤ 4, PlotPoints 40). Click a picture to draw it above.")
+                Text("\(functions.count) functions (" + (state.real ? "real" : "complex") + "), |Ψ|² = \(state.densityFactor == 1 ? "" : String(format: "%.3g · ", state.densityFactor))0.05/n⁶, grid 50³ (the notebook: n ≤ 4, PlotPoints 40). Every picture is a 3D viewer: drag to rotate, scroll to zoom; click a name to draw the function above.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -950,68 +974,58 @@ private struct HydrogenGallerySection: View {
                     Text("l = \(l) (\(HydrogenOrbital.letter(l)))")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        LazyHStack(spacing: 8) {
+                    ScrollView(.horizontal, showsIndicators: true) {
+                        LazyHStack(spacing: 10) {
                             ForEach(functions.filter { $0.l == l }) { o in
-                                thumbnail(o, dark: dark)
+                                cell(o)
                             }
                         }
+                        .padding(.bottom, 6)
                     }
                 }
             }
         }
         .dataPanel()
-        .task(id: "\(n)-\(state.real)-\(state.logDensityFactor)-\(dark)") {
-            await render(functions, dark: dark)
-        }
     }
 
-    private func thumbnail(_ o: HydrogenOrbital, dark: Bool) -> some View {
+    private func cell(_ o: HydrogenOrbital) -> some View {
         let chosen = o == state.orbital
-        return Button {
-            state.select(o)
-        } label: {
-            VStack(spacing: 2) {
-                ZStack {
-                    if let image = state.thumbnails[key(o, dark: dark)] {
-                        Image(nsImage: image)
-                            .resizable()
-                            .interpolation(.high)
+        let k = key(o)
+        let density = state.density(n: o.n)
+        return VStack(spacing: 3) {
+            ZStack {
+                if let entry = state.gallery[k] {
+                    if entry.meshes.isEmpty {
+                        Text("below the density").font(.caption2).foregroundStyle(.secondary)
                     } else {
-                        ProgressView().controlSize(.small)
+                        HydrogenSceneView(meshes: entry.meshes, extent: max(entry.halfWidth, 1e-3), serial: 1, compact: true)
                     }
+                } else {
+                    ProgressView().controlSize(.small)
                 }
-                .frame(width: thumb, height: thumb)
-                .background(Color(nsColor: .textBackgroundColor))
-                .clipShape(RoundedRectangle(cornerRadius: 6))
-                .overlay(RoundedRectangle(cornerRadius: 6)
-                    .strokeBorder(chosen ? Color.accentColor : Color.secondary.opacity(0.25), lineWidth: chosen ? 2.5 : 1))
+            }
+            .frame(width: side, height: side)
+            .background(Color(nsColor: .textBackgroundColor))
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6)
+                .strokeBorder(chosen ? Color.accentColor : Color.secondary.opacity(0.25), lineWidth: chosen ? 2.5 : 1))
+            Button {
+                state.select(o)
+            } label: {
                 LaTeX.text(o.latexName, size: 12)
             }
+            .buttonStyle(.plain)
+            .help("Draw " + o.plainName + " in the viewer above")
+            .accessibilityLabel(o.plainName)
         }
-        .buttonStyle(.plain)
-        .help(o.plainName)
-        .accessibilityLabel(o.plainName)
-    }
-
-    private func render(_ functions: [HydrogenOrbital], dark: Bool) async {
-        if renderer == nil { renderer = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil) }
-        guard let renderer else { return }
-        for o in functions {
-            if Task.isCancelled { return }
-            let k = key(o, dark: dark)
-            if state.thumbnails[k] != nil { continue }
-            let density = state.density(n: o.n)
+        .task(id: k) {
+            guard state.gallery[k] == nil else { return }
             guard let surfaces = try? await Task.detached(priority: .utility, operation: {
                 try MacQCEngine.hydrogenSurface(n: o.n, l: o.l, m: o.m, real: o.real, density: density, maxPoints: 125_000)
-            }).value else { continue }
+            }).value else { return }
             let meshes = await Task.detached(priority: .utility) { HydrogenMeshes.surface(surfaces, orbital: o) }.value
             if Task.isCancelled { return }
-            let built = HydrogenSceneBuilder.scene(meshes, extent: max(surfaces.halfWidth, 1e-3), axes: true,
-                                                   background: dark ? NSColor(white: 0.12, alpha: 1) : NSColor.white)
-            let image = HydrogenSceneBuilder.snapshot(built.scene, camera: built.camera,
-                                                      size: CGSize(width: thumb * 2, height: thumb * 2), renderer: renderer)
-            state.thumbnails[k] = image
+            state.gallery[k] = HydrogenGalleryEntry(meshes: meshes, halfWidth: surfaces.halfWidth)
         }
     }
 }

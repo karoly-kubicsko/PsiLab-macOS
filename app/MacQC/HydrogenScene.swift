@@ -254,25 +254,40 @@ enum HydrogenSceneBuilder {
     }
 }
 
-/// A rotatable 3D view of a hydrogen scene (drag to rotate, scroll or pinch to zoom). A new
-/// `serial` builds the scene again.
+/// A 3D viewer of a hydrogen scene, as the orbital viewer of the Orbitals page: drag to rotate,
+/// scroll or pinch to zoom, Option-drag to move; the button in the corner returns to the starting
+/// view (z up). A new `serial` builds the scene again.
 struct HydrogenSceneView: View {
     var meshes: [ColoredMesh]
     var extent: Double
     var serial: Int
+    /// a smaller reset button (the gallery)
+    var compact = false
 
     @State private var built: (scene: SCNScene, camera: SCNNode)?
     @State private var builtSerial = -1
+    @State private var views = 0
 
     var body: some View {
-        ZStack {
+        ZStack(alignment: .topTrailing) {
             if let built {
                 SceneView(scene: built.scene, pointOfView: built.camera,
                           options: [.allowsCameraControl, .autoenablesDefaultLighting])
-                    .id(builtSerial)
+                    .id("\(builtSerial)-\(views)")
             } else {
                 Color(nsColor: .textBackgroundColor)
             }
+            Button {
+                built = HydrogenSceneBuilder.scene(meshes, extent: extent)
+                views += 1
+            } label: {
+                Image(systemName: "arrow.counterclockwise")
+                    .font(compact ? .caption2 : .callout)
+            }
+            .buttonStyle(.borderless)
+            .padding(compact ? 4 : 8)
+            .help("Reset the view (z up)")
+            .accessibilityLabel("Reset 3D view")
         }
         .onAppear { rebuild() }
         .onChange(of: serial) { rebuild() }

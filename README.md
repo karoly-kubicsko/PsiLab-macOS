@@ -282,8 +282,11 @@ same calculations run in the terminal on Linux and macOS
     - **|ψ|² as in the Mathematica notebook** (RegionPlot3D of |ψ_nlm|² > 0.05/n⁶): the surface
       |ψ|² = c by marching tetrahedra on a cube grid (64³, 100³ or 150³ points; the density adjustable
       from 0.01 to 100 times 0.05/n⁶), rotatable, coloured by the sign (real functions) or by the
-      phase mφ (complex functions), and a **gallery of every function of a shell n = 1 … 10** (n² pictures;
-      the notebook stops at n = 4); click a picture to draw it in full.
+      phase mφ (complex functions), and a **gallery of every function of a shell n = 1 … 10** (n² viewers;
+      the notebook stops at n = 4); click a name to draw it in the large viewer;
+    - every 3D plot (directional diagram, |Ψ|² surface, each function of the gallery) is a **3D viewer** like
+      the orbital viewer of the Orbitals page: drag to rotate, scroll or pinch to zoom, a button returns to
+      the starting view (z up); **Ψ_nlm = …** in closed form (LaTeX fonts) stands above the large viewers;
   - The functions come from the backend (`backend/src/hydrogen.cpp`; C API `macqc_hydrogen_radial`,
     `macqc_hydrogen_angular`, `macqc_hydrogen_surface`): R_nl by the Laguerre recurrence, P_l^m by the
     Legendre recurrence (no Condon–Shortley phase, as in the notes). New test program
