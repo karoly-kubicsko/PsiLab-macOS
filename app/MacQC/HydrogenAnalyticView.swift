@@ -156,10 +156,8 @@ private struct HydrogenControls: View {
                 .labelsHidden()
                 .fixedSize()
                 .accessibilityLabel("Real or complex functions")
-                Text(String(format: "E_%d = −1/(2·%d) = %.6f E_h", state.n, state.n * state.n, -0.5 / Double(state.n * state.n)))
-                    .font(.callout.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .fixedSize()
+                MathView(String(format: #"E_{%d} = -\frac{1}{2\cdot %d^2}\,E_h = %.6f\,E_h"#,
+                                state.n, state.n, -0.5 / Double(state.n * state.n)), size: 14)
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 8)

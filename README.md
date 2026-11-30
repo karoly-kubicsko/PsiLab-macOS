@@ -256,8 +256,12 @@ same calculations run in the terminal on Linux and macOS
     degeneracy (a table of E_n in E_h, eV and cm⁻¹ for n ≤ 10), R_nl and Y_l^m in general (associated
     Laguerre and Legendre functions), **the eigenfunctions in closed form up to n = 3** (as on p. 32 of
     the notes) and their real combinations (p_x = (p₊₁ + p₋₁)/√2, p_y = (p₊₁ − p₋₁)/(i√2), d_xz, d_yz,
-    d_x²−y², d_xy), and the angular momenta l(l+1)ℏ² and mℏ. The equations are typeset (fractions,
-    roots, growing brackets: `MathView.swift`, a small LaTeX subset). Ψ₃₀₀ has the normalisation
+    d_x²−y², d_xy), and the angular momenta l(l+1)ℏ² and mℏ. The equations are typeset in LaTeX's
+    fonts — **Latin Modern Math**, the OpenType math font of TeX Live (Knuth's Computer Modern design),
+    variables in its math italic (𝑟, 𝜓, 𝜗, ℏ) — with fractions, roots, accents and growing brackets
+    (`MathView.swift`, a small LaTeX subset), on the Summary and on Methods ▸ Analytic. The font is
+    bundled unchanged with its licence (`app/MacQC/Fonts/`, GUST Font License / LPPL) and registered
+    for the app's process at first use. Ψ₃₀₀ has the normalisation
     1/(81√(3π)); the notes print 2/(81√(3π)), whose square integrates to 4.
   - **Methods ▸ Analytic** (the first page of Methods; View ▸ Analytic ⌥⌘2, View ▸ Hydrogen Atom ⌥⌘1):
     - the **spectrum**: the energy levels by l (Grotrian diagram, energy or ∝ −1/n scale) with the allowed

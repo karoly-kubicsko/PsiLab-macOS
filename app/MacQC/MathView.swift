@@ -11,6 +11,8 @@
 //
 
 import SwiftUI
+import AppKit
+import CoreText
 
 nonisolated indirect enum MathNode {
     case text(String)              // upright (digits, operators, function names, \mathrm)
@@ -23,6 +25,7 @@ nonisolated indirect enum MathNode {
     case subsup(MathNode, MathNode, MathNode)
     case delimited(String, String, MathNode)   // \left( … \right)
     case space(CGFloat)            // in em
+    case accent(MathNode, String)  // \hat{H}: the accent above its base
 }
 
 // MARK: - Parser
@@ -183,8 +186,7 @@ nonisolated enum MathLaTeX {
                 case "mathrm", "text", "operatorname", "textrm":
                     return .text(rawGroup())
                 case "hat":
-                    let inner = rawGroup()
-                    return .italic(inner + "\u{0302}")
+                    return .accent(atom() ?? .text(""), "ˆ")
                 case "hbar":
                     return .italic("ℏ")
                 case ",": return .space(0.17)
@@ -235,6 +237,52 @@ nonisolated enum MathLaTeX {
     }
 }
 
+// MARK: - The font: Latin Modern Math (25.0)
+
+/// LaTeX's fonts for the equations: Latin Modern Math, the OpenType math font of TeX Live (the
+/// Computer Modern design of Knuth in its Latin Modern form; GUST Font License, distributed
+/// unchanged in Fonts/ with its licence). Registered for the process at first use; the system
+/// serif font if it is missing.
+enum MathFont {
+    static let postScriptName = "LatinModernMath-Regular"
+
+    static let available: Bool = {
+        if NSFont(name: postScriptName, size: 12) != nil { return true }
+        guard let url = Bundle.main.url(forResource: "latinmodern-math", withExtension: "otf") else { return false }
+        var error: Unmanaged<CFError>?
+        _ = CTFontManagerRegisterFontsForURL(url as CFURL, .process, &error)
+        return NSFont(name: postScriptName, size: 12) != nil
+    }()
+
+    static func font(_ size: CGFloat) -> Font {
+        available ? .custom(postScriptName, fixedSize: size) : .system(size: size, design: .serif)
+    }
+
+    /// Latin and Greek letters as Unicode Mathematical Italic (𝑟, 𝜓, 𝜗, …: the math italic of
+    /// LaTeX); other characters (ℏ, digits, combining marks) unchanged.
+    static func mathItalic(_ text: String) -> String {
+        var out = String.UnicodeScalarView()
+        for u in text.unicodeScalars {
+            let v = u.value
+            var w: UInt32?
+            switch v {
+            case 0x68: w = 0x210E                                   // h: the Planck constant ℎ
+            case 0x41...0x5A: w = 0x1D434 + (v - 0x41)               // A–Z
+            case 0x61...0x7A: w = 0x1D44E + (v - 0x61)               // a–z
+            case 0x3B1...0x3C9: w = 0x1D6FC + (v - 0x3B1)            // α–ω
+            case 0x3F5: w = 0x1D716                                  // ϵ
+            case 0x3D1: w = 0x1D717                                  // ϑ
+            case 0x3D5: w = 0x1D719                                  // ϕ
+            case 0x3F1: w = 0x1D71A                                  // ϱ
+            case 0x3D6: w = 0x1D71B                                  // ϖ
+            default: break
+            }
+            out.append(w.flatMap { Unicode.Scalar($0) } ?? u)
+        }
+        return String(out)
+    }
+}
+
 // MARK: - Layout
 
 /// A displayed equation from LaTeX source (`MathView("E_n = -\\frac{1}{2n^2}")`).
@@ -267,14 +315,25 @@ private struct MathNodeView: View {
         render(node, size)
     }
 
-    private func font(_ s: CGFloat) -> Font { .system(size: s, design: .serif) }
+    private func font(_ s: CGFloat) -> Font { MathFont.font(s) }
 
     private func render(_ node: MathNode, _ s: CGFloat) -> AnyView {
         switch node {
         case .text(let t):
             return AnyView(Text(t).font(font(s)))
         case .italic(let t):
+            // LaTeX's math italic: the Mathematical Italic letters of Latin Modern Math
+            if MathFont.available {
+                return AnyView(Text(MathFont.mathItalic(t)).font(font(s)))
+            }
             return AnyView(Text(t).font(font(s)).italic())
+        case .accent(let base, let mark):
+            return AnyView(render(base, s)
+                .padding(.top, s * 0.22)
+                .overlay(alignment: .top) {
+                    Text(mark).font(font(s * 0.9))
+                        .offset(x: s * 0.06, y: -s * 0.05)
+                })
         case .space(let em):
             return AnyView(Color.clear.frame(width: em * s, height: 1))
         case .row(let items):
