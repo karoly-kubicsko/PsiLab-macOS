@@ -98,6 +98,23 @@ char* macqc_orbital_plane(const char* orbitals_json, int set, int orbital, const
                           const double* v, int nu, int nv, float* values);
 void macqc_mesh_free(macqc_mesh* mesh);
 
+/* ΨLab 25.0: the analytic hydrogen atom (atomic units, Z = 1, see hydrogen.h). real != 0: the real
+ * functions (p_x, p_y, p_z, d_xy, ...), 0: the complex psi_nlm (modulus with the sign of R P_l^|m|;
+ * the phase is e^{i m phi}). All return NULL on success, else an error message (free with macqc_free).
+ *   macqc_hydrogen_radial(n, l, r, count, out)            R_nl(r) at `count` radii (bohr)
+ *   macqc_hydrogen_angular(l, m, real, theta, phi, count, out)
+ *                                                         the angular function at `count` directions
+ *   macqc_hydrogen_surface(n, l, m, real, density, max_points, &positive, &negative,
+ *                          &half_width, &max_density)    the surface |psi|^2 = density in its parts
+ *                                                         psi > 0 and psi < 0 (bohr; release with
+ *                                                         macqc_mesh_free); the half width of the
+ *                                                         grid cube and the largest |psi|^2 on it
+ *                                                         (either pointer may be NULL) */
+char* macqc_hydrogen_radial(int n, int l, const double* r, int count, double* out);
+char* macqc_hydrogen_angular(int l, int m, int real, const double* theta, const double* phi, int count, double* out);
+char* macqc_hydrogen_surface(int n, int l, int m, int real, double density, int max_points, macqc_mesh* positive,
+                             macqc_mesh* negative, double* half_width, double* max_density);
+
 char* macqc_parse_structure(const char* text, const char* hint);
 
 /* ΨLab 20.0/21.0: nuclear motion (rovibrational levels of H2(16)O, H2(17)O, H2(18)O, D2(16)O on the

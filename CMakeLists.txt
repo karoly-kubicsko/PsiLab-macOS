@@ -40,6 +40,7 @@ add_library(macqc STATIC
   backend/src/frequencies.cpp
   backend/src/symmetry.cpp
   backend/src/orbitals.cpp
+  backend/src/hydrogen.cpp
   backend/src/hessian.cpp
   backend/src/output.cpp
   backend/src/jobs.cpp
@@ -224,6 +225,11 @@ target_compile_definitions(macqc_orbital_tests PRIVATE
 add_test(NAME macqc_orbital_tests COMMAND macqc_orbital_tests)
 set_tests_properties(macqc_orbital_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 3600)
+# ΨLab 25.0: the analytic hydrogen atom (eigenfunctions of the lecture notes, normalisation,
+# orthogonality, isosurfaces up to n = 10, C API).
+add_executable(macqc_hydrogen_tests backend/tests/test_hydrogen.cpp)
+target_link_libraries(macqc_hydrogen_tests PRIVATE macqc)
+add_test(NAME macqc_hydrogen_tests COMMAND macqc_hydrogen_tests)
 # ΨLab 5.0: harmonic frequencies, IR intensities, thermochemistry.
 add_executable(macqc_frequency_tests backend/tests/test_frequencies.cpp)
 target_link_libraries(macqc_frequency_tests PRIVATE macqc)

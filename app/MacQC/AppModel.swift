@@ -18,7 +18,9 @@ enum DetailTab: Hashable {
 }
 
 /// Pages of the Methods tab (8.0: the molecular orbitals).
+/// 25.0: Analytic (the hydrogen atom, solved exactly) is the first page.
 enum MethodsPage: String, CaseIterable, Identifiable {
+    case analytic = "Analytic"
     case hartreeFock = "Hartree–Fock"
     case coupledCluster = "Coupled cluster"
     case fullCI = "Full-CI"
@@ -368,6 +370,11 @@ final class AppModel {
 
     var selectedTab: DetailTab = .summary
     var methodsPage: MethodsPage = .hartreeFock
+    /// 25.0: the Summary tab shows the analytic solution of the hydrogen atom (the opening window;
+    /// View ▸ Hydrogen Atom). A calculation or an opened output file shows its own summary again.
+    var showsHydrogenAtom = false
+    /// 25.0: the inputs of Methods ▸ Analytic (the chosen eigenfunction, the surface, the gallery)
+    let hydrogen = HydrogenViewState()
     var scanPage: ScanPage = .potentialCurve
     var vibrationPage: VibrationPage = .frequencies
     var isRunning = false
@@ -458,6 +465,11 @@ final class AppModel {
             let skip = first && UserDefaults.standard.object(forKey: "psilabNuclearExample") != nil
                 && !UserDefaults.standard.bool(forKey: "psilabNuclearExample")
             if !skip { nuclear.showStartupExample() }
+            // 25.0: the opening window shows the analytic solution of the hydrogen atom: the
+            // Schrödinger equation and its solution on the Summary tab, Methods ▸ Analytic (the H₂
+            // example stays in the other tabs)
+            showsHydrogenAtom = true
+            methodsPage = .analytic
         }
     }
 
@@ -862,6 +874,7 @@ final class AppModel {
     func run() async {
         guard !isRunning else { return }
         isRunning = true
+        showsHydrogenAtom = false   // 25.0: the summary of this calculation
         errorMessage = nil
         savedMessage = nil
         progress = MacQCProgress()

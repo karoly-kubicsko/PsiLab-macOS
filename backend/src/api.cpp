@@ -14,6 +14,7 @@
 #include <string>
 
 #include "macqc/calculation.h"
+#include "macqc/hydrogen.h"
 #include "macqc/job.h"
 #include "macqc/jobs.h"
 #include "macqc/macqc_api.h"
@@ -1866,6 +1867,48 @@ char* macqc_orbital_surface(const char* orbitals_json, int set, int orbital, dou
             macqc::orbital_surfaces(d, c, isovalue, max_points > 0 ? max_points : 400000, 0);
         fill_mesh(s.positive, positive);
         fill_mesh(s.negative, negative);
+        return nullptr;
+    } catch (const std::exception& e) {
+        macqc_mesh_free(positive);
+        macqc_mesh_free(negative);
+        return copy_string(e.what());
+    }
+}
+
+// ΨLab 25.0: the analytic hydrogen atom
+char* macqc_hydrogen_radial(int n, int l, const double* r, int count, double* out) {
+    try {
+        macqc::hydrogen::check_quantum_numbers(n, l, 0);
+        if (count < 0 || (count > 0 && (!r || !out))) throw std::runtime_error("hydrogen: missing argument");
+        for (int i = 0; i < count; ++i) out[i] = macqc::hydrogen::radial(n, l, r[i]);
+        return nullptr;
+    } catch (const std::exception& e) {
+        return copy_string(e.what());
+    }
+}
+
+char* macqc_hydrogen_angular(int l, int m, int real, const double* theta, const double* phi, int count, double* out) {
+    try {
+        macqc::hydrogen::check_quantum_numbers(l + 1, l, m);
+        if (count < 0 || (count > 0 && (!theta || !phi || !out))) throw std::runtime_error("hydrogen: missing argument");
+        for (int i = 0; i < count; ++i) out[i] = macqc::hydrogen::angular(l, m, real != 0, theta[i], phi[i]);
+        return nullptr;
+    } catch (const std::exception& e) {
+        return copy_string(e.what());
+    }
+}
+
+char* macqc_hydrogen_surface(int n, int l, int m, int real, double density, int max_points, macqc_mesh* positive,
+                             macqc_mesh* negative, double* half_width, double* max_density) {
+    clear_mesh(positive);
+    clear_mesh(negative);
+    try {
+        const macqc::hydrogen::Surfaces s =
+            macqc::hydrogen::surfaces(n, l, m, real != 0, density, max_points > 0 ? max_points : 1000000, 0);
+        fill_mesh(s.positive, positive);
+        fill_mesh(s.negative, negative);
+        if (half_width) *half_width = s.half_width;
+        if (max_density) *max_density = s.max_density;
         return nullptr;
     } catch (const std::exception& e) {
         macqc_mesh_free(positive);
