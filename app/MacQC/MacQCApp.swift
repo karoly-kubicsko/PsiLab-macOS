@@ -226,9 +226,10 @@ struct PsiLabCommands: Commands {
             // 25.0: the analytic hydrogen atom (the opening window): its Summary page and Methods ▸ Analytic
             Group {
                 Button("Hydrogen Atom (Analytic)") {
-                    model.showsHydrogenAtom = true
+                    model.chooseAnalytic()
                     model.show(.summary)
                 }
+                .disabled(model.isRunning || model.isScanning)
                 .keyboardShortcut("1", modifiers: [.command, .option])
                 Button("Analytic") { model.show(.methods, methods: .analytic) }
                     .keyboardShortcut("2", modifiers: [.command, .option])
@@ -236,10 +237,7 @@ struct PsiLabCommands: Commands {
             .disabled(off || model.calculation == .nuclear)
             // 20.0: the electronic-structure tabs (disabled in the nuclear-motion interface)
             Group {
-            Button("Summary") {
-                model.showsHydrogenAtom = false   // 25.0: the summary of the calculation
-                model.show(.summary)
-            }
+            Button("Summary") { model.show(.summary) }
                 .keyboardShortcut("1", modifiers: [.command])
             Button("Hartree–Fock") { model.show(.methods, methods: .hartreeFock) }
                 .keyboardShortcut("2", modifiers: [.command])

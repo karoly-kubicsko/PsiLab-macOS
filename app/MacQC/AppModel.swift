@@ -370,11 +370,22 @@ final class AppModel {
 
     var selectedTab: DetailTab = .summary
     var methodsPage: MethodsPage = .hartreeFock
-    /// 25.0: the Summary tab shows the analytic solution of the hydrogen atom (the opening window;
-    /// View ▸ Hydrogen Atom). A calculation or an opened output file shows its own summary again.
-    var showsHydrogenAtom = false
-    /// 25.0: the next run (the H atom at launch) keeps the Summary on the analytic solution
-    var keepsHydrogenSummaryOnRun = false
+    /// 25.0: the exact solution of the Schrödinger equation is chosen: the job "Exact solution of the
+    /// Schrödinger equation" and the method "Analytical solution" of the sidebar, offered for the H
+    /// atom only (Atom/Molecule ▸ H). The Summary then shows the analytic solution; Run computes
+    /// nothing. Choosing another job or method (or another molecule) leaves it.
+    var analyticChosen = false
+    /// the H atom of the atom menu
+    var isHydrogenAtom: Bool { molecule == .preset && presetKey == "H" }
+    /// 25.0: the analytic solution is shown (Summary) instead of a calculation
+    var showsHydrogenAtom: Bool { analyticChosen && isHydrogenAtom }
+
+    /// 25.0: View ▸ Hydrogen Atom (Analytic): the H atom with the exact solution
+    func chooseAnalytic() {
+        presetKey = "H"
+        molecule = .preset
+        analyticChosen = true
+    }
     /// 25.0: the inputs of Methods ▸ Analytic (the chosen eigenfunction, the surface, the gallery)
     let hydrogen = HydrogenViewState()
     var scanPage: ScanPage = .potentialCurve
@@ -641,10 +652,11 @@ final class AppModel {
         loadOutputFile(from: url, example: true)
     }
 
-    /// 25.0: the opening window: the H atom is chosen in the sidebar (Atom or molecule ▸ H), the
-    /// Summary shows the analytic solution of its Schrödinger equation and Methods opens on Analytic.
-    /// The H atom is also computed at launch (UHF/aug-cc-pV5Z, half a second; ContentView runs it), so
-    /// the other tabs show the numerical result, which the Summary compares with E₁ = −1/2 E_h.
+    /// 25.0: the opening window: Atom/Molecule ▸ H with the job "Exact solution of the Schrödinger
+    /// equation" and the method "Analytical solution"; the Summary shows the analytic solution and
+    /// Methods opens on Analytic. Another job or method of the sidebar computes the H atom
+    /// numerically (HF/aug-cc-pV5Z energy prepared: UHF, half a second), which the Summary of the
+    /// analytic solution then compares with E₁ = −1/2 E_h.
     /// (17.0–24.0: the H₂ example of showStartupExample, read from the app's resources.)
     func showHydrogenStartup() {
         presetKey = "H"
@@ -652,8 +664,7 @@ final class AppModel {
         method = .hf
         basis = "aug-cc-pV5Z"
         job = .energy
-        showsHydrogenAtom = true
-        keepsHydrogenSummaryOnRun = true
+        analyticChosen = true
         methodsPage = .analytic
     }
 
@@ -877,6 +888,11 @@ final class AppModel {
     /// Run button: asks for confirmation first when the estimate warns of a long calculation.
     func requestRun() {
         guard !isRunning else { return }
+        // 25.0: the exact solution of the H atom: nothing to compute, the Summary shows it
+        if showsHydrogenAtom {
+            selectedTab = .summary
+            return
+        }
         if isGeneral && (refusal != nil || scanProblem != nil) { return }
         if isGeneral && isLongCalculation {
             showLongRunConfirmation = true
@@ -887,10 +903,9 @@ final class AppModel {
 
     func run() async {
         guard !isRunning else { return }
+        // 25.0: the exact solution needs no calculation (the launch task of ContentView calls run)
+        if showsHydrogenAtom { return }
         isRunning = true
-        // 25.0: the summary of this calculation (the launch run of the H atom keeps the analytic one)
-        if !keepsHydrogenSummaryOnRun { showsHydrogenAtom = false }
-        keepsHydrogenSummaryOnRun = false
         errorMessage = nil
         savedMessage = nil
         progress = MacQCProgress()

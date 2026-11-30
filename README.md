@@ -237,11 +237,17 @@ same calculations run in the terminal on Linux and macOS
 ## Versions
 
 ### 25.0
-**The hydrogen atom in the opening window: chosen in the sidebar, solved analytically (Summary and Methods ▸ Analytic, |ψ|² surfaces up to n = 10) and numerically; one fixed grid for the three eigenvector maps of the nuclear motion.**
+**The hydrogen atom in the opening window: chosen in the sidebar with the new job "Exact solution of the Schrödinger equation" and the new method "Analytical solution" (Summary and Methods ▸ Analytic, |ψ|² surfaces up to n = 10); one fixed grid for the three eigenvector maps of the nuclear motion.**
 
 - **Electronic structure: the opening window shows the analytic solution of the Schrödinger
   equation of the hydrogen atom** (after the lecture notes *Theoretical Chemistry*, sections 1.5–1.6).
-  - **Summary** (a switch at the top: *Hydrogen atom (analytic)* | *Calculation*): the Hamiltonian in SI
+  - **Sidebar**: the window opens with *Atom/Molecule ▸ H*, the job **Exact solution of the Schrödinger
+    equation** and the method **Analytical solution** — both offered for the H atom only (no basis set,
+    reference, charge or geometry; Run computes nothing). Any other job or method of the menus computes
+    the H atom numerically in a basis set (HF/aug-cc-pV5Z energy prepared: UHF, 0.6 s, E = −0.4999947846
+    E_h); the Summary of the analytic solution then compares it with E₁ = −0.5 E_h. View ▸ Hydrogen Atom
+    (Analytic) (⌥⌘1) chooses H with the exact solution. This replaces the H₂ example of 17.0–24.0 at launch.
+  - **Summary** of the exact solution: the Hamiltonian in SI
     and atomic units, the whole Schrödinger equation in spherical coordinates, l̂² and l̂_z, the
     separation ψ = R(r) Y_l^m(ϑ, φ) and the radial equation with V_eff, the energy levels
     **E_n = −1/(2n²) E_h**, the quantum numbers n = 1, 2, …; l = 0 … n − 1; m = −l … l and the n²-fold
@@ -279,10 +285,6 @@ same calculations run in the terminal on Linux and macOS
     points, R_nl normalised and orthogonal and ⟨r⟩ for every n ≤ 10, every Y_l^m (l ≤ 9) normalised, the
     1s maximum at 1 bohr and 32.33 % within 1 bohr, the 1s sphere and the two lobes of 2p_z, every n = 10
     surface at the notebook's density, the C API.
-  - **The H atom is chosen in the sidebar at launch** (Atom or molecule ▸ H, HF, aug-cc-pV5Z, energy) and
-    computed numerically at once (UHF, 0.6 s): the other tabs (Methods ▸ Hartree–Fock and Orbitals, Output)
-    show that calculation, and the Summary compares it with the exact energy (E = −0.4999947846 E_h,
-    basis-set error +5.2·10⁻⁶ E_h). This replaces the H₂ example of 17.0–24.0 at launch.
 - **Nuclear motion ▸ Eigenvectors: one grid for R₁ – R₂, R₁ – θ and R₂ – θ, fixed through the levels,
   smaller maps.** 24.0 gave each R – θ map its own round θ step and took the θ range from the Legendre
   points of the K block of the level, so the grid lines lay elsewhere than in R₁ – R₂ and the top of the θ

@@ -170,7 +170,7 @@ extension AppModel {
         if out.scan != nil { scanPage = .relaxed }
         if !example {
             calculation = .electronic   // 22.0: also when opened in the nuclear-motion interface
-            showsHydrogenAtom = false   // 25.0: the summary of the file
+            analyticChosen = false      // 25.0: the summary of the file
         }
         if showSummary { selectedTab = .summary }
     }

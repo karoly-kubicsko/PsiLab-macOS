@@ -11,27 +11,9 @@ struct SummaryView: View {
     var model: AppModel
 
     var body: some View {
-        // 25.0: the analytic hydrogen atom (the opening window) or the summary of the calculation
+        // 25.0: the analytic hydrogen atom (job "Exact solution", method "Analytical solution")
+        // or the summary of the calculation
         content
-            .safeAreaInset(edge: .top, spacing: 0) {
-                if model.result != nil || model.showsHydrogenAtom {
-                    Picker("Summary", selection: Binding(get: { model.showsHydrogenAtom },
-                                                         set: { model.showsHydrogenAtom = $0 })) {
-                        Text("Hydrogen atom (analytic)").tag(true)
-                        Text(model.result == nil ? "Calculation" : "Calculation: " + calculationTitle).tag(false)
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .fixedSize()
-                    .padding(.top, 10)
-                    .padding(.bottom, 4)
-                    .accessibilityLabel("Summary page")
-                }
-            }
-    }
-
-    private var calculationTitle: String {
-        model.result?.moleculeTitle ?? ""
     }
 
     @ViewBuilder

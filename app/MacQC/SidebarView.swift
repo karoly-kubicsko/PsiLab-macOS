@@ -62,14 +62,19 @@ struct SidebarView: View {
                         .disabled(model.isRunning || model.isScanning)
                         .help("On: the Hartree–Fock and Full-CI program of Szabo and Ostlund (STO-nG Slater functions). Off: HeH⁺ in STO-nG as a general molecule (every method and job, charge and multiplicity).")
                 }
-                if model.isGeneral {
+                if model.isGeneral && !model.showsHydrogenAtom {
                     spinControls
                 }
             }
 
             if model.isGeneral {
                 jobSection
-                generalSections
+                // 25.0: the exact solution of the H atom needs no geometry, basis set or reference
+                if model.showsHydrogenAtom {
+                    analyticMethodSection
+                } else {
+                    generalSections
+                }
             } else {
                 hehSections
             }
@@ -205,20 +210,82 @@ struct SidebarView: View {
         Section("Job") {
             LabeledContent("Job") {
                 Menu {
-                    Picker("Job", selection: $model.job) {
+                    Picker("Job", selection: jobSelection) {
+                        // 25.0: the H atom also has its exact solution
+                        if model.isHydrogenAtom {
+                            Text("0   " + SidebarView.exactJobTitle).tag(SidebarView.analyticTag)
+                        }
                         ForEach(JobChoice.allCases) { choice in
-                            Text("\(choice.number)   \(choice.title)").tag(choice)
+                            Text("\(choice.number)   \(choice.title)").tag(choice.rawValue)
                         }
                     }
                     .pickerStyle(.inline)
                     .labelsHidden()
                 } label: {
-                    Text(model.job.shortTitle)
+                    Text(model.showsHydrogenAtom ? "Exact Solution" : model.job.shortTitle)
                 }
                 .fixedSize()
                 .accessibilityLabel("Job")
             }
-            Text(model.job.title + ": " + model.job.explanation)
+            Text(model.showsHydrogenAtom
+                 ? SidebarView.exactJobTitle + ": the Schrödinger equation of the H atom solved in closed form — E_n = −1/(2n²) E_h, ψ_nlm = R_nl(r) Y_l^m(ϑ, φ) — with no basis set and no iterations (Summary, Methods ▸ Analytic)."
+                 : model.job.title + ": " + model.job.explanation)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .disabled(model.isRunning || model.isScanning)
+    }
+
+    // MARK: Exact solution of the H atom (25.0)
+
+    static let analyticTag = "analytic"
+    static let exactJobTitle = "Exact solution of the Schrödinger equation"
+    static let analyticMethodTitle = "Analytical solution"
+
+    /// The job menu: the jobs of the backend and, for the H atom, the exact solution.
+    private var jobSelection: Binding<String> {
+        Binding(get: { model.showsHydrogenAtom ? SidebarView.analyticTag : model.job.rawValue },
+                set: { value in
+                    if value == SidebarView.analyticTag {
+                        model.analyticChosen = true
+                    } else if let j = JobChoice(rawValue: value) {
+                        model.analyticChosen = false
+                        model.job = j
+                    }
+                })
+    }
+
+    /// The method menu: the methods of the backend and, for the H atom, the analytical solution.
+    private var methodSelection: Binding<String> {
+        Binding(get: { model.showsHydrogenAtom ? SidebarView.analyticTag : model.method.rawValue },
+                set: { value in
+                    if value == SidebarView.analyticTag {
+                        model.analyticChosen = true
+                    } else if let m = MethodChoice(rawValue: value) {
+                        model.analyticChosen = false
+                        model.method = m
+                    }
+                })
+    }
+
+    /// The method section of the exact solution: the method menu and what the solution is.
+    private var analyticMethodSection: some View {
+        Section("Method") {
+            Picker("Method", selection: methodSelection) {
+                Section("Exact (H atom)") {
+                    Text(SidebarView.analyticMethodTitle).tag(SidebarView.analyticTag)
+                }
+                ForEach(MethodChoice.families) { family in
+                    Section(family.title) {
+                        ForEach(family.methods) { choice in
+                            Text(choice.title).tag(choice.rawValue)
+                        }
+                    }
+                }
+            }
+            .pickerStyle(.menu)
+            .accessibilityLabel("Method")
+            Text("Analytical solution: separation of the variables in spherical coordinates; the radial equation is solved by the associated Laguerre polynomials, the angular part by the spherical harmonics. Exact (fixed nucleus, non-relativistic): E₁ = −0.5 E_h. Choose a numerical method to compute the H atom in a basis set.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -392,11 +459,16 @@ struct SidebarView: View {
         }
 
         Section("Method and basis set") {
-            Picker("Method", selection: $model.method) {
+            Picker("Method", selection: methodSelection) {
+                if model.isHydrogenAtom {
+                    Section("Exact (H atom)") {
+                        Text(SidebarView.analyticMethodTitle).tag(SidebarView.analyticTag)
+                    }
+                }
                 ForEach(MethodChoice.families) { family in
                     Section(family.title) {
                         ForEach(family.methods) { choice in
-                            Text(choice.title).tag(choice)
+                            Text(choice.title).tag(choice.rawValue)
                         }
                     }
                 }

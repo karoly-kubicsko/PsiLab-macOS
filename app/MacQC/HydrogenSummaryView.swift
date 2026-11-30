@@ -21,7 +21,7 @@ struct HydrogenSummaryView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Hydrogen atom · analytic solution of the Schrödinger equation")
                         .font(.title2.weight(.semibold))
-                    Text("Atomic units (bohr, hartree), the nucleus fixed (infinite mass), Z = 1. Methods ▸ Analytic shows the spectrum, the radial functions, the directional diagrams and the |ψ|² surfaces up to n = 10; the other methods compute molecules numerically (choose them in the sidebar and press Run).")
+                    Text("Job: Exact solution of the Schrödinger equation · Method: Analytical solution. Atomic units (bohr, hartree), the nucleus fixed (infinite mass), Z = 1. Methods ▸ Analytic shows the spectrum, the radial functions, the directional diagrams and the |ψ|² surfaces up to n = 10. Another job and method of the sidebar (e.g. Energy with HF) compute the H atom numerically in a basis set.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -132,7 +132,7 @@ struct HydrogenSummaryView: View {
         if let out = model.result, out.isGeneral, out.input.molecule == "H", let hf = out.rhf {
             let error = hf.totalEnergy - (-0.5)
             Label {
-                Text(String(format: "Numerical %@/%@ (sidebar: H atom): E = %.10f E_h; exact E₁ = −0.5 E_h; basis-set error %+.3e E_h (%.4f kcal/mol). Switch to “Calculation” above for its results.",
+                Text(String(format: "Numerical %@/%@ (sidebar: H atom): E = %.10f E_h; exact E₁ = −0.5 E_h; basis-set error %+.3e E_h (%.4f kcal/mol). (the last numerical calculation of the H atom).",
                             out.referenceLabel, out.input.basis, hf.totalEnergy, error, error * 627.5094740631))
                     .font(.callout)
                     .textSelection(.enabled)
