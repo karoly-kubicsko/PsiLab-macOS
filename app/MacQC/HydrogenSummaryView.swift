@@ -27,6 +27,8 @@ struct HydrogenSummaryView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
+                numericalComparison
+
                 GlassGroup(spacing: 14) {
                     HStack(spacing: 14) {
                         EnergyCard(title: "Ground state E₁ (1s)", value: -0.5)
@@ -122,6 +124,27 @@ struct HydrogenSummaryView: View {
     }
 
     // MARK: Pieces
+
+    /// 25.0: the H atom computed numerically (the launch run, or any later H-atom calculation)
+    /// against the exact ground-state energy.
+    @ViewBuilder
+    private var numericalComparison: some View {
+        if let out = model.result, out.isGeneral, out.input.molecule == "H", let hf = out.rhf {
+            let error = hf.totalEnergy - (-0.5)
+            Label {
+                Text(String(format: "Numerical %@/%@ (sidebar: H atom): E = %.10f E_h; exact E₁ = −0.5 E_h; basis-set error %+.3e E_h (%.4f kcal/mol). Switch to “Calculation” above for its results.",
+                            out.referenceLabel, out.input.basis, hf.totalEnergy, error, error * 627.5094740631))
+                    .font(.callout)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: "equal.circle")
+                    .foregroundStyle(Color.accentColor)
+            }
+            .padding(10)
+            .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+        }
+    }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 10) {

@@ -373,6 +373,8 @@ final class AppModel {
     /// 25.0: the Summary tab shows the analytic solution of the hydrogen atom (the opening window;
     /// View ▸ Hydrogen Atom). A calculation or an opened output file shows its own summary again.
     var showsHydrogenAtom = false
+    /// 25.0: the next run (the H atom at launch) keeps the Summary on the analytic solution
+    var keepsHydrogenSummaryOnRun = false
     /// 25.0: the inputs of Methods ▸ Analytic (the chosen eigenfunction, the surface, the gallery)
     let hydrogen = HydrogenViewState()
     var scanPage: ScanPage = .potentialCurve
@@ -459,17 +461,13 @@ final class AppModel {
         // 17.0: without launch arguments of ΨLab the app opens with the results of H₂,
         // Full CI/aug-cc-pCV5Z//Full CI/aug-cc-pCVQZ (opt+freq+sp), read from the bundled output file.
         if !first || !AppModel.hasPsiLabLaunchArguments {
-            showStartupExample()
+            // 25.0: the H atom instead of the H₂ example of 17.0 (see showHydrogenStartup)
+            showHydrogenStartup()
             // 23.0: the nuclear-motion interface with the results of its example (H₂¹⁶O, J = 10);
             // -psilabNuclearExample NO (UI test): the default inputs instead, whose Run is short
             let skip = first && UserDefaults.standard.object(forKey: "psilabNuclearExample") != nil
                 && !UserDefaults.standard.bool(forKey: "psilabNuclearExample")
             if !skip { nuclear.showStartupExample() }
-            // 25.0: the opening window shows the analytic solution of the hydrogen atom: the
-            // Schrödinger equation and its solution on the Summary tab, Methods ▸ Analytic (the H₂
-            // example stays in the other tabs)
-            showsHydrogenAtom = true
-            methodsPage = .analytic
         }
     }
 
@@ -641,6 +639,22 @@ final class AppModel {
         guard let url = Bundle.main.url(forResource: AppModel.startupExampleName, withExtension: "out") else { return }
         openedAtLaunch = true
         loadOutputFile(from: url, example: true)
+    }
+
+    /// 25.0: the opening window: the H atom is chosen in the sidebar (Atom or molecule ▸ H), the
+    /// Summary shows the analytic solution of its Schrödinger equation and Methods opens on Analytic.
+    /// The H atom is also computed at launch (UHF/aug-cc-pV5Z, half a second; ContentView runs it), so
+    /// the other tabs show the numerical result, which the Summary compares with E₁ = −1/2 E_h.
+    /// (17.0–24.0: the H₂ example of showStartupExample, read from the app's resources.)
+    func showHydrogenStartup() {
+        presetKey = "H"
+        molecule = .preset
+        method = .hf
+        basis = "aug-cc-pV5Z"
+        job = .energy
+        showsHydrogenAtom = true
+        keepsHydrogenSummaryOnRun = true
+        methodsPage = .analytic
     }
 
     /// The output file of the startup example in the app's resources (examples/outputs).
@@ -874,7 +888,9 @@ final class AppModel {
     func run() async {
         guard !isRunning else { return }
         isRunning = true
-        showsHydrogenAtom = false   // 25.0: the summary of this calculation
+        // 25.0: the summary of this calculation (the launch run of the H atom keeps the analytic one)
+        if !keepsHydrogenSummaryOnRun { showsHydrogenAtom = false }
+        keepsHydrogenSummaryOnRun = false
         errorMessage = nil
         savedMessage = nil
         progress = MacQCProgress()

@@ -237,7 +237,7 @@ same calculations run in the terminal on Linux and macOS
 ## Versions
 
 ### 25.0
-**The hydrogen atom solved analytically in the opening window (Summary and Methods ▸ Analytic, |ψ|² surfaces up to n = 10), one fixed grid for the three eigenvector maps of the nuclear motion.**
+**The hydrogen atom in the opening window: chosen in the sidebar, solved analytically (Summary and Methods ▸ Analytic, |ψ|² surfaces up to n = 10) and numerically; one fixed grid for the three eigenvector maps of the nuclear motion.**
 
 - **Electronic structure: the opening window shows the analytic solution of the Schrödinger
   equation of the hydrogen atom** (after the lecture notes *Theoretical Chemistry*, sections 1.5–1.6).
@@ -279,8 +279,10 @@ same calculations run in the terminal on Linux and macOS
     points, R_nl normalised and orthogonal and ⟨r⟩ for every n ≤ 10, every Y_l^m (l ≤ 9) normalised, the
     1s maximum at 1 bohr and 32.33 % within 1 bohr, the 1s sphere and the two lobes of 2p_z, every n = 10
     surface at the notebook's density, the C API.
-  - The H₂ startup example (17.0) is still read at launch: the other tabs show it, and the Summary switch
-    shows its summary.
+  - **The H atom is chosen in the sidebar at launch** (Atom or molecule ▸ H, HF, aug-cc-pV5Z, energy) and
+    computed numerically at once (UHF, 0.6 s): the other tabs (Methods ▸ Hartree–Fock and Orbitals, Output)
+    show that calculation, and the Summary compares it with the exact energy (E = −0.4999947846 E_h,
+    basis-set error +5.2·10⁻⁶ E_h). This replaces the H₂ example of 17.0–24.0 at launch.
 - **Nuclear motion ▸ Eigenvectors: one grid for R₁ – R₂, R₁ – θ and R₂ – θ, fixed through the levels,
   smaller maps.** 24.0 gave each R – θ map its own round θ step and took the θ range from the Legendre
   points of the K block of the level, so the grid lines lay elsewhere than in R₁ – R₂ and the top of the θ
