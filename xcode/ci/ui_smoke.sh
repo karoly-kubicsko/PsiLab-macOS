@@ -271,7 +271,7 @@ view_tab() {   # $1 = file prefix, $2 = View menu item
     dump_tab "$1" ""
 }
 
-# 17.0: without launch arguments ΨLab opens with the H2 Full CI example; HeH+ in STO-nG is the
+# 17.0: without launch arguments ΨLab opens with the H2 Full CI example (25.0: with the H atom); HeH+ in STO-nG is the
 # Szabo-Ostlund calculation only with -psilabSzaboOstlund YES (off by default)
 echo "== launching $APP (HeH+ STO-3G, Szabo-Ostlund)"
 open -n "$APP" --args -psilabMolecule HeH+ -psilabBasis STO-3G -psilabSzaboOstlund YES
@@ -279,6 +279,41 @@ sleep 15
 pgrep -x "ΨLab" >/dev/null && echo "ΨLab process is running" || echo "ΨLab process NOT running"
 
 shot "00-launch"
+
+# --- ΨLab 25.0: the opening window (the H atom chosen in the sidebar and computed; Summary on the
+# analytic solution, Methods ▸ Analytic) and the eigenvector maps of the nuclear-motion example
+# (one grid in R1-R2, R1-theta and R2-theta, 420 x 420 pt) ---
+echo "== 25.0: opening window (H atom), Methods > Analytic, eigenvector maps"
+pkill -x "ΨLab" || true
+sleep 3
+open -n "$APP" --args -appearanceChoice light
+sleep 20
+view_tab "h0-hydrogen-summary" "Hydrogen Atom (Analytic)"
+print_shot "h0-hydrogen-summary"
+grep -E "Numerical UHF|Atom/Molecule|aug-cc-pV5Z" "$OUT/h0-hydrogen-summary.txt" | head -5 || echo "H atom run not found"
+scroll_shot "h1-hydrogen-summary-eigenfunctions" "Eigenfunctions"
+scroll_shot "h2-hydrogen-summary-real" "Real functions"
+view_tab "h3-analytic" "Analytic"
+print_shot "h3-analytic"
+scroll_shot "h4-analytic-radial" "Radial function and radial density"
+scroll_shot "h5-analytic-directional" "Directional diagram of the angular part"
+scroll_shot "h6-analytic-density" "Probability density |ψ|²"
+sleep 4
+shot "h6b-analytic-density"
+print_shot "h6b-analytic-density"
+scroll_shot "h7-analytic-gallery" "|ψ|² of a whole shell"
+sleep 10
+shot "h7b-analytic-gallery"
+print_shot "h7b-analytic-gallery"
+view_tab "h8-hartree-fock-h-atom" "Hartree–Fock"
+with_timeout 20 osascript "$OUT/view-menu.applescript" "Nuclear-Motion Calculation" || echo "could not switch to nuclear motion"
+sleep 3
+view_tab "h9-eigenvectors-r1r2" "Eigenvectors"
+print_shot "h9-eigenvectors-r1r2"
+dump_tab "h10-eigenvectors-r1theta" "R₁ – θ"
+print_shot "h10-eigenvectors-r1theta"
+dump_tab "h11-eigenvectors-r2theta" "R₂ – θ"
+print_shot "h11-eigenvectors-r2theta"
 
 # 20.0: the sections of the newest version first, so that the time limit of the job cannot cut them
 # off; then the app is launched again as above for the sections of the earlier versions
