@@ -242,8 +242,10 @@ same calculations run in the terminal on Linux and macOS
 - **Electronic structure: the opening window shows the analytic solution of the Schrödinger
   equation of the hydrogen atom** (after the lecture notes *Theoretical Chemistry*, sections 1.5–1.6).
   - **Sidebar**: the window opens with *Atom/Molecule ▸ H*, the job **Exact solution of the Schrödinger
-    equation** and the method **Analytical solution** — both offered for the H atom only (no basis set,
-    reference, charge or geometry; Run computes nothing). Any other job or method of the menus computes
+    equation** and the method **Analytical solution** — both offered for the H atom only. Choosing the job
+    switches the method to *Analytical solution* (and back: a numerical method leaves the exact solution);
+    the inputs the exact solution does not use (charge, multiplicity, geometry, reference, basis set, size
+    estimate) stay visible but faded, keeping their values; Run computes nothing. Any other job or method of the menus computes
     the H atom numerically in a basis set (HF/aug-cc-pV5Z energy prepared: UHF, 0.6 s, E = −0.4999947846
     E_h); the Summary of the analytic solution then compares it with E₁ = −0.5 E_h. View ▸ Hydrogen Atom
     (Analytic) (⌥⌘1) chooses H with the exact solution. This replaces the H₂ example of 17.0–24.0 at launch.
