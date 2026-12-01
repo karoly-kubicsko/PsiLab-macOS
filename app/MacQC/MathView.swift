@@ -78,9 +78,26 @@ nonisolated enum MathLaTeX {
                     out.append(attach(base, script, superscript: c == "^"))
                     continue
                 }
+                // 25.0: a unary minus (at the start, after =, (, [, a comma or another operator) has
+                // no space after it, as in TeX: "= −0.5", "= −\frac{1}{2}"
+                if c == "-" && scriptDepth == 0 && isUnaryPosition(out) {
+                    i += 1
+                    out.append(.text(out.isEmpty ? "−" : " −"))
+                    continue
+                }
                 if let a = atom() { out.append(a) }
             }
             return out
+        }
+
+        /// a minus here is a sign, not a subtraction: nothing before it, or an operator or opening
+        func isUnaryPosition(_ out: [MathNode]) -> Bool {
+            guard let last = out.last else { return true }
+            if case .text(let t) = last {
+                let k = t.trimmingCharacters(in: .whitespaces)
+                return ["=", "(", "[", ",", "+", "−", "·", "×", "<", ">", "≤", "≥", "≈", "⇒", "→", "±"].contains(k)
+            }
+            return false
         }
 
         func attach(_ base: MathNode, _ script: MathNode, superscript: Bool) -> MathNode {
