@@ -116,7 +116,7 @@ nonisolated enum HydrogenMeshes {
     }
 
     /// The radius beyond which |Ψ_nl·|² < density in every direction (|Y|² ≤ (2l+1)/(4π)), from
-    /// R_nl on a radial grid: the frame of the |Ψ|² viewer (25.0).
+    /// R_nl on a radial grid: the frame of the |Ψ|² viewer (26.0).
     static func reach(n: Int, l: Int, density: Double) -> Double {
         let rmax = 2.0 * Double(n * n) + 40.0 * Double(n)
         let count = 8000
@@ -263,7 +263,7 @@ enum HydrogenSceneBuilder {
         camera.simdOrientation = Molecule3DController.cameraOrientation(up: SIMD3<Float>(0, 0, 1), toward: back)
     }
 
-    /// 25.0: replaces the surfaces of a scene (a new density: the camera and the axes stay).
+    /// 26.0: replaces the surfaces of a scene (a new density: the camera and the axes stay).
     static func setSurfaces(_ meshes: [ColoredMesh], in scene: SCNScene) {
         scene.rootNode.childNodes.filter { $0.name == "surface" }.forEach { $0.removeFromParentNode() }
         for mesh in meshes where mesh.triangleCount > 0 {
@@ -282,7 +282,7 @@ enum HydrogenSceneBuilder {
     }
 }
 
-/// 25.0: one SCNView for the life of a viewer. SwiftUI's SceneView was given a new identity for
+/// 26.0: one SCNView for the life of a viewer. SwiftUI's SceneView was given a new identity for
 /// every new surface (a new density, a reset), so each change made a new SCNView with its own Metal
 /// renderer; with the 64 and more viewers of the gallery of shell n ≥ 8 the app ran out of them and
 /// crashed. Here the scene and the point of view are replaced in the one view (`token` changes).

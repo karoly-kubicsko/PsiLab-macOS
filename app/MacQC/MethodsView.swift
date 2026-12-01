@@ -26,7 +26,7 @@ struct MethodsView: View {
             .padding(.bottom, 4)
             .accessibilityLabel("Method page")
 
-            // 25.0: the page fills the rest of the tab, so that the switch above stays at the top
+            // 26.0: the page fills the rest of the tab, so that the switch above stays at the top
             // (a page without a result, a ContentUnavailableView, centred the whole stack)
             Group {
                 switch model.methodsPage {

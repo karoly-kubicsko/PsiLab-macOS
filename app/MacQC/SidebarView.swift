@@ -225,7 +225,7 @@ struct SidebarView: View {
                 .fixedSize()
                 .accessibilityLabel("Job")
             }
-            // 25.0: the formulas of the exact solution with real sub- and superscripts (they showed as
+            // 26.0: the formulas of the exact solution with real sub- and superscripts (they showed as
             // "E_n", "ψ_nlm", "Y_l^m")
             Group {
                 if model.showsHydrogenAtom {

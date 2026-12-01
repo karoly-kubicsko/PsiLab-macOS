@@ -89,7 +89,7 @@ struct HydrogenSummaryView: View {
                 }
 
                 section("Eigenfunctions") {
-                    // 25.0: as the lecture notes (p. 31): R_nl and Y_l^m unnormalised, N the normalisation
+                    // 26.0: as the lecture notes (p. 31): R_nl and Y_l^m unnormalised, N the normalisation
                     equation(#"\Psi_{nlm}(r,\vartheta,\varphi) = N\,R_{nl}(r)\,Y_l^m(\vartheta,\varphi) = N\,r^l L_{nl}(r)\,e^{-r/n}\,P_l^{|m|}(\mathrm{cos}\,\vartheta)\,e^{im\varphi}"#)
                     equation(#"R_{nl}(r) = \left(\frac{2r}{n}\right)^l e^{-r/n}\,L_{n-l-1}^{2l+1}\left(\frac{2r}{n}\right),\qquad Y_l^m(\vartheta,\varphi) = P_l^{|m|}(\mathrm{cos}\,\vartheta)\,e^{im\varphi}"#)
                     note("N, the normalisation factor, follows from ∫|Ψ|² dV = ∫∫∫ |Ψ|² r² sin ϑ dr dϑ dφ = 1; it is the product of the radial and the angular factor:")
@@ -159,7 +159,7 @@ struct HydrogenSummaryView: View {
         }
     }
 
-    /// A remark; "_x", "_{…}", "^x", "^{…}" are drawn as sub- and superscripts (25.0: they showed as
+    /// A remark; "_x", "_{…}", "^x", "^{…}" are drawn as sub- and superscripts (26.0: they showed as
     /// written).
     private func note(_ text: String) -> some View {
         LaTeX.text(text, size: 12)
@@ -169,7 +169,7 @@ struct HydrogenSummaryView: View {
     }
 
     /// A displayed equation; a wide one scrolls sideways in a narrow window.
-    /// 25.0: one size for every equation of the page (the 10-pt LaTeX document scaled to the screen)
+    /// 26.0: one size for every equation of the page (the 10-pt LaTeX document scaled to the screen)
     static let equationSize: CGFloat = 17
 
     private func equation(_ latex: String, size: CGFloat = HydrogenSummaryView.equationSize) -> some View {

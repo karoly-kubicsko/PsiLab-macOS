@@ -42,7 +42,7 @@ nonisolated enum MathLaTeX {
         "Gamma": "Γ", "Delta": "Δ", "Theta": "Θ", "Lambda": "Λ", "Xi": "Ξ", "Pi": "Π", "Sigma": "Σ", "Phi": "Φ",
         "Psi": "Ψ", "Omega": "Ω",
     ]
-    // 25.0: TeX's spacing: a thick space (5/18 em; U+2005, 0.25 em) around relations, a medium
+    // 26.0: TeX's spacing: a thick space (5/18 em; U+2005, 0.25 em) around relations, a medium
     // space (4/18 em; U+205F) around binary operators, a thin space (U+2006) after punctuation
     static let rel = "\u{2005}", bin = "\u{205F}", thin = "\u{2006}"
 
@@ -70,7 +70,7 @@ nonisolated enum MathLaTeX {
         mutating func sequence(until end: Character?) -> [MathNode] {
             var out: [MathNode] = []
             while i < chars.count {
-                // 25.0: spaces first, so that "= -x" is seen as a unary minus after "="
+                // 26.0: spaces first, so that "= -x" is seen as a unary minus after "="
                 skipSpaces()
                 guard i < chars.count else { break }
                 let c = chars[i]
@@ -88,7 +88,7 @@ nonisolated enum MathLaTeX {
                     out.append(attach(base, script, superscript: c == "^"))
                     continue
                 }
-                // 25.0: a unary minus (at the start, after =, (, [, a comma or another operator) has
+                // 26.0: a unary minus (at the start, after =, (, [, a comma or another operator) has
                 // no space after it, as in TeX: "= −0.5", "= −\frac{1}{2}"
                 if c == "-" && scriptDepth == 0 && isUnaryPosition(out) {
                     i += 1
@@ -111,7 +111,7 @@ nonisolated enum MathLaTeX {
         }
 
         func attach(_ base: MathNode, _ script: MathNode, superscript: Bool) -> MathNode {
-            // 25.0: ∑ in display style carries its limits below and above (as TeX's \displaystyle)
+            // 26.0: ∑ in display style carries its limits below and above (as TeX's \displaystyle)
             if case .text(let t) = base, t == "∑" {
                 return superscript ? .bigOperator(t, nil, script) : .bigOperator(t, script, nil)
             }
@@ -456,7 +456,7 @@ private struct MathNodeView: View {
         case .space(let em):
             return AnyView(Color.clear.frame(width: em * s, height: 1))
         case .row(let items):
-            // 25.0: on the baseline (as TeX): subscripts no longer lift their base letter
+            // 26.0: on the baseline (as TeX): subscripts no longer lift their base letter
             return AnyView(HStack(alignment: .firstTextBaseline, spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                     render(item, s)
@@ -506,7 +506,7 @@ private struct MathNodeView: View {
             }
             .padding(.trailing, s * 0.17))
         case .delimited(let open, let close, let content) where !MathFont.isTall(content):
-            // around one line of text TeX takes the font's own ( ) [ ] | glyphs (25.0: drawn curves
+            // around one line of text TeX takes the font's own ( ) [ ] | glyphs (26.0: drawn curves
             // looked thin and wide there); drawn delimiters only around taller content
             return render(.row([.text(MathFont.delimiterGlyph(open)), content, .text(MathFont.delimiterGlyph(close))]), s)
         case .delimited(let open, let close, let content):
@@ -531,7 +531,7 @@ private struct MathNodeView: View {
     }
 }
 
-/// 25.0: a fraction as in TeX's display style (Latin Modern Math): the bar on the math axis
+/// 26.0: a fraction as in TeX's display style (Latin Modern Math): the bar on the math axis
 /// (0.25 em above the baseline), the numerator's baseline 0.42 em above the bar and the
 /// denominator's 0.94 em below it (more if their letters need it, with a clearance of 0.12 em),
 /// both centred. Subviews: numerator, bar, denominator.
@@ -585,7 +585,7 @@ private struct FractionLayout: Layout {
     }
 }
 
-/// 25.0: a big operator in display style (∑): the operator 1.45 times larger, centred on the math
+/// 26.0: a big operator in display style (∑): the operator 1.45 times larger, centred on the math
 /// axis, the lower limit below and the upper limit above it, all centred (TeX's \displaystyle).
 /// Subviews: operator, lower limit (if any), upper limit (if any).
 private struct LimitsLayout: Layout {
@@ -662,7 +662,7 @@ private struct LimitsLayout: Layout {
     }
 }
 
-/// 25.0: super- and subscripts placed from the baseline of their base, as in TeX (Latin Modern
+/// 26.0: super- and subscripts placed from the baseline of their base, as in TeX (Latin Modern
 /// Math: superscript up 0.36 em, subscript down 0.25 em, 0.3 em with a superscript); the base keeps
 /// its baseline, which is the baseline of the whole. Subviews: base, superscript (if any),
 /// subscript (if any).

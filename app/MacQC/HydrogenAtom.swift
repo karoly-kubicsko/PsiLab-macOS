@@ -233,7 +233,7 @@ nonisolated enum HydrogenFormula {
         if iNum != 1 { numerator += "\\sqrt{\(iNum)}" }
         var denominator = oDen == 1 ? "" : "\(oDen)"
         denominator += iDen == 1 ? "\\sqrt{\\pi}" : "\\sqrt{\(iDen)\\pi}"
-        // 25.0: commas between the quantum numbers when one has two digits (Ψ_{10,9,+9}, not Ψ_{109+9})
+        // 26.0: commas between the quantum numbers when one has two digits (Ψ_{10,9,+9}, not Ψ_{109+9})
         let index = n >= 10 ? "\(n),\(l),\(subscriptM(o))" : "\(n)\(l)\(subscriptM(o))"
         var s = "\\Psi_{\(index)} = " + (angularSign < 0 ? "-" : "")
         // no space after the fraction (TeX's null delimiter space separates it); a thin space before e

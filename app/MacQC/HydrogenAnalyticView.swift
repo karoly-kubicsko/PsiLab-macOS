@@ -22,7 +22,7 @@ import Metal
 /// The inputs of the Analytic page (kept by the AppModel, so they survive a change of tab).
 @Observable
 final class HydrogenViewState {
-    // 25.0: the page starts with 1s (n = 1, l = 0, m = 0)
+    // 26.0: the page starts with 1s (n = 1, l = 0, m = 0)
     var n = 1
     var l = 0
     var m = 0
