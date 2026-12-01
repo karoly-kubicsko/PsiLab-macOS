@@ -1,6 +1,6 @@
 # ΨLab — a native macOS quantum-chemistry app: electronic structure and nuclear motion
 
-**Current version: 25.0** — see [Versions](#versions).
+**Current version: 26.0** — see [Versions](#versions).
 
 ΨLab does two kinds of calculation, chosen at the top of the sidebar (23.0: one in each window or
 tab): the **electronic structure** of small molecules and (20.0) the **nuclear motion** of water —
@@ -235,6 +235,59 @@ same calculations run in the terminal on Linux and macOS
   `xcode/project.yml`).
 
 ## Versions
+
+### 26.0
+**Equations set as TeX sets them, Ψ_nlm = N R_nl Y_l^m with the normalisation factor N, no crash in the gallery of shells n ≥ 8, the analytic page opening with 1s, a density slider that changes the surface.**
+
+- **Equations (Summary of the exact solution, Methods ▸ Analytic) laid out as TeX lays out a displayed
+  equation** (`MathView.swift`). 25.0 centred every piece of an equation vertically, so a subscript
+  lifted its base letter (2mₑ, 4πε₀r), the denominator 2n² of E_n = −1/(2n²) E_h did not line up, and the
+  right side of the math-italic T̂ was cut off (its glyph reaches beyond its advance width). Now:
+  - one baseline for every piece; fractions in display style with the bar on the math axis (0.25 em),
+    the numerator's baseline 0.42 em above it and the denominator's 0.94 em below (more if their letters
+    need it); super- and subscripts placed from the baseline of their base (0.36 em up, 0.25 em down,
+    70 %), a superscript at the top of a tall base ((2/n)³), a subscript under an italic overhang (V_eff);
+  - ∑ with its limits below and above; the font's own ( ) [ ] around a line of text, drawn brackets around
+    taller content; roots and brackets skip the 0.2 em line gap that a SwiftUI text line of Latin Modern
+    Math has above its letters (measured on the app's screenshots);
+  - the italic correction of the math-italic letters (T̂, V̂ complete);
+  - TeX's spacing: thick spaces around relations, medium ones around binary operators, a thin space after
+    a comma, no space after a unary minus (= −1/(2n²), = −0.500000); E_h and mₑ with upright subscripts;
+  - one size for every equation of the Summary (25.0: 15, 16, 17 and 22 pt, fractions at 90 %);
+  - Ψ_{10,l,m} with commas (25.0: Ψ_{109+9}), x²−y² as scripts (the math font has no superscript digits).
+  The layout was checked with a preview renderer, a port of the parser and of the layout rules drawn with
+  Latin Modern Math, on all 38 equations of the app (the closed forms up to n = 10 included).
+- **Ψ_nlm = N R_nl(r) Y_l^m(ϑ, φ)** on the Summary, as in the lecture notes (p. 31): R_nl =
+  (2r/n)^l e^{−r/n} L_{n−l−1}^{2l+1}(2r/n) and Y_l^m = P_l^{|m|}(cos ϑ) e^{imφ} unnormalised, and the
+  normalisation factor N = N_nl N_lm from ∫|Ψ|² r² sin ϑ dr dϑ dφ = 1 (25.0 had put the factors into R_nl
+  and Y_l^m). Methods ▸ Analytic plots the normalised radial function N_nl R_nl(r).
+- **Formulas in the explanatory text** of the sidebar, the Summary and Methods ▸ Analytic (E_n, Ψ_nlm =
+  N R_nl Y_l^m, l_z, V_eff, E_h) with real sub- and superscripts (25.0 showed "E_n", "ψ_nlm", "Y_l^m").
+- **Methods ▸ Analytic**:
+  - **no crash with the gallery of shell n ≥ 8**: 25.0 made one SceneKit view (with its own Metal
+    renderer) per function of the shell, 64 and more for n ≥ 8, and a new one for every new surface.
+    Each 3D viewer now keeps one SceneKit view for its whole life (a new surface replaces the scene in
+    it), and the gallery shows pictures made by one shared off-screen renderer; the picture under the
+    pointer turns into the 3D viewer (drag to rotate, scroll to zoom). The backend computes all 490
+    surfaces of n = 8 … 10 cleanly (AddressSanitizer, UndefinedBehaviorSanitizer);
+  - the page opens with **n = 1, l = 0, 1s** (the gallery with shell 1);
+  - the **density slider changes the |Ψ|² surface on the screen**: the viewer keeps one frame (where
+    |Ψ|² reaches the smallest density of the slider), so the 1s sphere grows and shrinks with the
+    density (25.0 framed every surface anew, so a sphere looked the same at every density); the view
+    keeps its rotation when the density changes;
+  - the switch Real (cos mφ, sin mφ) | Complex (eⁱᵐᵠ).
+- **Methods tab**: a page without a result keeps the Analytic | Hartree–Fock | … switch at the top (25.0
+  moved it to the middle of the window); the Full-CI page without a result shows a 3 × 3 grid of circles
+  (`circle.grid.3x3`: every determinant) instead of f(x).
+- **CI** (`.github/workflows/app.yml`, `backend.yml`): one run at a time per branch and event
+  (`concurrency`). A newer push to a branch cancels the run still going for its previous commit (on main
+  every run is kept, as each may become a release). A pull_request run from a branch of this repository
+  skips its jobs, because the push run of the same commit already checks it and its result appears on
+  the pull request. Until 25.0 every push to a pull-request branch queued two macOS builds (push and
+  pull_request); the macOS runner takes one at a time, and the waiting duplicates ended as cancelled
+  runs (shown as failures, without a step run). Pull requests from forks are still built.
+
+**About ΨLab** shows Version 26.0 (26); psilab --version prints 26.0.
 
 ### 25.0
 **The hydrogen atom in the opening window: chosen in the sidebar with the new job "Exact solution of the Schrödinger equation" and the new method "Analytical solution" (Summary and Methods ▸ Analytic, |ψ|² surfaces up to n = 10); one fixed grid for the three eigenvector maps of the nuclear motion.**

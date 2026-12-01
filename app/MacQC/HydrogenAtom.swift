@@ -225,7 +225,7 @@ nonisolated enum HydrogenFormula {
         let angularInts = angular.map { (($0.0 / ga).integer.map { $0 * angularSign }, $0.1) }
         guard let oNum = on.integer, let oDen = od.integer, let iNum = inNum.integer, let iDen = inDen.integer,
               radialInts.allSatisfy({ $0.0 != nil }), angularInts.allSatisfy({ $0.0 != nil }) else {
-            return "\\Psi_{\(n)\(l)\(o.m)} = R_{\(n)\(l)}(r)\\,Y_{\(l)}^{\(o.m)}(\\vartheta,\\varphi)"
+            return "\\Psi_{\(n)\(l)\(o.m)} = N\\,R_{\(n)\(l)}(r)\\,Y_{\(l)}^{\(o.m)}(\\vartheta,\\varphi)"
         }
 
         // the prefactor (a√b)/(c√(dπ))
@@ -233,8 +233,11 @@ nonisolated enum HydrogenFormula {
         if iNum != 1 { numerator += "\\sqrt{\(iNum)}" }
         var denominator = oDen == 1 ? "" : "\(oDen)"
         denominator += iDen == 1 ? "\\sqrt{\\pi}" : "\\sqrt{\(iDen)\\pi}"
-        var s = "\\Psi_{\(n)\(l)\(subscriptM(o))} = " + (angularSign < 0 ? "-" : "")
-        s += "\\frac{\(numerator)}{\(denominator)}\\,"
+        // 26.0: commas between the quantum numbers when one has two digits (Ψ_{10,9,+9}, not Ψ_{109+9})
+        let index = n >= 10 ? "\(n),\(l),\(subscriptM(o))" : "\(n)\(l)\(subscriptM(o))"
+        var s = "\\Psi_{\(index)} = " + (angularSign < 0 ? "-" : "")
+        // no space after the fraction (TeX's null delimiter space separates it); a thin space before e
+        s += "\\frac{\(numerator)}{\(denominator)}"
         // r^l (polynomial)
         if l == 1 { s += "r" } else if l > 1 { s += "r^{\(l)}" }
         let rTerms = radialInts.map { ($0.0!, $0.1) }

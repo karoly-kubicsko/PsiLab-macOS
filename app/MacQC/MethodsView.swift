@@ -26,18 +26,23 @@ struct MethodsView: View {
             .padding(.bottom, 4)
             .accessibilityLabel("Method page")
 
-            switch model.methodsPage {
-            case .analytic:
-                HydrogenAnalyticView(model: model)
-            case .hartreeFock:
-                HartreeFockView(model: model)
-            case .coupledCluster:
-                CoupledClusterView(model: model)
-            case .fullCI:
-                FullCIView(model: model)
-            case .orbitals:
-                OrbitalsView(model: model)
+            // 26.0: the page fills the rest of the tab, so that the switch above stays at the top
+            // (a page without a result, a ContentUnavailableView, centred the whole stack)
+            Group {
+                switch model.methodsPage {
+                case .analytic:
+                    HydrogenAnalyticView(model: model)
+                case .hartreeFock:
+                    HartreeFockView(model: model)
+                case .coupledCluster:
+                    CoupledClusterView(model: model)
+                case .fullCI:
+                    FullCIView(model: model)
+                case .orbitals:
+                    OrbitalsView(model: model)
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 }

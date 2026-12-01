@@ -21,8 +21,18 @@ on:
       - ".github/workflows/app.yml"
   workflow_dispatch:
 
+# One run at a time per branch and event (26.0). A newer push to a branch cancels the run still going for the
+# previous commit of that branch, so the macOS runner is not taken by builds nobody needs; on main
+# every run is kept (each build of main may become a release). A pull_request run from a branch of
+# this repository skips its jobs: the push run of the same commit already checks it, and its result
+# is shown on the pull request. Pull requests from forks are still built.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   build-app:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: macos-26
     permissions:
       contents: read

@@ -39,7 +39,7 @@ struct FullCIView: View {
                 }
                 ContentUnavailableView(
                     "No Full-CI result",
-                    systemImage: "function",
+                    systemImage: "circle.grid.3x3",   // 26.0: every determinant (the complete grid), not f(x)
                     description: Text("Full-CI needs a converged Hartree–Fock calculation. Press Run.")
                 )
             }

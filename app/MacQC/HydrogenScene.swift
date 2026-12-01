@@ -115,6 +115,19 @@ nonisolated enum HydrogenMeshes {
         return (mesh, radius)
     }
 
+    /// The radius beyond which |Ψ_nl·|² < density in every direction (|Y|² ≤ (2l+1)/(4π)), from
+    /// R_nl on a radial grid: the frame of the |Ψ|² viewer (26.0).
+    static func reach(n: Int, l: Int, density: Double) -> Double {
+        let rmax = 2.0 * Double(n * n) + 40.0 * Double(n)
+        let count = 8000
+        let r = (1...count).map { Double($0) * rmax / Double(count) }
+        guard let R = try? MacQCEngine.hydrogenRadial(n: n, l: l, r: r) else { return rmax }
+        let bound = Double(2 * l + 1) / (4 * Double.pi)
+        var last = 0.0
+        for k in r.indices where R[k] * R[k] * bound >= density { last = r[k] }
+        return max(last, 0.5)
+    }
+
     /// Normals as the sums of the (area-weighted) normals of the triangles around a vertex.
     static func vertexNormals(_ p: [Float], _ idx: [Int32]) -> [Float] {
         var n = [Float](repeating: 0, count: p.count)
@@ -230,19 +243,34 @@ enum HydrogenSceneBuilder {
         ambient.light?.intensity = 380
         scene.rootNode.addChildNode(ambient)
 
-        let cam = SCNCamera()
-        cam.fieldOfView = 32
-        cam.zNear = Double(e) * 0.01
-        cam.zFar = Double(e) * 40
         let camera = SCNNode()
-        camera.camera = cam
+        camera.camera = SCNCamera()
+        placeCamera(camera, extent: extent)
+        scene.rootNode.addChildNode(camera)
+        return (scene, camera)
+    }
+
+    /// The starting view: from (1, −1.3, 0.6), z up, the cube of half width `extent` in the frame.
+    static func placeCamera(_ camera: SCNNode, extent: Double) {
+        let e = Float(max(extent, 1e-6))
+        camera.camera?.fieldOfView = 32
+        camera.camera?.zNear = Double(e) * 0.01
+        camera.camera?.zFar = Double(e) * 40
         let back = simd_normalize(SIMD3<Float>(1, -1.3, 0.6))
         let distance = e * 1.45 / Float(tan(16.0 * Double.pi / 180))
         let eye = back * distance
         camera.position = SCNVector3(CGFloat(eye.x), CGFloat(eye.y), CGFloat(eye.z))
         camera.simdOrientation = Molecule3DController.cameraOrientation(up: SIMD3<Float>(0, 0, 1), toward: back)
-        scene.rootNode.addChildNode(camera)
-        return (scene, camera)
+    }
+
+    /// 26.0: replaces the surfaces of a scene (a new density: the camera and the axes stay).
+    static func setSurfaces(_ meshes: [ColoredMesh], in scene: SCNScene) {
+        scene.rootNode.childNodes.filter { $0.name == "surface" }.forEach { $0.removeFromParentNode() }
+        for mesh in meshes where mesh.triangleCount > 0 {
+            let node = SCNNode(geometry: geometry(mesh))
+            node.name = "surface"
+            scene.rootNode.addChildNode(node)
+        }
     }
 
     /// A picture of a scene (off screen), for the gallery.
@@ -254,9 +282,50 @@ enum HydrogenSceneBuilder {
     }
 }
 
+/// 26.0: one SCNView for the life of a viewer. SwiftUI's SceneView was given a new identity for
+/// every new surface (a new density, a reset), so each change made a new SCNView with its own Metal
+/// renderer; with the 64 and more viewers of the gallery of shell n ≥ 8 the app ran out of them and
+/// crashed. Here the scene and the point of view are replaced in the one view (`token` changes).
+struct HydrogenSCNView: NSViewRepresentable {
+    var scene: SCNScene
+    var camera: SCNNode
+    var token: String
+
+    final class Coordinator {
+        var token = ""
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeNSView(context: Context) -> SCNView {
+        let view = SCNView(frame: .zero, options: nil)
+        view.allowsCameraControl = true
+        view.autoenablesDefaultLighting = true
+        view.antialiasingMode = .multisampling4X
+        view.backgroundColor = .textBackgroundColor
+        view.scene = scene
+        view.pointOfView = camera
+        context.coordinator.token = token
+        return view
+    }
+
+    func updateNSView(_ view: SCNView, context: Context) {
+        guard context.coordinator.token != token else { return }
+        if view.scene !== scene { view.scene = scene }
+        view.pointOfView = camera
+        context.coordinator.token = token
+    }
+
+    static func dismantleNSView(_ view: SCNView, coordinator: Coordinator) {
+        view.scene = nil
+    }
+}
+
 /// A 3D viewer of a hydrogen scene, as the orbital viewer of the Orbitals page: drag to rotate,
 /// scroll or pinch to zoom, Option-drag to move; the button in the corner returns to the starting
-/// view (z up). A new `serial` builds the scene again.
+/// view (z up). The frame of the view is `extent` (half width of the cube shown); a new `serial`
+/// with the same extent replaces only the surfaces (the view keeps its rotation), a new extent
+/// builds the scene again.
 struct HydrogenSceneView: View {
     var meshes: [ColoredMesh]
     var extent: Double
@@ -264,22 +333,18 @@ struct HydrogenSceneView: View {
     /// a smaller reset button (the gallery)
     var compact = false
 
-    @State private var built: (scene: SCNScene, camera: SCNNode)?
+    @State private var scene = SCNScene()
+    @State private var camera = SCNNode()
+    @State private var builtExtent = -1.0
     @State private var builtSerial = -1
-    @State private var views = 0
+    @State private var generation = 0
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
-            if let built {
-                SceneView(scene: built.scene, pointOfView: built.camera,
-                          options: [.allowsCameraControl, .autoenablesDefaultLighting])
-                    .id("\(builtSerial)-\(views)")
-            } else {
-                Color(nsColor: .textBackgroundColor)
-            }
+            HydrogenSCNView(scene: scene, camera: camera, token: "\(generation)")
             Button {
-                built = HydrogenSceneBuilder.scene(meshes, extent: extent)
-                views += 1
+                HydrogenSceneBuilder.placeCamera(camera, extent: extent)
+                generation += 1
             } label: {
                 Image(systemName: "arrow.counterclockwise")
                     .font(compact ? .caption2 : .callout)
@@ -289,13 +354,21 @@ struct HydrogenSceneView: View {
             .help("Reset the view (z up)")
             .accessibilityLabel("Reset 3D view")
         }
-        .onAppear { rebuild() }
-        .onChange(of: serial) { rebuild() }
+        .onAppear { update() }
+        .onChange(of: serial) { update() }
+        .onChange(of: extent) { update() }
     }
 
-    private func rebuild() {
-        guard builtSerial != serial else { return }
-        built = HydrogenSceneBuilder.scene(meshes, extent: extent)
+    private func update() {
+        if extent != builtExtent {
+            let built = HydrogenSceneBuilder.scene(meshes, extent: extent)
+            scene = built.scene
+            camera = built.camera
+            builtExtent = extent
+            generation += 1
+        } else if serial != builtSerial {
+            HydrogenSceneBuilder.setSurfaces(meshes, in: scene)
+        }
         builtSerial = serial
     }
 }
