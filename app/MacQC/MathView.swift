@@ -254,6 +254,29 @@ enum MathFont {
         return NSFont(name: postScriptName, size: 12) != nil
     }()
 
+    /// TeX's script size (Latin Modern Math: ScriptPercentScaleDown 70 %)
+    static let scriptScale: CGFloat = 0.7
+
+    /// Hair spaces (0.1 em) before and after a math-italic text, as many as its glyphs overhang
+    /// the advance width on either side (CoreText glyph-path bounds), so that nothing is cut off.
+    static func withItalicCorrection(_ text: String, size: CGFloat) -> String {
+        guard available, !text.isEmpty else { return text }
+        if let cached = corrections[text] { return cached }
+        let font = CTFontCreateWithName(postScriptName as CFString, 100, nil)
+        let attributed = NSAttributedString(string: text, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font])
+        let line = CTLineCreateWithAttributedString(attributed)
+        let ink = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+        let advance = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
+        let hair = 10.0   // U+200A is 0.1 em: 10 at size 100
+        let before = ink.minX < -1 ? Int((-ink.minX / hair).rounded(.up)) : 0
+        let after = ink.maxX > advance + 1 ? Int(((ink.maxX - advance) / hair).rounded(.up)) : 0
+        let out = String(repeating: "\u{200A}", count: before) + text + String(repeating: "\u{200A}", count: after)
+        corrections[text] = out
+        return out
+    }
+
+    private static var corrections: [String: String] = [:]
+
     static func font(_ size: CGFloat) -> Font {
         available ? .custom(postScriptName, fixedSize: size) : .system(size: size, design: .serif)
     }
@@ -324,7 +347,9 @@ private struct MathNodeView: View {
         case .italic(let t):
             // LaTeX's math italic: the Mathematical Italic letters of Latin Modern Math
             if MathFont.available {
-                return AnyView(Text(MathFont.mathItalic(t)).font(font(s)))
+                // with the italic correction: a math-italic letter reaches beyond its advance
+                // width (𝑇 0.12 em, 𝑉 0.19 em), which a Text view cuts off
+                return AnyView(Text(MathFont.withItalicCorrection(MathFont.mathItalic(t), size: s)).font(font(s)))
             }
             return AnyView(Text(t).font(font(s)).italic())
         case .accent(let base, let mark):
@@ -337,22 +362,19 @@ private struct MathNodeView: View {
         case .space(let em):
             return AnyView(Color.clear.frame(width: em * s, height: 1))
         case .row(let items):
-            return AnyView(HStack(alignment: .center, spacing: 0) {
+            // 25.0: on the baseline (as TeX): subscripts no longer lift their base letter
+            return AnyView(HStack(alignment: .firstTextBaseline, spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                     render(item, s)
                 }
             })
         case .frac(let a, let b):
-            let small = s * 0.9
-            return AnyView(VStack(spacing: s * 0.1) {
-                render(a, small)
-                Rectangle()
-                    .fill(Color.primary)
-                    .frame(height: max(1, s * 0.055))
-                render(b, small)
-            }
-            .fixedSize()
-            .padding(.horizontal, s * 0.1))
+            // display style: numerator and denominator at full size, the bar on the math axis
+            return AnyView(FractionLayout(size: s) {
+                render(a, s)
+                Rectangle().fill(Color.primary)
+                render(b, s)
+            })
         case .sqrt(let a):
             // the radical grows with its content (√ of a fraction)
             return AnyView(render(a, s)
@@ -365,28 +387,20 @@ private struct MathNodeView: View {
                 }
                 .fixedSize())
         case .sup(let base, let e):
-            return AnyView(HStack(alignment: .bottom, spacing: s * 0.03) {
+            return AnyView(ScriptLayout(size: s, hasSup: true, hasSub: false) {
                 render(base, s)
-                VStack(spacing: 0) {
-                    render(e, s * 0.7)
-                    Color.clear.frame(width: 1, height: s * 0.5)
-                }
+                render(e, s * MathFont.scriptScale)
             })
         case .sub(let base, let e):
-            return AnyView(HStack(alignment: .top, spacing: s * 0.02) {
+            return AnyView(ScriptLayout(size: s, hasSup: false, hasSub: true) {
                 render(base, s)
-                VStack(spacing: 0) {
-                    Color.clear.frame(width: 1, height: s * 0.55)
-                    render(e, s * 0.7)
-                }
+                render(e, s * MathFont.scriptScale)
             })
         case .subsup(let base, let lower, let upper):
-            return AnyView(HStack(alignment: .center, spacing: s * 0.03) {
+            return AnyView(ScriptLayout(size: s, hasSup: true, hasSub: true) {
                 render(base, s)
-                VStack(alignment: .leading, spacing: 0) {
-                    render(upper, s * 0.7)
-                    render(lower, s * 0.7)
-                }
+                render(upper, s * MathFont.scriptScale)
+                render(lower, s * MathFont.scriptScale)
             })
         case .delimited(let open, let close, let content):
             return AnyView(render(content, s)
@@ -404,6 +418,112 @@ private struct MathNodeView: View {
                     }
                 })
         }
+    }
+}
+
+/// 25.0: a fraction as in TeX's display style: numerator and denominator centred, the bar on the
+/// math axis (0.25 em above the baseline in Latin Modern Math), so that the fraction lines up with
+/// the text around it. Subviews: numerator, bar, denominator.
+private struct FractionLayout: Layout {
+    var size: CGFloat
+    private var rule: CGFloat { max(1, size * 0.045) }
+    private var gap: CGFloat { size * 0.14 }
+    private var pad: CGFloat { size * 0.12 }
+
+    private func parts(_ subviews: Subviews) -> (CGSize, CGSize) {
+        (subviews[0].sizeThatFits(.unspecified), subviews[2].sizeThatFits(.unspecified))
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let (n, d) = parts(subviews)
+        return CGSize(width: max(n.width, d.width) + 2 * pad, height: n.height + 2 * gap + rule + d.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (n, d) = parts(subviews)
+        subviews[0].place(at: CGPoint(x: bounds.midX, y: bounds.minY), anchor: .top, proposal: ProposedViewSize(n))
+        subviews[1].place(at: CGPoint(x: bounds.minX + pad / 2, y: bounds.minY + n.height + gap), anchor: .topLeading,
+                          proposal: ProposedViewSize(width: bounds.width - pad, height: rule))
+        subviews[2].place(at: CGPoint(x: bounds.midX, y: bounds.maxY), anchor: .bottom, proposal: ProposedViewSize(d))
+    }
+
+    func explicitAlignment(of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize,
+                           subviews: Subviews, cache: inout ()) -> CGFloat? {
+        guard guide == .firstTextBaseline || guide == .lastTextBaseline else { return nil }
+        let (n, _) = parts(subviews)
+        return bounds.minY + n.height + gap + rule / 2 + size * 0.25
+    }
+}
+
+/// 25.0: super- and subscripts placed from the baseline of their base, as in TeX (Latin Modern
+/// Math: superscript up 0.36 em, subscript down 0.25 em, 0.3 em with a superscript); the base keeps
+/// its baseline, which is the baseline of the whole. Subviews: base, superscript (if any),
+/// subscript (if any).
+private struct ScriptLayout: Layout {
+    var size: CGFloat
+    var hasSup: Bool
+    var hasSub: Bool
+
+    private struct Geometry {
+        var baseTop: CGFloat = 0
+        var supTop: CGFloat = 0
+        var subTop: CGFloat = 0
+        var scriptX: CGFloat = 0
+        var size: CGSize = .zero
+        var baseline: CGFloat = 0
+    }
+
+    private func geometry(_ subviews: Subviews) -> Geometry {
+        let base = subviews[0].dimensions(in: .unspecified)
+        let bb = base[VerticalAlignment.firstTextBaseline]
+        var g = Geometry()
+        var top: CGFloat = 0, bottom = base.height, width: CGFloat = 0
+        var supBottom: CGFloat = -.infinity
+        if hasSup {
+            let sp = subviews[1].dimensions(in: .unspecified)
+            g.supTop = bb - size * 0.36 - sp[VerticalAlignment.firstTextBaseline]
+            supBottom = g.supTop + sp.height
+            top = min(top, g.supTop)
+            bottom = max(bottom, supBottom)
+            width = max(width, sp.width)
+        }
+        if hasSub {
+            let sb = subviews[hasSup ? 2 : 1].dimensions(in: .unspecified)
+            g.subTop = bb + size * (hasSup ? 0.3 : 0.25) - sb[VerticalAlignment.firstTextBaseline]
+            top = min(top, g.subTop)
+            bottom = max(bottom, g.subTop + sb.height)
+            width = max(width, sb.width)
+        }
+        g.baseTop = -top
+        g.supTop -= top
+        g.subTop -= top
+        g.scriptX = base.width + size * 0.03
+        g.size = CGSize(width: g.scriptX + width, height: bottom - top)
+        g.baseline = bb - top
+        return g
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        geometry(subviews).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let g = geometry(subviews)
+        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY + g.baseTop), anchor: .topLeading, proposal: .unspecified)
+        if hasSup {
+            subviews[1].place(at: CGPoint(x: bounds.minX + g.scriptX, y: bounds.minY + g.supTop), anchor: .topLeading,
+                              proposal: .unspecified)
+        }
+        if hasSub {
+            subviews[hasSup ? 2 : 1].place(at: CGPoint(x: bounds.minX + g.scriptX, y: bounds.minY + g.subTop),
+                                           anchor: .topLeading, proposal: .unspecified)
+        }
+    }
+
+    func explicitAlignment(of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize,
+                           subviews: Subviews, cache: inout ()) -> CGFloat? {
+        guard guide == .firstTextBaseline || guide == .lastTextBaseline else { return nil }
+        return bounds.minY + geometry(subviews).baseline
     }
 }
 

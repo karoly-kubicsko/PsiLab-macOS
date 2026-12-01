@@ -48,7 +48,7 @@ struct HydrogenSummaryView: View {
                 section("The Schrödinger equation") {
                     equation(#"\hat{H}\Psi(r,\vartheta,\varphi) = E\,\Psi(r,\vartheta,\varphi)"#)
                     note("In spherical coordinates (x = r sin ϑ cos φ, y = r sin ϑ sin φ, z = r cos ϑ) the whole equation reads")
-                    equation(#"-\frac{1}{2}\left[\frac{1}{r^2}\frac{\partial}{\partial r}\left(r^2\frac{\partial\Psi}{\partial r}\right) + \frac{1}{r^2\mathrm{sin}\,\vartheta}\frac{\partial}{\partial\vartheta}\left(\mathrm{sin}\,\vartheta\frac{\partial\Psi}{\partial\vartheta}\right) + \frac{1}{r^2\mathrm{sin}^2\vartheta}\frac{\partial^2\Psi}{\partial\varphi^2}\right] - \frac{1}{r}\Psi = E\,\Psi"#, size: 16)
+                    equation(#"-\frac{1}{2}\left[\frac{1}{r^2}\frac{\partial}{\partial r}\left(r^2\frac{\partial\Psi}{\partial r}\right) + \frac{1}{r^2\mathrm{sin}\,\vartheta}\frac{\partial}{\partial\vartheta}\left(\mathrm{sin}\,\vartheta\frac{\partial\Psi}{\partial\vartheta}\right) + \frac{1}{r^2\mathrm{sin}^2\vartheta}\frac{\partial^2\Psi}{\partial\varphi^2}\right] - \frac{1}{r}\Psi = E\,\Psi"#)
                     note("With the operator of the square of the angular momentum")
                     equation(#"\hat{l}^2 = -\hbar^2\left[\frac{1}{\mathrm{sin}\,\vartheta}\frac{\partial}{\partial\vartheta}\left(\mathrm{sin}\,\vartheta\frac{\partial}{\partial\vartheta}\right) + \frac{1}{\mathrm{sin}^2\vartheta}\frac{\partial^2}{\partial\varphi^2}\right],\qquad \hat{l}_z = -i\hbar\frac{\partial}{\partial\varphi}"#)
                     note("the Hamiltonian is")
@@ -64,7 +64,7 @@ struct HydrogenSummaryView: View {
                 }
 
                 section("Energy levels and quantum numbers") {
-                    equation(#"E_n = -\frac{1}{2n^2}\,E_h"#, size: 22)
+                    equation(#"E_n = -\frac{1}{2n^2}\,E_h"#)
                         .padding(10)
                         .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.secondary.opacity(0.5)))
                     HStack(alignment: .top, spacing: 40) {
@@ -107,7 +107,7 @@ struct HydrogenSummaryView: View {
                 section("Real functions") {
                     note("The functions with m ≠ 0 are complex (e^{imφ}); their directional diagrams cannot be drawn. Degenerate functions can be combined: the real combinations have the same energy and point along the axes (p. 38):")
                     equation(#"np_z = np_0,\qquad np_x = \frac{1}{\sqrt{2}}\left(np_{+1} + np_{-1}\right),\qquad np_y = \frac{1}{i\sqrt{2}}\left(np_{+1} - np_{-1}\right)"#)
-                    equation(#"nd_{xz} = \frac{1}{\sqrt{2}}\left(nd_{+1} + nd_{-1}\right),\quad nd_{yz} = \frac{1}{i\sqrt{2}}\left(nd_{+1} - nd_{-1}\right),\quad nd_{x^2-y^2} = \frac{1}{\sqrt{2}}\left(nd_{+2} + nd_{-2}\right),\quad nd_{xy} = \frac{1}{i\sqrt{2}}\left(nd_{+2} - nd_{-2}\right)"#, size: 15)
+                    equation(#"nd_{xz} = \frac{1}{\sqrt{2}}\left(nd_{+1} + nd_{-1}\right),\quad nd_{yz} = \frac{1}{i\sqrt{2}}\left(nd_{+1} - nd_{-1}\right),\quad nd_{x^2-y^2} = \frac{1}{\sqrt{2}}\left(nd_{+2} + nd_{-2}\right),\quad nd_{xy} = \frac{1}{i\sqrt{2}}\left(nd_{+2} - nd_{-2}\right)"#)
                     note("In general (m > 0: cos mφ, m < 0: sin |m|φ):")
                     equation(#"S_l^{+|m|} = \frac{1}{\sqrt{2}}\left(Y_l^{|m|} + Y_l^{-|m|}\right),\qquad S_l^{-|m|} = \frac{1}{i\sqrt{2}}\left(Y_l^{|m|} - Y_l^{-|m|}\right)"#)
                     formulaTable(n: 3, real: true)
@@ -166,7 +166,10 @@ struct HydrogenSummaryView: View {
     }
 
     /// A displayed equation; a wide one scrolls sideways in a narrow window.
-    private func equation(_ latex: String, size: CGFloat = 17) -> some View {
+    /// 25.0: one size for every equation of the page (the 10-pt LaTeX document scaled to the screen)
+    static let equationSize: CGFloat = 17
+
+    private func equation(_ latex: String, size: CGFloat = HydrogenSummaryView.equationSize) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             MathView(latex, size: size)
                 .padding(.vertical, 4)
@@ -215,7 +218,7 @@ struct HydrogenSummaryView: View {
                     LaTeX.text(o.latexName, size: 15)
                         .frame(minWidth: 70, alignment: .leading)
                     ScrollView(.horizontal, showsIndicators: false) {
-                        MathView(HydrogenFormula.latex(o), size: 15)
+                        MathView(HydrogenFormula.latex(o), size: HydrogenSummaryView.equationSize)
                     }
                 }
             }

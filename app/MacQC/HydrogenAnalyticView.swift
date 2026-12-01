@@ -22,22 +22,26 @@ import Metal
 /// The inputs of the Analytic page (kept by the AppModel, so they survive a change of tab).
 @Observable
 final class HydrogenViewState {
-    var n = 2
-    var l = 1
+    // 25.0: the page starts with 1s (n = 1, l = 0, m = 0)
+    var n = 1
+    var l = 0
     var m = 0
     /// real combinations (p_x, p_y, …) or the complex ψ_nlm (e^{imφ})
     var real = true
     /// the density of the surface: densityFactor × 0.05/n⁶ (the notebook's value for factor 1)
     var logDensityFactor = 0.0
     var quality: HydrogenQuality = .normal
-    var galleryN = 3
+    var galleryN = 1
     var seriesN1 = 2
     var reducedMass = false
     var scale: GrotrianScale = .energy
     var allL = false
     var plane: DirectionalPlane = .automatic
-    /// the surfaces of the gallery, by orbital and density factor (live 3D viewers)
+    /// the surfaces and pictures of the gallery, by orbital and density factor
     var gallery: [String: HydrogenGalleryEntry] = [:]
+    /// one off-screen renderer for every picture of the gallery (one Metal renderer, not one per
+    /// function: the gallery of shell n ≥ 8 has 64 and more)
+    @ObservationIgnored var renderer: SCNRenderer?
 
     var orbital: HydrogenOrbital { HydrogenOrbital(n: n, l: l, m: m, real: real) }
     var densityFactor: Double { pow(10, logDensityFactor) }
@@ -807,6 +811,9 @@ private struct HydrogenDensitySection: View {
     @State private var computing = false
     @State private var problem: String?
     @State private var seconds = 0.0
+    /// the half width of the view: where |Ψ|² reaches the smallest density of the slider (×0.01),
+    /// the same for every density, so that the surface grows and shrinks on the screen
+    @State private var frame = 1.0
 
     private struct Key: Equatable {
         var orbital: HydrogenOrbital
@@ -821,8 +828,8 @@ private struct HydrogenDensitySection: View {
         FormulaLine(orbital: o)
         HStack(alignment: .top, spacing: 18) {
             ZStack {
-                if !meshes.isEmpty, let info {
-                    HydrogenSceneView(meshes: meshes, extent: info.halfWidth, serial: serial)
+                if !meshes.isEmpty, info != nil {
+                    HydrogenSceneView(meshes: meshes, extent: frame, serial: serial)
                 } else if let problem {
                     Text(problem)
                         .foregroundStyle(.secondary)
@@ -897,7 +904,11 @@ private struct HydrogenDensitySection: View {
                     try MacQCEngine.hydrogenSurface(n: o.n, l: o.l, m: o.m, real: o.real, density: density, maxPoints: points)
                 }.value
                 let colored = await Task.detached(priority: .userInitiated) { HydrogenMeshes.surface(surfaces, orbital: o) }.value
+                let reach = await Task.detached(priority: .userInitiated) {
+                    HydrogenMeshes.reach(n: o.n, l: o.l, density: 0.01 * 0.05 / pow(Double(o.n), 6))
+                }.value
                 if Task.isCancelled { return }
+                frame = reach * 1.04
                 info = surfaces
                 meshes = colored
                 serial += 1
@@ -942,13 +953,16 @@ private struct FormulaLine: View {
 struct HydrogenGalleryEntry {
     var meshes: [ColoredMesh]
     var halfWidth: Double
+    var image: NSImage?
 }
 
-/// Every function of a shell as a live 3D viewer (rotate and zoom each one; the name below draws
-/// it in the large viewer above). The surfaces are computed when a viewer comes on screen (grid
-/// 50³) and kept for the session.
+/// Every function of a shell: a picture of each (one shared off-screen renderer), and the picture
+/// under the pointer becomes a 3D viewer (drag to rotate, scroll to zoom): one live SceneKit view at
+/// a time, however many functions the shell has. The surfaces are computed when a picture comes on
+/// screen (grid 50³) and kept for the session; the name below a picture draws it above.
 private struct HydrogenGallerySection: View {
     @Bindable var state: HydrogenViewState
+    @State private var hovered: String?
     let side: CGFloat = 170
 
     private func key(_ o: HydrogenOrbital) -> String {
@@ -964,7 +978,7 @@ private struct HydrogenGallerySection: View {
                     ForEach(1...HydrogenOrbital.maxN, id: \.self) { Text("\($0)").tag($0) }
                 }
                 .fixedSize()
-                Text("\(functions.count) functions (" + (state.real ? "real" : "complex") + "), |Ψ|² = \(state.densityFactor == 1 ? "" : String(format: "%.3g · ", state.densityFactor))0.05/n⁶, grid 50³ (the notebook: n ≤ 4, PlotPoints 40). Every picture is a 3D viewer: drag to rotate, scroll to zoom; click a name to draw the function above.")
+                Text("\(functions.count) functions (" + (state.real ? "real" : "complex") + "), |Ψ|² = \(state.densityFactor == 1 ? "" : String(format: "%.3g · ", state.densityFactor))0.05/n⁶, grid 50³ (the notebook: n ≤ 4, PlotPoints 40). Point at a picture to turn it into a 3D viewer (drag to rotate, scroll to zoom); click a name to draw the function above.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -997,8 +1011,14 @@ private struct HydrogenGallerySection: View {
                 if let entry = state.gallery[k] {
                     if entry.meshes.isEmpty {
                         Text("below the density").font(.caption2).foregroundStyle(.secondary)
-                    } else {
+                    } else if hovered == k {
                         HydrogenSceneView(meshes: entry.meshes, extent: max(entry.halfWidth, 1e-3), serial: 1, compact: true)
+                    } else if let image = entry.image {
+                        Image(nsImage: image)
+                            .resizable()
+                            .interpolation(.high)
+                    } else {
+                        ProgressView().controlSize(.small)
                     }
                 } else {
                     ProgressView().controlSize(.small)
@@ -1007,6 +1027,13 @@ private struct HydrogenGallerySection: View {
             .frame(width: side, height: side)
             .background(Color(nsColor: .textBackgroundColor))
             .clipShape(RoundedRectangle(cornerRadius: 6))
+            .onHover { inside in
+                if inside {
+                    hovered = k
+                } else if hovered == k {
+                    hovered = nil
+                }
+            }
             .overlay(RoundedRectangle(cornerRadius: 6)
                 .strokeBorder(chosen ? Color.accentColor : Color.secondary.opacity(0.25), lineWidth: chosen ? 2.5 : 1))
             Button {
@@ -1025,7 +1052,16 @@ private struct HydrogenGallerySection: View {
             }).value else { return }
             let meshes = await Task.detached(priority: .utility) { HydrogenMeshes.surface(surfaces, orbital: o) }.value
             if Task.isCancelled { return }
-            state.gallery[k] = HydrogenGalleryEntry(meshes: meshes, halfWidth: surfaces.halfWidth)
+            var image: NSImage?
+            if !meshes.isEmpty {
+                if state.renderer == nil { state.renderer = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil) }
+                if let renderer = state.renderer {
+                    let built = HydrogenSceneBuilder.scene(meshes, extent: max(surfaces.halfWidth, 1e-3))
+                    image = HydrogenSceneBuilder.snapshot(built.scene, camera: built.camera,
+                                                          size: CGSize(width: side * 2, height: side * 2), renderer: renderer)
+                }
+            }
+            state.gallery[k] = HydrogenGalleryEntry(meshes: meshes, halfWidth: surfaces.halfWidth, image: image)
         }
     }
 }
