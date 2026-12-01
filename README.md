@@ -279,6 +279,13 @@ same calculations run in the terminal on Linux and macOS
 - **Methods tab**: a page without a result keeps the Analytic | Hartree–Fock | … switch at the top (25.0
   moved it to the middle of the window); the Full-CI page without a result shows a 3 × 3 grid of circles
   (`circle.grid.3x3`: every determinant) instead of f(x).
+- **CI** (`.github/workflows/app.yml`, `backend.yml`): one run at a time per branch and event
+  (`concurrency`). A newer push to a branch cancels the run still going for its previous commit (on main
+  every run is kept, as each may become a release). A pull_request run from a branch of this repository
+  skips its jobs, because the push run of the same commit already checks it and its result appears on
+  the pull request. Until 25.0 every push to a pull-request branch queued two macOS builds (push and
+  pull_request); the macOS runner takes one at a time, and the waiting duplicates ended as cancelled
+  runs (shown as failures, without a step run). Pull requests from forks are still built.
 
 **About ΨLab** shows Version 26.0 (26); psilab --version prints 26.0.
 

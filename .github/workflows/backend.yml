@@ -10,8 +10,18 @@ on:
         type: boolean
         default: false
 
+# One run at a time per branch and event (26.0). A newer push to a branch cancels the run still going for the
+# previous commit of that branch, so the macOS runner is not taken by builds nobody needs; on main
+# every run is kept (each build of main may become a release). A pull_request run from a branch of
+# this repository skips its jobs: the push run of the same commit already checks it, and its result
+# is shown on the pull request. Pull requests from forks are still built.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   build-and-test:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -193,6 +203,7 @@ jobs:
   # Accelerate), and the installed terminal version: psilab must find its basis-set files in
   # <prefix>/share/psilab/basis through the executable's path, without the source tree.
   build-and-test-macos:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: macos-26
     timeout-minutes: 60
     steps:
@@ -225,6 +236,7 @@ jobs:
   # Recomputes the stored reference values with PySCF (an independent program), so the
   # numbers the C++ tests compare with are reproducible.
   pyscf-reference:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
