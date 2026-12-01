@@ -28,31 +28,90 @@ private enum WavePlane: String, CaseIterable, Identifiable {
 }
 
 /// The size of the heat maps of the R₁ – θ and R₂ – θ planes.
-/// - `.equalSteps` (24.0, the default; stored as "square", the default of 23.0): drawn like the
-///   R₁ – R₂ map — a step between two tick marks of the horizontal axis is exactly as long on the
-///   screen as a step of the vertical axis, so the grid lines of the plot form squares. The axes
-///   have different units (Å and degrees), so the tick steps are chosen together: a round step in
-///   Å, a round step in degrees close to (θ range / R range) times it, and the plot area's
-///   width : height = (R range / R step) : (θ range / θ step), close to the square of R₁ – R₂.
-/// - `.squareCells` (23.0): square cells of the grid (width : height = R points : θ points). The
-///   grid is not uniform in either coordinate (Hermite points in R, Legendre points in cos θ), so
-///   the tick steps of the two axes had different lengths.
+/// - `.sharedGrid` (25.0, the default): the three planes share one grid. The chart has a fixed
+///   square size (`EigenvectorPlotLayout.chartSide`), the plot area is a square, the R axis has the
+///   same ticks in every plane, and the θ axis of the R – θ planes is mapped onto the R scale so
+///   that its tick marks (0°, 180°/m, …, 180°) lie exactly where the R ticks of R₁ – R₂ lie. The θ
+///   range is 0 … 180° for every level and K block (24.0 took it from the Legendre points of the
+///   block of the level, so its upper end moved between the levels). See `SharedEigenGrid`.
+/// - `.equalSteps` (24.0; stored as "square", the default of 23.0): a tick step of the horizontal
+///   axis as long on the screen as one of the vertical axis, the θ step rounded on its own, the
+///   plot area's width : height = (R range / R step) : (θ range / θ step).
+/// - `.squareCells` (23.0): square cells of the grid (width : height = R points : θ points).
 /// - `.v22`: as wide as the panel, at least 380 pt high (22.0).
 /// Chosen with the context menu of the map (Plot Size) or
-/// `defaults write org.psilab.PsiLab eigenvectorPlotLayout squareCells` (or `v22`, `square`).
+/// `defaults write org.psilab.PsiLab eigenvectorPlotLayout square` (or `squareCells`, `v22`, `sharedGrid`).
 enum EigenvectorPlotLayout: String, CaseIterable, Identifiable {
-    case equalSteps = "square", squareCells, v22
+    case sharedGrid, equalSteps = "square", squareCells, v22
     static let storageKey = "eigenvectorPlotLayout"
+    /// 25.0: the side of the square chart (axes included) of `.sharedGrid` (24.0: at least 560 pt
+    /// high and as wide as the panel)
+    static let chartSide: CGFloat = 420
     var id: String { rawValue }
     var title: String {
         switch self {
+        case .sharedGrid: return "Same Grid in All Three Planes, Fixed Size (25.0)"
         case .equalSteps: return "Equal Axis Steps, like R₁ – R₂ (24.0)"
         case .squareCells: return "Square Grid Cells (23.0)"
         case .v22: return "Panel Width, 380 pt High (22.0)"
         }
     }
-    /// the minimum height of the map of a plane (R₁ – R₂: 560 pt in every layout, as in 22.0)
-    func minHeight(equalUnits: Bool) -> CGFloat { equalUnits || self != .v22 ? 560 : 380 }
+    /// the minimum height of the map of a plane (R₁ – R₂: 560 pt in the layouts before 25.0)
+    func minHeight(equalUnits: Bool) -> CGFloat {
+        switch self {
+        case .sharedGrid: return 0
+        case .v22: return equalUnits ? 560 : 380
+        default: return 560
+        }
+    }
+}
+
+/// 25.0: the grid shared by the three eigenvector maps. The R axis (the same in every plane: the
+/// cells of the Hermite points in Å) gets a round step s_R with m intervals between its first and
+/// last tick t₀ … t_m; the θ axis of the R – θ planes is the linear map θ(R) = 180° (R − t₀)/(t_m − t₀),
+/// so the θ ticks 0°, 180°/m, …, 180° lie exactly on the R ticks, and the margins outside them are
+/// those of the R axis. s_R is chosen among the round steps near ΔR/3 … ΔR/10 so that 180°/m is a
+/// round angle (60°, 45°, 30°, 20°, 15°; else 36°, 22.5°, 18°) with about six intervals. The grid
+/// depends on the R grid only: it is the same for every level, K block and plane.
+struct SharedEigenGrid {
+    let rDomain: ClosedRange<Double>
+    let rTicks: [Double]
+    let thetaDomain: ClosedRange<Double>
+    let thetaTicks: [Double]
+
+    init?(rDomain: ClosedRange<Double>) {
+        let span = rDomain.upperBound - rDomain.lowerBound
+        guard span > 0, span.isFinite else { return nil }
+        let round: Set<Double> = [60, 45, 30, 20, 15]
+        let fair: Set<Double> = [36, 22.5, 18]
+        var best: (score: Double, ticks: [Double])?
+        var tried = Set<Double>()
+        for k in 3...10 {
+            let s = AxisSteps.nice(span / Double(k))
+            guard tried.insert(s).inserted else { continue }
+            let ticks = AxisSteps.ticks(rDomain, step: s)
+            let m = ticks.count - 1
+            guard m >= 2 else { continue }
+            let deg = 180 / Double(m)
+            let score = (round.contains(deg) ? 0 : (fair.contains(deg) ? 0.4 : 1.5)) + abs(Double(m) - 6) * 0.3
+            if best == nil || score < best!.score { best = (score, ticks) }
+        }
+        guard let ticks = best?.ticks, let t0 = ticks.first, let tm = ticks.last, tm > t0 else { return nil }
+        let m = ticks.count - 1
+        let theta = { (r: Double) in 180 * (r - t0) / (tm - t0) }
+        self.rDomain = rDomain
+        self.rTicks = ticks
+        self.thetaDomain = theta(rDomain.lowerBound)...theta(rDomain.upperBound)
+        self.thetaTicks = (0...m).map { 180 * Double($0) / Double(m) }
+    }
+
+    /// a tick label without trailing zeros ("0.8", "1.25", "22.5", "180")
+    static func label(_ v: Double) -> String {
+        var s = String(format: "%.3f", v)
+        while s.hasSuffix("0") { s.removeLast() }
+        if s.hasSuffix(".") { s.removeLast() }
+        return s == "-0" ? "0" : s
+    }
 }
 
 /// 24.0: the tick marks of the eigenvector maps. Charts chooses the ticks of each axis on its own,
@@ -111,6 +170,8 @@ private struct WaveField {
     var squareCells = false
     /// 24.0: R – θ planes in the layout `.equalSteps`: a tick step of θ as long as one of R
     var equalSteps = false
+    /// 25.0: every plane in the layout `.sharedGrid`: the grid of `SharedEigenGrid`
+    var sharedGrid = false
 
     func value(_ ix: Int, _ iy: Int) -> Double { values[ix * ys.count + iy] }
 
@@ -140,10 +201,10 @@ struct NuclearEigenvectorView: View {
     @State private var plane: WavePlane = .r1r2
     @State private var quantity: WaveQuantity = .psi
     @State private var hover = HoverReadout()   // 24.0: redraws only its line
-    @AppStorage(EigenvectorPlotLayout.storageKey) private var layoutRaw = EigenvectorPlotLayout.equalSteps.rawValue
+    @AppStorage(EigenvectorPlotLayout.storageKey) private var layoutRaw = EigenvectorPlotLayout.sharedGrid.rawValue
     @Environment(\.colorScheme) private var colorScheme
 
-    private var layout: EigenvectorPlotLayout { EigenvectorPlotLayout(rawValue: layoutRaw) ?? .equalSteps }
+    private var layout: EigenvectorPlotLayout { EigenvectorPlotLayout(rawValue: layoutRaw) ?? .sharedGrid }
 
     var body: some View {
         if let r = model.result, !r.levels.isEmpty {
@@ -176,7 +237,7 @@ struct NuclearEigenvectorView: View {
                     let field = makeField(r, w)
                     HStack(alignment: .top, spacing: 18) {
                         heatmap(field)
-                            .frame(minWidth: 360, minHeight: layout.minHeight(equalUnits: field.equalUnits))
+                            .frame(minWidth: layout == .sharedGrid ? nil : 360, minHeight: layout.minHeight(equalUnits: field.equalUnits))
                             .dataPanel()
                             .contextMenu {
                                 Picker("Plot Size of R₁ – θ and R₂ – θ", selection: $layoutRaw) {
@@ -286,7 +347,8 @@ struct NuclearEigenvectorView: View {
         return WaveField(xs: xs, ys: ys, values: values, xLabel: xLabel, yLabel: yLabel, valueLabel: valueLabel,
                          diverging: psi, scale: scale > 0 ? scale : 1, marker: marker, equalUnits: plane == .r1r2,
                          squareCells: plane != .r1r2 && layout == .squareCells,
-                         equalSteps: plane != .r1r2 && layout == .equalSteps)
+                         equalSteps: plane != .r1r2 && layout == .equalSteps,
+                         sharedGrid: layout == .sharedGrid)
     }
 
     // MARK: Colours (diverging blue – gray – red for ψ; one blue ramp for ρ)
@@ -320,7 +382,12 @@ struct NuclearEigenvectorView: View {
         let xe = WaveField.edges(f.xs)
         let ye = WaveField.edges(f.ys, clamp: f.yLabel.hasPrefix("θ") ? 0...180 : nil)
         let xDomain = (xe.map(\.0).min() ?? 0)...(xe.map(\.1).max() ?? 1)
-        let yDomain = (ye.map(\.0).min() ?? 0)...(ye.map(\.1).max() ?? 1)
+        // 25.0: one grid for the three planes, from the R axis alone (the same for every level and
+        // K block: the θ range no longer comes from the Legendre points of the level's block)
+        let shared = f.sharedGrid ? SharedEigenGrid(rDomain: xDomain) : nil
+        let isTheta = f.yLabel.hasPrefix("θ")
+        let yDomain = shared.map { isTheta ? $0.thetaDomain : $0.rDomain }
+            ?? ((ye.map(\.0).min() ?? 0)...(ye.map(\.1).max() ?? 1))
         // 22.0: R₁ – R₂: the plot area as wide as high per Å (21.0 stretched it to the panel's width,
         // so 0.2 Å was longer across than up)
         // 23.0: R – θ: square cells (a horizontal step of the grid as long as a vertical one), the
@@ -331,7 +398,11 @@ struct NuclearEigenvectorView: View {
         // long (the grid lines form squares, as in R₁ – R₂)
         var xTicks: [Double]? = nil, yTicks: [Double]? = nil
         let aspect: CGFloat?
-        if f.equalUnits && xSpan > 0 && ySpan > 0 {
+        if let shared {
+            xTicks = shared.rTicks
+            yTicks = isTheta ? shared.thetaTicks : shared.rTicks
+            aspect = 1
+        } else if f.equalUnits && xSpan > 0 && ySpan > 0 {
             let step = AxisSteps.nice(max(xSpan, ySpan) / 6)
             xTicks = AxisSteps.ticks(xDomain, step: step)
             yTicks = AxisSteps.ticks(yDomain, step: step)
@@ -367,7 +438,22 @@ struct NuclearEigenvectorView: View {
                 if let xTicks { AxisMarks(values: xTicks) } else { AxisMarks() }
             }
             .chartYAxis {
-                if let yTicks { AxisMarks(values: yTicks) } else { AxisMarks() }
+                if let yTicks, shared != nil {
+                    // 25.0: labels of a fixed width, so that the plot area of every plane starts at
+                    // the same place ("180" is wider than "1.2")
+                    AxisMarks(values: yTicks) { v in
+                        AxisGridLine()
+                        AxisTick()
+                        AxisValueLabel {
+                            Text(SharedEigenGrid.label(v.as(Double.self) ?? 0))
+                                .frame(width: 34, alignment: .trailing)
+                        }
+                    }
+                } else if let yTicks {
+                    AxisMarks(values: yTicks)
+                } else {
+                    AxisMarks()
+                }
             }
             .chartPlotStyle { plot in
                 if let aspect {
@@ -422,6 +508,8 @@ struct NuclearEigenvectorView: View {
                         }
                 }
             }
+            .frame(width: shared != nil ? EigenvectorPlotLayout.chartSide : nil,
+                   height: shared != nil ? EigenvectorPlotLayout.chartSide : nil)
             .accessibilityLabel(quantity == .psi ? "Wavefunction cut" : "Probability density")
             // the colour scale on its own line (in a narrow panel the readout squeezed its labels
             // to one character), the readout of the cell under the pointer below it

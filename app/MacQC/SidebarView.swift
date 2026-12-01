@@ -64,11 +64,14 @@ struct SidebarView: View {
                 }
                 if model.isGeneral {
                     spinControls
+                        .fadedForExactSolution(model.showsHydrogenAtom)
                 }
             }
 
             if model.isGeneral {
                 jobSection
+                // 25.0: with the exact solution of the H atom the method reads "Analytical solution"
+                // and the other inputs (geometry, reference, basis set, …) are faded: not used
                 generalSections
             } else {
                 hehSections
@@ -205,25 +208,65 @@ struct SidebarView: View {
         Section("Job") {
             LabeledContent("Job") {
                 Menu {
-                    Picker("Job", selection: $model.job) {
+                    Picker("Job", selection: jobSelection) {
+                        // 25.0: the H atom also has its exact solution
+                        if model.isHydrogenAtom {
+                            Text("0   " + SidebarView.exactJobTitle).tag(SidebarView.analyticTag)
+                        }
                         ForEach(JobChoice.allCases) { choice in
-                            Text("\(choice.number)   \(choice.title)").tag(choice)
+                            Text("\(choice.number)   \(choice.title)").tag(choice.rawValue)
                         }
                     }
                     .pickerStyle(.inline)
                     .labelsHidden()
                 } label: {
-                    Text(model.job.shortTitle)
+                    Text(model.showsHydrogenAtom ? "Exact Solution" : model.job.shortTitle)
                 }
                 .fixedSize()
                 .accessibilityLabel("Job")
             }
-            Text(model.job.title + ": " + model.job.explanation)
+            Text(model.showsHydrogenAtom
+                 ? SidebarView.exactJobTitle + ": the Schrödinger equation of the H atom solved in closed form — E_n = −1/(2n²) E_h, ψ_nlm = R_nl(r) Y_l^m(ϑ, φ) — with no basis set and no iterations (Summary, Methods ▸ Analytic)."
+                 : model.job.title + ": " + model.job.explanation)
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
         .disabled(model.isRunning || model.isScanning)
     }
+
+    // MARK: Exact solution of the H atom (25.0)
+
+    static let analyticTag = "analytic"
+    static let exactJobTitle = "Exact solution of the Schrödinger equation"
+    static let analyticMethodTitle = "Analytical solution"
+
+    /// The job menu: the jobs of the backend and, for the H atom, the exact solution.
+    private var jobSelection: Binding<String> {
+        Binding(get: { model.showsHydrogenAtom ? SidebarView.analyticTag : model.job.rawValue },
+                set: { value in
+                    if value == SidebarView.analyticTag {
+                        model.analyticChosen = true
+                    } else if let j = JobChoice(rawValue: value) {
+                        model.analyticChosen = false
+                        model.job = j
+                    }
+                })
+    }
+
+    /// The method menu: the methods of the backend and, for the H atom, the analytical solution.
+    private var methodSelection: Binding<String> {
+        Binding(get: { model.showsHydrogenAtom ? SidebarView.analyticTag : model.method.rawValue },
+                set: { value in
+                    if value == SidebarView.analyticTag {
+                        model.analyticChosen = true
+                    } else if let m = MethodChoice(rawValue: value) {
+                        model.analyticChosen = false
+                        model.method = m
+                    }
+                })
+    }
+
+    static let analyticMethodExplanation = "Analytical solution: separation of the variables in spherical coordinates; the radial equation is solved by the associated Laguerre polynomials, the angular part by the spherical harmonics. Exact (fixed nucleus, non-relativistic): E₁ = −0.5 E_h, no basis set. Choose a numerical method to compute the H atom in a basis set."
 
     /// The molecule's default geometry: experimental for H₂, LiH and H₂O.
     private var resetTitle: String {
@@ -250,6 +293,7 @@ struct SidebarView: View {
 
     @ViewBuilder
     private var generalSections: some View {
+        Group {
         if model.molecule == .preset {
             presetGeometrySection
         } else if model.molecule == .custom {
@@ -266,6 +310,8 @@ struct SidebarView: View {
         } else {
             builtInGeometrySection
         }
+        }
+        .fadedForExactSolution(model.showsHydrogenAtom)
         generalSectionsBelowGeometry
     }
 
@@ -381,6 +427,7 @@ struct SidebarView: View {
 
     @ViewBuilder
     private var generalSectionsBelowGeometry: some View {
+        Group {
         if model.job.hasScan {
             scanSection
         }
@@ -390,38 +437,50 @@ struct SidebarView: View {
         if (model.job.hasFrequencies || model.job.hasTransitionState) && model.hasAnalyticCorrelatedHessian {
             hessianSection
         }
+        }
+        .fadedForExactSolution(model.showsHydrogenAtom)
 
         Section("Method and basis set") {
-            Picker("Method", selection: $model.method) {
+            Picker("Method", selection: methodSelection) {
+                if model.isHydrogenAtom {
+                    Section("Exact (H atom)") {
+                        Text(SidebarView.analyticMethodTitle).tag(SidebarView.analyticTag)
+                    }
+                }
                 ForEach(MethodChoice.families) { family in
                     Section(family.title) {
                         ForEach(family.methods) { choice in
-                            Text(choice.title).tag(choice)
+                            Text(choice.title).tag(choice.rawValue)
                         }
                     }
                 }
             }
             .pickerStyle(.menu)
-            Text(model.method.explanation + (model.method == .hf ? "" : " All electrons are correlated."))
+            Text(model.showsHydrogenAtom ? SidebarView.analyticMethodExplanation
+                 : model.method.explanation + (model.method == .hf ? "" : " All electrons are correlated."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            // 15.0: the reference (RHF, UHF, ROHF)
-            Picker("Reference", selection: $model.reference) {
-                ForEach(ReferenceChoice.allCases) { r in
-                    Text(r.title).tag(r)
+            Group {
+                // 15.0: the reference (RHF, UHF, ROHF)
+                Picker("Reference", selection: $model.reference) {
+                    ForEach(ReferenceChoice.allCases) { r in
+                        Text(r.title).tag(r)
+                    }
                 }
+                .pickerStyle(.menu)
+                Text(referenceText)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                basisPicker
+                Text(basisCaption)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
-            .pickerStyle(.menu)
-            Text(referenceText)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            basisPicker
-            Text(basisCaption)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            .fadedForExactSolution(model.showsHydrogenAtom)
         }
         .disabled(model.isRunning || model.isScanning)
 
+        Group {
         if model.job.hasSinglePoint {
             Section("Single-point energy") {
                 Picker("SP method", selection: $model.spMethod) {
@@ -502,6 +561,8 @@ struct SidebarView: View {
         Section("Size of the calculation") {
             EstimatePanel(model: model)
         }
+        }
+        .fadedForExactSolution(model.showsHydrogenAtom)
     }
 
     // MARK: Relaxed scan and transition-state search (7.0)
@@ -944,5 +1005,17 @@ struct EstimatePanel: View {
         guard let j = out.job, j.type != "energy" else { return out.warnings ?? [] }
         let own = (out.warnings ?? []).filter { !$0.hasPrefix("Long calculation") }
         return own + j.estimate.warnings
+    }
+}
+
+// MARK: - 25.0: inputs not used by the exact solution of the H atom
+
+extension View {
+    /// Fades and disables the inputs that the exact solution of the H atom does not use (geometry,
+    /// reference, basis set, charge, …); they keep their values for a numerical calculation.
+    func fadedForExactSolution(_ exact: Bool) -> some View {
+        self
+            .disabled(exact)
+            .opacity(exact ? 0.45 : 1)
     }
 }

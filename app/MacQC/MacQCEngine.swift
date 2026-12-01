@@ -1187,3 +1187,57 @@ nonisolated enum InterfaceText {
         var report: String?
     }
 }
+
+// MARK: - ΨLab 25.0: the analytic hydrogen atom
+
+/// The surface |ψ|² = density of a hydrogen eigenfunction (bohr), in its parts ψ > 0 and ψ < 0
+/// (complex functions: R P_l^|m| ≥ 0 and < 0, the phase e^{imφ} added in the drawing).
+nonisolated struct HydrogenSurfaces: Sendable {
+    var positive: OrbitalMesh
+    var negative: OrbitalMesh
+    var halfWidth: Double
+    var maxDensity: Double
+}
+
+extension MacQCEngine {
+    /// R_nl(r) at the radii (bohr).
+    nonisolated static func hydrogenRadial(n: Int, l: Int, r: [Double]) throws -> [Double] {
+        var out = [Double](repeating: 0, count: r.count)
+        if let error = macqc_hydrogen_radial(Int32(n), Int32(l), r, Int32(r.count), &out) {
+            defer { macqc_free(error) }
+            throw MacQCEngineError.orbital(String(cString: error))
+        }
+        return out
+    }
+
+    /// The angular function (real: S_l^m; complex: Y_l^m without e^{imφ}) at the directions.
+    nonisolated static func hydrogenAngular(l: Int, m: Int, real: Bool, theta: [Double], phi: [Double]) throws -> [Double] {
+        precondition(theta.count == phi.count)
+        var out = [Double](repeating: 0, count: theta.count)
+        if let error = macqc_hydrogen_angular(Int32(l), Int32(m), real ? 1 : 0, theta, phi, Int32(theta.count), &out) {
+            defer { macqc_free(error) }
+            throw MacQCEngineError.orbital(String(cString: error))
+        }
+        return out
+    }
+
+    /// The surface |ψ_nlm|² = density on a cube grid of at most maxPoints points (blocks: call it
+    /// off the main thread).
+    nonisolated static func hydrogenSurface(n: Int, l: Int, m: Int, real: Bool, density: Double,
+                                maxPoints: Int = 1_000_000) throws -> HydrogenSurfaces {
+        var positive = macqc_mesh()
+        var negative = macqc_mesh()
+        var half = 0.0, maxDensity = 0.0
+        if let error = macqc_hydrogen_surface(Int32(n), Int32(l), Int32(m), real ? 1 : 0, density, Int32(maxPoints),
+                                              &positive, &negative, &half, &maxDensity) {
+            defer { macqc_free(error) }
+            throw MacQCEngineError.orbital(String(cString: error))
+        }
+        defer {
+            macqc_mesh_free(&positive)
+            macqc_mesh_free(&negative)
+        }
+        return HydrogenSurfaces(positive: copyMesh(positive), negative: copyMesh(negative), halfWidth: half,
+                                maxDensity: maxDensity)
+    }
+}

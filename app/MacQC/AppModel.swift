@@ -18,7 +18,9 @@ enum DetailTab: Hashable {
 }
 
 /// Pages of the Methods tab (8.0: the molecular orbitals).
+/// 25.0: Analytic (the hydrogen atom, solved exactly) is the first page.
 enum MethodsPage: String, CaseIterable, Identifiable {
+    case analytic = "Analytic"
     case hartreeFock = "Hartree–Fock"
     case coupledCluster = "Coupled cluster"
     case fullCI = "Full-CI"
@@ -368,6 +370,24 @@ final class AppModel {
 
     var selectedTab: DetailTab = .summary
     var methodsPage: MethodsPage = .hartreeFock
+    /// 25.0: the exact solution of the Schrödinger equation is chosen: the job "Exact solution of the
+    /// Schrödinger equation" and the method "Analytical solution" of the sidebar, offered for the H
+    /// atom only (Atom/Molecule ▸ H). The Summary then shows the analytic solution; Run computes
+    /// nothing. Choosing another job or method (or another molecule) leaves it.
+    var analyticChosen = false
+    /// the H atom of the atom menu
+    var isHydrogenAtom: Bool { molecule == .preset && presetKey == "H" }
+    /// 25.0: the analytic solution is shown (Summary) instead of a calculation
+    var showsHydrogenAtom: Bool { analyticChosen && isHydrogenAtom }
+
+    /// 25.0: View ▸ Hydrogen Atom (Analytic): the H atom with the exact solution
+    func chooseAnalytic() {
+        presetKey = "H"
+        molecule = .preset
+        analyticChosen = true
+    }
+    /// 25.0: the inputs of Methods ▸ Analytic (the chosen eigenfunction, the surface, the gallery)
+    let hydrogen = HydrogenViewState()
     var scanPage: ScanPage = .potentialCurve
     var vibrationPage: VibrationPage = .frequencies
     var isRunning = false
@@ -452,7 +472,8 @@ final class AppModel {
         // 17.0: without launch arguments of ΨLab the app opens with the results of H₂,
         // Full CI/aug-cc-pCV5Z//Full CI/aug-cc-pCVQZ (opt+freq+sp), read from the bundled output file.
         if !first || !AppModel.hasPsiLabLaunchArguments {
-            showStartupExample()
+            // 25.0: the H atom instead of the H₂ example of 17.0 (see showHydrogenStartup)
+            showHydrogenStartup()
             // 23.0: the nuclear-motion interface with the results of its example (H₂¹⁶O, J = 10);
             // -psilabNuclearExample NO (UI test): the default inputs instead, whose Run is short
             let skip = first && UserDefaults.standard.object(forKey: "psilabNuclearExample") != nil
@@ -629,6 +650,22 @@ final class AppModel {
         guard let url = Bundle.main.url(forResource: AppModel.startupExampleName, withExtension: "out") else { return }
         openedAtLaunch = true
         loadOutputFile(from: url, example: true)
+    }
+
+    /// 25.0: the opening window: Atom/Molecule ▸ H with the job "Exact solution of the Schrödinger
+    /// equation" and the method "Analytical solution"; the Summary shows the analytic solution and
+    /// Methods opens on Analytic. Another job or method of the sidebar computes the H atom
+    /// numerically (HF/aug-cc-pV5Z energy prepared: UHF, half a second), which the Summary of the
+    /// analytic solution then compares with E₁ = −1/2 E_h.
+    /// (17.0–24.0: the H₂ example of showStartupExample, read from the app's resources.)
+    func showHydrogenStartup() {
+        presetKey = "H"
+        molecule = .preset
+        method = .hf
+        basis = "aug-cc-pV5Z"
+        job = .energy
+        analyticChosen = true
+        methodsPage = .analytic
     }
 
     /// The output file of the startup example in the app's resources (examples/outputs).
@@ -851,6 +888,11 @@ final class AppModel {
     /// Run button: asks for confirmation first when the estimate warns of a long calculation.
     func requestRun() {
         guard !isRunning else { return }
+        // 25.0: the exact solution of the H atom: nothing to compute, the Summary shows it
+        if showsHydrogenAtom {
+            selectedTab = .summary
+            return
+        }
         if isGeneral && (refusal != nil || scanProblem != nil) { return }
         if isGeneral && isLongCalculation {
             showLongRunConfirmation = true
@@ -861,6 +903,8 @@ final class AppModel {
 
     func run() async {
         guard !isRunning else { return }
+        // 25.0: the exact solution needs no calculation (the launch task of ContentView calls run)
+        if showsHydrogenAtom { return }
         isRunning = true
         errorMessage = nil
         savedMessage = nil

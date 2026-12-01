@@ -1,0 +1,369 @@
+//
+//  HydrogenAtom.swift
+//  MacQC
+//
+//  ΨLab 25.0: the analytic solution of the Schrödinger equation of the hydrogen atom (atomic units,
+//  fixed nucleus): the eigenfunctions ψ_nlm = R_nl(r) Y_l^m(ϑ, φ) for n ≤ 10 (complex, or the real
+//  combinations p_x, p_y, p_z, d_xy, …), their exact closed forms, the energy levels
+//  E_n = −1/(2n²) E_h and the spectral series. The numbers (R_nl, Y_l^m, the isosurfaces) come from
+//  the backend (backend/src/hydrogen.cpp); this file names the functions and writes their formulas.
+//
+
+import SwiftUI
+
+/// One eigenfunction of the hydrogen atom.
+nonisolated struct HydrogenOrbital: Hashable, Sendable, Identifiable {
+    var n: Int
+    var l: Int
+    var m: Int
+    /// the real combinations (m > 0: cos mφ, m < 0: sin |m|φ) instead of e^{imφ}
+    var real: Bool
+
+    var id: String { "\(n)-\(l)-\(m)-\(real)" }
+
+    static let maxN = 10
+    static let letters = ["s", "p", "d", "f", "g", "h", "i", "k", "l", "m"]
+
+    static func letter(_ l: Int) -> String { l < letters.count ? letters[l] : "[\(l)]" }
+
+    /// All functions of a shell, by l and then m (real: m = 0, +1, −1, +2, −2, …; complex: −l … l).
+    static func shell(_ n: Int, real: Bool) -> [HydrogenOrbital] {
+        var out: [HydrogenOrbital] = []
+        for l in 0..<n {
+            for m in mValues(l: l, real: real) { out.append(HydrogenOrbital(n: n, l: l, m: m, real: real)) }
+        }
+        return out
+    }
+
+    static func mValues(l: Int, real: Bool) -> [Int] {
+        if !real { return Array(-l...l) }
+        var out = [0]
+        if l > 0 { for k in 1...l { out += [k, -k] } }
+        return out
+    }
+
+    /// The Cartesian label of a real function (l ≤ 3), e.g. "x²−y²"; nil otherwise.
+    var cartesian: String? {
+        guard real else { return nil }
+        switch (l, m) {
+        case (1, 0): return "z"
+        case (1, 1): return "x"
+        case (1, -1): return "y"
+        case (2, 0): return "z²"
+        case (2, 1): return "xz"
+        case (2, -1): return "yz"
+        case (2, 2): return "x²−y²"
+        case (2, -2): return "xy"
+        case (3, 0): return "z³"
+        case (3, 1): return "xz²"
+        case (3, -1): return "yz²"
+        case (3, 2): return "z(x²−y²)"
+        case (3, -2): return "xyz"
+        case (3, 3): return "x(x²−3y²)"
+        case (3, -3): return "y(3x²−y²)"
+        default: return nil
+        }
+    }
+
+    /// The name with LaTeX subscripts, e.g. "2p_{x}", "3d_{-1}", "5g_{+2}", "1s".
+    var latexName: String {
+        let base = "\(n)" + HydrogenOrbital.letter(l)
+        if l == 0 { return base }
+        if let c = cartesian { return base + "_{\(c)}" }
+        if m == 0 { return base + "_{0}" }
+        return base + "_{" + (m > 0 ? "+" : "−") + "\(abs(m))}"
+    }
+
+    /// The name in plain text (menus, accessibility).
+    var plainName: String { LaTeX.plain(latexName) }
+
+    /// The φ dependence in words (pickers of the real functions without a Cartesian name).
+    var phiDescription: String {
+        if m == 0 { return "m = 0" }
+        if real { return (m > 0 ? "cos " : "sin ") + (abs(m) == 1 ? "" : "\(abs(m))") + "φ" }
+        return "m = \(m > 0 ? "+" : "−")\(abs(m))"
+    }
+
+    var energy: Double { -0.5 / Double(n * n) }
+    /// ⟨r⟩ = (3n² − l(l+1))/2 bohr
+    var meanRadius: Double { (3.0 * Double(n * n) - Double(l * (l + 1))) / 2 }
+    var radialNodes: Int { n - l - 1 }
+    var angularNodes: Int { l }
+}
+
+// MARK: - Exact closed forms
+
+/// Rational numbers as products of prime powers (signed), so that the coefficients of R_nl and
+/// P_l^|m| (single terms of factorials, binomials and powers of 2/n) are exact for every n ≤ 10.
+private nonisolated struct PrimePower: Equatable {
+    static let primes = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43]
+    var sign = 1
+    var e = [Int](repeating: 0, count: PrimePower.primes.count)
+
+    init() {}
+
+    init(_ k: Int) {
+        precondition(k != 0)
+        sign = k < 0 ? -1 : 1
+        var v = abs(k)
+        for (i, p) in PrimePower.primes.enumerated() {
+            while v % p == 0 {
+                v /= p
+                e[i] += 1
+            }
+        }
+        precondition(v == 1, "PrimePower: \(k) has a prime factor above 43")
+    }
+
+    static func factorial(_ k: Int) -> PrimePower {
+        var out = PrimePower()
+        if k >= 2 { for j in 2...k { out = out * PrimePower(j) } }
+        return out
+    }
+
+    static func binomial(_ a: Int, _ b: Int) -> PrimePower { factorial(a) / (factorial(b) * factorial(a - b)) }
+
+    static func * (x: PrimePower, y: PrimePower) -> PrimePower {
+        var out = x
+        out.sign *= y.sign
+        for i in out.e.indices { out.e[i] += y.e[i] }
+        return out
+    }
+
+    static func / (x: PrimePower, y: PrimePower) -> PrimePower {
+        var out = x
+        out.sign *= y.sign
+        for i in out.e.indices { out.e[i] -= y.e[i] }
+        return out
+    }
+
+    func power(_ k: Int) -> PrimePower {
+        var out = self
+        out.sign = k % 2 == 0 ? 1 : sign
+        out.e = e.map { $0 * k }
+        return out
+    }
+
+    /// the common factor of several numbers: the smallest exponent of every prime (positive)
+    static func common(_ xs: [PrimePower]) -> PrimePower {
+        var out = PrimePower()
+        for i in out.e.indices { out.e[i] = xs.map { $0.e[i] }.min() ?? 0 }
+        return out
+    }
+
+    /// the value if every exponent is ≥ 0 and it fits into Int64
+    var integer: Int? {
+        var v = 1
+        for (i, p) in PrimePower.primes.enumerated() {
+            guard e[i] >= 0 else { return nil }
+            for _ in 0..<e[i] {
+                let (r, overflow) = v.multipliedReportingOverflow(by: p)
+                if overflow { return nil }
+                v = r
+            }
+        }
+        return sign * v
+    }
+
+    /// the part with positive exponents and the part with negative ones, as integers
+    var split: (num: PrimePower, den: PrimePower) {
+        var num = PrimePower(), den = PrimePower()
+        for i in e.indices {
+            if e[i] > 0 { num.e[i] = e[i] } else { den.e[i] = -e[i] }
+        }
+        num.sign = sign
+        return (num, den)
+    }
+}
+
+nonisolated enum HydrogenFormula {
+    /// ψ_nlm in closed form as LaTeX, in the form of the lecture notes, e.g.
+    /// "\Psi_{310} = \frac{\sqrt{2}}{81\sqrt{\pi}}\,r(6 - r)\,e^{-r/3}\,\cos\vartheta". The prefactor is
+    /// sqrt(rational/π) written as (a√b)/(c√(dπ)); the radial polynomial (the Laguerre polynomial in
+    /// ρ = 2r/n times ρ^l) and the polynomial in cos ϑ (d^|m|P_l/dx^|m|) have integer coefficients
+    /// without a common factor.
+    static func latex(_ o: HydrogenOrbital) -> String {
+        let n = o.n, l = o.l, am = abs(o.m), k = n - l - 1, alpha = 2 * l + 1
+        let twoOverN = PrimePower(2) / PrimePower(n)
+        // radial: Σ_j (−1)^j C(k+α, k−j)/j! (2/n)^{l+j} r^{l+j}
+        var radial: [(PrimePower, Int)] = []
+        for j in 0...k {
+            var c = PrimePower.binomial(k + alpha, k - j) / PrimePower.factorial(j) * twoOverN.power(l + j)
+            if j % 2 == 1 { c.sign = -c.sign }
+            radial.append((c, j))
+        }
+        // angular: (1−x²)^{|m|/2} Σ_k 2^{−l} (−1)^k C(l,k) C(2l−2k,l) (l−2k)!/(l−2k−|m|)! x^{l−2k−|m|}
+        var angular: [(PrimePower, Int)] = []
+        for kk in 0...(l / 2) {
+            let p = l - 2 * kk
+            guard p >= am else { continue }
+            var c = PrimePower.binomial(l, kk) * PrimePower.binomial(2 * l - 2 * kk, l) / PrimePower(2).power(l)
+                * PrimePower.factorial(p) / PrimePower.factorial(p - am)
+            if kk % 2 == 1 { c.sign = -c.sign }
+            angular.append((c, p - am))
+        }
+        // the square of the normalisation without π:
+        // N_r² (2l+1)/4 (l−|m|)!/(l+|m|)! (×2 for the real functions with m ≠ 0)
+        var q = twoOverN.power(3) * PrimePower.factorial(n - l - 1) / (PrimePower(2) * PrimePower(n) * PrimePower.factorial(n + l))
+        q = q * PrimePower(2 * l + 1) * PrimePower.factorial(l - am) / (PrimePower(4) * PrimePower.factorial(l + am))
+        if o.real && o.m != 0 { q = q * PrimePower(2) }
+        let gr = PrimePower.common(radial.map(\.0))
+        let ga = PrimePower.common(angular.map(\.0))
+        let angularSign = angular.first?.0.sign ?? 1
+        let square = q * gr.power(2) * ga.power(2)
+        // sqrt(square/π) = (outside) · sqrt(inside): exponent e = 2·o + r with r ∈ {−1, 0, 1}
+        var outside = PrimePower(), inside = PrimePower()
+        for i in square.e.indices {
+            let e = square.e[i]
+            let half = e >= 0 ? e / 2 : -((-e) / 2)
+            outside.e[i] = half
+            inside.e[i] = e - 2 * half
+        }
+        let (on, od) = outside.split
+        let (inNum, inDen) = inside.split
+        let radialInts = radial.map { (($0.0 / gr).integer, $0.1) }
+        let angularInts = angular.map { (($0.0 / ga).integer.map { $0 * angularSign }, $0.1) }
+        guard let oNum = on.integer, let oDen = od.integer, let iNum = inNum.integer, let iDen = inDen.integer,
+              radialInts.allSatisfy({ $0.0 != nil }), angularInts.allSatisfy({ $0.0 != nil }) else {
+            return "\\Psi_{\(n)\(l)\(o.m)} = R_{\(n)\(l)}(r)\\,Y_{\(l)}^{\(o.m)}(\\vartheta,\\varphi)"
+        }
+
+        // the prefactor (a√b)/(c√(dπ))
+        var numerator = oNum == 1 && iNum != 1 ? "" : "\(oNum)"
+        if iNum != 1 { numerator += "\\sqrt{\(iNum)}" }
+        var denominator = oDen == 1 ? "" : "\(oDen)"
+        denominator += iDen == 1 ? "\\sqrt{\\pi}" : "\\sqrt{\(iDen)\\pi}"
+        var s = "\\Psi_{\(n)\(l)\(subscriptM(o))} = " + (angularSign < 0 ? "-" : "")
+        s += "\\frac{\(numerator)}{\(denominator)}\\,"
+        // r^l (polynomial)
+        if l == 1 { s += "r" } else if l > 1 { s += "r^{\(l)}" }
+        let rTerms = radialInts.map { ($0.0!, $0.1) }
+        if rTerms.count > 1 {
+            s += "\\left(" + polynomial(rTerms, variable: "r", increasing: true) + "\\right)"
+        }
+        s += "\\,e^{-r" + (n == 1 ? "" : "/\(n)") + "}"
+        // sin^|m| ϑ (polynomial in cos ϑ)
+        if am == 1 { s += "\\,\\mathrm{sin}\\,\\vartheta" } else if am > 1 { s += "\\,\\mathrm{sin}^{\(am)}\\vartheta" }
+        let aTerms = angularInts.map { ($0.0!, $0.1) }
+        if aTerms.count > 1 {
+            s += "\\left(" + polynomial(aTerms, variable: "\\mathrm{cos}\\,\\vartheta", increasing: false) + "\\right)"
+        } else if let t = aTerms.first, t.1 > 0 {
+            s += "\\," + (t.1 == 1 ? "\\mathrm{cos}\\,\\vartheta" : "\\mathrm{cos}^{\(t.1)}\\vartheta")
+        }
+        // φ
+        if o.m != 0 {
+            let k = abs(o.m) == 1 ? "" : "\(abs(o.m))"
+            if o.real {
+                s += "\\," + (o.m > 0 ? "\\mathrm{cos}" : "\\mathrm{sin}") + "\\,\(k)\\varphi"
+            } else {
+                s += "\\,e^{" + (o.m < 0 ? "-" : "") + "\(k)i\\varphi}"
+            }
+        }
+        return s
+    }
+
+    private static func subscriptM(_ o: HydrogenOrbital) -> String {
+        if o.m == 0 { return "0" }
+        if !o.real { return o.m > 0 ? "+\(o.m)" : "-\(-o.m)" }
+        return o.m > 0 ? "+\(o.m)" : "-\(-o.m)"
+    }
+
+    /// "27 - 18r + 2r^{2}" (increasing powers) or "3\cos^2 - 1" (decreasing)
+    private static func polynomial(_ terms: [(Int, Int)], variable: String, increasing: Bool) -> String {
+        let sorted = terms.sorted { increasing ? $0.1 < $1.1 : $0.1 > $1.1 }
+        var s = ""
+        for (idx, (c, p)) in sorted.enumerated() {
+            let magnitude = abs(c)
+            if idx == 0 {
+                if c < 0 { s += "-" }
+            } else {
+                s += c < 0 ? " - " : " + "
+            }
+            if p == 0 {
+                s += "\(magnitude)"
+            } else {
+                if magnitude != 1 { s += "\(magnitude)" }
+                if variable.hasPrefix("\\mathrm{cos}") {
+                    s += p == 1 ? variable : "\\mathrm{cos}^{\(p)}\\vartheta"
+                } else {
+                    s += p == 1 ? variable : "\(variable)^{\(p)}"
+                }
+            }
+        }
+        return s
+    }
+}
+
+// MARK: - Spectrum
+
+/// The spectral series of hydrogen: transitions n₂ → n₁ (emission) with ΔE = (1/n₁² − 1/n₂²)/2 E_h.
+nonisolated enum HydrogenSpectrum {
+    struct Series: Identifiable, Hashable {
+        var n1: Int
+        var name: String
+        var region: String
+        var id: Int { n1 }
+    }
+
+    static let series: [Series] = [
+        Series(n1: 1, name: "Lyman", region: "ultraviolet"),
+        Series(n1: 2, name: "Balmer", region: "visible / near UV"),
+        Series(n1: 3, name: "Paschen", region: "near infrared"),
+        Series(n1: 4, name: "Brackett", region: "infrared"),
+        Series(n1: 5, name: "Pfund", region: "infrared"),
+        Series(n1: 6, name: "Humphreys", region: "infrared"),
+    ]
+
+    /// 1 E_h in cm⁻¹ and in eV (CODATA 2018)
+    static let hartreeToCm = 219_474.631_363_20
+    static let hartreeToEV = 27.211_386_245_988
+    /// m_p / m_e (CODATA 2018): the reduced mass μ = m_e m_p/(m_e + m_p) scales every level by μ/m_e
+    static let protonElectronMassRatio = 1836.152_673_43
+    static var reducedMassFactor: Double { protonElectronMassRatio / (protonElectronMassRatio + 1) }
+
+    struct Line: Identifiable, Hashable {
+        var n1: Int
+        var n2: Int
+        var deltaE: Double        // E_h
+        var id: String { "\(n1)-\(n2)" }
+        var wavenumber: Double { deltaE * HydrogenSpectrum.hartreeToCm }
+        var electronVolts: Double { deltaE * HydrogenSpectrum.hartreeToEV }
+        var wavelengthNm: Double { 1e7 / wavenumber }
+        /// Hα, Hβ, … (Balmer), Lyman α, β, … names of the first lines
+        var greek: String {
+            let letters = ["α", "β", "γ", "δ", "ε", "ζ", "η", "θ", "ι", "κ"]
+            let k = n2 - n1 - 1
+            return k < letters.count ? letters[k] : "\(n2)"
+        }
+    }
+
+    /// The lines n₂ → n₁ for n₂ = n₁+1 … maxN, and the series limit (n₂ = ∞, id "n1-inf" not included).
+    static func lines(n1: Int, maxN: Int, reducedMass: Bool) -> [Line] {
+        guard maxN > n1 else { return [] }
+        let f = reducedMass ? reducedMassFactor : 1
+        return ((n1 + 1)...maxN).map { n2 in
+            Line(n1: n1, n2: n2, deltaE: f * 0.5 * (1 / Double(n1 * n1) - 1 / Double(n2 * n2)))
+        }
+    }
+
+    static func limit(n1: Int, reducedMass: Bool) -> Double {
+        (reducedMass ? reducedMassFactor : 1) * 0.5 / Double(n1 * n1)
+    }
+
+    /// The colour of light of a wavelength (nm) in the visible range (380 – 750 nm), else nil.
+    static func visibleColor(_ nm: Double) -> Color? {
+        guard nm >= 380, nm <= 750 else { return nil }
+        var r = 0.0, g = 0.0, b = 0.0
+        switch nm {
+        case ..<440: r = -(nm - 440) / 60; b = 1
+        case ..<490: g = (nm - 440) / 50; b = 1
+        case ..<510: g = 1; b = -(nm - 510) / 20
+        case ..<580: r = (nm - 510) / 70; g = 1
+        case ..<645: r = 1; g = -(nm - 645) / 65
+        default: r = 1
+        }
+        // dimmer at the edges of the visible range
+        let edge = nm < 420 ? 0.35 + 0.65 * (nm - 380) / 40 : (nm > 700 ? 0.35 + 0.65 * (750 - nm) / 50 : 1)
+        return Color(red: r * edge, green: g * edge, blue: b * edge)
+    }
+}

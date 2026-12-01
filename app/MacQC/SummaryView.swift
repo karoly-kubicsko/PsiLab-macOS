@@ -11,7 +11,16 @@ struct SummaryView: View {
     var model: AppModel
 
     var body: some View {
-        if let out = model.result, out.isGeneral {
+        // 25.0: the analytic hydrogen atom (job "Exact solution", method "Analytical solution")
+        // or the summary of the calculation
+        content
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if model.showsHydrogenAtom {
+            HydrogenSummaryView(model: model)
+        } else if let out = model.result, out.isGeneral {
             GeneralSummaryView(model: model, out: out)
         } else if let out = model.result, let hf = out.hf {
             ScrollView {

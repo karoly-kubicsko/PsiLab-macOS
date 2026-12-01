@@ -1,6 +1,6 @@
 # ΨLab — a native macOS quantum-chemistry app: electronic structure and nuclear motion
 
-**Current version: 24.0** — see [Versions](#versions).
+**Current version: 25.0** — see [Versions](#versions).
 
 ΨLab does two kinds of calculation, chosen at the top of the sidebar (23.0: one in each window or
 tab): the **electronic structure** of small molecules and (20.0) the **nuclear motion** of water —
@@ -235,6 +235,79 @@ same calculations run in the terminal on Linux and macOS
   `xcode/project.yml`).
 
 ## Versions
+
+### 25.0
+**The hydrogen atom in the opening window: chosen in the sidebar with the new job "Exact solution of the Schrödinger equation" and the new method "Analytical solution" (Summary and Methods ▸ Analytic, |ψ|² surfaces up to n = 10); one fixed grid for the three eigenvector maps of the nuclear motion.**
+
+- **Electronic structure: the opening window shows the analytic solution of the Schrödinger
+  equation of the hydrogen atom** (after the lecture notes *Theoretical Chemistry*, sections 1.5–1.6).
+  - **Sidebar**: the window opens with *Atom/Molecule ▸ H*, the job **Exact solution of the Schrödinger
+    equation** and the method **Analytical solution** — both offered for the H atom only. Choosing the job
+    switches the method to *Analytical solution* (and back: a numerical method leaves the exact solution);
+    the inputs the exact solution does not use (charge, multiplicity, geometry, reference, basis set, size
+    estimate) stay visible but faded, keeping their values; Run computes nothing. Any other job or method of the menus computes
+    the H atom numerically in a basis set (HF/aug-cc-pV5Z energy prepared: UHF, 0.6 s, E = −0.4999947846
+    E_h); the Summary of the analytic solution then compares it with E₁ = −0.5 E_h. View ▸ Hydrogen Atom
+    (Analytic) (⌥⌘1) chooses H with the exact solution. This replaces the H₂ example of 17.0–24.0 at launch.
+  - **Summary** of the exact solution: the Hamiltonian in SI
+    and atomic units, the whole Schrödinger equation in spherical coordinates, l̂² and l̂_z, the
+    separation ψ = R(r) Y_l^m(ϑ, φ) and the radial equation with V_eff, the energy levels
+    **E_n = −1/(2n²) E_h**, the quantum numbers n = 1, 2, …; l = 0 … n − 1; m = −l … l and the n²-fold
+    degeneracy (a table of E_n in E_h, eV and cm⁻¹ for n ≤ 10), R_nl and Y_l^m in general (associated
+    Laguerre and Legendre functions), **the eigenfunctions in closed form up to n = 3** (as on p. 32 of
+    the notes) and their real combinations (p_x = (p₊₁ + p₋₁)/√2, p_y = (p₊₁ − p₋₁)/(i√2), d_xz, d_yz,
+    d_x²−y², d_xy), and the angular momenta l(l+1)ℏ² and mℏ. The equations are typeset in LaTeX's
+    fonts — **Latin Modern Math**, the OpenType math font of TeX Live (Knuth's Computer Modern design),
+    variables in its math italic (𝑟, 𝜓, 𝜗, ℏ) — with fractions, roots, accents and growing brackets
+    (`MathView.swift`, a small LaTeX subset), on the Summary and on Methods ▸ Analytic. The font is
+    bundled unchanged with its licence (`app/MacQC/Fonts/`, GUST Font License / LPPL) and registered
+    for the app's process at first use. Ψ₃₀₀ has the normalisation
+    1/(81√(3π)); the notes print 2/(81√(3π)), whose square integrates to 4.
+  - **Methods ▸ Analytic** (the first page of Methods; View ▸ Analytic ⌥⌘2, View ▸ Hydrogen Atom ⌥⌘1):
+    - the **spectrum**: the energy levels by l (Grotrian diagram, energy or ∝ −1/n scale) with the allowed
+      transitions Δl = ±1 of the chosen series; the Lyman, Balmer, Paschen, Brackett, Pfund and Humphreys
+      lines on a logarithmic wavelength axis (the visible band in colour); a table of the lines of a series
+      (λ in vacuum, ν̃, ΔE in E_h and eV, the series limit), optionally with the reduced mass μ/mₑ =
+      m_p/(m_p + mₑ) (Hα 656.47 nm instead of 656.11 nm);
+    - **any eigenfunction up to n = 10**, real (p_x, p_y, p_z, d_xy, d_x²−y², …, f_xyz, …; for l ≥ 4 cos mφ
+      and sin |m|φ) or complex (e^{imφ}), **in closed form** — exact for every n ≤ 10: the coefficients of
+      R_nl and of P_l^|m| are single products of factorials, binomials and powers of 2/n, kept as prime
+      powers, written with integer polynomials and a prefactor (a√b)/(c√(dπ)) as in the notes, e.g.
+      ψ₃₁₀ = √2/(81√π) r(6 − r) e^{−r/3} cos ϑ; E_n, ⟨r⟩ = (3n² − l(l+1))/2, the nodes;
+    - **R_nl(r) and the radial density P(r) = r² R_nl²** (Swift Charts), with the radial nodes, the
+      maximum and ⟨r⟩, optionally all l of the shell;
+    - the **directional diagram** of the angular part (a vector of length |Y(ϑ, φ)| in every direction,
+      the sign — or for a complex function the phase — as colour): rotatable in 3D and as a section in
+      the xz, yz or xy plane;
+    - **|ψ|² as in the Mathematica notebook** (RegionPlot3D of |ψ_nlm|² > 0.05/n⁶): the surface
+      |ψ|² = c by marching tetrahedra on a cube grid (64³, 100³ or 150³ points; the density adjustable
+      from 0.01 to 100 times 0.05/n⁶), rotatable, coloured by the sign (real functions) or by the
+      phase mφ (complex functions), and a **gallery of every function of a shell n = 1 … 10** (n² viewers;
+      the notebook stops at n = 4); click a name to draw it in the large viewer;
+    - every 3D plot (directional diagram, |Ψ|² surface, each function of the gallery) is a **3D viewer** like
+      the orbital viewer of the Orbitals page: drag to rotate, scroll or pinch to zoom, a button returns to
+      the starting view (z up); **Ψ_nlm = …** in closed form (LaTeX fonts) stands above the large viewers;
+  - The functions come from the backend (`backend/src/hydrogen.cpp`; C API `macqc_hydrogen_radial`,
+    `macqc_hydrogen_angular`, `macqc_hydrogen_surface`): R_nl by the Laguerre recurrence, P_l^m by the
+    Legendre recurrence (no Condon–Shortley phase, as in the notes). New test program
+    `macqc_hydrogen_tests` (877 checks): the eigenfunctions of the notes and their real combinations at
+    points, R_nl normalised and orthogonal and ⟨r⟩ for every n ≤ 10, every Y_l^m (l ≤ 9) normalised, the
+    1s maximum at 1 bohr and 32.33 % within 1 bohr, the 1s sphere and the two lobes of 2p_z, every n = 10
+    surface at the notebook's density, the C API.
+- **Nuclear motion ▸ Eigenvectors: one grid for R₁ – R₂, R₁ – θ and R₂ – θ, fixed through the levels,
+  smaller maps.** 24.0 gave each R – θ map its own round θ step and took the θ range from the Legendre
+  points of the K block of the level, so the grid lines lay elsewhere than in R₁ – R₂ and the top of the θ
+  axis moved between levels. Now the R axis has the same ticks in all three planes, and the θ axis is
+  laid onto it: with m intervals between the first and last R tick (t₀ … t_m), θ(R) = 180° (R − t₀)/(t_m − t₀),
+  so the θ ticks 0°, 180°/m, …, 180° lie exactly on the horizontal grid lines of R₁ – R₂ (the R step is
+  chosen so that 180°/m is a round angle: 60°, 45°, 30°, 20°, 15°, else 36°, 22.5°, 18°). The grid depends on
+  the R grid only, so it is the same for every level, K block and plane. The maps are squares of
+  420 × 420 pt (axes included; 24.0: at least 560 pt high and as wide as the panel), the tick labels of the
+  vertical axis have a fixed width, so the plot area does not move when the plane changes. The 24.0, 23.0
+  and 22.0 layouts stay in the context menu of a map (`defaults write org.psilab.PsiLab
+  eigenvectorPlotLayout square`, `squareCells` or `v22`).
+
+**About ΨLab** shows Version 25.0 (25); psilab --version prints 25.0.
 
 ### 24.0
 **Eigenvector maps with equal axis steps in every plane, a faster switch between the two kinds of calculation and faster nuclear-motion tabs.**
@@ -2078,7 +2151,8 @@ backend/src/             linalg, integrals, scf, fci, report, calculation, api (
                          numerical Hessians, dipole derivatives), frequencies (normal modes,
                          thermochemistry), constants (CODATA 2018, AME 2020); jobs (job types,
                          relaxed scans, output file), symmetry (point groups, mode species),
-                         orbitals (orbital sets, grids, isosurfaces)
+                         orbitals (orbital sets, grids, isosurfaces); hydrogen (25.0: the
+                         analytic hydrogen atom, R_nl, Y_l^m, the surfaces of |psi|^2)
 backend/tools/           cc_diagrams.py: generates and verifies the coupled-cluster diagrams
 basis/                   Gaussian94 basis-set files from basissetexchange.org (+ README)
 backend/cli/main.cpp     developer command-line tool `macqc` (flags / JSON)

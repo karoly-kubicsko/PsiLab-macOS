@@ -168,7 +168,10 @@ extension AppModel {
         openedFile = OpenedOutputFile(name: name, program: header?.archive?.program ?? "",
                                       written: header?.archive?.written ?? "", example: example)
         if out.scan != nil { scanPage = .relaxed }
-        if !example { calculation = .electronic }   // 22.0: also when opened in the nuclear-motion interface
+        if !example {
+            calculation = .electronic   // 22.0: also when opened in the nuclear-motion interface
+            analyticChosen = false      // 25.0: the summary of the file
+        }
         if showSummary { selectedTab = .summary }
     }
 
