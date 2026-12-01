@@ -294,7 +294,7 @@ enum MathFont {
     /// A SwiftUI Text line of Latin Modern Math is 1.2 em high with the line gap (0.2 em) above the
     /// letters: the baseline is 1.006 em below the top (measured on the app's screenshots). Roots,
     /// brackets and fraction denominators skip this empty band.
-    static let lineGap: CGFloat = 0.2
+    nonisolated static let lineGap: CGFloat = 0.2
 
     /// Content taller than a line of text (a fraction, a root, a big operator, also inside a row or
     /// as the base of a script): its brackets are drawn to its height instead of taken from the font.
