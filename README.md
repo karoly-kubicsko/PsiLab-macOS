@@ -253,13 +253,23 @@ same calculations run in the terminal on Linux and macOS
     and atomic units, the whole Schrödinger equation in spherical coordinates, l̂² and l̂_z, the
     separation ψ = R(r) Y_l^m(ϑ, φ) and the radial equation with V_eff, the energy levels
     **E_n = −1/(2n²) E_h**, the quantum numbers n = 1, 2, …; l = 0 … n − 1; m = −l … l and the n²-fold
-    degeneracy (a table of E_n in E_h, eV and cm⁻¹ for n ≤ 10), R_nl and Y_l^m in general (associated
-    Laguerre and Legendre functions), **the eigenfunctions in closed form up to n = 3** (as on p. 32 of
+    degeneracy (a table of E_n in E_h, eV and cm⁻¹ for n ≤ 10), Ψ_nlm = N R_nl(r) Y_l^m(ϑ, φ) as in the notes (p. 31) with
+    the unnormalised R_nl = (2r/n)^l e^{−r/n} L_{n−l−1}^{2l+1}(2r/n) and Y_l^m = P_l^{|m|}(cos ϑ) e^{imφ} and the
+    normalisation factor N = N_nl N_lm (associated Laguerre and Legendre functions), **the eigenfunctions in closed form up to n = 3** (as on p. 32 of
     the notes) and their real combinations (p_x = (p₊₁ + p₋₁)/√2, p_y = (p₊₁ − p₋₁)/(i√2), d_xz, d_yz,
     d_x²−y², d_xy), and the angular momenta l(l+1)ℏ² and mℏ. The equations are typeset in LaTeX's
     fonts — **Latin Modern Math**, the OpenType math font of TeX Live (Knuth's Computer Modern design),
-    variables in its math italic (𝑟, 𝜓, 𝜗, ℏ) — with fractions, roots, accents and growing brackets
-    (`MathView.swift`, a small LaTeX subset), on the Summary and on Methods ▸ Analytic. The font is
+    variables in its math italic (𝑟, 𝜓, 𝜗, ℏ) with their italic correction — laid out as TeX lays out a
+    displayed equation (`MathView.swift`, a small LaTeX subset): on one baseline; fractions in display
+    style with the bar on the math axis (0.25 em), the numerator's baseline 0.42 em above it and the
+    denominator's 0.94 em below; super- and subscripts from the baseline of their base (0.36 em up, 0.25 em
+    down, 70 %), a superscript at the top of a tall base, a subscript under an italic overhang; ∑ with its
+    limits below and above; the font's own brackets around a line of text, drawn ones around taller
+    content; roots, accents; thick spaces around relations, medium ones around binary operators, none
+    after a unary minus; E_h and mₑ with upright subscripts; every equation of the Summary at one size,
+    and on Methods ▸ Analytic. A SwiftUI text line of this font is 1.2 em high with the line gap above the
+    letters (measured on the app's screenshots), which brackets, roots and denominators skip. Formulas in
+    the explanatory text (E_n, Ψ_nlm = N R_nl Y_l^m, …) have real sub- and superscripts. The font is
     bundled unchanged with its licence (`app/MacQC/Fonts/`, GUST Font License / LPPL) and registered
     for the app's process at first use. Ψ₃₀₀ has the normalisation
     1/(81√(3π)); the notes print 2/(81√(3π)), whose square integrates to 4.
@@ -274,7 +284,7 @@ same calculations run in the terminal on Linux and macOS
       R_nl and of P_l^|m| are single products of factorials, binomials and powers of 2/n, kept as prime
       powers, written with integer polynomials and a prefactor (a√b)/(c√(dπ)) as in the notes, e.g.
       ψ₃₁₀ = √2/(81√π) r(6 − r) e^{−r/3} cos ϑ; E_n, ⟨r⟩ = (3n² − l(l+1))/2, the nodes;
-    - **R_nl(r) and the radial density P(r) = r² R_nl²** (Swift Charts), with the radial nodes, the
+    - **N_nl R_nl(r) and the radial density P(r) = r² N_nl² R_nl²** (Swift Charts), with the radial nodes, the
       maximum and ⟨r⟩, optionally all l of the shell;
     - the **directional diagram** of the angular part (a vector of length |Y(ϑ, φ)| in every direction,
       the sign — or for a complex function the phase — as colour): rotatable in 3D and as a section in
@@ -282,11 +292,21 @@ same calculations run in the terminal on Linux and macOS
     - **|ψ|² as in the Mathematica notebook** (RegionPlot3D of |ψ_nlm|² > 0.05/n⁶): the surface
       |ψ|² = c by marching tetrahedra on a cube grid (64³, 100³ or 150³ points; the density adjustable
       from 0.01 to 100 times 0.05/n⁶), rotatable, coloured by the sign (real functions) or by the
-      phase mφ (complex functions), and a **gallery of every function of a shell n = 1 … 10** (n² viewers;
-      the notebook stops at n = 4); click a name to draw it in the large viewer;
-    - every 3D plot (directional diagram, |Ψ|² surface, each function of the gallery) is a **3D viewer** like
+      phase mφ (complex functions); the view keeps its frame (where |Ψ|² reaches the smallest density of
+      the slider), so the surface grows and shrinks with the density, and keeps its rotation; and a
+      **gallery of every function of a shell n = 1 … 10** (n² functions; the notebook stops at n = 4): a
+      picture of each (one shared off-screen renderer), the picture under the pointer turns into a 3D
+      viewer; click a name to draw it in the large viewer;
+    - every 3D plot (directional diagram, |Ψ|² surface, the gallery under the pointer) is a **3D viewer** like
       the orbital viewer of the Orbitals page: drag to rotate, scroll or pinch to zoom, a button returns to
-      the starting view (z up); **Ψ_nlm = …** in closed form (LaTeX fonts) stands above the large viewers;
+      the starting view (z up). Each viewer keeps one SceneKit view for its whole life (a new surface
+      replaces the scene in it): one SceneKit view per function made the app crash for shells n ≥ 8;
+      **Ψ_nlm = …** in closed form (LaTeX fonts; Ψ_{10,l,m} with commas) stands above the large viewers;
+      the radial plots are labelled with the normalised N_nl R_nl(r); the page opens with 1s (n = 1,
+      l = 0, m = 0);
+  - **Methods tab**: a page without a result keeps the Analytic | Hartree–Fock | … switch at the top (it
+    moved to the middle of the window); the Full-CI page without a result shows a 3 × 3 grid of circles
+    (`circle.grid.3x3`: every determinant) instead of f(x).
   - The functions come from the backend (`backend/src/hydrogen.cpp`; C API `macqc_hydrogen_radial`,
     `macqc_hydrogen_angular`, `macqc_hydrogen_surface`): R_nl by the Laguerre recurrence, P_l^m by the
     Legendre recurrence (no Condon–Shortley phase, as in the notes). New test program

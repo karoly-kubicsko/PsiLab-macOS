@@ -99,7 +99,7 @@ struct HydrogenAnalyticView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Hydrogen atom · analytic solution")
                         .font(.title2.weight(.semibold))
-                    Text("ψ_nlm = R_nl(r) Y_l^m(ϑ, φ), E_n = −1/(2n²) E_h (atomic units, fixed nucleus). Choose the function above; click a level of the diagram or a picture of the gallery.")
+                    LaTeX.text("Ψ_{nlm} = N R_{nl}(r) Y_l^m(ϑ, φ), E_n = −1/(2n²) E_h (atomic units, fixed nucleus). Choose the function above; click a level of the diagram or a picture of the gallery.", size: 12)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -153,14 +153,14 @@ private struct HydrogenControls: View {
                 .fixedSize()
                 .accessibilityLabel("Function")
                 Picker("Functions", selection: $state.real) {
-                    Text("Real (p_x, p_y, p_z …)").tag(true)
-                    Text("Complex (e^imφ)").tag(false)
+                    Text("Real (cos mφ, sin mφ)").tag(true)
+                    Text("Complex (eⁱᵐᵠ)").tag(false)
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .fixedSize()
                 .accessibilityLabel("Real or complex functions")
-                MathView(String(format: #"E_{%d} = -\frac{1}{2\cdot %d^2}\,E_h = %.6f\,E_h"#,
+                MathView(String(format: #"E_{%d} = -\frac{1}{2\cdot %d^2}\,E_\mathrm{h} = %.6f\,E_\mathrm{h}"#,
                                 state.n, state.n, -0.5 / Double(state.n * state.n)), size: 14)
             }
             .padding(.horizontal, 20)
@@ -206,7 +206,7 @@ private struct HydrogenSpectrumSection: View {
                     Spacer()
                     Toggle("Reduced mass μ", isOn: $state.reducedMass)
                         .toggleStyle(.checkbox)
-                        .help("Scale the levels by μ/mₑ = m_p/(m_p + mₑ) (the measured lines); off: E_n = −1/(2n²) E_h exactly")
+                        .help("Scale the levels by μ/mₑ = mₚ/(mₚ + mₑ) (the measured lines); off: Eₙ = −1/(2n²) Eₕ exactly")
                 }
                 LineSpectrum(state: state)
                     .frame(height: 170)
@@ -401,7 +401,7 @@ private struct SeriesTable: View {
                 Text("n₂ → n₁")
                 Text("λ (nm, vacuum)")
                 Text("ν̃ (cm⁻¹)")
-                Text("ΔE (E_h)")
+                LaTeX.text("ΔE (E_h)", size: 10, weight: .semibold)
                 Text("ΔE (eV)")
             }
             .font(.caption.weight(.semibold))
@@ -461,7 +461,7 @@ private struct HydrogenFunctionCard: View {
             }
             HStack(alignment: .top, spacing: 30) {
                 VStack(alignment: .leading, spacing: 4) {
-                    InfoRow("Energy E_n", String(format: "%.8f E_h", o.energy))
+                    InfoRow("Energy Eₙ", String(format: "%.8f Eₕ", o.energy))
                     InfoRow("", String(format: "%.5f eV", o.energy * HydrogenSpectrum.hartreeToEV))
                     InfoRow("Degeneracy", "\(o.n * o.n)")
                 }
@@ -474,7 +474,13 @@ private struct HydrogenFunctionCard: View {
                 .frame(maxWidth: 320)
                 VStack(alignment: .leading, spacing: 4) {
                     InfoRow("|l| = √(l(l+1)) ℏ", String(format: "%.4f ℏ", Double(o.l * (o.l + 1)).squareRoot()))
-                    InfoRow("l_z", o.real && o.m != 0 ? "±\(abs(o.m)) ℏ (mixture)" : "\(o.m) ℏ")
+                    HStack(alignment: .firstTextBaseline) {
+                        LaTeX.text("l_z", size: 13)
+                            .foregroundStyle(.secondary)
+                        Spacer(minLength: 20)
+                        Text(o.real && o.m != 0 ? "±\(abs(o.m)) ℏ (mixture)" : "\(o.m) ℏ")
+                            .monospacedDigit()
+                    }
                 }
                 .frame(maxWidth: 280)
             }
@@ -494,7 +500,10 @@ private struct HydrogenFunctionCard: View {
     private func realCombination(_ o: HydrogenOrbital) -> String {
         let k = abs(o.m)
         let base = "\(o.n)" + HydrogenOrbital.letter(o.l)
-        let sub = o.cartesian.map { "_{\($0)}" } ?? "_{" + (o.m > 0 ? "+" : "-") + "\(k)}"
+        // the Cartesian label in TeX (Latin Modern Math has no ² ³ glyphs: x²−y² → x^2-y^2)
+        let tex = o.cartesian.map { $0.replacingOccurrences(of: "²", with: "^2").replacingOccurrences(of: "³", with: "^3")
+            .replacingOccurrences(of: "−", with: "-") }
+        let sub = tex.map { "_{\($0)}" } ?? "_{" + (o.m > 0 ? "+" : "-") + "\(k)}"
         let plus = base + "_{+\(k)}", minus = base + "_{-\(k)}"
         if o.m > 0 {
             return base + sub + #" = \frac{1}{\sqrt{2}}\left("# + plus + " + " + minus + #"\right)"#
@@ -574,8 +583,8 @@ private struct HydrogenRadialSection: View {
         let o = state.orbital
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 18) {
-                chart(c.R, y: "R_nl(r) (bohr⁻³ᐟ²)", nodes: c.nodes, marks: [], zeroLine: true)
-                chart(c.P, y: "P(r) = r² R_nl² (bohr⁻¹)", nodes: c.nodes,
+                chart(c.R, y: "N_{nl}R_{nl}(r) (bohr⁻³ᐟ²)", nodes: c.nodes, marks: [], zeroLine: true)
+                chart(c.P, y: "P(r) = r²N_{nl}²R_{nl}² (bohr⁻¹)", nodes: c.nodes,
                       marks: state.allL ? [] : [("maximum", c.rMax), ("⟨r⟩", c.mean)], zeroLine: false)
             }
             HStack(spacing: 16) {
@@ -588,7 +597,7 @@ private struct HydrogenRadialSection: View {
                         .textSelection(.enabled)
                 }
             }
-            Text("The probability of finding the electron between r and r + dr is P(r) dr = 4πr²|ψ|² dr for s functions and r²R_nl² dr in general (the angular part integrates to 1). The radial functions depend on n and l only.")
+            LaTeX.text("The probability of finding the electron between r and r + dr is P(r) dr = 4πr²|ψ|² dr for s functions and r²N_{nl}²R_{nl}² dr in general (the angular part integrates to 1). The normalised radial functions N_{nl}R_{nl}(r) depend on n and l only.", size: 10)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -610,7 +619,7 @@ private struct HydrogenRadialSection: View {
     private func chart(_ points: [RadialPoint], y: String, nodes: [Double], marks: [(String, Double)], zeroLine: Bool) -> some View {
         Chart {
             ForEach(points) { p in
-                LineMark(x: .value("r (bohr)", p.r), y: .value(y, p.value), series: .value("function", p.series))
+                LineMark(x: .value("r (bohr)", p.r), y: .value(LaTeX.plain(y), p.value), series: .value("function", p.series))
                     .foregroundStyle(by: .value("function", p.series))
                     .lineStyle(StrokeStyle(lineWidth: 2))
             }
@@ -636,11 +645,11 @@ private struct HydrogenRadialSection: View {
             }
         }
         .chartXAxisLabel("r (bohr)")
-        .chartYAxisLabel(y)
+        .chartYAxisLabel { LaTeX.text(y, size: 10) }
         .chartLegend(state.allL ? .visible : .hidden)
         .frame(minHeight: 260)
         .frame(maxWidth: .infinity)
-        .accessibilityLabel(y)
+        .accessibilityLabel(LaTeX.plain(y))
     }
 }
 
@@ -683,12 +692,12 @@ private struct HydrogenDirectionalSection: View {
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     if o.real { SignLegend() } else { PhaseLegend() }
-                    Text("Rules (lecture notes, p. 33): ϑ and φ define a direction; a vector of length |Y(ϑ, φ)| is drawn in that direction; the tips are joined; the sign (or the phase) is marked by the colour. The radial nodes are not seen: they belong to R_nl(r).")
+                    LaTeX.text("Rules (lecture notes, p. 33): ϑ and φ define a direction; a vector of length |Y(ϑ, φ)| is drawn in that direction; the tips are joined; the sign (or the phase) is marked by the colour. The radial nodes are not seen: they belong to R_{nl}(r). The vector length is |N_{lm}Y_l^m|, the normalised spherical harmonic.", size: 10)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     if !o.real && o.m != 0 {
-                        Text("A complex function: |Y_l^m| does not depend on φ (a body of revolution about z); the colour gives the phase mφ. Choose Real to draw the combinations p_x, p_y, d_xy, ….")
+                        LaTeX.text("A complex function: |Y_l^m| does not depend on φ (a body of revolution about z); the colour gives the phase mφ. Choose Real to draw the combinations p_x, p_y, d_{xy}, ….", size: 10)
                             .font(.caption)
                             .foregroundStyle(.orange)
                             .fixedSize(horizontal: false, vertical: true)

@@ -225,11 +225,17 @@ struct SidebarView: View {
                 .fixedSize()
                 .accessibilityLabel("Job")
             }
-            Text(model.showsHydrogenAtom
-                 ? SidebarView.exactJobTitle + ": the Schrödinger equation of the H atom solved in closed form — E_n = −1/(2n²) E_h, ψ_nlm = R_nl(r) Y_l^m(ϑ, φ) — with no basis set and no iterations (Summary, Methods ▸ Analytic)."
-                 : model.job.title + ": " + model.job.explanation)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            // 25.0: the formulas of the exact solution with real sub- and superscripts (they showed as
+            // "E_n", "ψ_nlm", "Y_l^m")
+            Group {
+                if model.showsHydrogenAtom {
+                    LaTeX.text(SidebarView.exactJobTitle + ": the Schrödinger equation of the H atom solved in closed form — E_n = −1/(2n²) E_h, Ψ_{nlm} = N R_{nl}(r) Y_l^m(ϑ, φ) — with no basis set and no iterations (Summary, Methods ▸ Analytic).", size: 10)
+                } else {
+                    Text(model.job.title + ": " + model.job.explanation)
+                        .font(.caption)
+                }
+            }
+            .foregroundStyle(.secondary)
         }
         .disabled(model.isRunning || model.isScanning)
     }
@@ -266,7 +272,7 @@ struct SidebarView: View {
                 })
     }
 
-    static let analyticMethodExplanation = "Analytical solution: separation of the variables in spherical coordinates; the radial equation is solved by the associated Laguerre polynomials, the angular part by the spherical harmonics. Exact (fixed nucleus, non-relativistic): E₁ = −0.5 E_h, no basis set. Choose a numerical method to compute the H atom in a basis set."
+    static let analyticMethodExplanation = "Analytical solution: separation of the variables in spherical coordinates; the radial equation is solved by the associated Laguerre polynomials, the angular part by the spherical harmonics. Exact (fixed nucleus, non-relativistic): E_1 = −0.5 E_h, no basis set. Choose a numerical method to compute the H atom in a basis set."
 
     /// The molecule's default geometry: experimental for H₂, LiH and H₂O.
     private var resetTitle: String {
@@ -456,10 +462,15 @@ struct SidebarView: View {
                 }
             }
             .pickerStyle(.menu)
-            Text(model.showsHydrogenAtom ? SidebarView.analyticMethodExplanation
-                 : model.method.explanation + (model.method == .hf ? "" : " All electrons are correlated."))
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Group {
+                if model.showsHydrogenAtom {
+                    LaTeX.text(SidebarView.analyticMethodExplanation, size: 10)
+                } else {
+                    Text(model.method.explanation + (model.method == .hf ? "" : " All electrons are correlated."))
+                        .font(.caption)
+                }
+            }
+            .foregroundStyle(.secondary)
             Group {
                 // 15.0: the reference (RHF, UHF, ROHF)
                 Picker("Reference", selection: $model.reference) {
