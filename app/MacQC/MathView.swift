@@ -42,6 +42,23 @@ nonisolated enum MathLaTeX {
         "Gamma": "Γ", "Delta": "Δ", "Theta": "Θ", "Lambda": "Λ", "Xi": "Ξ", "Pi": "Π", "Sigma": "Σ", "Phi": "Φ",
         "Psi": "Ψ", "Omega": "Ω",
     ]
+    /// 27.0: Latin letters and digits as Mathematical Bold (U+1D400 …): \mathbf{r} → 𝐫
+    static func bold(_ text: String) -> String {
+        var out = String.UnicodeScalarView()
+        for u in text.unicodeScalars {
+            let v = u.value
+            var w: UInt32?
+            switch v {
+            case 0x41...0x5A: w = 0x1D400 + (v - 0x41)               // A–Z
+            case 0x61...0x7A: w = 0x1D41A + (v - 0x61)               // a–z
+            case 0x30...0x39: w = 0x1D7CE + (v - 0x30)               // 0–9
+            default: w = nil
+            }
+            if let w, let b = Unicode.Scalar(w) { out.append(b) } else { out.append(u) }
+        }
+        return String(out)
+    }
+
     // 26.0: TeX's spacing: a thick space (5/18 em; U+2005, 0.25 em) around relations, a medium
     // space (4/18 em; U+205F) around binary operators, a thin space (U+2006) after punctuation
     static let rel = "\u{2005}", bin = "\u{205F}", thin = "\u{2006}"
@@ -219,6 +236,9 @@ nonisolated enum MathLaTeX {
                     return .delimited(open, close, .row(content))
                 case "mathrm", "text", "operatorname", "textrm":
                     return .text(rawGroup())
+                case "mathbf", "boldsymbol", "bm":
+                    // 27.0: a vector (\mathbf{r}): the Mathematical Bold letters of Latin Modern Math
+                    return .text(bold(rawGroup()))
                 case "hat":
                     return .accent(atom() ?? .text(""), "ˆ")
                 case "hbar":

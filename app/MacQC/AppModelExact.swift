@@ -105,6 +105,22 @@ extension AppModel {
         }
     }
 
+    /// The caption under the atom picker when the charge leaves one electron (the menu's note describes
+    /// the neutral atom or molecule): "1 electron, ground state ²S, doublet; He⁺ ion (hydrogen-like,
+    /// Z = 2)", or for H₂ with charge +1 the ion H₂⁺ at the sidebar's R. nil otherwise.
+    var ionCaption: String? {
+        switch exactSystem {
+        case .hydrogenLike(let Z) where Z > 1:
+            return "1 electron, ground state ^2S, doublet; \(IonData.title(Z: Z)) ion (hydrogen-like, Z = \(Z))"
+        case .h2plus where molecule == .h2:
+            let R = h2plusR
+            return String(format: "1 electron, X ^2Σ_g^+, doublet; H₂⁺ (H₂ with charge +1), R = %.4f Å (%.2f bohr)",
+                          R * Units.bohrToAngstrom, R)
+        default:
+            return nil
+        }
+    }
+
     /// 27.0: View ▸ Hydrogen Molecule Ion (Exact): Molecules ▸ H₂⁺ with the exact solution.
     func chooseH2PlusExact() {
         presetKey = "H2+"

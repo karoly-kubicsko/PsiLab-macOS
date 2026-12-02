@@ -173,6 +173,9 @@ private struct H2PlusCurveChart: View {
         .chartYAxisLabel("E = E_el + 1/R (E_h)")
         .chartPlotStyle { $0.clipped() }
         .frame(minHeight: 360)
+        // one accessibility element instead of one per point (≈ 1400 LineMarks): VoiceOver reads the
+        // label, and the accessibility tree of the page stays small
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("Potential-energy curves of H₂⁺")
     }
 }
@@ -757,7 +760,8 @@ private struct H2PlusFunctionSection: View {
         .chartYAxisLabel(y)
         .frame(minHeight: 220)
         .frame(maxWidth: .infinity)
-        .accessibilityLabel(y)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(y + " against " + x)
     }
 }
 

@@ -439,6 +439,16 @@ private struct SeriesTable: View {
     var state: HydrogenViewState
     private static let prefix = [1: "Ly", 2: "H", 3: "Pa", 4: "Br", 5: "Pf", 6: "Hu"]
 
+    /// 27.0: about seven significant digits, so that the columns of the heavy ions (ν̃ ≈ 10⁷ cm⁻¹,
+    /// ΔE ≈ 10² E_h for Ar¹⁷⁺) fit as those of hydrogen
+    static func wavenumber(_ v: Double) -> String {
+        String(format: v >= 1e6 ? "%.0f" : "%.1f", v)
+    }
+
+    static func hartree(_ e: Double) -> String {
+        String(format: e >= 100 ? "%.4f" : (e >= 1 ? "%.5f" : "%.6f"), e)
+    }
+
     var body: some View {
         let n1 = state.seriesN1
         let lines = HydrogenSpectrum.lines(n1: n1, maxN: HydrogenOrbital.maxN, reducedMass: state.reducedMass, Z: state.Z)
@@ -449,7 +459,8 @@ private struct SeriesTable: View {
             GridRow {
                 Text("line").gridColumnAlignment(.leading)
                 Text("n₂ → n₁")
-                Text(state.Z > 4 ? "λ (nm, vacuum; X-ray)" : "λ (nm, vacuum)")
+                Text(state.Z > 4 ? "λ (nm)" : "λ (nm, vacuum)")
+                    .help("Vacuum wavelength" + (state.Z > 4 ? " (X-ray region)" : ""))
                 Text("ν̃ (cm⁻¹)")
                 LaTeX.text("ΔE (E_h)", size: 10, weight: .semibold)
                 Text("ΔE (eV)")
@@ -467,8 +478,8 @@ private struct SeriesTable: View {
                     }
                     Text("\(line.n2) → \(line.n1)")
                     Text(String(format: line.wavelengthNm < 10 ? "%.4f" : "%.2f", line.wavelengthNm))
-                    Text(String(format: "%.1f", line.wavenumber))
-                    Text(String(format: "%.6f", line.deltaE))
+                    Text(SeriesTable.wavenumber(line.wavenumber))
+                    Text(SeriesTable.hartree(line.deltaE))
                     Text(String(format: "%.4f", line.electronVolts))
                 }
             }
@@ -476,8 +487,8 @@ private struct SeriesTable: View {
                 Text("limit")
                 Text("∞ → \(n1)")
                 Text(String(format: 1e7 / (limit * HydrogenSpectrum.hartreeToCm) < 10 ? "%.4f" : "%.2f", 1e7 / (limit * HydrogenSpectrum.hartreeToCm)))
-                Text(String(format: "%.1f", limit * HydrogenSpectrum.hartreeToCm))
-                Text(String(format: "%.6f", limit))
+                Text(SeriesTable.wavenumber(limit * HydrogenSpectrum.hartreeToCm))
+                Text(SeriesTable.hartree(limit))
                 Text(String(format: "%.4f", limit * HydrogenSpectrum.hartreeToEV))
             }
             .foregroundStyle(.secondary)

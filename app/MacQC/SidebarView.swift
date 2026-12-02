@@ -52,9 +52,9 @@ struct SidebarView: View {
                     CustomMoleculeHeader(model: model, molecule: m, confirmRemove: $confirmRemove)
                 } else if model.molecule == .preset, let p = model.selectedPreset {
                     // 20.0: term symbols and point groups with real subscripts and superscripts
-                    MoleculeCaption(p.note)
+                    MoleculeCaption(model.ionCaption ?? p.note)
                 } else {
-                    MoleculeCaption(model.molecule.subtitle)
+                    MoleculeCaption(model.ionCaption ?? model.molecule.subtitle)
                 }
                 // 17.0: the switch is off by default and stays visible for HeH⁺ in STO-nG either way
                 if model.molecule == .heh && BasisSets.isSzaboOstlund(model.hehBasis) {
@@ -359,7 +359,7 @@ struct SidebarView: View {
         let params = PresetGeometry.parameters(key)
         Section(params.isEmpty || !model.job.usesOptimizer ? "Geometry" : "Starting geometry") {
             if params.isEmpty {
-                MoleculeCaption("\(model.selectedPreset?.note ?? "A single atom"): no geometry parameters.")
+                MoleculeCaption("\(model.ionCaption ?? model.selectedPreset?.note ?? "A single atom"): no geometry parameters.")
             } else {
                 ForEach(Array(params.enumerated()), id: \.element.label) { i, param in
                     LabeledContent("\(param.label) (\(param.unit))") {
@@ -821,7 +821,7 @@ struct SidebarView: View {
             .font(.caption)
             .foregroundStyle(Color.accentColor)
         } else {
-            Text("\(model.electronCount) electrons (\((model.electronCount + model.multiplicity - 1) / 2) α, \((model.electronCount - model.multiplicity + 1) / 2) β)")
+            Text("\(model.electronCount) \(model.electronCount == 1 ? "electron" : "electrons") (\((model.electronCount + model.multiplicity - 1) / 2) α, \((model.electronCount - model.multiplicity + 1) / 2) β)")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
