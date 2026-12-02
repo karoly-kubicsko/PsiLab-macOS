@@ -1038,7 +1038,7 @@ private struct HydrogenGallerySection: View {
                     ForEach(1...HydrogenOrbital.maxN, id: \.self) { Text("\($0)").tag($0) }
                 }
                 .fixedSize()
-                Text("\(functions.count) functions (" + (state.real ? "real" : "complex") + "), |Ψ|² = \(state.densityFactor == 1 ? "" : String(format: "%.3g · ", state.densityFactor))0.05" + (state.Z == 1 ? "" : "·\(state.Z)³") + "/n⁶, grid 50³ (the notebook: n ≤ 4, PlotPoints 40). Point at a picture to turn it into a 3D viewer (drag to rotate, scroll to zoom); click a name to draw the function above.")
+                Text(galleryCaption(count: functions.count))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1060,6 +1060,16 @@ private struct HydrogenGallerySection: View {
             }
         }
         .dataPanel()
+    }
+
+    /// the caption of the gallery (27.0: in a function, a single expression was too long for the type checker)
+    private func galleryCaption(count: Int) -> String {
+        var text = "\(count) functions (" + (state.real ? "real" : "complex") + "), |Ψ|² = "
+        if state.densityFactor != 1 { text += String(format: "%.3g · ", state.densityFactor) }
+        text += "0.05"
+        if state.Z != 1 { text += "·\(state.Z)³" }
+        text += "/n⁶, grid 50³ (the notebook: n ≤ 4, PlotPoints 40). Point at a picture to turn it into a 3D viewer (drag to rotate, scroll to zoom); click a name to draw the function above."
+        return text
     }
 
     private func cell(_ o: HydrogenOrbital) -> some View {
