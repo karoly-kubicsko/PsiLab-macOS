@@ -1,6 +1,6 @@
 # ΨLab — a native macOS quantum-chemistry app: electronic structure and nuclear motion
 
-**Current version: 26.0** — see [Versions](#versions).
+**Current version: 27.0** — see [Versions](#versions).
 
 ΨLab does two kinds of calculation, chosen at the top of the sidebar (23.0: one in each window or
 tab): the **electronic structure** of small molecules and (20.0) the **nuclear motion** of water —
@@ -235,6 +235,82 @@ same calculations run in the terminal on Linux and macOS
   `xcode/project.yml`).
 
 ## Versions
+
+### 27.0
+**Exact solutions for every one-electron system of the menus: the hydrogen-like ions He⁺ … Ar¹⁷⁺ (an atom with the charge that leaves one electron) and the hydrogen molecule ion H₂⁺ in prolate spheroidal (elliptic) coordinates (lecture notes, pp. 60–67), with the job "Exact solution of the Schrödinger equation" and the method "Analytical solution".**
+
+- **Sidebar.** Whenever the chosen atom or molecule has one electron, the job menu offers
+  **0 Exact solution of the Schrödinger equation** and the method menu **Analytical solution**
+  (section *Exact (one electron)*); 25.0 offered them for the H atom only. One electron is found
+  for an atom of the menu (H–Ar) whose charge is Z − 1 (He with charge +1, Li with +2, …, Ar with +17)
+  and for *Molecules ▸ H₂⁺* or H₂ with charge +1. Choosing the job switches the method to *Analytical
+  solution* (and back) and sets the multiplicity to the doublet (one electron); a note under the charge
+  points to the exact solution while a numerical job is chosen. The inputs the exact solution does not
+  use are faded but keep their values: the multiplicity, the reference, the basis set, the job's options
+  and the size estimate. **The charge stays active** (it chooses the ion; a charge with more than one
+  electron returns to the numerical job) and so does **R(H–H) of H₂⁺** (the Born–Oppenheimer energy
+  depends on it). Run computes nothing. View ▸ Hydrogen Molecule Ion H₂⁺ (Exact) (⌥⌘3) chooses H₂⁺
+  with the exact solution; launch argument `-psilabExact YES` (with `-psilabMolecule He -psilabCharge 1`,
+  or `-psilabMolecule H2+`).
+- **Hydrogen-like ions** (Summary and Methods ▸ Analytic of 25.0/26.0, with the nuclear charge Z).
+  H = −½Δ − Z/r is hydrogen's Hamiltonian in ρ = Zr times Z², so E_n = −Z²/(2n²) E_h and
+  ψ_nlm(Z; r) = Z^{3/2} ψ_nlm(1; Zr) exactly. Every equation of the Summary carries Z (the Hamiltonian in SI
+  and atomic units, the radial equation and V_eff, R_nl in 2Zr/n, N_nl with (2Z/n)³, E_n with its table in
+  E_h, eV and cm⁻¹). The closed forms up to n = 3, and on Methods ▸ Analytic up to n = 10, are those of the
+  ion (e.g. He⁺: Ψ₁₀₀ = 2√2/√π e^{−2r}). A new section covers the scaling (⟨r⟩ = (3n² − l(l+1))/(2Z)), the
+  reduced mass with the nucleus of the ion (⁴He … ⁴⁰Ar, AME 2020 masses) and the Dirac energy of 1s₁/₂ (Ar¹⁷⁺:
+  0.43 % below −Z²/2). On Methods ▸ Analytic:
+  - the spectral series ×Z² on a wavelength axis that follows Z (He⁺ 20 nm – 3 µm, Ar¹⁷⁺ 0.25 – 40 nm;
+    He⁺ n₁ = 3 Fowler's series, n₁ = 4 Pickering's series), with the reduced-mass option;
+  - R_nl(Zr), the |ψ|² surfaces at 0.05·Z³/n⁶ (the shapes of hydrogen, 1/Z the size) and the gallery.
+  The backend has the nuclear charge in every function of `hydrogen.cpp` (C API `macqc_hydrogenic_radial`,
+  `macqc_hydrogenic_surface`; the 25.0 functions remain, with Z = 1).
+- **H₂⁺ solved exactly** (`backend/src/h2plus.cpp`, `backend/include/macqc/h2plus.h`, C API `macqc_h2plus`
+  (JSON) and `macqc_h2plus_surface`). In the Born–Oppenheimer approximation the electronic equation of
+  H₂⁺ (and of any one-electron diatomic Z_A, Z_B) separates in ξ = (r_A + r_B)/R, η = (r_A − r_B)/R, φ:
+  Φ = X(ξ)Y(η)e^{imφ}, with two ordinary differential equations coupled by the separation constant λ and
+  p² = −E_el R²/2.
+  - **Solution.** For a given p each equation is a Sturm–Liouville eigenvalue problem for λ: the η
+    equation in normalised associated Legendre functions (exact matrix elements of η and η²), the ξ
+    equation in Hylleraas–Laguerre functions (ξ²−1)^{m/2} e^{−p(ξ−1)} L_n^m(2p(ξ−1)) (the integrals by
+    generalised Gauss–Laguerre quadrature, exact here), as in Hunter and Pritchard (1967) and Scott,
+    Aubert-Frécon and Grotendorst (2006). The state with q nodes in η and k in ξ is the root of
+    f(p) = μ_k(p) + ν_q(p). By the Hellmann–Feynman theorem f′(p) = 2p(⟨ξ²⟩ − ⟨η²⟩) > 0, so the root is
+    unique and Brent's method finds it to machine precision. Then E_el = −2p²/R², the normalised Φ, its
+    nodes, the labels of the united atom (1sσ_g, 2pσ_u, 2pπ_u, 3dσ_g, …), the term symbols (²Σ_g⁺, …) and the
+    separated atoms H(n) + H⁺.
+  - **Accuracy.** Checked against the literature (`macqc_h2plus_tests`, 182 checks):
+
+    | quantity | ΨLab 27.0 | literature |
+    |---|---|---|
+    | 1sσ_g, R = 2 bohr, E (E_h) | −0.6026342144949 | −0.6026342144949 (Madsen and Peek 1971) |
+    | 1sσ_g minimum R_e (bohr), E (E_h) | 1.99719331, −0.6026346191066 | 1.997193320, −0.6026346191065 (Scott et al. 2006) |
+    | D_e | 0.1026346 E_h = 2.7928 eV | 2.8 eV (lecture notes, p. 63) |
+    | 2pσ_u, 2sσ_g, 2pπ_u at R = 2: E_el (E_h) | −0.6675343922, −0.3608648753, −0.4287718199 | Bates, Ledsham and Stewart 1953 |
+    | HeH²⁺ 1sσ, R = 4 bohr, E_el (E_h) | −2.2506053878 | (two-centre problem, Z_A = 2) |
+    | UHF/aug-cc-pV5Z, R = 2 bohr | −0.6026222715 (1.2·10⁻⁵ E_h above) | variational upper bound |
+
+    The tests also check that (Ĥ − E)Φ = 0 at random points (Cartesian finite differences); the
+    normalisation and orthogonality (cylindrical quadrature); the united atom (He⁺ 1s, 2p and λ → l(l+1))
+    and the separated atoms (H(1s) + H⁺, H(2p) + H⁺); the minima of 2pσ_u (the van der Waals well,
+    R = 12.546 bohr, 6.08·10⁻⁵ E_h), 2pπ_u (7.931 bohr) and 3dσ_g (8.834 bohr); the LCAO energies; the
+    isosurfaces; and the C API. 20 states take 0.03 s; 7 curves of 140 points about 0.6 s.
+  - **Summary**: the Hamiltonian (p. 61), the elliptic coordinates, dV and the Laplacian, the separation
+    and the two equations, the method, the table of the states at R (E_el, E = E_el + 1/R, p, λ, the
+    nodes, the dissociation limit), the potential-energy curves of 1sσ_g, 2pσ_u, 2sσ_g, 2pπ_u, 3dσ_g,
+    3pσ_u and 3dπ_g with the minima, and the **minimal-basis LCAO-MO of pp. 64–67** for comparison:
+    S, α, β and E± = (α ± β)/(1 ± S) in closed form at R; R_e = 2.4928 bohr, D_e = 1.764 eV (the notes:
+    R_e ≈ 2.5 bohr); with the optimised exponent ζ = 1.238, R_e = 2.003 bohr, D_e = 2.354 eV. It also
+    compares the last numerical calculation of H₂⁺ (e.g. UHF in a basis set) with the exact energy at its
+    R, and lists the references.
+  - **Methods ▸ Analytic** (for H₂⁺): R (slider, the sidebar's value), the state (the menu or a click in
+    the table), and for m ≠ 0 cos mφ, sin mφ or e^{imφ}. It shows the curves (with the LCAO curves,
+    dashed), X(ξ) and Y(η) with their nodes, Φ and |Φ|² along the axis (p. 63), Φ in the plane through
+    the nuclei (sign as colour, the nodal ellipses and hyperbolas) and the |Φ|² surface in 3D with both
+    nuclei (the density slider, 64³ – 150³ points, the frame fixed as for the H atom).
+- **UI smoke test**: He⁺, Ar¹⁷⁺ and H₂⁺ with the exact solution (Summary, Methods ▸ Analytic) first.
+
+**About ΨLab** shows Version 27.0 (27); psilab --version prints 27.0.
 
 ### 26.0
 **Equations set as TeX sets them, Ψ_nlm = N R_nl Y_l^m with the normalisation factor N, no crash in the gallery of shells n ≥ 8, the analytic page opening with 1s, a density slider that changes the surface.**
@@ -2205,7 +2281,9 @@ backend/src/             linalg, integrals, scf, fci, report, calculation, api (
                          thermochemistry), constants (CODATA 2018, AME 2020); jobs (job types,
                          relaxed scans, output file), symmetry (point groups, mode species),
                          orbitals (orbital sets, grids, isosurfaces); hydrogen (25.0: the
-                         analytic hydrogen atom, R_nl, Y_l^m, the surfaces of |psi|^2)
+                         analytic hydrogen atom, R_nl, Y_l^m, the surfaces of |psi|^2; 27.0:
+                         the hydrogen-like ions, nuclear charge Z); h2plus (27.0: H2+ solved
+                         exactly in prolate spheroidal coordinates, curves, LCAO, surfaces)
 backend/tools/           cc_diagrams.py: generates and verifies the coupled-cluster diagrams
 basis/                   Gaussian94 basis-set files from basissetexchange.org (+ README)
 backend/cli/main.cpp     developer command-line tool `macqc` (flags / JSON)

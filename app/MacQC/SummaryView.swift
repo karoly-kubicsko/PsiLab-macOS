@@ -19,7 +19,11 @@ struct SummaryView: View {
     @ViewBuilder
     private var content: some View {
         if model.showsHydrogenAtom {
+            // 27.0: also the hydrogen-like ions (He⁺, Li²⁺, …)
             HydrogenSummaryView(model: model)
+        } else if model.showsH2Plus {
+            // 27.0: H₂⁺ solved in prolate spheroidal coordinates
+            H2PlusSummaryView(model: model)
         } else if let out = model.result, out.isGeneral {
             GeneralSummaryView(model: model, out: out)
         } else if let out = model.result, let hf = out.hf {

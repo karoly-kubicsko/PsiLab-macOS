@@ -280,6 +280,52 @@ pgrep -x "ΨLab" >/dev/null && echo "ΨLab process is running" || echo "ΨLab pr
 
 shot "00-launch"
 
+# --- ΨLab 27.0: the exact solutions of the one-electron systems: the hydrogen-like ion He+ (He with
+# charge +1, doublet; job "Exact solution of the Schrödinger equation", method "Analytical solution",
+# basis set faded) and the hydrogen molecule ion H2+ in prolate spheroidal coordinates ---
+echo "== 27.0: He+ and H2+ solved exactly"
+pkill -x "ΨLab" || true
+sleep 3
+open -n "$APP" --args -appearanceChoice light -psilabMolecule He -psilabCharge 1 -psilabMultiplicity 2 -psilabExact YES
+sleep 20
+view_tab "x0-heplus-summary" "Summary"
+print_shot "x0-heplus-summary"
+grep -E "He⁺|Exact|Analytical solution|−2.0" "$OUT/x0-heplus-summary.txt" | head -8 || echo "He+ exact solution not found"
+scroll_shot "x1-heplus-summary-ion" "Hydrogen-like ion: scaling, reduced mass, relativity"
+view_tab "x2-heplus-analytic" "Analytic"
+print_shot "x2-heplus-analytic"
+scroll_shot "x3-heplus-analytic-density" "Probability density |ψ|²"
+sleep 4
+shot "x3b-heplus-analytic-density"
+pkill -x "ΨLab" || true
+sleep 3
+open -n "$APP" --args -appearanceChoice light -psilabMolecule Ar -psilabCharge 17 -psilabMultiplicity 2 -psilabExact YES
+sleep 20
+view_tab "x4-ar17-summary" "Summary"
+view_tab "x5-ar17-analytic" "Analytic"
+print_shot "x5-ar17-analytic"
+view_tab "x6-h2plus-summary" "Hydrogen Molecule Ion H₂⁺ (Exact)"
+sleep 10
+print_shot "x6-h2plus-summary"
+grep -E "0.6026|1sσg|2pσu|Rₑ|LCAO" "$OUT/x6-h2plus-summary.txt" | head -10 || echo "H2+ exact solution not found"
+scroll_shot "x7-h2plus-summary-curves" "Potential-energy curves"
+scroll_shot "x8-h2plus-summary-lcao" "LCAO-MO approximation (lecture notes, pp. 64–67)"
+view_tab "x9-h2plus-analytic" "Analytic"
+sleep 8
+print_shot "x9-h2plus-analytic"
+scroll_shot "x10-h2plus-analytic-functions" "Separated functions X(ξ), Y(η) and Φ along the axis"
+scroll_shot "x11-h2plus-analytic-plane" "Φ in the plane through the nuclei"
+scroll_shot "x12-h2plus-analytic-density" "Probability density |Φ|²"
+sleep 6
+shot "x12b-h2plus-analytic-density"
+print_shot "x12b-h2plus-analytic-density"
+pkill -x "ΨLab" || true
+sleep 3
+open -n "$APP" --args -appearanceChoice dark -psilabMolecule H2 -psilabCharge 1 -psilabMultiplicity 2 -psilabR 1.3 -psilabExact YES
+sleep 20
+view_tab "x13-h2-charge1-exact-dark" "Summary"
+print_shot "x13-h2-charge1-exact-dark"
+
 # --- ΨLab 25.0: the opening window (the H atom chosen in the sidebar and computed; Summary on the
 # analytic solution, Methods ▸ Analytic) and the eigenvector maps of the nuclear-motion example
 # (one grid in R1-R2, R1-theta and R2-theta, 420 x 420 pt) ---

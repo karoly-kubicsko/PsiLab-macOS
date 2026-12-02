@@ -4,7 +4,8 @@
 //
 //  Methods tab: the detailed results of Hartree–Fock, coupled cluster and Full CI, one page each
 //  (the tabs of versions 3.0 and 4.0, combined so that the window keeps six tabs), and (7.0) the
-//  molecular orbitals; (25.0) first the Analytic page: the hydrogen atom solved exactly.
+//  molecular orbitals; (25.0) first the Analytic page: the hydrogen atom solved exactly (27.0: the
+//  hydrogen-like ions and H₂⁺ too).
 //
 
 import SwiftUI
@@ -31,7 +32,12 @@ struct MethodsView: View {
             Group {
                 switch model.methodsPage {
                 case .analytic:
-                    HydrogenAnalyticView(model: model)
+                    // 27.0: H₂⁺ (one electron, two protons) or a hydrogen-like atom (H, He⁺, …)
+                    if model.analyticShowsH2Plus {
+                        H2PlusAnalyticView(model: model)
+                    } else {
+                        HydrogenAnalyticView(model: model)
+                    }
                 case .hartreeFock:
                     HartreeFockView(model: model)
                 case .coupledCluster:

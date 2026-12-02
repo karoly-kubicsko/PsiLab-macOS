@@ -24,17 +24,27 @@
 namespace macqc {
 namespace hydrogen {
 
+// ΨLab 27.0: the hydrogen-like ions (one electron, nuclear charge Z: He⁺, Li²⁺, …, Ar¹⁷⁺). Every
+// function below takes the nuclear charge Z (default 1, the H atom). With H = -1/2 Δ - Z/r the
+// solutions follow from those of hydrogen by the scaling r → Zr (exact, fixed nucleus):
+//   E_n(Z) = -Z²/(2n²) E_h,   R_nl(Z; r) = Z^{3/2} R_nl(1; Zr),   Y_l^m unchanged,
+// so |ψ_Z|² = c is the hydrogen surface |ψ_1|² = c/Z³ shrunk by 1/Z.
+constexpr int kMaxZ = 118;
+
+// Throws std::invalid_argument unless 1 ≤ Z ≤ kMaxZ.
+void check_nuclear_charge(double Z);
+
 // The largest principal quantum number accepted (the app shows n ≤ 10).
 constexpr int kMaxN = 30;
 
 // Throws std::invalid_argument unless 1 ≤ n ≤ kMaxN, 0 ≤ l < n, |m| ≤ l.
 void check_quantum_numbers(int n, int l, int m);
 
-// E_n = -1/(2n²) E_h
-double energy(int n);
+// E_n = -Z²/(2n²) E_h
+double energy(int n, double Z = 1.0);
 
 // R_nl(r) (bohr^{-3/2}); ∫ R_nl² r² dr = 1.
-double radial(int n, int l, double r);
+double radial(int n, int l, double r, double Z = 1.0);
 
 // P_l^m(x) for 0 ≤ m ≤ l without the Condon–Shortley phase.
 double legendre(int l, int m, double x);
@@ -44,11 +54,11 @@ double legendre(int l, int m, double x);
 double angular(int l, int m, bool real, double theta, double phi);
 
 // ψ at the Cartesian point (x, y, z) (bohr), the nucleus at the origin; real-valued as above.
-double value(int n, int l, int m, bool real, double x, double y, double z);
+double value(int n, int l, int m, bool real, double x, double y, double z, double Z = 1.0);
 
 // The radius beyond which |ψ|² < density for every direction (bound |Y|² ≤ (2l+1)/(4π)); 0 if
 // |ψ|² never reaches it.
-double extent(int n, int l, double density);
+double extent(int n, int l, double density, double Z = 1.0);
 
 struct Surfaces {
     Mesh positive;          // ψ = +sqrt(density) (complex functions: R P ≥ 0, phase e^{imφ})
@@ -61,7 +71,8 @@ struct Surfaces {
 // The surface |ψ|² = density (in two parts by the sign) on a cube grid of at most max_points points
 // (spacing equal in x, y and z) reaching a little beyond extent(n, l, density). Empty meshes if
 // |ψ|² stays below `density`. threads = 0: all hardware threads.
-Surfaces surfaces(int n, int l, int m, bool real, double density, int max_points = 1000000, int threads = 0);
+Surfaces surfaces(int n, int l, int m, bool real, double density, int max_points = 1000000, int threads = 0,
+                  double Z = 1.0);
 
 }  // namespace hydrogen
 }  // namespace macqc

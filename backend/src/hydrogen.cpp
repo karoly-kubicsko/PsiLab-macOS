@@ -1,4 +1,5 @@
-// ΨLab 25.0: the analytic hydrogen-atom eigenfunctions and their isosurfaces (see hydrogen.h).
+// ΨLab 25.0: the analytic hydrogen-atom eigenfunctions and their isosurfaces (see hydrogen.h);
+// 27.0: the hydrogen-like ions of nuclear charge Z.
 #include "macqc/hydrogen.h"
 
 #include <algorithm>
@@ -47,15 +48,22 @@ void check_quantum_numbers(int n, int l, int m) {
         throw std::invalid_argument("hydrogen: m must be -l ... l (l = " + std::to_string(l) + ", got " + std::to_string(m) + ")");
 }
 
-double energy(int n) { return -0.5 / (static_cast<double>(n) * n); }
+void check_nuclear_charge(double Z) {
+    if (!(Z >= 1.0) || Z > kMaxZ)
+        throw std::invalid_argument("hydrogen: the nuclear charge Z must be 1 ... " + std::to_string(kMaxZ));
+}
 
-double radial(int n, int l, double r) {
+double energy(int n, double Z) { return -0.5 * Z * Z / (static_cast<double>(n) * n); }
+
+double radial(int n, int l, double r_in, double Z) {
+    // 27.0: R_nl(Z; r) = Z^{3/2} R_nl(1; Zr)
+    const double r = Z * r_in;
     const double rho = 2.0 * r / n;
     // log of sqrt((2/n)^3 (n-l-1)! / (2n (n+l)!))
     const double log_norm =
         0.5 * (3.0 * std::log(2.0 / n) + log_factorial(n - l - 1) - std::log(2.0 * n) - log_factorial(n + l));
     const double power = l == 0 ? 1.0 : std::pow(rho, l);
-    return std::exp(log_norm - rho / 2.0) * power * laguerre(n - l - 1, 2.0 * l + 1.0, rho);
+    return std::exp(log_norm + 1.5 * std::log(Z) - rho / 2.0) * power * laguerre(n - l - 1, 2.0 * l + 1.0, rho);
 }
 
 double legendre(int l, int m, double x) {
@@ -83,15 +91,20 @@ double angular(int l, int m, bool real, double theta, double phi) {
     return std::sqrt(2.0) * y * (m > 0 ? std::cos(am * phi) : std::sin(am * phi));
 }
 
-double value(int n, int l, int m, bool real, double x, double y, double z) {
+double value(int n, int l, int m, bool real, double x, double y, double z, double Z) {
     const double r = std::sqrt(x * x + y * y + z * z);
     const double theta = r > 0 ? std::acos(std::max(-1.0, std::min(1.0, z / r))) : 0.0;
     const double phi = std::atan2(y, x);
-    return radial(n, l, r) * angular(l, m, real, theta, phi);
+    return radial(n, l, r, Z) * angular(l, m, real, theta, phi);
 }
 
-double extent(int n, int l, double density) {
+double extent(int n, int l, double density, double Z) {
     if (!(density > 0)) throw std::invalid_argument("hydrogen: the density of the surface must be positive");
+    // 27.0: |ψ_Z(r)|² = Z³ |ψ_1(Zr)|²: the radius for Z is that of hydrogen at density/Z³, divided by Z
+    if (Z != 1.0) {
+        check_nuclear_charge(Z);
+        return extent(n, l, density / (Z * Z * Z), 1.0) / Z;
+    }
     const double bound = (2.0 * l + 1.0) / (4.0 * kPi);
     // R_nl² decays as r^{2n-2} e^{-2r/n}: beyond 2n² + 40n it is negligible for any density shown
     const double rmax = 2.0 * n * n + 40.0 * n;
@@ -108,13 +121,14 @@ double extent(int n, int l, double density) {
     return last;
 }
 
-Surfaces surfaces(int n, int l, int m, bool real, double density, int max_points, int threads) {
+Surfaces surfaces(int n, int l, int m, bool real, double density, int max_points, int threads, double Z) {
     check_quantum_numbers(n, l, m);
+    check_nuclear_charge(Z);
     if (!(density > 0)) throw std::invalid_argument("hydrogen: the density of the surface must be positive");
     if (max_points < 1000) max_points = 1000;
     if (max_points > 27000000) max_points = 27000000;
     Surfaces out;
-    const double reach = extent(n, l, density);
+    const double reach = extent(n, l, density, Z);
     if (reach <= 0) return out;
     const int points = std::max(10, static_cast<int>(std::floor(std::cbrt(static_cast<double>(max_points)))));
     // a margin of two grid steps, so that the surface closes inside the cube
@@ -135,7 +149,7 @@ Surfaces surfaces(int n, int l, int m, bool real, double density, int max_points
             const int k = row / points, j = row % points;
             for (int i = 0; i < points; ++i) {
                 const std::array<double, 3> p = g.point(i, j, k);
-                const double v = value(n, l, m, real, p[0], p[1], p[2]);
+                const double v = value(n, l, m, real, p[0], p[1], p[2], Z);
                 f[g.index(i, j, k)] = v;
                 mx = std::max(mx, v * v);
             }
