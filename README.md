@@ -2861,6 +2861,14 @@ XcodeGen project spec in `xcode/project.yml`. See [`app/SETUP.md`](app/SETUP.md)
   published release is not changed by later builds: a new release needs a new
   `MARKETING_VERSION`. Until 22.0 the app workflow published the releases itself, so the releases
   of 8.0 to 22.0 do not appear among the runs of `releases.yml`.
+- **A push to `main` without a run.** The job *publish* follows only an app run started by a
+  *push* to `main`; an app run started with *Run workflow* (`workflow_dispatch`) checks the build
+  but publishes nothing. If GitHub drops the push event of a merge (the merge of #59, 27.0, on
+  2 December 2026 at 19:49 CET fell into the GitHub Actions outage "Incident with Webhooks and
+  Actions", and no app or backend run was created for `9a4d316`), the release of that version
+  needs another push to `main` that changes a path of the app workflow (`app/`, `backend/`,
+  `third_party/`, `xcode/` or `app.yml`; README.md alone starts no build): v27.0 was published
+  from the merge of the follow-up pull request.
 - `.github/workflows/releases.yml`, job *repair*, lists the builds of versions 1.0 to 4.0, 6.0 and 7.0 (CI
   artifacts) and makes their releases hold them. For a tag at the version's commit it creates a
   missing release on the tag, or attaches the build and sets the notes of a release that lacks

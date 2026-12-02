@@ -258,6 +258,10 @@ on run argv
 end run
 APPLESCRIPT
 
+# Known limit (27.0, app runs 46858847699 and 46890091549): on the long pages of the exact
+# solutions (Summary and Methods > Analytic of H, He+, Ar17+ and H2+) "entire contents of window 1"
+# of scroll-to.applescript does not finish within the 90 s timeout, so these screenshots usually
+# show the top of the page ("could not scroll to ..." in the log), and each costs 90 s.
 scroll_shot() {   # $1 = screenshot name, $2 = static text to scroll to
     with_timeout 90 osascript "$OUT/scroll-to.applescript" "$2" || echo "could not scroll to $2"
     sleep 2
