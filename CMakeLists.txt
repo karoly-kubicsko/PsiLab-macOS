@@ -41,6 +41,7 @@ add_library(macqc STATIC
   backend/src/symmetry.cpp
   backend/src/orbitals.cpp
   backend/src/hydrogen.cpp
+  backend/src/h2plus.cpp
   backend/src/hessian.cpp
   backend/src/output.cpp
   backend/src/jobs.cpp
@@ -230,6 +231,13 @@ set_tests_properties(macqc_orbital_tests PROPERTIES
 add_executable(macqc_hydrogen_tests backend/tests/test_hydrogen.cpp)
 target_link_libraries(macqc_hydrogen_tests PRIVATE macqc)
 add_test(NAME macqc_hydrogen_tests COMMAND macqc_hydrogen_tests)
+# ΨLab 27.0: the hydrogen molecule ion solved exactly in prolate spheroidal coordinates (energies of
+# Madsen and Peek, the minimum of Scott et al., the limits R -> 0 and R -> infinity, normalisation,
+# the LCAO energies of the lecture notes, isosurfaces, the C API).
+add_executable(macqc_h2plus_tests backend/tests/test_h2plus.cpp)
+target_link_libraries(macqc_h2plus_tests PRIVATE macqc)
+target_include_directories(macqc_h2plus_tests PRIVATE third_party)
+add_test(NAME macqc_h2plus_tests COMMAND macqc_h2plus_tests)
 # ΨLab 5.0: harmonic frequencies, IR intensities, thermochemistry.
 add_executable(macqc_frequency_tests backend/tests/test_frequencies.cpp)
 target_link_libraries(macqc_frequency_tests PRIVATE macqc)

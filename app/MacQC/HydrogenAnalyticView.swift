@@ -11,6 +11,8 @@
 //  - its directional diagram |Y(ϑ, φ)| in 3D and in a plane;
 //  - the surface |ψ|² = c in 3D (c = 0.05/n⁶ as in the Mathematica notebook, adjustable) and the
 //    surfaces of all functions of a shell n = 1 … 10 side by side.
+//  27.0: the hydrogen-like ions (He⁺ … Ar¹⁷⁺, nuclear charge Z from the sidebar): E_n = −Z²/(2n²) E_h,
+//  the spectral series (×Z²), R_nl(Zr), the surfaces |ψ|² = c·Z³/n⁶ (the shapes of hydrogen, 1/Z the size).
 //
 
 import SwiftUI
@@ -43,9 +45,17 @@ final class HydrogenViewState {
     /// function: the gallery of shell n ≥ 8 has 64 and more)
     @ObservationIgnored var renderer: SCNRenderer?
 
-    var orbital: HydrogenOrbital { HydrogenOrbital(n: n, l: l, m: m, real: real) }
+    /// 27.0: the nuclear charge, from the AppModel (the selected one-electron atom; 1 otherwise)
+    @ObservationIgnored var zSource: (@MainActor () -> Int)?
+    var Z: Int { max(1, zSource?() ?? 1) }
+
+    var orbital: HydrogenOrbital { HydrogenOrbital(n: n, l: l, m: m, real: real, Z: Z) }
     var densityFactor: Double { pow(10, logDensityFactor) }
-    func density(n: Int) -> Double { densityFactor * 0.05 / pow(Double(n), 6) }
+    /// 27.0: ×Z³ (|ψ_Z|² = Z³|ψ_1(Zr)|²: the same shapes as hydrogen, 1/Z the size)
+    func density(n: Int) -> Double { densityFactor * 0.05 * pow(Double(Z), 3) / pow(Double(n), 6) }
+
+    /// "Hydrogen atom", "He⁺ ion (Z = 2)"
+    var systemTitle: String { Z == 1 ? "Hydrogen atom" : IonData.title(Z: Z) + " ion (Z = \(Z))" }
 
     func select(_ o: HydrogenOrbital) {
         n = o.n
@@ -97,9 +107,11 @@ struct HydrogenAnalyticView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Hydrogen atom · analytic solution")
+                    Text(state.systemTitle + " · analytic solution")
                         .font(.title2.weight(.semibold))
-                    LaTeX.text("Ψ_{nlm} = N R_{nl}(r) Y_l^m(ϑ, φ), E_n = −1/(2n²) E_h (atomic units, fixed nucleus). Choose the function above; click a level of the diagram or a picture of the gallery.", size: 12)
+                    LaTeX.text(state.Z == 1
+                               ? "Ψ_{nlm} = N R_{nl}(r) Y_l^m(ϑ, φ), E_n = −1/(2n²) E_h (atomic units, fixed nucleus). Choose the function above; click a level of the diagram or a picture of the gallery."
+                               : "Ψ_{nlm} = N R_{nl}(Zr) Y_l^m(ϑ, φ), E_n = −Z²/(2n²) E_h with Z = \(state.Z) (atomic units, fixed nucleus): the hydrogen functions with r → Zr, \(state.Z)× smaller and \(state.Z * state.Z)× more strongly bound. Choose the function above; click a level of the diagram or a picture of the gallery.", size: 12)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -160,8 +172,11 @@ private struct HydrogenControls: View {
                 .labelsHidden()
                 .fixedSize()
                 .accessibilityLabel("Real or complex functions")
-                MathView(String(format: #"E_{%d} = -\frac{1}{2\cdot %d^2}\,E_\mathrm{h} = %.6f\,E_\mathrm{h}"#,
-                                state.n, state.n, -0.5 / Double(state.n * state.n)), size: 14)
+                MathView(state.Z == 1
+                         ? String(format: #"E_{%d} = -\frac{1}{2\cdot %d^2}\,E_\mathrm{h} = %.6f\,E_\mathrm{h}"#,
+                                  state.n, state.n, -0.5 / Double(state.n * state.n))
+                         : String(format: #"E_{%d} = -\frac{%d^2}{2\cdot %d^2}\,E_\mathrm{h} = %.6f\,E_\mathrm{h}"#,
+                                  state.n, state.Z, state.n, state.orbital.energy), size: 14)
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 8)
@@ -206,12 +221,14 @@ private struct HydrogenSpectrumSection: View {
                     Spacer()
                     Toggle("Reduced mass μ", isOn: $state.reducedMass)
                         .toggleStyle(.checkbox)
-                        .help("Scale the levels by μ/mₑ = mₚ/(mₚ + mₑ) (the measured lines); off: Eₙ = −1/(2n²) Eₕ exactly")
+                        .help(state.Z == 1
+                              ? "Scale the levels by μ/mₑ = mₚ/(mₚ + mₑ) (the measured lines); off: Eₙ = −1/(2n²) Eₕ exactly"
+                              : "Scale the levels by μ/mₑ = M/(M + mₑ) with the nucleus of \(IonData.isotopeNames[min(state.Z, IonData.maxZ) - 1]) (the measured lines); off: Eₙ = −Z²/(2n²) Eₕ exactly")
                 }
                 LineSpectrum(state: state)
                     .frame(height: 170)
                 Picker("Series", selection: $state.seriesN1) {
-                    ForEach(HydrogenSpectrum.series) { s in Text(s.name).tag(s.n1) }
+                    ForEach(HydrogenSpectrum.seriesFor(Z: state.Z)) { s in Text(s.name).tag(s.n1) }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
@@ -228,8 +245,11 @@ private struct GrotrianDiagram: View {
     let left: CGFloat = 64, right: CGFloat = 10, top: CGFloat = 26, bottom: CGFloat = 10
     let columns = HydrogenOrbital.maxN
 
+    /// 27.0: E_n = −Z²/(2n²)
+    private func level(_ n: Int) -> Double { -0.5 * Double(state.Z * state.Z) / Double(n * n) }
+
     private func t(_ e: Double) -> Double {
-        let lo = -0.53
+        let lo = -0.53 * Double(state.Z * state.Z)
         switch state.scale {
         case .energy: return (e - lo) / -lo
         case .spread: return (-(-e).squareRoot() + (-lo).squareRoot()) / (-lo).squareRoot()
@@ -265,13 +285,13 @@ private struct GrotrianDiagram: View {
                 // transitions of the series (Δl = ±1)
                 let n1 = state.seriesN1
                 for n2 in (n1 + 1)...max(n1 + 1, HydrogenOrbital.maxN) where n2 <= HydrogenOrbital.maxN {
-                    let line = HydrogenSpectrum.lines(n1: n1, maxN: n2, reducedMass: state.reducedMass).last
+                    let line = HydrogenSpectrum.lines(n1: n1, maxN: n2, reducedMass: state.reducedMass, Z: state.Z).last
                     let color = line.flatMap { HydrogenSpectrum.visibleColor($0.wavelengthNm) } ?? secondary.opacity(0.55)
                     for l2 in 0..<n2 {
                         for l1 in [l2 - 1, l2 + 1] where l1 >= 0 && l1 < n1 {
                             var p = Path()
-                            p.move(to: CGPoint(x: xc(l2, size), y: y(-0.5 / Double(n2 * n2), size)))
-                            p.addLine(to: CGPoint(x: xc(l1, size), y: y(-0.5 / Double(n1 * n1), size)))
+                            p.move(to: CGPoint(x: xc(l2, size), y: y(level(n2), size)))
+                            p.addLine(to: CGPoint(x: xc(l1, size), y: y(level(n1), size)))
                             ctx.stroke(p, with: .color(color.opacity(0.7)), lineWidth: 0.8)
                         }
                     }
@@ -279,7 +299,7 @@ private struct GrotrianDiagram: View {
                 // levels
                 var lastLabel: CGFloat = -100
                 for n in 1...HydrogenOrbital.maxN {
-                    let e = -0.5 / Double(n * n)
+                    let e = level(n)
                     let yy = y(e, size)
                     for l in 0..<n {
                         var p = Path()
@@ -290,7 +310,7 @@ private struct GrotrianDiagram: View {
                                    lineWidth: chosen ? 3.5 : 1.4)
                     }
                     if abs(yy - lastLabel) > 11 {
-                        let label = n <= 4 ? String(format: "n = %d  %.4f", n, e) : "n = \(n)"
+                        let label = n <= 4 ? String(format: state.Z > 3 ? "n = %d  %.2f" : "n = %d  %.4f", n, e) : "n = \(n)"
                         ctx.draw(Text(label).font(.caption2.monospacedDigit()).foregroundStyle(secondary),
                                  at: CGPoint(x: left - 6, y: yy), anchor: .trailing)
                         lastLabel = yy
@@ -304,7 +324,7 @@ private struct GrotrianDiagram: View {
                 guard l >= 0, l < columns else { return }
                 var best: (n: Int, d: CGFloat)?
                 for n in (l + 1)...HydrogenOrbital.maxN {
-                    let d = abs(y(-0.5 / Double(n * n), size) - p.y)
+                    let d = abs(y(level(n), size) - p.y)
                     if best == nil || d < best!.d { best = (n, d) }
                 }
                 guard let b = best, b.d < 10 else { return }
@@ -312,14 +332,39 @@ private struct GrotrianDiagram: View {
                 state.setL(l)
             }
         }
-        .accessibilityLabel("Energy-level diagram of the hydrogen atom")
+        .accessibilityLabel("Energy-level diagram of the " + (state.Z == 1 ? "hydrogen atom" : IonData.title(Z: state.Z) + " ion"))
     }
 }
 
 private struct LineSpectrum: View {
     var state: HydrogenViewState
-    let lo = log10(80.0), hi = log10(13_000.0)
+    // 27.0: the wavelengths scale as 1/Z² (He⁺: 20 nm – 3.3 µm, Ar¹⁷⁺: 0.25 – 40 nm)
+    var lo: Double { log10(80.0 / Double(state.Z * state.Z)) }
+    var hi: Double { log10(13_000.0 / Double(state.Z * state.Z)) }
     let left: CGFloat = 78, right: CGFloat = 10, top: CGFloat = 6, bottom: CGFloat = 22
+
+    /// the ticks 1, 2, 5 × 10^k nm inside the axis
+    private var ticks: [(Double, String)] {
+        var out: [(Double, String)] = []
+        var decade = pow(10, floor(lo))
+        while decade <= pow(10, hi) {
+            for f in [1.0, 2.0, 5.0] {
+                let nm = f * decade
+                guard log10(nm) >= lo - 1e-9, log10(nm) <= hi + 1e-9 else { continue }
+                let label: String
+                if nm >= 1000 {
+                    label = String(format: "%g µm", nm / 1000)
+                } else if nm >= 0.1 {
+                    label = String(format: "%g nm", nm)
+                } else {
+                    label = String(format: "%g pm", nm * 1000)
+                }
+                out.append((nm, label))
+            }
+            decade *= 10
+        }
+        return out
+    }
 
     private func x(_ nm: Double, _ size: CGSize) -> CGFloat {
         left + CGFloat((log10(nm) - lo) / (hi - lo)) * (size.width - left - right)
@@ -328,17 +373,20 @@ private struct LineSpectrum: View {
     var body: some View {
         GeometryReader { geo in
             let size = geo.size
-            let rows = HydrogenSpectrum.series
+            let rows = HydrogenSpectrum.seriesFor(Z: state.Z)
             let rowH = (size.height - top - bottom) / CGFloat(rows.count)
             Canvas { ctx, _ in
-                // the visible band
-                let vis = CGRect(x: x(380, size), y: top, width: x(750, size) - x(380, size), height: size.height - top - bottom)
+                // the visible band (27.0: the part inside the axis; none for Z ≥ 5)
+                let x0v = max(x(380, size), left), x1v = min(x(750, size), size.width - right)
+                let vis = CGRect(x: x0v, y: top, width: max(0, x1v - x0v), height: size.height - top - bottom)
                 let stops = stride(from: 380.0, through: 750.0, by: 15).map { nm in
                     Gradient.Stop(color: (HydrogenSpectrum.visibleColor(nm) ?? .clear).opacity(0.22),
                                   location: CGFloat((log10(nm) - log10(380)) / (log10(750) - log10(380))))
                 }
-                ctx.fill(Path(vis), with: .linearGradient(Gradient(stops: stops), startPoint: CGPoint(x: vis.minX, y: 0),
-                                                          endPoint: CGPoint(x: vis.maxX, y: 0)))
+                if vis.width > 0 {
+                    ctx.fill(Path(vis), with: .linearGradient(Gradient(stops: stops), startPoint: CGPoint(x: x(380, size), y: 0),
+                                                              endPoint: CGPoint(x: x(750, size), y: 0)))
+                }
                 for (k, s) in rows.enumerated() {
                     let y0 = top + CGFloat(k) * rowH, y1 = y0 + rowH
                     let chosen = s.n1 == state.seriesN1
@@ -348,7 +396,7 @@ private struct LineSpectrum: View {
                     }
                     ctx.draw(Text(s.name).font(.caption.weight(chosen ? .semibold : .regular)),
                              at: CGPoint(x: left - 6, y: (y0 + y1) / 2), anchor: .trailing)
-                    for line in HydrogenSpectrum.lines(n1: s.n1, maxN: HydrogenOrbital.maxN, reducedMass: state.reducedMass) {
+                    for line in HydrogenSpectrum.lines(n1: s.n1, maxN: HydrogenOrbital.maxN, reducedMass: state.reducedMass, Z: state.Z) {
                         let xx = x(line.wavelengthNm, size)
                         var p = Path()
                         p.move(to: CGPoint(x: xx, y: y0 + 2))
@@ -356,7 +404,7 @@ private struct LineSpectrum: View {
                         ctx.stroke(p, with: .color(HydrogenSpectrum.visibleColor(line.wavelengthNm) ?? .primary),
                                    lineWidth: line.n2 == s.n1 + 1 ? 2 : 1.2)
                     }
-                    let lim = 1e7 / (HydrogenSpectrum.limit(n1: s.n1, reducedMass: state.reducedMass) * HydrogenSpectrum.hartreeToCm)
+                    let lim = 1e7 / (HydrogenSpectrum.limit(n1: s.n1, reducedMass: state.reducedMass, Z: state.Z) * HydrogenSpectrum.hartreeToCm)
                     var p = Path()
                     p.move(to: CGPoint(x: x(lim, size), y: y0 + 2))
                     p.addLine(to: CGPoint(x: x(lim, size), y: y1 - 2))
@@ -368,7 +416,7 @@ private struct LineSpectrum: View {
                 axis.move(to: CGPoint(x: left, y: axisY))
                 axis.addLine(to: CGPoint(x: size.width - right, y: axisY))
                 ctx.stroke(axis, with: .color(.secondary), lineWidth: 1)
-                for (nm, label) in [(100.0, "100 nm"), (200, "200"), (500, "500"), (1000, "1 µm"), (2000, "2"), (5000, "5"), (10_000, "10 µm")] {
+                for (nm, label) in ticks {
                     let xx = x(nm, size)
                     var t = Path()
                     t.move(to: CGPoint(x: xx, y: axisY))
@@ -383,7 +431,7 @@ private struct LineSpectrum: View {
                 if k >= 0, k < rows.count { state.seriesN1 = rows[k].n1 }
             }
         }
-        .accessibilityLabel("Line spectrum of the hydrogen atom")
+        .accessibilityLabel("Line spectrum of the " + (state.Z == 1 ? "hydrogen atom" : IonData.title(Z: state.Z) + " ion"))
     }
 }
 
@@ -391,15 +439,28 @@ private struct SeriesTable: View {
     var state: HydrogenViewState
     private static let prefix = [1: "Ly", 2: "H", 3: "Pa", 4: "Br", 5: "Pf", 6: "Hu"]
 
+    /// 27.0: about seven significant digits, so that the columns of the heavy ions (ν̃ ≈ 10⁷ cm⁻¹,
+    /// ΔE ≈ 10² E_h for Ar¹⁷⁺) fit as those of hydrogen
+    static func wavenumber(_ v: Double) -> String {
+        String(format: v >= 1e6 ? "%.0f" : "%.1f", v)
+    }
+
+    static func hartree(_ e: Double) -> String {
+        String(format: e >= 100 ? "%.4f" : (e >= 1 ? "%.5f" : "%.6f"), e)
+    }
+
     var body: some View {
         let n1 = state.seriesN1
-        let lines = HydrogenSpectrum.lines(n1: n1, maxN: HydrogenOrbital.maxN, reducedMass: state.reducedMass)
-        let limit = HydrogenSpectrum.limit(n1: n1, reducedMass: state.reducedMass)
+        let lines = HydrogenSpectrum.lines(n1: n1, maxN: HydrogenOrbital.maxN, reducedMass: state.reducedMass, Z: state.Z)
+        let limit = HydrogenSpectrum.limit(n1: n1, reducedMass: state.reducedMass, Z: state.Z)
+        // 27.0: Lyman α, Hα, … for hydrogen; the ions by their levels
+        let prefix = state.Z == 1 ? (SeriesTable.prefix[n1] ?? "") : ""
         return Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 3) {
             GridRow {
                 Text("line").gridColumnAlignment(.leading)
                 Text("n₂ → n₁")
-                Text("λ (nm, vacuum)")
+                Text(state.Z > 4 ? "λ (nm)" : "λ (nm, vacuum)")
+                    .help("Vacuum wavelength" + (state.Z > 4 ? " (X-ray region)" : ""))
                 Text("ν̃ (cm⁻¹)")
                 LaTeX.text("ΔE (E_h)", size: 10, weight: .semibold)
                 Text("ΔE (eV)")
@@ -413,21 +474,21 @@ private struct SeriesTable: View {
                         Circle()
                             .fill(HydrogenSpectrum.visibleColor(line.wavelengthNm) ?? Color.secondary.opacity(0.4))
                             .frame(width: 8, height: 8)
-                        Text((SeriesTable.prefix[n1] ?? "") + line.greek)
+                        Text(prefix + line.greek)
                     }
                     Text("\(line.n2) → \(line.n1)")
-                    Text(String(format: "%.2f", line.wavelengthNm))
-                    Text(String(format: "%.1f", line.wavenumber))
-                    Text(String(format: "%.6f", line.deltaE))
+                    Text(String(format: line.wavelengthNm < 10 ? "%.4f" : "%.2f", line.wavelengthNm))
+                    Text(SeriesTable.wavenumber(line.wavenumber))
+                    Text(SeriesTable.hartree(line.deltaE))
                     Text(String(format: "%.4f", line.electronVolts))
                 }
             }
             GridRow {
                 Text("limit")
                 Text("∞ → \(n1)")
-                Text(String(format: "%.2f", 1e7 / (limit * HydrogenSpectrum.hartreeToCm)))
-                Text(String(format: "%.1f", limit * HydrogenSpectrum.hartreeToCm))
-                Text(String(format: "%.6f", limit))
+                Text(String(format: 1e7 / (limit * HydrogenSpectrum.hartreeToCm) < 10 ? "%.4f" : "%.2f", 1e7 / (limit * HydrogenSpectrum.hartreeToCm)))
+                Text(SeriesTable.wavenumber(limit * HydrogenSpectrum.hartreeToCm))
+                Text(SeriesTable.hartree(limit))
                 Text(String(format: "%.4f", limit * HydrogenSpectrum.hartreeToEV))
             }
             .foregroundStyle(.secondary)
@@ -467,7 +528,7 @@ private struct HydrogenFunctionCard: View {
                 }
                 .frame(maxWidth: 280)
                 VStack(alignment: .leading, spacing: 4) {
-                    InfoRow("⟨r⟩ = (3n² − l(l+1))/2", String(format: "%.2f bohr", o.meanRadius))
+                    InfoRow(o.Z == 1 ? "⟨r⟩ = (3n² − l(l+1))/2" : "⟨r⟩ = (3n² − l(l+1))/(2Z)", String(format: o.Z == 1 ? "%.2f bohr" : "%.3f bohr", o.meanRadius))
                     InfoRow("Radial nodes n − l − 1", "\(o.radialNodes)")
                     InfoRow("Angular nodes l", "\(o.angularNodes)")
                 }
@@ -533,30 +594,30 @@ private struct HydrogenRadialSection: View {
     }
 
     /// the end of the r axis: where the radial density of ns (the most extended) has 99.9 % inside
-    private func rEnd(_ n: Int) -> Double {
+    private func rEnd(_ n: Int, Z: Int) -> Double {
         let count = 3000
-        let top = 5.0 * Double(n * n) + 20
+        let top = (5.0 * Double(n * n) + 20) / Double(Z)
         let r = (0..<count).map { Double($0) * top / Double(count - 1) }
-        guard let R = try? MacQCEngine.hydrogenRadial(n: n, l: 0, r: r) else { return top }
+        guard let R = try? MacQCEngine.hydrogenRadial(n: n, l: 0, r: r, Z: Z) else { return top }
         var cum = 0.0
         for k in 1..<count {
             let a = R[k - 1] * r[k - 1], b = R[k] * r[k]
             cum += 0.5 * (a * a + b * b) * (r[k] - r[k - 1])
-            if cum >= 0.999 { return max(4, r[k] * 1.05) }
+            if cum >= 0.999 { return max(4 / Double(Z), r[k] * 1.05) }
         }
         return top
     }
 
     private func curves() -> Curves {
         let o = state.orbital
-        let end = rEnd(o.n)
+        let end = rEnd(o.n, Z: o.Z)
         let count = 600
         let r = (0..<count).map { Double($0) * end / Double(count - 1) }
         var c = Curves()
         let ls = state.allL ? Array(0..<o.n) : [o.l]
         var id = 0
         for l in ls {
-            guard let R = try? MacQCEngine.hydrogenRadial(n: o.n, l: l, r: r) else { continue }
+            guard let R = try? MacQCEngine.hydrogenRadial(n: o.n, l: l, r: r, Z: o.Z) else { continue }
             let name = "\(o.n)" + HydrogenOrbital.letter(l)
             for k in r.indices {
                 c.R.append(RadialPoint(id: id, r: r[k], value: R[k], series: name))
@@ -858,8 +919,9 @@ private struct HydrogenDensitySection: View {
 
             VStack(alignment: .leading, spacing: 10) {
                 LaTeX.text(o.latexName, size: 18, weight: .semibold)
-                MathView(String(format: #"|\Psi|^2 = %@\cdot\frac{0.05}{n^6} = %@"#,
-                                factorText, scientific(density)), size: 15)
+                MathView(state.Z == 1
+                         ? String(format: #"|\Psi|^2 = %@\cdot\frac{0.05}{n^6} = %@"#, factorText, scientific(density))
+                         : String(format: #"|\Psi|^2 = %@\cdot\frac{0.05\,Z^3}{n^6} = %@"#, factorText, scientific(density)), size: 15)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Density of the surface")
                         .font(.caption)
@@ -891,7 +953,7 @@ private struct HydrogenDensitySection: View {
                     .font(.caption)
                     .frame(maxWidth: 300)
                 }
-                Text("The region where |ψ|² exceeds the density, as RegionPlot3D in the Mathematica notebook (density 0.05/n⁶; the notebook draws a cube of ±2n² bohr, here the cube reaches just beyond the surface). Nodal planes and cones of the angular part and the nodal spheres of the radial part cut the region into lobes.")
+                Text("The region where |ψ|² exceeds the density, as RegionPlot3D in the Mathematica notebook (density 0.05/n⁶; the notebook draws a cube of ±2n² bohr, here the cube reaches just beyond the surface). Nodal planes and cones of the angular part and the nodal spheres of the radial part cut the region into lobes." + (state.Z == 1 ? "" : " For Z = \(state.Z) the density is 0.05·Z³/n⁶: the surfaces of hydrogen, \(state.Z) times smaller (|ψ_Z(r)|² = Z³|ψ_H(Zr)|²)."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -910,11 +972,11 @@ private struct HydrogenDensitySection: View {
             let points = state.quality.points
             do {
                 let surfaces = try await Task.detached(priority: .userInitiated) {
-                    try MacQCEngine.hydrogenSurface(n: o.n, l: o.l, m: o.m, real: o.real, density: density, maxPoints: points)
+                    try MacQCEngine.hydrogenSurface(n: o.n, l: o.l, m: o.m, real: o.real, density: density, maxPoints: points, Z: o.Z)
                 }.value
                 let colored = await Task.detached(priority: .userInitiated) { HydrogenMeshes.surface(surfaces, orbital: o) }.value
                 let reach = await Task.detached(priority: .userInitiated) {
-                    HydrogenMeshes.reach(n: o.n, l: o.l, density: 0.01 * 0.05 / pow(Double(o.n), 6))
+                    HydrogenMeshes.reach(n: o.n, l: o.l, density: 0.01 * 0.05 * pow(Double(o.Z), 3) / pow(Double(o.n), 6), Z: o.Z)
                 }.value
                 if Task.isCancelled { return }
                 frame = reach * 1.04
@@ -980,14 +1042,14 @@ private struct HydrogenGallerySection: View {
 
     var body: some View {
         let n = state.galleryN
-        let functions = HydrogenOrbital.shell(n, real: state.real)
+        let functions = HydrogenOrbital.shell(n, real: state.real, Z: state.Z)
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 14) {
                 Picker("Shell n", selection: $state.galleryN) {
                     ForEach(1...HydrogenOrbital.maxN, id: \.self) { Text("\($0)").tag($0) }
                 }
                 .fixedSize()
-                Text("\(functions.count) functions (" + (state.real ? "real" : "complex") + "), |Ψ|² = \(state.densityFactor == 1 ? "" : String(format: "%.3g · ", state.densityFactor))0.05/n⁶, grid 50³ (the notebook: n ≤ 4, PlotPoints 40). Point at a picture to turn it into a 3D viewer (drag to rotate, scroll to zoom); click a name to draw the function above.")
+                Text(galleryCaption(count: functions.count))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1009,6 +1071,16 @@ private struct HydrogenGallerySection: View {
             }
         }
         .dataPanel()
+    }
+
+    /// the caption of the gallery (27.0: in a function, a single expression was too long for the type checker)
+    private func galleryCaption(count: Int) -> String {
+        var text = "\(count) functions (" + (state.real ? "real" : "complex") + "), |Ψ|² = "
+        if state.densityFactor != 1 { text += String(format: "%.3g · ", state.densityFactor) }
+        text += "0.05"
+        if state.Z != 1 { text += "·\(state.Z)³" }
+        text += "/n⁶, grid 50³ (the notebook: n ≤ 4, PlotPoints 40). Point at a picture to turn it into a 3D viewer (drag to rotate, scroll to zoom); click a name to draw the function above."
+        return text
     }
 
     private func cell(_ o: HydrogenOrbital) -> some View {
@@ -1057,7 +1129,7 @@ private struct HydrogenGallerySection: View {
         .task(id: k) {
             guard state.gallery[k] == nil else { return }
             guard let surfaces = try? await Task.detached(priority: .utility, operation: {
-                try MacQCEngine.hydrogenSurface(n: o.n, l: o.l, m: o.m, real: o.real, density: density, maxPoints: 125_000)
+                try MacQCEngine.hydrogenSurface(n: o.n, l: o.l, m: o.m, real: o.real, density: density, maxPoints: 125_000, Z: o.Z)
             }).value else { return }
             let meshes = await Task.detached(priority: .utility) { HydrogenMeshes.surface(surfaces, orbital: o) }.value
             if Task.isCancelled { return }

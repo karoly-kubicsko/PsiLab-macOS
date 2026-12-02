@@ -1200,10 +1200,10 @@ nonisolated struct HydrogenSurfaces: Sendable {
 }
 
 extension MacQCEngine {
-    /// R_nl(r) at the radii (bohr).
-    nonisolated static func hydrogenRadial(n: Int, l: Int, r: [Double]) throws -> [Double] {
+    /// R_nl(r) at the radii (bohr); 27.0: Z the nuclear charge (hydrogen-like ions).
+    nonisolated static func hydrogenRadial(n: Int, l: Int, r: [Double], Z: Int = 1) throws -> [Double] {
         var out = [Double](repeating: 0, count: r.count)
-        if let error = macqc_hydrogen_radial(Int32(n), Int32(l), r, Int32(r.count), &out) {
+        if let error = macqc_hydrogenic_radial(Double(Z), Int32(n), Int32(l), r, Int32(r.count), &out) {
             defer { macqc_free(error) }
             throw MacQCEngineError.orbital(String(cString: error))
         }
@@ -1224,12 +1224,246 @@ extension MacQCEngine {
     /// The surface |ψ_nlm|² = density on a cube grid of at most maxPoints points (blocks: call it
     /// off the main thread).
     nonisolated static func hydrogenSurface(n: Int, l: Int, m: Int, real: Bool, density: Double,
-                                maxPoints: Int = 1_000_000) throws -> HydrogenSurfaces {
+                                maxPoints: Int = 1_000_000, Z: Int = 1) throws -> HydrogenSurfaces {
         var positive = macqc_mesh()
         var negative = macqc_mesh()
         var half = 0.0, maxDensity = 0.0
-        if let error = macqc_hydrogen_surface(Int32(n), Int32(l), Int32(m), real ? 1 : 0, density, Int32(maxPoints),
-                                              &positive, &negative, &half, &maxDensity) {
+        if let error = macqc_hydrogenic_surface(Double(Z), Int32(n), Int32(l), Int32(m), real ? 1 : 0, density,
+                                                Int32(maxPoints), &positive, &negative, &half, &maxDensity) {
+            defer { macqc_free(error) }
+            throw MacQCEngineError.orbital(String(cString: error))
+        }
+        defer {
+            macqc_mesh_free(&positive)
+            macqc_mesh_free(&negative)
+        }
+        return HydrogenSurfaces(positive: copyMesh(positive), negative: copyMesh(negative), halfWidth: half,
+                                maxDensity: maxDensity)
+    }
+}
+
+// MARK: - ΨLab 27.0: the hydrogen molecule ion H₂⁺ solved exactly (backend/src/h2plus.cpp)
+
+/// A state of H₂⁺: |m| (σ, π, δ, φ), the nodes of Y(η) (q) and of X(ξ) (k).
+nonisolated struct H2PlusStateID: Hashable, Sendable, Codable, Identifiable {
+    var m: Int
+    var q: Int
+    var k: Int
+    var id: String { "\(m)-\(q)-\(k)" }
+
+    static let ground = H2PlusStateID(m: 0, q: 0, k: 0)
+    /// the states of the potential-curve chart: 1sσg, 2pσu, 2sσg, 2pπu, 3dσg, 3pσu, 3dπg
+    static let curveDefaults: [H2PlusStateID] = [
+        .init(m: 0, q: 0, k: 0), .init(m: 0, q: 1, k: 0), .init(m: 0, q: 0, k: 1), .init(m: 1, q: 0, k: 0),
+        .init(m: 0, q: 2, k: 0), .init(m: 0, q: 1, k: 1), .init(m: 1, q: 1, k: 0),
+    ]
+}
+
+/// One state at the chosen R (energies in E_h; `energy` electronic, `total` with 1/R).
+nonisolated struct H2PlusState: Codable, Sendable, Hashable, Identifiable {
+    var m: Int
+    var q: Int
+    var k: Int
+    var label: String          // "1sσg"
+    var latex: String          // "1s\sigma_g"
+    var term: String           // "²Σg+"
+    var termLatex: String      // "{}^2\Sigma_g^+"
+    var symmetry: String
+    var gerade: Bool
+    var unitedN: Int
+    var unitedL: Int
+    var separatedN: Int
+    var dissociation: Double
+    var energy: Double
+    var total: Double
+    var p: Double
+    var lambda: Double
+    var xi2: Double
+    var eta2: Double
+    var norm: Double
+    var residual: Double
+    var xiTerms: Int
+    var etaTerms: Int
+
+    var id: String { stateID.id }
+    var stateID: H2PlusStateID { H2PlusStateID(m: m, q: q, k: k) }
+    /// "²Σg+" written with sub- and superscripts for LaTeX.text
+    var termText: String {
+        let greek = ["Σ", "Π", "Δ", "Φ", "Γ"][min(m, 4)]
+        return "^2" + greek + "_" + (gerade ? "g" : "u") + (m == 0 ? "^+" : "")
+    }
+    /// "1sσ_g" for LaTeX.text
+    var labelText: String {
+        let letters = ["s", "p", "d", "f", "g", "h", "i", "k"]
+        let greek = ["σ", "π", "δ", "φ", "γ"][min(m, 4)]
+        return "\(unitedN)" + (unitedL < letters.count ? letters[unitedL] : "[\(unitedL)]") + greek + "_" + (gerade ? "g" : "u")
+    }
+}
+
+nonisolated struct H2PlusLcao: Codable, Sendable, Equatable {
+    var S: Double
+    var alpha: Double
+    var beta: Double
+    var bonding: Double
+    var antibonding: Double
+    var zeta: Double
+    var bondingOptimised: Double
+}
+
+nonisolated struct H2PlusStates: Codable, Sendable, Equatable {
+    var R: Double
+    var nuclearRepulsion: Double
+    var states: [H2PlusState]
+    var lcao: H2PlusLcao?
+}
+
+nonisolated struct H2PlusCurve: Codable, Sendable, Equatable {
+    var m: Int
+    var q: Int
+    var k: Int
+    var label: String
+    var latex: String
+    var dissociation: Double
+    var total: [Double]
+    var Re: Double?
+    var Ee: Double?
+    var De: Double?
+    var stateID: H2PlusStateID { H2PlusStateID(m: m, q: q, k: k) }
+}
+
+nonisolated struct H2PlusLcaoCurves: Codable, Sendable, Equatable {
+    var bonding: [Double]
+    var antibonding: [Double]
+    var optimised: [Double]
+}
+
+nonisolated struct H2PlusLcaoMinimum: Codable, Sendable, Equatable {
+    var Re: Double
+    var Ee: Double
+    var De: Double
+    var ReOptimised: Double
+    var EeOptimised: Double
+    var DeOptimised: Double
+    var zetaOptimised: Double
+}
+
+nonisolated struct H2PlusCurves: Codable, Sendable, Equatable {
+    var R: [Double]
+    var curves: [H2PlusCurve]
+    var lcao: H2PlusLcaoCurves?
+    var lcaoMinimum: H2PlusLcaoMinimum?
+}
+
+nonisolated struct H2PlusFunctions: Codable, Sendable, Equatable {
+    var state: H2PlusState
+    var xi: [Double]
+    var X: [Double]
+    var eta: [Double]
+    var Y: [Double]
+    var xiNodes: [Double]
+    var etaNodes: [Double]
+    var z: [Double]
+    var psiLine: [Double]
+    var offset: Double
+    var extent: Double
+}
+
+nonisolated struct H2PlusPlane: Codable, Sendable, Equatable {
+    var state: H2PlusState
+    var uMax: Double
+    var zMax: Double
+    var nu: Int
+    var nz: Int
+    var maxAbs: Double
+    var values: [Double]
+}
+
+/// The φ part of a state with m ≠ 0: cos mφ (π_x), sin mφ (π_y) or e^{imφ}.
+nonisolated enum H2PlusPhi: String, CaseIterable, Identifiable, Sendable, Codable {
+    case cos, sin, complex
+    var id: String { rawValue }
+    var code: Int32 {
+        switch self {
+        case .cos: return 0
+        case .sin: return 1
+        case .complex: return 2
+        }
+    }
+}
+
+/// The request of macqc_h2plus (nil fields are left out of the JSON).
+private nonisolated struct H2PlusRequest: Encodable {
+    var task: String
+    var R: Double? = nil
+    var maxN: Int? = nil
+    var m: Int? = nil
+    var q: Int? = nil
+    var k: Int? = nil
+    var phi: String? = nil
+    var states: [H2PlusStateID]? = nil
+    var Rmin: Double? = nil
+    var Rmax: Double? = nil
+    var points: Int? = nil
+    var minima: Bool? = nil
+    var nu: Int? = nil
+    var nz: Int? = nil
+}
+
+private nonisolated struct H2PlusEnvelope: Decodable {
+    var error: String?
+}
+
+extension MacQCEngine {
+    private nonisolated static func h2plusCall<T: Decodable>(_ request: H2PlusRequest, as type: T.Type) throws -> T {
+        guard let data = try? JSONEncoder().encode(request), let text = String(data: data, encoding: .utf8) else {
+            throw MacQCEngineError.encodingFailed
+        }
+        guard let raw = macqc_h2plus(text) else { throw MacQCEngineError.backendReturnedNull }
+        defer { macqc_free(raw) }
+        let reply = Data(String(cString: raw).utf8)
+        if let envelope = try? JSONDecoder().decode(H2PlusEnvelope.self, from: reply), let message = envelope.error {
+            throw MacQCEngineError.orbital(message)
+        }
+        do {
+            return try JSONDecoder().decode(T.self, from: reply)
+        } catch {
+            throw MacQCEngineError.decodingFailed("H₂⁺: \(error)")
+        }
+    }
+
+    /// Every state of united-atom n ≤ maxN at R (bohr), sorted by energy, with the LCAO energies
+    /// (blocks: call it off the main thread).
+    nonisolated static func h2plusStates(R: Double, maxN: Int = 4) throws -> H2PlusStates {
+        try h2plusCall(H2PlusRequest(task: "states", R: R, maxN: maxN), as: H2PlusStates.self)
+    }
+
+    /// E_total(R) of the states on `points` distances from Rmin to Rmax, their minima and the LCAO curves.
+    nonisolated static func h2plusCurves(states: [H2PlusStateID], Rmin: Double, Rmax: Double, points: Int,
+                                         minima: Bool = true) throws -> H2PlusCurves {
+        try h2plusCall(H2PlusRequest(task: "curves", states: states, Rmin: Rmin, Rmax: Rmax, points: points, minima: minima),
+                       as: H2PlusCurves.self)
+    }
+
+    /// X(ξ), Y(η) and ψ along the axis of a state.
+    nonisolated static func h2plusFunctions(R: Double, state: H2PlusStateID, phi: H2PlusPhi) throws -> H2PlusFunctions {
+        try h2plusCall(H2PlusRequest(task: "functions", R: R, m: state.m, q: state.q, k: state.k, phi: phi.rawValue),
+                       as: H2PlusFunctions.self)
+    }
+
+    /// ψ on the plane through the nuclei (extent chosen by the backend).
+    nonisolated static func h2plusPlane(R: Double, state: H2PlusStateID, phi: H2PlusPhi, points: Int = 241) throws -> H2PlusPlane {
+        try h2plusCall(H2PlusRequest(task: "plane", R: R, m: state.m, q: state.q, k: state.k, phi: phi.rawValue,
+                                     nu: points, nz: points), as: H2PlusPlane.self)
+    }
+
+    /// The surface |ψ|² = density of a state (nuclei at z = ∓R/2).
+    nonisolated static func h2plusSurface(R: Double, state: H2PlusStateID, phi: H2PlusPhi, density: Double,
+                                          maxPoints: Int = 1_000_000) throws -> HydrogenSurfaces {
+        var positive = macqc_mesh()
+        var negative = macqc_mesh()
+        var half = 0.0, maxDensity = 0.0
+        if let error = macqc_h2plus_surface(R, Int32(state.m), Int32(state.q), Int32(state.k), phi.code, density,
+                                            Int32(maxPoints), &positive, &negative, &half, &maxDensity) {
             defer { macqc_free(error) }
             throw MacQCEngineError.orbital(String(cString: error))
         }

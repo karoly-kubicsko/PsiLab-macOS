@@ -115,6 +115,26 @@ char* macqc_hydrogen_angular(int l, int m, int real, const double* theta, const 
 char* macqc_hydrogen_surface(int n, int l, int m, int real, double density, int max_points, macqc_mesh* positive,
                              macqc_mesh* negative, double* half_width, double* max_density);
 
+/* ΨLab 27.0: the hydrogen-like ions (one electron, nuclear charge Z = 1 … 118: H, He+, Li2+, …), as the
+ * functions above with Z (E_n = -Z^2/(2n^2), R_nl(Z; r) = Z^{3/2} R_nl(1; Zr); hydrogen.h). */
+char* macqc_hydrogenic_radial(double Z, int n, int l, const double* r, int count, double* out);
+char* macqc_hydrogenic_surface(double Z, int n, int l, int m, int real, double density, int max_points,
+                               macqc_mesh* positive, macqc_mesh* negative, double* half_width, double* max_density);
+
+/* ΨLab 27.0: the exact (Born-Oppenheimer) solution of H2+ in prolate spheroidal coordinates (h2plus.h).
+ *   macqc_h2plus(json)  always returns a JSON text (free with macqc_free); "error" is null or a message.
+ *                       Input "task": "states" (R, maxN: every state of united-atom n <= maxN, sorted by
+ *                       energy, with the LCAO energies of the lecture notes), "curves" (states [{m,q,k}],
+ *                       Rmin, Rmax, points: E_total(R), the minima R_e, E_e, D_e, the LCAO curves),
+ *                       "functions" (R, m, q, k, phi: X(xi), Y(eta), psi along the axis), "plane" (R, m,
+ *                       q, k, phi, uMax, zMax, nu, nz: psi on the plane through the axis); "ZA", "ZB"
+ *                       (default 1). phi: "cos", "sin" or "complex" (m != 0).
+ *   macqc_h2plus_surface(R, m, q, k, phi (0 cos, 1 sin, 2 complex), density, max_points, ...)
+ *                       the surface |psi|^2 = density as macqc_hydrogen_surface (nuclei at z = -+R/2). */
+char* macqc_h2plus(const char* input_json);
+char* macqc_h2plus_surface(double R, int m, int q, int k, int phi, double density, int max_points,
+                           macqc_mesh* positive, macqc_mesh* negative, double* half_width, double* max_density);
+
 char* macqc_parse_structure(const char* text, const char* hint);
 
 /* ΨLab 20.0/21.0: nuclear motion (rovibrational levels of H2(16)O, H2(17)O, H2(18)O, D2(16)O on the

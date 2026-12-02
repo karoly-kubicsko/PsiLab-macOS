@@ -52,9 +52,9 @@ struct SidebarView: View {
                     CustomMoleculeHeader(model: model, molecule: m, confirmRemove: $confirmRemove)
                 } else if model.molecule == .preset, let p = model.selectedPreset {
                     // 20.0: term symbols and point groups with real subscripts and superscripts
-                    MoleculeCaption(p.note)
+                    MoleculeCaption(model.ionCaption ?? p.note)
                 } else {
-                    MoleculeCaption(model.molecule.subtitle)
+                    MoleculeCaption(model.ionCaption ?? model.molecule.subtitle)
                 }
                 // 17.0: the switch is off by default and stays visible for HeH⁺ in STO-nG either way
                 if model.molecule == .heh && BasisSets.isSzaboOstlund(model.hehBasis) {
@@ -63,8 +63,9 @@ struct SidebarView: View {
                         .help("On: the Hartree–Fock and Full-CI program of Szabo and Ostlund (STO-nG Slater functions). Off: HeH⁺ in STO-nG as a general molecule (every method and job, charge and multiplicity).")
                 }
                 if model.isGeneral {
+                    // 27.0: the charge stays active with the exact solution (it chooses the ion: He⁺,
+                    // Li²⁺, …); the multiplicity of one electron is a doublet (faded)
                     spinControls
-                        .fadedForExactSolution(model.showsHydrogenAtom)
                 }
             }
 
@@ -209,8 +210,9 @@ struct SidebarView: View {
             LabeledContent("Job") {
                 Menu {
                     Picker("Job", selection: jobSelection) {
-                        // 25.0: the H atom also has its exact solution
-                        if model.isHydrogenAtom {
+                        // 25.0: the H atom also has its exact solution; 27.0: every one-electron
+                        // system with one (hydrogen-like ions, H₂⁺)
+                        if model.exactSystem != nil {
                             Text("0   " + SidebarView.exactJobTitle).tag(SidebarView.analyticTag)
                         }
                         ForEach(JobChoice.allCases) { choice in
@@ -220,7 +222,7 @@ struct SidebarView: View {
                     .pickerStyle(.inline)
                     .labelsHidden()
                 } label: {
-                    Text(model.showsHydrogenAtom ? "Exact Solution" : model.job.shortTitle)
+                    Text(model.showsExactSolution ? "Exact Solution" : model.job.shortTitle)
                 }
                 .fixedSize()
                 .accessibilityLabel("Job")
@@ -228,8 +230,8 @@ struct SidebarView: View {
             // 26.0: the formulas of the exact solution with real sub- and superscripts (they showed as
             // "E_n", "ψ_nlm", "Y_l^m")
             Group {
-                if model.showsHydrogenAtom {
-                    LaTeX.text(SidebarView.exactJobTitle + ": the Schrödinger equation of the H atom solved in closed form — E_n = −1/(2n²) E_h, Ψ_{nlm} = N R_{nl}(r) Y_l^m(ϑ, φ) — with no basis set and no iterations (Summary, Methods ▸ Analytic).", size: 10)
+                if model.showsExactSolution {
+                    LaTeX.text(SidebarView.jobExplanation(for: model), size: 10)
                 } else {
                     Text(model.job.title + ": " + model.job.explanation)
                         .font(.caption)
@@ -246,12 +248,13 @@ struct SidebarView: View {
     static let exactJobTitle = "Exact solution of the Schrödinger equation"
     static let analyticMethodTitle = "Analytical solution"
 
-    /// The job menu: the jobs of the backend and, for the H atom, the exact solution.
+    /// The job menu: the jobs of the backend and, for the one-electron systems, the exact solution
+    /// (27.0: choosing it makes the system a doublet).
     private var jobSelection: Binding<String> {
-        Binding(get: { model.showsHydrogenAtom ? SidebarView.analyticTag : model.job.rawValue },
+        Binding(get: { model.showsExactSolution ? SidebarView.analyticTag : model.job.rawValue },
                 set: { value in
                     if value == SidebarView.analyticTag {
-                        model.analyticChosen = true
+                        model.chooseExactSolution()
                     } else if let j = JobChoice(rawValue: value) {
                         model.analyticChosen = false
                         model.job = j
@@ -259,12 +262,13 @@ struct SidebarView: View {
                 })
     }
 
-    /// The method menu: the methods of the backend and, for the H atom, the analytical solution.
+    /// The method menu: the methods of the backend and, for the one-electron systems, the analytical
+    /// solution.
     private var methodSelection: Binding<String> {
-        Binding(get: { model.showsHydrogenAtom ? SidebarView.analyticTag : model.method.rawValue },
+        Binding(get: { model.showsExactSolution ? SidebarView.analyticTag : model.method.rawValue },
                 set: { value in
                     if value == SidebarView.analyticTag {
-                        model.analyticChosen = true
+                        model.chooseExactSolution()
                     } else if let m = MethodChoice(rawValue: value) {
                         model.analyticChosen = false
                         model.method = m
@@ -273,6 +277,32 @@ struct SidebarView: View {
     }
 
     static let analyticMethodExplanation = "Analytical solution: separation of the variables in spherical coordinates; the radial equation is solved by the associated Laguerre polynomials, the angular part by the spherical harmonics. Exact (fixed nucleus, non-relativistic): E_1 = −0.5 E_h, no basis set. Choose a numerical method to compute the H atom in a basis set."
+
+    /// 27.0: the explanation of the job for the chosen one-electron system
+    static func jobExplanation(for model: AppModel) -> String {
+        switch model.exactSystem {
+        case .hydrogenLike(let Z) where Z > 1:
+            let e1 = String(format: "%.1f", -0.5 * Double(Z * Z)).replacingOccurrences(of: "-", with: "−")
+            return exactJobTitle + ": the hydrogen-like ion \(IonData.title(Z: Z)) (one electron, nuclear charge Z = \(Z)) solved in closed form as the H atom with r → Zr — E_n = −Z²/(2n²) E_h (E_1 = \(e1) E_h), Ψ_{nlm} = N R_{nl}(Zr) Y_l^m(ϑ, φ) — with no basis set and no iterations (Summary, Methods ▸ Analytic)."
+        case .h2plus:
+            return exactJobTitle + String(format: ": H₂⁺ at R = %.4f bohr (Born–Oppenheimer: clamped nuclei) solved in prolate spheroidal (elliptic) coordinates ξ, η, φ — Ψ = X(ξ)Y(η)e^{imφ}, two ordinary differential equations coupled by the separation constant — to machine precision, with no basis set of atomic orbitals (Summary, Methods ▸ Analytic). Change R in the geometry.", model.h2plusR)
+        default:
+            return exactJobTitle + ": the Schrödinger equation of the H atom solved in closed form — E_n = −1/(2n²) E_h, Ψ_{nlm} = N R_{nl}(r) Y_l^m(ϑ, φ) — with no basis set and no iterations (Summary, Methods ▸ Analytic)."
+        }
+    }
+
+    /// 27.0: the explanation of the method for the chosen one-electron system
+    static func methodExplanation(for model: AppModel) -> String {
+        switch model.exactSystem {
+        case .hydrogenLike(let Z) where Z > 1:
+            let e1 = String(format: "%.1f", -0.5 * Double(Z * Z)).replacingOccurrences(of: "-", with: "−")
+            return "Analytical solution: separation of the variables in spherical coordinates; the radial equation is solved by the associated Laguerre polynomials in ρ = 2Zr/n, the angular part by the spherical harmonics. Exact (fixed nucleus, non-relativistic): E_1 = −Z²/2 E_h = \(e1) E_h, no basis set. Choose a numerical method to compute \(IonData.title(Z: Z)) in a basis set."
+        case .h2plus:
+            return "Analytical solution: separation of the variables in prolate spheroidal coordinates ξ = (r_A + r_B)/R, η = (r_A − r_B)/R, φ; the equations for X(ξ) and Y(η), coupled by the separation constant λ, are solved by expansions in Laguerre (Hylleraas) and Legendre functions to machine precision (Hylleraas 1931; Bates, Ledsham and Stewart 1953; Scott et al. 2006). Exact within the Born–Oppenheimer approximation: E(R = 2 bohr) = −0.6026342145 E_h. Choose a numerical method to compute H₂⁺ in a basis set."
+        default:
+            return analyticMethodExplanation
+        }
+    }
 
     /// The molecule's default geometry: experimental for H₂, LiH and H₂O.
     private var resetTitle: String {
@@ -317,7 +347,8 @@ struct SidebarView: View {
             builtInGeometrySection
         }
         }
-        .fadedForExactSolution(model.showsHydrogenAtom)
+        // 27.0: H₂⁺ keeps its bond length (the energy depends on R); an atom has no geometry
+        .fadedForExactSolution(model.showsExactSolution && !model.showsH2Plus)
         generalSectionsBelowGeometry
     }
 
@@ -328,7 +359,7 @@ struct SidebarView: View {
         let params = PresetGeometry.parameters(key)
         Section(params.isEmpty || !model.job.usesOptimizer ? "Geometry" : "Starting geometry") {
             if params.isEmpty {
-                MoleculeCaption("\(model.selectedPreset?.note ?? "A single atom"): no geometry parameters.")
+                MoleculeCaption("\(model.ionCaption ?? model.selectedPreset?.note ?? "A single atom"): no geometry parameters.")
             } else {
                 ForEach(Array(params.enumerated()), id: \.element.label) { i, param in
                     LabeledContent("\(param.label) (\(param.unit))") {
@@ -444,12 +475,12 @@ struct SidebarView: View {
             hessianSection
         }
         }
-        .fadedForExactSolution(model.showsHydrogenAtom)
+        .fadedForExactSolution(model.showsExactSolution)
 
         Section("Method and basis set") {
             Picker("Method", selection: methodSelection) {
-                if model.isHydrogenAtom {
-                    Section("Exact (H atom)") {
+                if model.exactSystem != nil {
+                    Section("Exact (one electron)") {
                         Text(SidebarView.analyticMethodTitle).tag(SidebarView.analyticTag)
                     }
                 }
@@ -463,8 +494,8 @@ struct SidebarView: View {
             }
             .pickerStyle(.menu)
             Group {
-                if model.showsHydrogenAtom {
-                    LaTeX.text(SidebarView.analyticMethodExplanation, size: 10)
+                if model.showsExactSolution {
+                    LaTeX.text(SidebarView.methodExplanation(for: model), size: 10)
                 } else {
                     Text(model.method.explanation + (model.method == .hf ? "" : " All electrons are correlated."))
                         .font(.caption)
@@ -487,7 +518,7 @@ struct SidebarView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            .fadedForExactSolution(model.showsHydrogenAtom)
+            .fadedForExactSolution(model.showsExactSolution)
         }
         .disabled(model.isRunning || model.isScanning)
 
@@ -573,7 +604,7 @@ struct SidebarView: View {
             EstimatePanel(model: model)
         }
         }
-        .fadedForExactSolution(model.showsHydrogenAtom)
+        .fadedForExactSolution(model.showsExactSolution)
     }
 
     // MARK: Relaxed scan and transition-state search (7.0)
@@ -768,12 +799,29 @@ struct SidebarView: View {
         }
         .disabled(model.isRunning || model.isScanning)
         .accessibilityLabel("Multiplicity")
+        .fadedForExactSolution(model.showsExactSolution)
         if let problem = model.spinProblem {
             Label(problem, systemImage: "xmark.octagon.fill")
                 .font(.caption)
                 .foregroundStyle(.red)
+            // 27.0: one electron needs the doublet; the exact solution sets it
+            if model.exactSystem != nil && model.electronCount == 1 {
+                Button("Doublet (one electron)") { model.multiplicity = 2 }
+                    .secondaryActionStyle()
+                    .controlSize(.small)
+                    .disabled(model.isRunning || model.isScanning)
+            }
+        } else if model.exactSystem != nil && !model.showsExactSolution {
+            // 27.0: a one-electron system: its Schrödinger equation has an exact solution
+            Label {
+                LaTeX.text("One electron (\(model.exactSystemTitle)): the Schrödinger equation can be solved exactly — Job ▸ 0 " + SidebarView.exactJobTitle + ".", size: 10)
+            } icon: {
+                Image(systemName: "function")
+            }
+            .font(.caption)
+            .foregroundStyle(Color.accentColor)
         } else {
-            Text("\(model.electronCount) electrons (\((model.electronCount + model.multiplicity - 1) / 2) α, \((model.electronCount - model.multiplicity + 1) / 2) β)")
+            Text("\(model.electronCount) \(model.electronCount == 1 ? "electron" : "electrons") (\((model.electronCount + model.multiplicity - 1) / 2) α, \((model.electronCount - model.multiplicity + 1) / 2) β)")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

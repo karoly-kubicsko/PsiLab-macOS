@@ -233,6 +233,13 @@ struct PsiLabCommands: Commands {
                 .keyboardShortcut("1", modifiers: [.command, .option])
                 Button("Analytic") { model.show(.methods, methods: .analytic) }
                     .keyboardShortcut("2", modifiers: [.command, .option])
+                // 27.0: H₂⁺ solved exactly (Molecules ▸ H₂⁺ with the job "Exact solution …")
+                Button("Hydrogen Molecule Ion H₂⁺ (Exact)") {
+                    model.chooseH2PlusExact()
+                    model.show(.summary)
+                }
+                .disabled(model.isRunning || model.isScanning)
+                .keyboardShortcut("3", modifiers: [.command, .option])
             }
             .disabled(off || model.calculation == .nuclear)
             // 20.0: the electronic-structure tabs (disabled in the nuclear-motion interface)

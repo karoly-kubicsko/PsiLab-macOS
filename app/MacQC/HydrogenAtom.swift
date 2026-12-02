@@ -7,6 +7,8 @@
 //  combinations p_x, p_y, p_z, d_xy, …), their exact closed forms, the energy levels
 //  E_n = −1/(2n²) E_h and the spectral series. The numbers (R_nl, Y_l^m, the isosurfaces) come from
 //  the backend (backend/src/hydrogen.cpp); this file names the functions and writes their formulas.
+//  27.0: the hydrogen-like ions (He⁺, Li²⁺, …, Ar¹⁷⁺) with the nuclear charge Z: E_n = −Z²/(2n²) E_h,
+//  ψ_nlm(Z; r) = Z^{3/2} ψ_nlm(1; Zr), their spectral series (×Z²) and closed forms.
 //
 
 import SwiftUI
@@ -18,8 +20,10 @@ nonisolated struct HydrogenOrbital: Hashable, Sendable, Identifiable {
     var m: Int
     /// the real combinations (m > 0: cos mφ, m < 0: sin |m|φ) instead of e^{imφ}
     var real: Bool
+    /// 27.0: the nuclear charge (1: H; 2: He⁺; …)
+    var Z: Int = 1
 
-    var id: String { "\(n)-\(l)-\(m)-\(real)" }
+    var id: String { "\(n)-\(l)-\(m)-\(real)" + (Z == 1 ? "" : "-Z\(Z)") }
 
     static let maxN = 10
     static let letters = ["s", "p", "d", "f", "g", "h", "i", "k", "l", "m"]
@@ -27,10 +31,10 @@ nonisolated struct HydrogenOrbital: Hashable, Sendable, Identifiable {
     static func letter(_ l: Int) -> String { l < letters.count ? letters[l] : "[\(l)]" }
 
     /// All functions of a shell, by l and then m (real: m = 0, +1, −1, +2, −2, …; complex: −l … l).
-    static func shell(_ n: Int, real: Bool) -> [HydrogenOrbital] {
+    static func shell(_ n: Int, real: Bool, Z: Int = 1) -> [HydrogenOrbital] {
         var out: [HydrogenOrbital] = []
         for l in 0..<n {
-            for m in mValues(l: l, real: real) { out.append(HydrogenOrbital(n: n, l: l, m: m, real: real)) }
+            for m in mValues(l: l, real: real) { out.append(HydrogenOrbital(n: n, l: l, m: m, real: real, Z: Z)) }
         }
         return out
     }
@@ -84,9 +88,10 @@ nonisolated struct HydrogenOrbital: Hashable, Sendable, Identifiable {
         return "m = \(m > 0 ? "+" : "−")\(abs(m))"
     }
 
-    var energy: Double { -0.5 / Double(n * n) }
-    /// ⟨r⟩ = (3n² − l(l+1))/2 bohr
-    var meanRadius: Double { (3.0 * Double(n * n) - Double(l * (l + 1))) / 2 }
+    /// E_n = −Z²/(2n²) E_h
+    var energy: Double { -0.5 * Double(Z * Z) / Double(n * n) }
+    /// ⟨r⟩ = (3n² − l(l+1))/(2Z) bohr
+    var meanRadius: Double { (3.0 * Double(n * n) - Double(l * (l + 1))) / (2 * Double(Z)) }
     var radialNodes: Int { n - l - 1 }
     var angularNodes: Int { l }
 }
@@ -184,7 +189,8 @@ nonisolated enum HydrogenFormula {
     /// without a common factor.
     static func latex(_ o: HydrogenOrbital) -> String {
         let n = o.n, l = o.l, am = abs(o.m), k = n - l - 1, alpha = 2 * l + 1
-        let twoOverN = PrimePower(2) / PrimePower(n)
+        // 27.0: 2Z/n for the hydrogen-like ions (R_nl in ρ = 2Zr/n, N_nl with (2Z/n)³)
+        let twoOverN = PrimePower(2 * max(1, o.Z)) / PrimePower(n)
         // radial: Σ_j (−1)^j C(k+α, k−j)/j! (2/n)^{l+j} r^{l+j}
         var radial: [(PrimePower, Int)] = []
         for j in 0...k {
@@ -244,7 +250,7 @@ nonisolated enum HydrogenFormula {
         if rTerms.count > 1 {
             s += "\\left(" + polynomial(rTerms, variable: "r", increasing: true) + "\\right)"
         }
-        s += "\\,e^{-r" + (n == 1 ? "" : "/\(n)") + "}"
+        s += "\\,e^{" + exponent(Z: max(1, o.Z), n: n) + "}"
         // sin^|m| ϑ (polynomial in cos ϑ)
         if am == 1 { s += "\\,\\mathrm{sin}\\,\\vartheta" } else if am > 1 { s += "\\,\\mathrm{sin}^{\(am)}\\vartheta" }
         let aTerms = angularInts.map { ($0.0!, $0.1) }
@@ -263,6 +269,14 @@ nonisolated enum HydrogenFormula {
             }
         }
         return s
+    }
+
+    /// −Zr/n in lowest terms: "-r", "-r/3", "-2r", "-3r/2"
+    private static func exponent(Z: Int, n: Int) -> String {
+        var a = Z, b = n
+        while b != 0 { (a, b) = (b, a % b) }
+        let num = Z / a, den = n / a
+        return "-" + (num == 1 ? "" : "\(num)") + "r" + (den == 1 ? "" : "/\(den)")
     }
 
     private static func subscriptM(_ o: HydrogenOrbital) -> String {
@@ -299,7 +313,8 @@ nonisolated enum HydrogenFormula {
 
 // MARK: - Spectrum
 
-/// The spectral series of hydrogen: transitions n₂ → n₁ (emission) with ΔE = (1/n₁² − 1/n₂²)/2 E_h.
+/// The spectral series of hydrogen: transitions n₂ → n₁ (emission) with ΔE = (1/n₁² − 1/n₂²)/2 E_h;
+/// 27.0: of the hydrogen-like ions, ΔE = Z²(1/n₁² − 1/n₂²)/2 E_h (the wavelengths divided by Z²).
 nonisolated enum HydrogenSpectrum {
     struct Series: Identifiable, Hashable {
         var n1: Int
@@ -316,6 +331,18 @@ nonisolated enum HydrogenSpectrum {
         Series(n1: 5, name: "Pfund", region: "infrared"),
         Series(n1: 6, name: "Humphreys", region: "infrared"),
     ]
+
+    /// 27.0: the series of an ion of nuclear charge Z, named by the lower level (He⁺: n₁ = 3 Fowler's
+    /// series, n₁ = 4 the Pickering series, whose every other line lies near a Balmer line of H).
+    static func seriesFor(Z: Int) -> [Series] {
+        if Z <= 1 { return series }
+        return (1...6).map { n1 in
+            var name = "n₁ = \(n1)"
+            if Z == 2 && n1 == 3 { name = "Fowler" }
+            if Z == 2 && n1 == 4 { name = "Pickering" }
+            return Series(n1: n1, name: name, region: "")
+        }
+    }
 
     /// 1 E_h in cm⁻¹ and in eV (CODATA 2018)
     static let hartreeToCm = 219_474.631_363_20
@@ -341,17 +368,21 @@ nonisolated enum HydrogenSpectrum {
     }
 
     /// The lines n₂ → n₁ for n₂ = n₁+1 … maxN, and the series limit (n₂ = ∞, id "n1-inf" not included).
-    static func lines(n1: Int, maxN: Int, reducedMass: Bool) -> [Line] {
+    /// 27.0: Z the nuclear charge (×Z²; the reduced mass with the nucleus of the ion).
+    static func lines(n1: Int, maxN: Int, reducedMass: Bool, Z: Int = 1) -> [Line] {
         guard maxN > n1 else { return [] }
-        let f = reducedMass ? reducedMassFactor : 1
+        let f = (reducedMass ? massFactor(Z: Z) : 1) * Double(Z * Z)
         return ((n1 + 1)...maxN).map { n2 in
             Line(n1: n1, n2: n2, deltaE: f * 0.5 * (1 / Double(n1 * n1) - 1 / Double(n2 * n2)))
         }
     }
 
-    static func limit(n1: Int, reducedMass: Bool) -> Double {
-        (reducedMass ? reducedMassFactor : 1) * 0.5 / Double(n1 * n1)
+    static func limit(n1: Int, reducedMass: Bool, Z: Int = 1) -> Double {
+        (reducedMass ? massFactor(Z: Z) : 1) * Double(Z * Z) * 0.5 / Double(n1 * n1)
     }
+
+    /// μ/mₑ of the nucleus of charge Z (Z = 1: the proton, as in 25.0)
+    static func massFactor(Z: Int) -> Double { Z <= 1 ? reducedMassFactor : IonData.reducedMassFactor(Z: Z) }
 
     /// The colour of light of a wavelength (nm) in the visible range (380 – 750 nm), else nil.
     static func visibleColor(_ nm: Double) -> Color? {

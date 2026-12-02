@@ -371,23 +371,23 @@ final class AppModel {
     var selectedTab: DetailTab = .summary
     var methodsPage: MethodsPage = .hartreeFock
     /// 25.0: the exact solution of the Schrödinger equation is chosen: the job "Exact solution of the
-    /// Schrödinger equation" and the method "Analytical solution" of the sidebar, offered for the H
-    /// atom only (Atom/Molecule ▸ H). The Summary then shows the analytic solution; Run computes
-    /// nothing. Choosing another job or method (or another molecule) leaves it.
+    /// Schrödinger equation" and the method "Analytical solution" of the sidebar, offered for the
+    /// one-electron systems (27.0: the hydrogen-like ions H … Ar¹⁷⁺ and H₂⁺; 25.0: the H atom only; see
+    /// AppModelExact.swift). The Summary then shows the analytic solution; Run computes nothing.
+    /// Choosing another job or method leaves it; another molecule (or charge) hides it until a
+    /// one-electron system is chosen again.
     var analyticChosen = false
-    /// the H atom of the atom menu
-    var isHydrogenAtom: Bool { molecule == .preset && presetKey == "H" }
-    /// 25.0: the analytic solution is shown (Summary) instead of a calculation
-    var showsHydrogenAtom: Bool { analyticChosen && isHydrogenAtom }
 
     /// 25.0: View ▸ Hydrogen Atom (Analytic): the H atom with the exact solution
     func chooseAnalytic() {
         presetKey = "H"
         molecule = .preset
-        analyticChosen = true
+        chooseExactSolution()
     }
     /// 25.0: the inputs of Methods ▸ Analytic (the chosen eigenfunction, the surface, the gallery)
     let hydrogen = HydrogenViewState()
+    /// 27.0: the inputs of Methods ▸ Analytic for H₂⁺ (the chosen state, the surface)
+    let h2plus = H2PlusViewState()
     var scanPage: ScanPage = .potentialCurve
     var vibrationPage: VibrationPage = .frequencies
     var isRunning = false
@@ -465,6 +465,8 @@ final class AppModel {
         let first = !placeholder && !AppModel.launchArgumentsTaken
         if first { AppModel.launchArgumentsTaken = true }
         nuclear = NuclearModel(launchArguments: first)
+        // 27.0: the nuclear charge of Methods ▸ Analytic follows the selected one-electron atom
+        hydrogen.zSource = { [unowned self] in self.hydrogenZ }
         guard !placeholder else { return }
         AppModel.liveModels.removeAll { $0.model == nil }
         AppModel.liveModels.append(WeakModel(model: self))
@@ -511,6 +513,11 @@ final class AppModel {
         if defaults.object(forKey: "psilabMultiplicity") != nil {
             let m = defaults.integer(forKey: "psilabMultiplicity")
             if m >= 1 { multiplicity = m }
+        }
+        // 27.0: -psilabExact YES: the exact solution of a one-electron system (e.g. -psilabMolecule He
+        // -psilabCharge 1 -psilabMultiplicity 2 -psilabExact YES, or -psilabMolecule H2+ -psilabExact YES)
+        if defaults.object(forKey: "psilabExact") != nil {
+            if defaults.bool(forKey: "psilabExact") { chooseExactSolution() } else { analyticChosen = false }
         }
         if let r = defaults.string(forKey: "psilabReference"),
            let choice = ReferenceChoice.allCases.first(where: { $0.rawValue.lowercased() == r.lowercased() }) {
@@ -888,8 +895,9 @@ final class AppModel {
     /// Run button: asks for confirmation first when the estimate warns of a long calculation.
     func requestRun() {
         guard !isRunning else { return }
-        // 25.0: the exact solution of the H atom: nothing to compute, the Summary shows it
-        if showsHydrogenAtom {
+        // 25.0: the exact solution of the H atom (27.0: of every one-electron system with one):
+        // nothing to compute, the Summary shows it
+        if showsExactSolution {
             selectedTab = .summary
             return
         }
@@ -904,7 +912,7 @@ final class AppModel {
     func run() async {
         guard !isRunning else { return }
         // 25.0: the exact solution needs no calculation (the launch task of ContentView calls run)
-        if showsHydrogenAtom { return }
+        if showsExactSolution { return }
         isRunning = true
         errorMessage = nil
         savedMessage = nil

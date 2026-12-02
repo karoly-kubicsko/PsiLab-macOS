@@ -117,15 +117,16 @@ nonisolated enum HydrogenMeshes {
 
     /// The radius beyond which |Ψ_nl·|² < density in every direction (|Y|² ≤ (2l+1)/(4π)), from
     /// R_nl on a radial grid: the frame of the |Ψ|² viewer (26.0).
-    static func reach(n: Int, l: Int, density: Double) -> Double {
-        let rmax = 2.0 * Double(n * n) + 40.0 * Double(n)
+    /// 27.0: Z the nuclear charge (the radii shrink as 1/Z).
+    static func reach(n: Int, l: Int, density: Double, Z: Int = 1) -> Double {
+        let rmax = (2.0 * Double(n * n) + 40.0 * Double(n)) / Double(max(1, Z))
         let count = 8000
         let r = (1...count).map { Double($0) * rmax / Double(count) }
-        guard let R = try? MacQCEngine.hydrogenRadial(n: n, l: l, r: r) else { return rmax }
+        guard let R = try? MacQCEngine.hydrogenRadial(n: n, l: l, r: r, Z: Z) else { return rmax }
         let bound = Double(2 * l + 1) / (4 * Double.pi)
         var last = 0.0
         for k in r.indices where R[k] * R[k] * bound >= density { last = r[k] }
-        return max(last, 0.5)
+        return max(last, 0.5 / Double(max(1, Z)))
     }
 
     /// Normals as the sums of the (area-weighted) normals of the triangles around a vertex.
@@ -193,7 +194,9 @@ enum HydrogenSceneBuilder {
 
     /// A scene with the meshes, the axes x, y, z (half length `extent`, bohr or the unit of the
     /// diagram), a dot at the nucleus and a camera looking from (1, −1.3, 0.6) with z up.
-    static func scene(_ meshes: [ColoredMesh], extent: Double, axes: Bool = true, background: NSColor? = nil)
+    /// 27.0: `nuclei`, the positions of the nuclei (bohr; H₂⁺: two on the z axis).
+    static func scene(_ meshes: [ColoredMesh], extent: Double, axes: Bool = true, background: NSColor? = nil,
+                      nuclei: [SIMD3<Float>] = [SIMD3<Float>(0, 0, 0)])
         -> (scene: SCNScene, camera: SCNNode) {
         let scene = SCNScene()
         scene.background.contents = background ?? NSColor.textBackgroundColor
@@ -207,7 +210,11 @@ enum HydrogenSceneBuilder {
         let nm = SCNMaterial()
         nm.diffuse.contents = NSColor.labelColor
         nucleus.materials = [nm]
-        scene.rootNode.addChildNode(SCNNode(geometry: nucleus))
+        for position in nuclei {
+            let node = SCNNode(geometry: nucleus)
+            node.simdPosition = position
+            scene.rootNode.addChildNode(node)
+        }
         if axes {
             let length = e * 1.25
             for (name, dir) in [("x", SIMD3<Float>(1, 0, 0)), ("y", SIMD3<Float>(0, 1, 0)), ("z", SIMD3<Float>(0, 0, 1))] {
@@ -332,6 +339,8 @@ struct HydrogenSceneView: View {
     var serial: Int
     /// a smaller reset button (the gallery)
     var compact = false
+    /// 27.0: the nuclei (bohr): one at the origin (atoms), two on the z axis (H₂⁺)
+    var nuclei: [SIMD3<Float>] = [SIMD3<Float>(0, 0, 0)]
 
     @State private var scene = SCNScene()
     @State private var camera = SCNNode()
@@ -357,11 +366,12 @@ struct HydrogenSceneView: View {
         .onAppear { update() }
         .onChange(of: serial) { update() }
         .onChange(of: extent) { update() }
+        .onChange(of: nuclei) { builtExtent = -1; update() }
     }
 
     private func update() {
         if extent != builtExtent {
-            let built = HydrogenSceneBuilder.scene(meshes, extent: extent)
+            let built = HydrogenSceneBuilder.scene(meshes, extent: extent, nuclei: nuclei)
             scene = built.scene
             camera = built.camera
             builtExtent = extent
