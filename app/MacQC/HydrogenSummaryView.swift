@@ -106,9 +106,7 @@ struct HydrogenSummaryView: View {
                          : "The energy depends on n only: every level is n²-fold degenerate (m: spherical symmetry, as in every atom; l: the symmetry of the pure −Z/r potential, only with one electron — in many-electron atoms the other electrons screen the nucleus and the levels of one n split by l):")
                     equation(#"\sum_{l=0}^{n-1}(2l+1) = n^2"#)
                     energyTable
-                    note(Z == 1
-                         ? "Spectral lines: ΔE = E(n₂) − E(n₁) = ½(1/n₁² − 1/n₂²) E_h, the Bohr (Rydberg) formula 1/λ = R_H (1/n₁² − 1/n₂²): Lyman (n₁ = 1, UV), Balmer (n₁ = 2, visible), Paschen (n₁ = 3, IR), … (Methods ▸ Analytic)."
-                         : "Spectral lines: ΔE = E(n₂) − E(n₁) = ½Z²(1/n₁² − 1/n₂²) E_h, 1/λ = Z²R_M (1/n₁² − 1/n₂²): the series of hydrogen with \(Z * Z) times the wavenumbers (\(ion) n₂ = 2 → 1: λ = " + String(format: "%.4g", 1e7 / (0.375 * Double(Z * Z) * HydrogenSpectrum.hartreeToCm)) + " nm" + (Z == 2 ? "; the Pickering series n₂ → 4 of He⁺, whose every other line lies near a Balmer line of H, was first ascribed to hydrogen" : "") + "). Methods ▸ Analytic.")
+                    note(Z == 1 ? "Spectral lines: ΔE = E(n₂) − E(n₁) = ½(1/n₁² − 1/n₂²) E_h, the Bohr (Rydberg) formula 1/λ = R_H (1/n₁² − 1/n₂²): Lyman (n₁ = 1, UV), Balmer (n₁ = 2, visible), Paschen (n₁ = 3, IR), … (Methods ▸ Analytic)." : ionSpectralNote)
                 }
 
                 section("Eigenfunctions") {
@@ -184,6 +182,17 @@ struct HydrogenSummaryView: View {
             .padding(10)
             .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
         }
+    }
+
+    /// 27.0: the spectral lines of the ion (He⁺: the Pickering series)
+    private var ionSpectralNote: String {
+        let lyman: Double = 1e7 / (0.375 * Double(Z * Z) * HydrogenSpectrum.hartreeToCm)
+        var text = "Spectral lines: ΔE = E(n₂) − E(n₁) = ½Z²(1/n₁² − 1/n₂²) E_h, 1/λ = Z²R_M (1/n₁² − 1/n₂²): the series of hydrogen with \(Z * Z) times the wavenumbers (\(ion) n₂ = 2 → 1: λ = "
+        text += String(format: "%.4g", lyman) + " nm"
+        if Z == 2 {
+            text += "; the Pickering series n₂ → 4 of He⁺, whose every other line lies near a Balmer line of H, was first ascribed to hydrogen"
+        }
+        return text + "). Methods ▸ Analytic."
     }
 
     /// "1" for hydrogen ("1/r"), "Z" for the ions (the general formula above the numbers)

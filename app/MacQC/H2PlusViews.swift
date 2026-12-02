@@ -477,8 +477,12 @@ struct H2PlusSummaryView: View {
         if let out = model.result, out.isGeneral, let mol = out.molecule, mol.electrons == 1, mol.atoms.count == 2,
            mol.atoms.allSatisfy({ $0.Z == 1 }), let hf = out.rhf,
            mol.atoms[0].position.count == 3, mol.atoms[1].position.count == 3 {
-            let a = mol.atoms[0].position, b = mol.atoms[1].position
-            let rNum = ((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2])).squareRoot()
+            let a = mol.atoms[0].position
+            let b = mol.atoms[1].position
+            let dx: Double = a[0] - b[0]
+            let dy: Double = a[1] - b[1]
+            let dz: Double = a[2] - b[2]
+            let rNum: Double = (dx * dx + dy * dy + dz * dz).squareRoot()
             Label {
                 Group {
                     if let ex = numericalExact, abs(ex.R - rNum) < 1e-9 {
