@@ -116,6 +116,12 @@ HarmonicAnalysis harmonic_analysis(const Molecule& mol, const Matrix& H,
         orthonormalize_into(TR, t);
     }
     for (std::size_t ax = 0; ax < 3; ++ax) {
+        // 28.0 (review of 27.0, R-02): a linear molecule has only the two rotations perpendicular
+        // to its axis (the axis of the smallest moment). For a molecule that is linear only to
+        // within ~1e-6 bohr, the rotation about the axis has a norm above the threshold of
+        // orthonormalize_into and, normalised, is a component of the degenerate bend; projecting it
+        // out lost that mode.
+        if (res.linear && ax == 0) continue;
         double e[3] = {I.axes(0, ax), I.axes(1, ax), I.axes(2, ax)};
         std::vector<double> r(n3, 0.0);
         for (std::size_t a = 0; a < nat; ++a) {
@@ -260,12 +266,14 @@ HarmonicAnalysis harmonic_analysis(const Molecule& mol, const Matrix& H,
 }
 
 ThermoResult thermochemistry(const Molecule& mol, const HarmonicAnalysis& h, double electronic_energy,
-                             double T, double P, int sigma, double cutoff) {
+                             double T, double P, int sigma, double cutoff, int multiplicity) {
     if (!(T > 0.0) || !(P > 0.0)) throw std::invalid_argument("thermochemistry: temperature and pressure must be positive");
+    if (multiplicity < 1) throw std::invalid_argument("thermochemistry: the multiplicity must be at least 1");
     ThermoResult r;
     r.temperature = T;
     r.pressure = P;
     r.symmetry_number = sigma;
+    r.multiplicity = multiplicity;
     r.linear = h.linear;
     r.electronic_energy = electronic_energy;
     const double R = kGasConstant, kT = kBoltzmann * T;
@@ -336,8 +344,9 @@ ThermoResult thermochemistry(const Molecule& mol, const HarmonicAnalysis& h, dou
         r.vibration.cv += R * x * x * std::exp(x) / (std::expm1(x) * std::expm1(x));
         r.vibration.q *= std::exp(-0.5 * x) / (-std::expm1(-x));
     }
-    // electronic: closed-shell singlet
-    r.electronic.q = 1.0;
+    // electronic: the ground-state spin multiplet only (28.0, R-03: q_el = 2S + 1; 27.0 used 1)
+    r.electronic.q = static_cast<double>(multiplicity);
+    r.electronic.entropy = R * std::log(r.electronic.q);
     r.total.energy = r.translation.energy + r.rotation.energy + r.vibration.energy + r.electronic.energy;
     r.total.entropy = r.translation.entropy + r.rotation.entropy + r.vibration.entropy + r.electronic.entropy;
     r.total.cv = r.translation.cv + r.rotation.cv + r.vibration.cv + r.electronic.cv;

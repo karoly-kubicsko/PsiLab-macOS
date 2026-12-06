@@ -4,7 +4,9 @@
 //    spin-orbital Slater-Condon rules (1, 2 and 5 electrons per spin, truncated orbital spaces);
 //  - Full CI energies against PySCF (backend/tests/data/fci_reference.json) and against
 //    exact non-relativistic energies from the literature (variational bound, monotone);
-//  - size estimates, refusals and the JSON API.
+//  - size estimates, refusals and the JSON API;
+//  - 28.0 (review of 27.0, R-22): an open-shell Full-CI whose Davidson iterations do not
+//    converge reports it as a warning, as the closed-shell one does.
 // PSILAB_TEST_MAX_DET (default 500000) limits the PySCF comparison; larger cases take minutes.
 #include <algorithm>
 #include <cmath>
@@ -17,6 +19,7 @@
 #include <vector>
 
 #include "macqc/ci.h"
+#include "macqc/gradient.h"
 #include "macqc/macqc_api.h"
 #include "macqc/molecular.h"
 #include "macqc/mo_integrals.h"
@@ -328,6 +331,48 @@ static void test_limits_and_api() {
     CHECK(run_json(R"({"molecule":"H2","method":"MP9"})")["error"].is_string());
 }
 
+// 28.0 (R-22): Davidson non-convergence of the open-shell Full-CI (OH doublet, ROHF and UHF
+// orbitals, STO-3G) with an unreachable residual threshold; the closed-shell branch for comparison.
+static void test_open_shell_nonconvergence() {
+    const double a = 1.0 / kBohrInAngstrom;
+    std::vector<Atom> at(2);
+    at[0].symbol = "O";
+    at[0].Z = 8;
+    at[1].symbol = "H";
+    at[1].Z = 1;
+    at[1].position = {0.0, 0.0, 0.97 * a};
+    auto has_warning = [](const SinglePoint& sp) {
+        for (const auto& w : sp.warnings)
+            if (w.find("did not converge") != std::string::npos) return true;
+        return false;
+    };
+    for (const char* ref : {"ROHF", "UHF"}) {
+        const Molecule oh = make_custom_molecule(at, 0, "OH");
+        const BasisSet b = build_basis(oh, "STO-3G", default_basis_directory());
+        ElectronicOptions o;
+        o.reference = ref;
+        o.multiplicity = 2;
+        const SinglePoint ok = run_single_point(oh, b, "FCI", o);
+        CHECK(ok.converged && ok.fci && ok.fci->alpha != ok.fci->beta && !has_warning(ok));
+        o.fci_residual_tol = 1.0e-30;  // cannot be reached
+        const SinglePoint bad = run_single_point(oh, b, "FCI", o);
+        CHECK(!bad.converged && bad.fci && !bad.fci->converged);
+        CHECK(has_warning(bad));
+        std::printf("     OH %s Full-CI, residual threshold 1e-30: %s\n", ref,
+                    bad.warnings.empty() ? "no warning" : bad.warnings.front().c_str());
+    }
+    // closed shell (unchanged): the same warning
+    std::vector<Atom> h2(2);
+    h2[0].symbol = h2[1].symbol = "H";
+    h2[0].Z = h2[1].Z = 1;
+    h2[1].position = {0.0, 0.0, 0.74 * a};
+    const Molecule m = make_custom_molecule(h2, 0, "H2");
+    ElectronicOptions o;
+    o.fci_residual_tol = 1.0e-30;
+    const SinglePoint cs = run_single_point(m, build_basis(m, "6-31G", default_basis_directory()), "FCI", o);
+    CHECK(!cs.converged && has_warning(cs));
+}
+
 int main() {
     try {
         test_strings();
@@ -335,6 +380,7 @@ int main() {
         test_reference();
         test_exact_bounds();
         test_limits_and_api();
+        test_open_shell_nonconvergence();
     } catch (const std::exception& e) {
         std::printf("FAIL exception: %s\n", e.what());
         ++g_failures;

@@ -8,7 +8,9 @@
 //  - the densities reproduce the energies; the Lagrangian is invariant to occupied-occupied
 //    and virtual-virtual rotations; the Full CI orbital response vanishes;
 //  - numerical gradients (central differences along symmetry-adapted internal coordinates)
-//    against the analytic ones, and exactness (CCSDT = Full CI for two electrons).
+//    against the analytic ones, and exactness (CCSDT = Full CI for two electrons);
+//  - 28.0 (review of 27.0, R-01): the numerical UHF gradient of a doublet (displaced SCFs start
+//    from the alpha and the beta orbitals of the reference point) against the analytic one.
 #include <array>
 #include <chrono>
 #include <cmath>
@@ -216,6 +218,34 @@ static void test_numerical() {
         // central differences with step 0.005: error ~ h^2/6 E''' ~ 1e-5
         check_max(c.label + " " + c.method + ": numerical vs analytic", w, 3e-5);
         std::printf("     %s\n", n.description.c_str());
+    }
+    // 28.0 (R-01): NH2 doublet, UHF/6-31G*, Cartesian directions of a custom molecule. 27.0
+    // started the displaced UHF calculations with the alpha orbitals for both spins; they converged
+    // to an excited UHF solution and the numerical gradient was wrong by 7e-2 E_h/bohr.
+    {
+        const double a = 1.0 / kBohrInAngstrom;
+        std::vector<Atom> at(3);
+        at[0].symbol = "N";
+        at[0].Z = 7;
+        at[0].position = {0.0, 0.0, 0.0};
+        at[1].symbol = "H";
+        at[1].Z = 1;
+        at[1].position = {1.05 * a, 0.0, 0.0};
+        at[2].symbol = "H";
+        at[2].Z = 1;
+        at[2].position = {-0.30 * a, 0.98 * a, 0.0};
+        const Molecule mol = make_custom_molecule(at, 0, "NH2");
+        const BasisSet b = build_basis(mol, "6-31G*", default_basis_directory());
+        ElectronicOptions ou = o;
+        ou.reference = "UHF";
+        ou.multiplicity = 2;
+        const GradientResult ga = run_gradient(mol, b, "RHF", ou);
+        const GradientResult gn = run_gradient(mol, b, "RHF", ou, nullptr, ElectronicCallbacks(), true);
+        CHECK(ga.analytic && !gn.analytic);
+        CHECK(gn.energy_evaluations == 6);
+        double w = 0.0;
+        for (std::size_t x = 0; x < ga.gradient.size(); ++x) w = std::max(w, std::fabs(ga.gradient[x] - gn.gradient[x]));
+        check_max("NH2 doublet UHF/6-31G*: numerical vs analytic gradient", w, 3e-5);
     }
     // Exactness: for two electrons CCSDT (numerical) equals Full CI (analytic).
     {

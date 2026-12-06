@@ -515,8 +515,13 @@ std::string thermochemistry_block(const ThermoResult& t) {
     std::string s;
     s += strprintf("    Temperature %.2f K, pressure %.2f Pa (%.6f atm, %.5f bar)\n", t.temperature, t.pressure,
                    t.pressure / 101325.0, t.pressure / 1.0e5);
-    s += strprintf("    Molecular mass %.6f u; symmetry number %d; %s rigid rotor; closed-shell singlet (q_el = 1)\n",
-                   t.mass, t.symmetry_number, t.linear ? "linear" : "nonlinear");
+    // 28.0 (R-03): the electronic degeneracy q_el = 2S + 1
+    static const char* spin_names[] = {"singlet", "doublet", "triplet", "quartet", "quintet", "sextet", "septet"};
+    const std::string spin = t.multiplicity == 1 ? "closed-shell singlet"
+                             : t.multiplicity <= 7 ? spin_names[t.multiplicity - 1]
+                                                   : strprintf("multiplicity %d", t.multiplicity);
+    s += strprintf("    Molecular mass %.6f u; symmetry number %d; %s rigid rotor; %s (q_el = %d)\n", t.mass,
+                   t.symmetry_number, t.linear ? "linear" : "nonlinear", spin.c_str(), t.multiplicity);
     s += strprintf("    Principal moments of inertia (u bohr^2): %.6f  %.6f  %.6f\n", t.moments[0], t.moments[1], t.moments[2]);
     s += "    Rotational constants (GHz):";
     for (int k = 0; k < 3; ++k)

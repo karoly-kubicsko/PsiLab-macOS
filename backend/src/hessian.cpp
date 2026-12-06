@@ -305,16 +305,17 @@ double analytic_hessian_bytes(const std::string& m, const std::string& reference
 
 HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std::string& method,
                           const ElectronicOptions& eo, const HessianOptions& ho, const ElectronicCallbacks& cb,
-                          const Matrix* guess, const DisplacementProgress& progress) {
+                          const Matrix* guess, const DisplacementProgress& progress, const Matrix* guess_b) {
     const auto t0 = Clock::now();
     HessianResult r;
     const std::size_t n3 = 3 * mol.atoms.size();
-    r.reference = ho.reference ? *ho.reference : run_gradient(mol, basis, method, eo, guess, cb);
+    r.reference = ho.reference ? *ho.reference : run_gradient(mol, basis, method, eo, guess, cb, false, guess_b);
     const GradientResult& ref = r.reference;
     if (!ref.point.converged) throw std::runtime_error("the calculation at the reference geometry did not converge");
     r.dipole = ref.dipole;
     r.has_dipole = ref.has_dipole;
     const Matrix C0 = ref.point.rhf.C;
+    const Matrix Cb0 = ref.point.rhf.Cb;  // 28.0 (R-01): UHF beta orbitals (empty otherwise)
 
     // ---- analytic SCF (15.0: RHF, UHF, ROHF)
     const std::string& scf_ref = ref.point.rhf.reference;
@@ -628,7 +629,7 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
                 ++idx;
                 if (progress) progress(idx, total, format("Cartesian direction %zu of %zu %s", k + 1, m, s == 0 ? "+" : "-"));
                 report_progress(JobStage::NumericalHessian, idx, ref.point.energy, total);
-                const GradientResult g = run_gradient(mm, basis_at_geometry(basis, mm), method, eod, &C0);
+                const GradientResult g = run_gradient(mm, basis_at_geometry(basis, mm), method, eod, &C0, ElectronicCallbacks(), false, &Cb0);
                 if (!g.point.converged) throw std::runtime_error("a displaced calculation of the numerical Hessian did not converge");
                 ++r.gradient_evaluations;
                 gs[s] = g.gradient;
@@ -690,7 +691,7 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
                     ++idx;
                     if (progress) progress(idx, static_cast<int>(2 * n3), format("Cartesian coordinate %zu %s", x + 1, s > 0 ? "+" : "-"));
                     report_progress(JobStage::NumericalHessian, idx, ref.point.energy, 2.0 * n3);
-                    const GradientResult g = run_gradient(m, basis_at_geometry(basis, m), method, eod, &C0);
+                    const GradientResult g = run_gradient(m, basis_at_geometry(basis, m), method, eod, &C0, ElectronicCallbacks(), false, &Cb0);
                     ++r.gradient_evaluations;
                     (s > 0 ? gp[x] : gm[x]) = g.gradient;
                     (s > 0 ? dp[x] : dm[x]) = g.dipole;
@@ -727,7 +728,7 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
                 ++idx;
                 if (progress) progress(idx, total, dirs[k].name + (s == 0 ? " +" : " -"));
                 report_progress(JobStage::NumericalHessian, idx, ref.point.energy, total);
-                const GradientResult g = run_gradient(m, basis_at_geometry(basis, m), method, eod, &C0);
+                const GradientResult g = run_gradient(m, basis_at_geometry(basis, m), method, eod, &C0, ElectronicCallbacks(), false, &Cb0);
                 if (!g.point.converged) throw std::runtime_error("a displaced calculation of the numerical Hessian did not converge");
                 ++r.gradient_evaluations;
                 gq[s] = simple_internal_gradient(m, g.gradient);
@@ -781,7 +782,7 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
         report_progress(JobStage::NumericalHessian, idx, E0, total);
         ElectronicOptions e2 = eod;
         e2.field = field;
-        const SinglePoint p = run_single_point(m, basis_at_geometry(basis, m), method, e2, &C0);
+        const SinglePoint p = run_single_point(m, basis_at_geometry(basis, m), method, e2, &C0, ElectronicCallbacks(), &Cb0);
         if (!p.converged) throw std::runtime_error("a displaced calculation of the numerical Hessian did not converge");
         ++r.energy_evaluations;
         if (field[0] != 0.0 || field[1] != 0.0 || field[2] != 0.0) ++field_energies;

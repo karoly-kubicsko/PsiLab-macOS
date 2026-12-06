@@ -236,6 +236,21 @@ same calculations run in the terminal on Linux and macOS
 
 ## Versions
 
+### 28.0 (in preparation)
+**Maintenance release; work package WP1 of the review of 27.0 ([`docs/reviews/2026-12-review-v27.0.md`](docs/reviews/2026-12-review-v27.0.md)): open-shell and linear-molecule correctness.**
+
+- UHF calculations restarted from earlier orbitals (optimisation steps, scan points, numerical
+  gradients and Hessians, the single point of opt+freq+sp) start from the earlier alpha *and*
+  beta orbitals (R-01); 27.0 took both from the alpha ones and could converge to an excited UHF
+  solution (NH₂ UHF/6-31G\* opt+freq+sp: UMP2 −55.6128 instead of −55.6934 E_h).
+- Frequencies of molecules that are linear only to within ~10⁻⁶ bohr (e.g. after an optimisation)
+  keep both components of the degenerate bend, 3N − 5 vibrations (R-02).
+- Thermochemistry uses q_el = 2S + 1: S and G of open-shell molecules change by R ln(2S + 1)
+  and −RT ln(2S + 1) (R-03).
+- A slightly bent symmetric linear molecule (CO₂ at 179.9°) is D∞h with symmetry number 2, as
+  the harmonic analysis treats it as linear (R-17).
+- Open-shell Full-CI warns when the Davidson iterations do not converge (R-22).
+
 ### 27.0
 **Exact solutions for every one-electron system of the menus: the hydrogen-like ions He⁺ … Ar¹⁷⁺ (an atom with the charge that leaves one electron) and the hydrogen molecule ion H₂⁺ in prolate spheroidal (elliptic) coordinates (lecture notes, pp. 60–67), with the job "Exact solution of the Schrödinger equation" and the method "Analytical solution".**
 
@@ -2036,7 +2051,7 @@ Verification (`backend/tests/test_optimizer.cpp`; references from
   curvature of the translations and rotations is printed as a check.
 - **Thermochemistry** (CODATA 2018): ideal-gas translation at the chosen pressure (Sackur–Tetrode),
   rigid rotor (linear for H₂ and LiH, nonlinear for H₂O; σ(H₂) = 2, σ(LiH) = 1, σ(H₂O) = 2), harmonic
-  oscillators with the zero-point energy, closed-shell singlet (q_el = 1). Reported: zero-point
+  oscillators with the zero-point energy, closed-shell singlet (q_el = 1; 28.0: q_el = 2S + 1). Reported: zero-point
   energy; thermal corrections and totals of U, H = U + pV (pV = RT per mole of ideal gas), S (total and its electronic,
   translational, rotational and vibrational parts), A = U − TS, G = H − TS; C_V; moments of
   inertia, rotational constants (GHz, cm⁻¹), rotational and vibrational temperatures; in hartree,

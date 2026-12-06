@@ -1039,7 +1039,7 @@ static void run_scan(OutputWriter& w, Streams& st, ElectronicCallbacks& cb, cons
         w.line("    A diatomic has no other coordinate to relax: the relaxed scan is a series of single-point energies.");
     }
     Molecule geom = p.molecule;
-    Matrix orbitals, hessian;
+    Matrix orbitals, orbitals_b, hessian;  // 28.0 (R-01): orbitals_b, the UHF beta orbitals (empty otherwise)
     std::vector<InternalCoordinate> hessian_coords;
     std::vector<int> failed;
     for (int k = 0; k < npts; ++k) {
@@ -1065,10 +1065,11 @@ static void run_scan(OutputWriter& w, Streams& st, ElectronicCallbacks& cb, cons
             w.write(geometry_table(geom));
             report_progress_text(ctx + "energy");
             const SinglePoint sp = run_single_point(geom, basis_at_geometry(p.basis, geom), method, eo,
-                                                    orbitals.rows() ? &orbitals : nullptr, cb);
+                                                    orbitals.rows() ? &orbitals : nullptr, cb, &orbitals_b);
             if (!sp.converged) throw std::runtime_error(strprintf("the energy at scan point %d did not converge", k + 1));
             st.scf_done_line();
             orbitals = sp.rhf.C;
+            orbitals_b = sp.rhf.Cb;
             pt.energy = sp.energy;
             pt.converged = true;
             pt.geometry = geom;
@@ -1082,6 +1083,7 @@ static void run_scan(OutputWriter& w, Streams& st, ElectronicCallbacks& cb, cons
             oo.initial_hessian = s.initial_hessian;
             oo.constraints = {con};
             oo.guess_orbitals = orbitals.rows() ? &orbitals : nullptr;
+            oo.guess_orbitals_b = orbitals.rows() ? &orbitals_b : nullptr;
             if (hessian.rows()) {
                 oo.initial_hessian_matrix = &hessian;
                 oo.hessian_coordinates = hessian_coords;
@@ -1104,6 +1106,7 @@ static void run_scan(OutputWriter& w, Streams& st, ElectronicCallbacks& cb, cons
             if (opt.history.empty() || !opt.final_point.point.converged)
                 throw std::runtime_error(strprintf("the %s calculation at scan point %d did not converge", method.c_str(), k + 1));
             orbitals = opt.final_point.point.rhf.C;
+            orbitals_b = opt.final_point.point.rhf.Cb;
             hessian = opt.final_hessian;
             hessian_coords = opt.final_coordinates;
             pt.energy = opt.final_energy;
@@ -1215,8 +1218,9 @@ JobResult run_job(const MolecularInput& input, const JobSettings& s, const Outpu
     st.method = method;
     st.reference = p.reference;
     ElectronicCallbacks cb = stream_callbacks(st);
-    Matrix orbitals;
+    Matrix orbitals, orbitals_b;  // 28.0 (R-01): orbitals_b, the UHF beta orbitals (empty otherwise)
     const Matrix* guess = nullptr;
+    const Matrix* guess_b = nullptr;
     try {
         Molecule x = p.molecule;
         // ---- relaxed scan (7.0)
@@ -1292,7 +1296,9 @@ JobResult run_job(const MolecularInput& input, const JobSettings& s, const Outpu
             r.final_energy = opt.final_energy;
             r.final_energy_label = job_label(method, p.reference) + "/" + p.input.basis;
             orbitals = opt.final_point.point.rhf.C;
+            orbitals_b = opt.final_point.point.rhf.Cb;
             guess = &orbitals;
+            guess_b = &orbitals_b;
             {
                 SinglePoint sp = opt.final_point.point;
                 r.point = sp;
@@ -1342,7 +1348,7 @@ JobResult run_job(const MolecularInput& input, const JobSettings& s, const Outpu
                                                     w.line(strprintf("    displacement %d of %d: %s", i, n, what.c_str()));
                                                     report_progress_text(strprintf("Hessian: displacement %d of %d (%s)", i, n, what.c_str()));
                                                     st.reset();
-                                                });
+                                                }, guess_b);
             (void)last_index;
             r.hessian = h;
             if (at_input) {
@@ -1376,7 +1382,8 @@ JobResult run_job(const MolecularInput& input, const JobSettings& s, const Outpu
             w.line();
             w.write(frequency_block(x, h, a));
             report_progress_text("Thermochemistry");
-            ThermoResult t = thermochemistry(x, a, r.final_energy, s.temperature, s.pressure, symmetry_number(x));
+            ThermoResult t = thermochemistry(x, a, r.final_energy, s.temperature, s.pressure, symmetry_number(x), 10.0,
+                                             p.input.multiplicity);  // 28.0 (R-03): q_el = 2S + 1
             w.section("Thermochemistry (ideal gas, rigid rotor, harmonic oscillators)");
             w.write(thermochemistry_block(t));
             for (const auto& x2 : t.warnings) r.warnings.push_back(x2);
@@ -1423,7 +1430,8 @@ JobResult run_job(const MolecularInput& input, const JobSettings& s, const Outpu
             ElectronicCallbacks cb2 = stream_callbacks(st);
             ElectronicOptions eo2 = eo;
             eo2.reference = psp->reference;
-            const SinglePoint sp = run_single_point(xs, bs, m2, eo2, b2 == p.input.basis && eo2.reference == eo.reference ? guess : nullptr, cb2);
+            const bool restart = b2 == p.input.basis && eo2.reference == eo.reference;
+            const SinglePoint sp = run_single_point(xs, bs, m2, eo2, restart ? guess : nullptr, cb2, restart ? guess_b : nullptr);
             write_point_details(w, sp, bs, true);
             r.single_point = sp;
             r.final_energy = sp.energy;

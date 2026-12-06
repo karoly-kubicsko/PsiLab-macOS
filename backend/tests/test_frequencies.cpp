@@ -7,7 +7,10 @@
 //  - numerical Hessians: finite differences of analytic gradients against the analytic RHF
 //    Hessian; for CCSD(T) and Full CI against finite differences of energies; IR intensities
 //    from relaxed dipoles against finite-field dipoles; relaxed dipoles against -dE/dF;
-//  - imaginary frequencies left out of the thermochemistry; Eckart alignment.
+//  - imaginary frequencies left out of the thermochemistry; Eckart alignment;
+//  - 28.0 (review of 27.0, R-02, R-17): the rotation about the axis of a nearly linear molecule
+//    is not projected out (CO2 off the axis by 1e-6 angstrom keeps 3N - 5 = 4 vibrations); CO2
+//    bent by 0.1 degrees is D-infinity-h with symmetry number 2, as linear as the harmonic analysis.
 #include <array>
 #include <chrono>
 #include <cmath>
@@ -26,6 +29,7 @@
 #include "macqc/gto_derivatives.h"
 #include "macqc/hessian.h"
 #include "macqc/optimizer.h"
+#include "macqc/symmetry.h"
 #include "nlohmann/json.hpp"
 
 using nlohmann::json;
@@ -249,6 +253,64 @@ static void test_imaginary() {
                 a.modes[2].wavenumber, a.modes[3].wavenumber, t.warnings.empty() ? "" : t.warnings[0].c_str());
 }
 
+// 28.0 (R-02, R-17): CO2 with O-C-O = angle (degrees), C-O = 1.16 angstrom, as a custom molecule
+static Molecule co2(double angle_deg, double c_offset_angstrom = 0.0) {
+    const double half = 0.5 * angle_deg * codata2018::kPi / 180.0, a = 1.0 / kBohrInAngstrom;
+    std::vector<Atom> at(3);
+    at[0].symbol = "C";
+    at[0].Z = 6;
+    at[0].position = {c_offset_angstrom * a, 0.0, 0.0};
+    for (int k : {1, 2}) {
+        at[static_cast<std::size_t>(k)].symbol = "O";
+        at[static_cast<std::size_t>(k)].Z = 8;
+        at[static_cast<std::size_t>(k)].position = {1.16 * std::cos(half) * a, 0.0, (k == 1 ? 1.0 : -1.0) * 1.16 * std::sin(half) * a};
+    }
+    return make_custom_molecule(at, 0, "CO2");
+}
+
+static void test_nearly_linear() {
+    std::printf("\n== 28.0: nearly linear molecules (rotation projection, point group, symmetry number)\n");
+    // R-02: the Hessian of the exactly linear molecule, analysed at a geometry 1e-6 angstrom off
+    // the axis: 27.0 also projected out the rotation about the axis (norm ~1e-6 > threshold) and
+    // with it one component of the degenerate bend (3 vibrations).
+    {
+        const Molecule lin = co2(180.0), eps = co2(180.0, 1.0e-6);
+        const BasisSet b = build_basis(lin, "6-31G", default_basis_directory());
+        const HessianResult h = run_hessian(lin, b, "RHF", tight());
+        const HarmonicAnalysis A = harmonic_analysis(lin, h.hessian, nullptr);
+        const HarmonicAnalysis E = harmonic_analysis(eps, h.hessian, nullptr);
+        CHECK(A.linear && E.linear);
+        CHECK(A.n_vib == 4 && E.n_vib == 4);
+        double w = A.modes.size() == E.modes.size() ? 0.0 : 1e300;
+        for (std::size_t k = 0; k < std::min(A.modes.size(), E.modes.size()); ++k)
+            w = std::max(w, std::fabs(A.modes[k].wavenumber - E.modes[k].wavenumber));
+        check_max("CO2 HF/6-31G, C 1e-6 angstrom off the axis: wavenumbers vs linear (cm-1)", w, 1e-3);
+        std::printf("     CO2 1e-6 angstrom off the axis: %d vibrations\n", E.n_vib);
+    }
+    // R-17: the linearity and inversion tests use the same geometry; 179.9 degrees is linear
+    // (also for the harmonic analysis), so D-infinity-h with sigma = 2 (27.0: C-infinity-v, 1)
+    {
+        const Molecule m = co2(179.9);
+        const PointGroup g = point_group(m);
+        const HarmonicAnalysis a = harmonic_analysis(m, Matrix(9, 9), nullptr);
+        CHECK(g.linear && a.linear);
+        CHECK(g.name == "D\xE2\x88\x9Eh");
+        CHECK(g.symmetry_number == 2 && symmetry_number(m) == 2);
+        std::printf("     CO2 179.9 degrees: %s, symmetry number %d, harmonic analysis %s\n", g.name.c_str(), symmetry_number(m),
+                    a.linear ? "linear" : "nonlinear");
+        // clearly bent: C2v, sigma = 2, nonlinear in both
+        const Molecule m2 = co2(179.0);
+        const PointGroup g2 = point_group(m2);
+        CHECK(!g2.linear && !harmonic_analysis(m2, Matrix(9, 9), nullptr).linear);
+        CHECK(g2.name == "C2v" && symmetry_number(m2) == 2);
+        // OCS-like asymmetry is kept: a CO2 with unequal bonds 1e-3 angstrom apart stays
+        // D-infinity-h only within the tolerance; one 0.01 angstrom apart is C-infinity-v
+        Molecule m3 = co2(180.0);
+        m3.atoms[1].position[2] += 0.01 / kBohrInAngstrom;
+        CHECK(point_group(m3).name == "C\xE2\x88\x9Ev" && symmetry_number(m3) == 1);
+    }
+}
+
 int main() {
     try {
         const auto t0 = Clock::now();
@@ -256,6 +318,7 @@ int main() {
         test_pyscf();
         test_numerical();
         test_imaginary();
+        test_nearly_linear();
         std::printf("\n%d checks, %d failures (%.1f s)\n", g_checks, g_failures, since(t0));
     } catch (const std::exception& e) {
         std::printf("exception: %s\n", e.what());

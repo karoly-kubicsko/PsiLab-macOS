@@ -15,8 +15,15 @@
 //    "output" of the result; progress text; cancellation during an optimisation;
 //  - 13.0: the appendix of the output file (basis set in full, molecular orbitals, the archive
 //    that reproduces the result JSON).
+//  - 28.0 (review of 27.0, WP1): UHF restarts take the beta orbitals of the previous point (NH2
+//    opt+freq+sp against PySCF UMP2, numerical against analytic UHF Hessian, an optimisation from
+//    a rough start, OH rigid and NH2 relaxed scans); q_el = 2S + 1 in the thermochemistry (NH2
+//    doublet, CH2 triplet against independent rigid-rotor/harmonic-oscillator formulas); nearly
+//    linear CO2 and HCN keep both bending modes; CO2 bent by 0.1 degrees is D-infinity-h, sigma = 2.
 // PSILAB_TEST_MAX_NBF >= 100 (the manual "full" CI job) adds H2O CCSDT frequencies (numerical
 // Hessian from 19 energies).
+#include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -28,6 +35,7 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "macqc/calculation.h"
@@ -91,6 +99,268 @@ static const json* find_case(const json& cases, const std::string& mol, const st
 constexpr double kBohr = macqc::kBohrInAngstrom;  // as in the reference files (CODATA 2022)
 
 static double angstrom(const json& g, const char* key) { return g[key].get<double>() * kBohr; }
+
+// ---- 28.0 (WP1 of the review of 27.0): open shells and nearly linear molecules
+// Atoms of a custom molecule, positions in angstrom.
+static json atoms_json(const std::vector<std::pair<std::string, std::array<double, 3>>>& atoms) {
+    json a = json::array();
+    for (const auto& [symbol, x] : atoms) a.push_back({{"symbol", symbol}, {"x", x[0]}, {"y", x[1]}, {"z", x[2]}});
+    return a;
+}
+
+static double jmol_to_hartree(double x) { return x / (macqc::codata2018::kHartree * macqc::codata2018::kAvogadro); }
+
+static std::vector<double> wavenumbers(const json& r) {
+    std::vector<double> w;
+    if (r["frequencies"].is_object())
+        for (const auto& m : r["frequencies"]["modes"]) w.push_back(m["wavenumber"].get<double>());
+    return w;
+}
+
+static double worst_difference(const std::vector<double>& a, const std::vector<double>& b) {
+    if (a.size() != b.size()) return 1.0e300;
+    double w = 0.0;
+    for (std::size_t k = 0; k < a.size(); ++k) w = std::max(w, std::fabs(a[k] - b[k]));
+    return w;
+}
+
+// Ideal gas, rigid rotor, harmonic oscillators (textbook formulas, written independently of
+// frequencies.cpp): entropy (J/(mol K)) and thermal correction to G (J/mol) from the mass (u),
+// the principal moments of inertia (u bohr^2, ascending), the symmetry number, the wavenumbers
+// (cm-1) and the electronic degeneracy q_el = 2S + 1.
+struct RRHO {
+    double entropy = 0.0, gibbs = 0.0;
+};
+static RRHO rrho(double mass, const std::array<double, 3>& moments, bool linear, int sigma, const std::vector<double>& nu,
+                 int q_el, double T = 298.15, double P = 101325.0) {
+    using macqc::codata2018::kAtomicMassUnit, macqc::codata2018::kBoltzmann, macqc::codata2018::kGasConstant,
+        macqc::codata2018::kPi, macqc::codata2018::kPlanck, macqc::codata2018::kSpeedOfLight;
+    const double bohr = macqc::codata2018::kBohr;  // m
+    const double R = kGasConstant, kT = kBoltzmann * T, h = kPlanck;
+    const double m = mass * kAtomicMassUnit;
+    const double q_trans = std::pow(2.0 * kPi * m * kT / (h * h), 1.5) * kT / P;
+    double S = R * (std::log(q_trans) + 2.5), U = 1.5 * R * T;
+    auto theta_rot = [&](double I) { return h * h / (8.0 * kPi * kPi * I * kAtomicMassUnit * bohr * bohr * kBoltzmann); };
+    if (linear) {
+        const double q = T / (sigma * theta_rot(moments[2]));
+        S += R * (std::log(q) + 1.0);
+        U += R * T;
+    } else {
+        const double q = std::sqrt(kPi) / sigma * std::pow(T, 1.5) /
+                         std::sqrt(theta_rot(moments[0]) * theta_rot(moments[1]) * theta_rot(moments[2]));
+        S += R * (std::log(q) + 1.5);
+        U += 1.5 * R * T;
+    }
+    for (double w : nu) {
+        const double x = h * kSpeedOfLight * 100.0 * w / kT;
+        S += R * (x / (std::exp(x) - 1.0) - std::log(1.0 - std::exp(-x)));
+        U += R * T * x * (0.5 + 1.0 / (std::exp(x) - 1.0));
+    }
+    S += R * std::log(static_cast<double>(q_el));
+    return {S, U + R * T - T * S};
+}
+
+static void test_open_shell_and_linear() {
+    std::printf("28.0 (WP1): UHF restarts (R-01), nearly linear molecules (R-02, R-17), q_el = 2S + 1 (R-03)\n");
+    // the UHF/6-31G* minimum of NH2 (review of 27.0, Appendix A.3)
+    const json nh2 = atoms_json({{"N", {0.0011334408, -0.0009592578, -0.0000511175}},
+                                 {"H", {1.0126780154, 0.0445431254, 0.0002459990}},
+                                 {"H", {-0.2938114563, 0.9664161324, 0.0498051185}}});
+    const json uhf = {{"molecule", "custom"}, {"atoms", nh2}, {"multiplicity", 2}, {"reference", "UHF"},
+                      {"method", "HF"}, {"basis", "6-31G*"}, {"threads", 1}, {"printLevel", 0}};
+    auto with = [](json j, const json& extra) {
+        for (auto it = extra.begin(); it != extra.end(); ++it) j[it.key()] = it.value();
+        return j;
+    };
+
+    // R-01: the single point of opt+freq+sp starts from the alpha and the beta orbitals of the
+    // optimisation; 27.0 took both from the alpha ones and converged to an excited UHF solution
+    // (UMP2 -55.6128166806 E_h with "Normal termination"). Reference: PySCF 2.15.1 UMP2/6-31G*
+    // (Cartesian d) at this geometry.
+    {
+        const json r = run_logged("NH2 UHF/6-31G* opt+freq+sp UMP2", with(uhf, {{"job", "opt+freq+sp"}, {"spMethod", "MP2"}}));
+        CHECK(r["error"].is_null());
+        if (r["error"].is_null()) {
+            CHECK(r["job"]["termination"] == "normal");
+            check_max("NH2 UHF/6-31G* opt+freq+sp: final UMP2 energy vs PySCF (E_h)",
+                      std::fabs(r["job"]["finalEnergy"].get<double>() - (-55.6933735956)), 1e-6);
+        }
+    }
+    // R-01: numerical Hessian (displaced UHF gradients from the orbitals of the reference point)
+    // against the analytic UHF Hessian (1711.08, 3607.47, 3708.05 cm-1; 27.0: 1769.44, 3619.34,
+    // 3747.80 cm-1 and ZPE 0.02081465 instead of 0.02056412 E_h).
+    // R-03: q_el = 2 for the doublet. 27.0: q_el = 1, S = 188.3840 J/(mol K), G correction
+    // 0.00295012 E_h; expected 194.1472 J/(mol K) (= 188.3840 + R ln 2) and 0.00229566 E_h
+    // (independent rigid-rotor/harmonic-oscillator recomputation of the review).
+    {
+        const json a = run_logged("NH2 UHF/6-31G* freq (analytic Hessian)", with(uhf, {{"job", "freq"}, {"hessian", "analytic"}}));
+        const json n = run_logged("NH2 UHF/6-31G* freq (numerical Hessian)", with(uhf, {{"job", "freq"}, {"hessian", "numerical"}}));
+        CHECK(a["error"].is_null() && n["error"].is_null());
+        if (a["error"].is_null() && n["error"].is_null()) {
+            CHECK(a["frequencies"]["analytic"] == true && n["frequencies"]["analytic"] == false);
+            check_max("NH2 UHF/6-31G* analytic Hessian: wavenumbers vs 1711.08, 3607.47, 3708.05 (cm-1)",
+                      worst_difference(wavenumbers(a), {1711.08, 3607.47, 3708.05}), 0.005);
+            // step error of the Cartesian numerical Hessian: 0.2 cm-1 as for HOCl in test_custom.cpp
+            check_max("NH2 UHF/6-31G* numerical vs analytic Hessian: wavenumbers (cm-1)",
+                      worst_difference(wavenumbers(n), wavenumbers(a)), 0.2);
+            check_max("NH2 UHF/6-31G* numerical Hessian: ZPE vs 0.02056412 E_h",
+                      std::fabs(jmol_to_hartree(n["thermochemistry"]["zeroPointEnergy"].get<double>()) - 0.02056412), 1e-6);
+            const json& t = a["thermochemistry"];
+            const double R = macqc::codata2018::kGasConstant;
+            check_max("NH2 doublet: q_el = 2", std::fabs(t["terms"]["electronic"]["q"].get<double>() - 2.0), 0.0);
+            check_max("NH2 doublet: S_el = R ln 2 (J/(mol K))",
+                      std::fabs(t["terms"]["electronic"]["entropy"].get<double>() - R * std::log(2.0)), 1e-10);
+            check_max("NH2 doublet: S vs 194.1472 J/(mol K)", std::fabs(t["terms"]["total"]["entropy"].get<double>() - 194.1472), 1e-4);
+            check_max("NH2 doublet: thermal correction to G vs 0.00229566 E_h",
+                      std::fabs(jmol_to_hartree(t["corrections"]["gibbs"].get<double>()) - 0.00229566), 1e-8);
+            CHECK(contains(a["output"].get<std::string>(), "doublet (q_el = 2)"));
+        }
+    }
+    // R-01: optimisation from a rough start; 27.0 alternated between two UHF solutions (-55.5330
+    // and -55.4704 E_h) and stopped after 50 steps.
+    {
+        const json r = run_logged("NH2 UHF/6-31G opt from a rough start",
+                                  {{"molecule", "custom"}, {"atoms", atoms_json({{"N", {0.0, 0.0, 0.149}}, {"H", {0.0, 0.80, -0.52}},
+                                                                                 {"H", {0.0, -0.80, -0.52}}})},
+                                   {"multiplicity", 2}, {"reference", "UHF"}, {"method", "HF"}, {"basis", "6-31G"},
+                                   {"job", "opt"}, {"threads", 1}, {"printLevel", 0}});
+        CHECK(r["error"].is_null());
+        if (r["error"].is_null()) {
+            CHECK(r["optimization"]["converged"] == true);
+            double rise = 0.0;
+            const json& hist = r["optimization"]["history"];
+            for (std::size_t k = 1; k < hist.size(); ++k)
+                rise = std::max(rise, hist[k]["energy"].get<double>() - hist[k - 1]["energy"].get<double>());
+            check_max("NH2 UHF/6-31G opt: largest energy rise between steps (E_h)", rise, 1e-8);
+            check_max("NH2 UHF/6-31G opt: final energy vs -55.533 E_h",
+                      std::fabs(r["optimization"]["finalEnergy"].get<double>() - (-55.533)), 1e-3);
+        }
+    }
+    // R-01: rigid scan of a diatomic doublet (each point from the orbitals of the previous one);
+    // 27.0 stopped at the last point ("did not converge"). Reference: PySCF 2.15.1 UHF/6-31G with
+    // stability following (the stable UHF solution at each point). An energy job at 1.37 angstrom
+    // from the SAD guess converges to a higher UHF solution, -75.2854572152 E_h (no stability
+    // analysis, review of 27.0, R-16), so it is not the reference here.
+    {
+        const json r = run_logged("OH UHF/6-31G rigid scan 0.97-1.37 angstrom",
+                                  {{"molecule", "custom"}, {"atoms", atoms_json({{"O", {0.0, 0.0, 0.0}}, {"H", {0.0, 0.0, 0.97}}})},
+                                   {"multiplicity", 2}, {"reference", "UHF"}, {"method", "HF"}, {"basis", "6-31G"},
+                                   {"threads", 1}, {"printLevel", 0}, {"job", "scan"}, {"scan", "1 2 S 4 0.1"}});
+        const std::vector<double> pyscf = {-75.3631682496, -75.3552890695, -75.3385004359, -75.3191479717, -75.3034313000};
+        CHECK(r["error"].is_null());
+        if (r["error"].is_null()) {
+            std::vector<double> e;
+            for (const auto& p : r["scan"]["points"]) e.push_back(p["energy"].get<double>());
+            CHECK(e.size() == 5);
+            check_max("OH UHF/6-31G rigid scan 0.97-1.37 angstrom: energies vs PySCF (E_h)", worst_difference(e, pyscf), 1e-7);
+        }
+    }
+    // R-01: relaxed scan (each constrained optimisation from the orbitals of the previous point)
+    {
+        const json r = run_logged("NH2 UHF/6-31G relaxed scan of the angle",
+                                  with(uhf, {{"basis", "6-31G"}, {"job", "scan"}, {"scan", "2 1 3 S 1 10"}}));
+        CHECK(r["error"].is_null());
+        if (r["error"].is_null()) {
+            CHECK(r["scan"]["converged"] == true);
+            double rise = 0.0;
+            for (const auto& p : r["scan"]["points"]) {
+                CHECK(p["converged"] == true);
+                const json& s = p["optimizationSteps"];
+                for (std::size_t k = 1; k < s.size(); ++k)
+                    rise = std::max(rise, s[k]["energy"].get<double>() - s[k - 1]["energy"].get<double>());
+            }
+            check_max("NH2 UHF/6-31G relaxed scan: largest energy rise between steps (E_h)", rise, 1e-8);
+        }
+    }
+
+    // R-03 (R-15): triplet thermochemistry, CH2 (3B1) UHF/6-31G opt+freq, against the
+    // independent rigid-rotor/harmonic-oscillator formulas above with q_el = 3
+    {
+        const json r = run_logged("CH2 triplet UHF/6-31G opt+freq",
+                                  {{"molecule", "custom"},
+                                   {"atoms", atoms_json({{"C", {0.0, 0.0, 0.0}}, {"H", {0.0, 0.95, 0.55}}, {"H", {0.0, -0.95, 0.55}}})},
+                                   {"multiplicity", 3}, {"reference", "UHF"}, {"method", "HF"}, {"basis", "6-31G"},
+                                   {"job", "opt+freq"}, {"threads", 1}, {"printLevel", 0}});
+        CHECK(r["error"].is_null());
+        if (r["error"].is_null()) {
+            const json& t = r["thermochemistry"];
+            std::array<double, 3> I{};
+            for (std::size_t k = 0; k < 3; ++k) I[k] = t["moments"][k].get<double>();
+            const RRHO x = rrho(t["mass"].get<double>(), I, t["linear"].get<bool>(), t["symmetryNumber"].get<int>(),
+                                wavenumbers(r), 3);
+            CHECK(t["symmetryNumber"] == 2 && t["linear"] == false && t["excludedModes"] == 0);
+            check_max("CH2 triplet: q_el = 3", std::fabs(t["terms"]["electronic"]["q"].get<double>() - 3.0), 0.0);
+            check_max("CH2 triplet: S vs independent RRHO with q_el = 3 (J/(mol K))",
+                      std::fabs(t["terms"]["total"]["entropy"].get<double>() - x.entropy), 1e-6);
+            check_max("CH2 triplet: correction to G vs independent RRHO with q_el = 3 (J/mol)",
+                      std::fabs(t["corrections"]["gibbs"].get<double>() - x.gibbs), 1e-4);
+            CHECK(contains(r["output"].get<std::string>(), "triplet (q_el = 3)"));
+        }
+    }
+
+    // R-02: CO2 HF/6-31G, linear only to within 1e-6 angstrom; 27.0 projected out one component
+    // of the degenerate bend (3 vibrations, ZPE 0.01011169 E_h). Expected: the values of the
+    // exactly linear molecule, 656.56 (x2), 1407.46, 2374.50 cm-1, ZPE 0.01160745 E_h.
+    const std::vector<double> co2_ref = {656.56, 656.56, 1407.46, 2374.50};
+    const json co2 = {{"molecule", "custom"}, {"method", "HF"}, {"basis", "6-31G"}, {"threads", 1}, {"printLevel", 0}};
+    {
+        const json lin = run_logged("CO2 HF/6-31G freq, linear",
+                                    with(co2, {{"job", "freq"}, {"atoms", atoms_json({{"C", {0.0, 0.0, 0.0}}, {"O", {0.0, 0.0, 1.16100694}},
+                                                                                      {"O", {0.0, 0.0, -1.16100694}}})}}));
+        const json eps = run_logged("CO2 HF/6-31G freq, C 1e-6 angstrom off the axis",
+                                    with(co2, {{"job", "freq"}, {"atoms", atoms_json({{"C", {0.000001, 0.0, 0.0}}, {"O", {0.0, 0.0, 1.16100694}},
+                                                                                      {"O", {0.0, 0.0, -1.16100694}}})}}));
+        CHECK(lin["error"].is_null() && eps["error"].is_null());
+        if (lin["error"].is_null() && eps["error"].is_null()) {
+            CHECK(lin["frequencies"]["vibrations"] == 4 && eps["frequencies"]["vibrations"] == 4);
+            check_max("CO2 linear: wavenumbers vs 656.56 (x2), 1407.46, 2374.50 (cm-1)", worst_difference(wavenumbers(lin), co2_ref), 0.005);
+            check_max("CO2 1e-6 angstrom off the axis: wavenumbers vs the linear molecule (cm-1)",
+                      worst_difference(wavenumbers(eps), wavenumbers(lin)), 1e-3);
+            check_max("CO2 1e-6 angstrom off the axis: ZPE vs 0.01160745 E_h",
+                      std::fabs(jmol_to_hartree(eps["thermochemistry"]["zeroPointEnergy"].get<double>()) - 0.01160745), 1e-8);
+            CHECK(contains(eps["output"].get<std::string>(), "Linear molecule: 4 vibrations (3N - 5)"));
+        }
+    }
+    // R-02: opt+freq from 170 degrees (27.0: ends at 179.999956 degrees with 3 vibrations)
+    {
+        const json r = run_logged("CO2 HF/6-31G opt+freq from 170 degrees",
+                                  with(co2, {{"job", "opt+freq"}, {"atoms", atoms_json({{"C", {0.0, 0.0, 0.0}}, {"O", {0.10458689, 0.0, 1.19543364}},
+                                                                                       {"O", {0.10458689, 0.0, -1.19543364}}})}}));
+        CHECK(r["error"].is_null());
+        if (r["error"].is_null()) {
+            CHECK(r["frequencies"]["vibrations"] == 4 && r["frequencies"]["linear"] == true);
+            check_max("CO2 opt+freq from 170 degrees: wavenumbers vs the linear molecule (cm-1)", worst_difference(wavenumbers(r), co2_ref), 0.05);
+            check_max("CO2 opt+freq from 170 degrees: ZPE vs 0.01160745 E_h",
+                      std::fabs(jmol_to_hartree(r["thermochemistry"]["zeroPointEnergy"].get<double>()) - 0.01160745), 2e-7);
+        }
+    }
+    // R-02: HCN started bent (27.0: 3 vibrations, 882.79, 2362.22, 3697.36 cm-1)
+    {
+        const json r = run_logged("HCN HF/6-31G opt+freq from a bent start",
+                                  with(co2, {{"job", "opt+freq"}, {"atoms", atoms_json({{"H", {0.18, 0.0, -1.05}}, {"C", {0.0, 0.0, 0.0}},
+                                                                                       {"N", {0.0, 0.0, 1.15}}})}}));
+        CHECK(r["error"].is_null());
+        if (r["error"].is_null()) {
+            const std::vector<double> w = wavenumbers(r);
+            CHECK(r["frequencies"]["vibrations"] == 4 && w.size() == 4);
+            if (w.size() == 4) check_max("HCN opt+freq from a bent start: degenerate bend (cm-1)", std::fabs(w[0] - w[1]), 0.05);
+        }
+    }
+    // R-17: CO2 bent by 0.1 degrees (O-C-O 179.9 degrees) is treated as linear by the harmonic
+    // analysis; its point group must then be D-infinity-h with symmetry number 2 (27.0: C-infinity-v, 1)
+    {
+        const json r = run_logged("CO2 HF/6-31G freq at 179.9 degrees",
+                                  with(co2, {{"job", "freq"}, {"atoms", atoms_json({{"C", {0.0, 0.0, 0.0}}, {"O", {0.00101229, 0.0, 1.15999956}},
+                                                                                   {"O", {0.00101229, 0.0, -1.15999956}}})}}));
+        CHECK(r["error"].is_null());
+        if (r["error"].is_null()) {
+            CHECK(r["frequencies"]["linear"] == true && r["thermochemistry"]["linear"] == true);
+            CHECK(r["thermochemistry"]["symmetryNumber"] == 2);
+            CHECK(r["frequencies"]["vibrations"] == 4);
+            CHECK(contains(r["output"].get<std::string>(), "Point group D\xE2\x88\x9Eh"));
+        }
+    }
+}
 
 int main() {
     std::setvbuf(stdout, nullptr, _IOLBF, 0);  // progress visible in CI logs
@@ -584,6 +854,8 @@ int main() {
         CHECK(macqc::archive_from_output_text("@@PSILAB-ARCHIVE-BEGIN 1\n{\"a\":\r\n1}\r\n@@PSILAB-ARCHIVE-END\n") == "{\"a\":1}");
         CHECK(macqc::archive_from_output_text("@@PSILAB-ARCHIVE-BEGIN 1\n{\"a\":1}\n").empty());  // incomplete
     }
+
+    test_open_shell_and_linear();
 
     if (full) {
         std::printf("Full tests: H2O CCSDT/aug-cc-pVDZ frequencies (numerical Hessian from 19 energies)\n");

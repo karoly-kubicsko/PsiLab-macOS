@@ -64,7 +64,8 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
                           const ElectronicOptions& electronic, const HessianOptions& options = HessianOptions(),
                           const ElectronicCallbacks& callbacks = ElectronicCallbacks(),
                           const Matrix* guess_orbitals = nullptr,
-                          const DisplacementProgress& progress = DisplacementProgress());
+                          const DisplacementProgress& progress = DisplacementProgress(),
+                          const Matrix* guess_orbitals_b = nullptr);  // 28.0: UHF beta orbitals, see run_gradient
 
 // ΨLab 10.0: the methods with an analytic Hessian (RHF, FCI, CCSD, CCSD(T)), and the memory
 // (bytes) of an analytic correlated Hessian (0 for RHF) for n_occupied, n_mo orbitals, n_basis

@@ -103,15 +103,22 @@ bool uses_so_engine(const std::string& canonical_method, const std::string& refe
 // Memory (bytes) of an analytic gradient of `method`, or 0 for RHF.
 double analytic_gradient_bytes(const std::string& canonical_method, int n_occupied, int n_mo, int n_basis);
 
+// `guess_orbitals`: starting orbitals of the SCF (e.g. those of a nearby geometry); 28.0:
+// `guess_orbitals_b`, the starting beta orbitals of a UHF calculation (RHFResult::Cb of the earlier
+// one). Without them a UHF restart takes the alpha orbitals for both spins and can converge to an
+// excited UHF solution (review of 27.0, R-01). An empty matrix counts as none.
 SinglePoint run_single_point(const Molecule& mol, const BasisSet& basis, const std::string& method,
                              const ElectronicOptions& options, const Matrix* guess_orbitals = nullptr,
-                             const ElectronicCallbacks& callbacks = ElectronicCallbacks());
+                             const ElectronicCallbacks& callbacks = ElectronicCallbacks(),
+                             const Matrix* guess_orbitals_b = nullptr);
 
 // `force_numerical`: central differences of energies even where an analytic gradient exists
-// (tests and comparisons).
+// (tests and comparisons). The displaced calculations of a numerical gradient start from the
+// alpha and beta orbitals of the calculation at `mol`.
 GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const std::string& method,
                             const ElectronicOptions& options, const Matrix* guess_orbitals = nullptr,
-                            const ElectronicCallbacks& callbacks = ElectronicCallbacks(), bool force_numerical = false);
+                            const ElectronicCallbacks& callbacks = ElectronicCallbacks(), bool force_numerical = false,
+                            const Matrix* guess_orbitals_b = nullptr);
 
 // Natural internal coordinates of the molecules of ΨLab: a diatomic has R; H2O (atom 0 = O)
 // has R(O-H1), R(O-H2) and the angle H1-O-H2; H2O2 (atoms O1, O2, H3, H4) has R(O1-O2),

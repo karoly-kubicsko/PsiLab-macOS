@@ -33,7 +33,9 @@ std::string format(const char* fmt, ...) {
     return buf;
 }
 
-RHFOptions rhf_options(const ElectronicOptions& o, const Matrix* guess) {
+// 28.0: `guess_b`, the beta orbitals of a UHF restart (review of 27.0, R-01); an empty matrix is none,
+// so that the alpha orbitals (RHF, ROHF) or the SAD guess are used as before.
+RHFOptions rhf_options(const ElectronicOptions& o, const Matrix* guess, const Matrix* guess_b) {
     RHFOptions r;
     r.max_iter = o.scf_max_iter;
     r.energy_tol = o.scf_energy_tol;
@@ -42,6 +44,7 @@ RHFOptions rhf_options(const ElectronicOptions& o, const Matrix* guess) {
     r.threads = o.threads;
     r.memory_limit_mb = o.memory_mb;
     r.guess_orbitals = guess;
+    r.guess_orbitals_b = guess && guess_b && guess_b->rows() ? guess_b : nullptr;
     r.field = o.field;
     r.reference = o.reference.empty() ? "RHF" : o.reference;
     r.multiplicity = o.multiplicity;
@@ -171,6 +174,8 @@ void correlated_energy(SinglePoint& sp, const BasisSet& basis, const ElectronicO
                                       fci_options(o, false), cb.fci);
         sp.energy = sp.fci->total_energy;
         sp.converged = sp.fci->converged;
+        if (!sp.fci->converged)  // 28.0 (R-22): as the closed-shell branch below
+            sp.warnings.push_back(format("The Full-CI (Davidson) did not converge in %d iterations.", sp.fci->iterations));
         return;
     }
     if (m != "FCI" && sp.rhf.open_shell())
@@ -242,13 +247,14 @@ double analytic_gradient_bytes(const std::string& m, int nocc, int nmo, int nbas
 }
 
 SinglePoint run_single_point(const Molecule& mol, const BasisSet& basis, const std::string& method,
-                             const ElectronicOptions& o, const Matrix* guess, const ElectronicCallbacks& cb) {
+                             const ElectronicOptions& o, const Matrix* guess, const ElectronicCallbacks& cb,
+                             const Matrix* guess_b) {
     const auto t0 = Clock::now();
     SinglePoint sp;
     sp.molecule = mol;
     sp.method = method;
     sp.reference = o.reference.empty() ? "RHF" : o.reference;
-    sp.rhf = run_scf(mol, basis, rhf_options(o, guess), cb.scf);
+    sp.rhf = run_scf(mol, basis, rhf_options(o, guess, guess_b), cb.scf);
     check_rhf(sp);
     correlated_energy(sp, basis, o, cb, nullptr);
     if (sp.so) sp.so->state.reset();  // energy only: no derivatives follow
@@ -509,7 +515,7 @@ Molecule geometry_from_internals(const Molecule& ref, const std::vector<double>&
 
 GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const std::string& method,
                             const ElectronicOptions& o, const Matrix* guess, const ElectronicCallbacks& cb,
-                            bool force_numerical) {
+                            bool force_numerical, const Matrix* guess_b) {
     const auto t0 = Clock::now();
     GradientResult g;
     const std::size_t n3 = 3 * mol.atoms.size();
@@ -518,7 +524,7 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
     sp.molecule = mol;
     sp.method = method;
     sp.reference = o.reference.empty() ? "RHF" : o.reference;
-    sp.rhf = run_scf(mol, basis, rhf_options(o, guess), cb.scf);
+    sp.rhf = run_scf(mol, basis, rhf_options(o, guess, guess_b), cb.scf);
     check_rhf(sp);
     const int nocc = sp.rhf.n_occupied, nmo = sp.rhf.n_mo, nbf = basis.n_functions;
     const std::string& ref = sp.rhf.reference;
@@ -766,7 +772,7 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
         linear = mol.atoms.size() == 3 && std::fabs(std::sin(si.values[2])) < 1.0e-6;
     }
     auto energy_at = [&](const Molecule& m) {
-        const SinglePoint p = run_single_point(m, basis_at_geometry(basis, m), method, o, &sp.rhf.C, ElectronicCallbacks());
+        const SinglePoint p = run_single_point(m, basis_at_geometry(basis, m), method, o, &sp.rhf.C, ElectronicCallbacks(), &sp.rhf.Cb);
         ++g.energy_evaluations;
         if (!p.converged) throw std::runtime_error("a displaced calculation of the numerical gradient did not converge");
         return p.energy;
