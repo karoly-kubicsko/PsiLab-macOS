@@ -74,6 +74,8 @@ ClassCost class_cost(int la, int lb, int lc, int ld) {
 // with H2O and LiH in aug-cc-pV5Z on a 2.1 GHz x86-64 core (Apple silicon cores are faster).
 constexpr double kSecondsPerUnit = 1.14e-9;
 constexpr double kSecondsPerStoredIntegral = 3.5e-9;
+// 28.0 (R-16): Fock builds of one SCF stability analysis (see prepare_molecular)
+constexpr int kStabilityFockBuilds = 25;
 
 std::string angstrom_bohr(double bohr) {
     return format("%.6f \xC3\x85 (%.6f bohr)", bohr * kBohrInAngstrom, bohr);
@@ -307,6 +309,8 @@ std::string validate_molecular(const MolecularInput& in) {
         return "molecule must be HeH+, H2, LiH, H2O, H2O2, NH3, an atom H–Ar, H2+, H3+, H5+, N2, O2, F2, Cl2, NO, NO2, CO, CO2, N2O, H2CO, CH4 "
                "or custom";
     if (in.multiplicity < 1 || in.multiplicity > 20) return "the multiplicity must be between 1 and 20";
+    if (in.scf_stability != "check" && in.scf_stability != "follow" && in.scf_stability != "off")
+        return "scf_stability must be check, follow or off";
     if (m == "custom") {
         if (in.atoms.empty()) return "a custom molecule needs atoms (read from an .xyz or .gjf file)";
         if (in.atoms.size() > 200) return "a custom molecule may have at most 200 atoms";
@@ -491,6 +495,11 @@ MolecularResult prepare_molecular(const MolecularInput& input) {
     e.rhf_seconds =
         estimate_rhf_seconds(r.basis, e.eri_stored, e.threads, expected_scf_iterations(r.molecule.name));
     e.total_seconds = e.rhf_seconds;
+    // 28.0 (R-16): the stability analysis of a stable solution costs about as much as kStabilityFockBuilds SCF
+    // iterations (measured 20-25: the Davidson iterations, whose kinds share one pass over the integrals) plus,
+    // with stored integrals, their computation once more; an instability adds the SCF iterations of the search
+    if (r.input.scf_stability != "off")
+        e.stability_seconds = estimate_rhf_seconds(r.basis, e.eri_stored, e.threads, kStabilityFockBuilds);
     const auto ab = alpha_beta_electrons(r.molecule.electrons(), r.input.multiplicity);
     if (uses_so_engine(r.input.method, r.reference)) {
         const int nbf = r.basis.n_functions;
@@ -601,7 +610,8 @@ MolecularResult prepare_molecular(const MolecularInput& input) {
 void run_molecular(MolecularResult& r, const RHFProgress& progress, const FCIProgress& fci_progress,
                    const CCProgress& cc_progress) {
     if (!r.refusal.empty()) throw std::runtime_error(r.refusal);
-    if (r.reference != "RHF" || uses_so_engine(r.input.method, r.reference)) {
+    // 28.0: following an instability may change the reference (RHF -> UHF): the general path
+    if (r.reference != "RHF" || uses_so_engine(r.input.method, r.reference) || r.input.scf_stability == "follow") {
         // 15.0: open shells and the methods of the spin-orbital engine
         ElectronicOptions eo;
         eo.threads = r.input.threads;
@@ -613,6 +623,7 @@ void run_molecular(MolecularResult& r, const RHFProgress& progress, const FCIPro
         eo.cc_amplitude_tol = 1.0e-8;
         eo.reference = r.reference;
         eo.multiplicity = r.input.multiplicity;
+        eo.scf_stability = r.input.scf_stability;
         ElectronicCallbacks cb;
         cb.scf = progress;
         cb.fci = fci_progress;
@@ -622,6 +633,8 @@ void run_molecular(MolecularResult& r, const RHFProgress& progress, const FCIPro
         r.so = sp.so;
         r.fci = sp.fci;
         r.cc = sp.cc;
+        r.stability = sp.stability;
+        r.reference = sp.rhf.reference;
         if (r.rhf->removed_functions > 0)
             r.warnings.push_back(format("%d near-linearly dependent combination(s) of basis functions removed "
                                         "(overlap eigenvalues below %.0e).",
@@ -643,6 +656,10 @@ void run_molecular(MolecularResult& r, const RHFProgress& progress, const FCIPro
                                     r.rhf->removed_functions, opt.lindep_tol));
     if (!r.rhf->converged)
         r.warnings.push_back(format("The SCF did not converge in %d iterations.", r.rhf->iterations));
+    if (r.rhf->converged && r.input.scf_stability == "check") {  // 28.0 (R-16)
+        r.stability = scf_stability(r.molecule, r.basis, *r.rhf, opt, "check");
+        for (const auto& w : r.stability->warnings) r.warnings.push_back(w);
+    }
     if (r.input.method == "FCI" && r.rhf->converged) {
         const auto t0 = std::chrono::steady_clock::now();
         const MOIntegrals mo = transform_to_mo(r.basis, r.rhf->H, r.rhf->C, r.input.threads);
@@ -806,6 +823,7 @@ std::string molecular_report(const MolecularResult& r) {
     s += format("    nuclear attraction        %20.10f\n", h.nuclear_attraction_energy);
     s += format("    electron repulsion        %20.10f\n", h.two_electron_energy);
     s += format("    virial ratio -V/T         %20.10f\n\n", h.virial_ratio);
+    if (r.stability) s += r.stability->text.substr(1) + "\n";  // 28.0 (R-16)
 
     auto orbitals = [&](const std::vector<double>& eps, int nocc, const std::string& title) {
         std::string t;

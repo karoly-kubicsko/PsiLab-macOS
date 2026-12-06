@@ -155,6 +155,7 @@ struct JobStepEstimate {
 struct JobEstimate {
     std::vector<JobStepEstimate> steps;
     double total_seconds = 0.0;
+    double stability_seconds = 0.0;      // 28.0 (R-16): the SCF stability analyses (included in total_seconds)
     double memory_mb = 0.0;
     std::string refusal;                 // non-empty: the job is not possible
     std::vector<std::string> warnings;   // long calculation etc.

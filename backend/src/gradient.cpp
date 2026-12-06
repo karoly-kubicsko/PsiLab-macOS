@@ -256,10 +256,24 @@ SinglePoint run_single_point(const Molecule& mol, const BasisSet& basis, const s
     sp.reference = o.reference.empty() ? "RHF" : o.reference;
     sp.rhf = run_scf(mol, basis, rhf_options(o, guess, guess_b), cb.scf);
     check_rhf(sp);
+    // 28.0 (R-16): stability analysis; "follow" replaces the solution by a lower one (RHF and ROHF
+    // may continue as UHF), and the correlated method then uses it
+    if (sp.rhf.converged && (o.scf_stability == "check" || o.scf_stability == "follow")) {
+        sp.stability = scf_stability(mol, basis, sp.rhf, rhf_options(o, nullptr, nullptr), o.scf_stability);
+        sp.reference = sp.rhf.reference;
+        for (const auto& w : sp.stability->warnings) sp.warnings.push_back(w);
+    }
     correlated_energy(sp, basis, o, cb, nullptr);
     if (sp.so) sp.so->state.reset();  // energy only: no derivatives follow
     sp.seconds = seconds_since(t0);
     return sp;
+}
+
+void check_scf_stability(SinglePoint& sp, const BasisSet& basis, const ElectronicOptions& o) {
+    if (!sp.rhf.converged || sp.stability) return;
+    RHFResult copy = sp.rhf;
+    sp.stability = scf_stability(sp.molecule, basis, copy, rhf_options(o, nullptr, nullptr), "check");
+    for (const auto& w : sp.stability->warnings) sp.warnings.push_back(w);
 }
 
 SimpleInternals simple_internals(const Molecule& mol) {

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "macqc/calculation.h"
 
 #include <cmath>
@@ -36,6 +37,7 @@ MolecularInput molecular_input(const Input& in) {
     m.energy_tol = in.energyConvergence;
     m.gradient_tol = in.gradientConvergence;
     m.print_level = in.printLevel;
+    m.scf_stability = in.scfStability;
     return m;
 }
 
@@ -110,6 +112,8 @@ std::string job_input_error(const Input& in) {
     if (!(std::isfinite(in.pressure) && in.pressure > 0.0 && in.pressure <= 1.0e12)) return "pressure must be positive (Pa)";
     if (in.optConvergence != "normal" && in.optConvergence != "tight") return "optConvergence must be normal or tight";
     if (in.maxSteps < 1 || in.maxSteps > 1000) return "maxSteps must be between 1 and 1000";
+    if (in.scfStability != "check" && in.scfStability != "follow" && in.scfStability != "off")
+        return "scfStability must be check, follow or off";
     return "";
 }
 
@@ -118,7 +122,14 @@ void set_job_result(Output& out, JobResult jr, const MolecularInput& mi, const M
     out.molecular = final_point_result(jr, mi);
     out.molecular->estimate = prepared.estimate;
     out.molecular->refusal = jr.estimate.refusal;
-    for (const auto& w : jr.warnings) out.molecular->warnings.push_back(w);
+    // 28.0: a warning of the final point that the job repeats (possibly after a prefix such as "Final geometry: ")
+    // only once
+    for (const auto& w : jr.warnings) {
+        bool seen = false;
+        for (const auto& m : out.molecular->warnings)
+            seen = seen || (w.size() >= m.size() && w.compare(w.size() - m.size(), m.size(), m) == 0);
+        if (!seen) out.molecular->warnings.push_back(w);
+    }
     out.report = out.molecular->report;
     out.error = jr.termination == "normal" ? std::string() : (jr.message.empty() ? "the job did not finish" : jr.message);
     out.job = std::move(jr);
@@ -325,6 +336,9 @@ std::string input_echo(const Input& in) {
         kv("opt_convergence", in.optConvergence);
         kv("max_steps", std::to_string(in.maxSteps));
     }
+    kv("scf_stability", in.scfStability == "follow" ? "follow (continue from a lower SCF solution if one exists)"
+                        : in.scfStability == "off"  ? "off (no stability analysis)"
+                                                     : "check (warn if a lower SCF solution exists)");
     kv("threads", in.threads == 0 ? "all cores" : std::to_string(in.threads));
     kv("memory", strprintf("%.0f MB (two-electron integrals in memory up to this size)", in.memoryMB));
     kv("fci_memory", strprintf("%.0f MB (limit of Full CI, coupled cluster and correlated gradients)", in.fciMemoryMB));

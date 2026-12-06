@@ -11,6 +11,7 @@
 #include "macqc/ci.h"
 #include "macqc/molecule.h"
 #include "macqc/rhf.h"
+#include "macqc/scf_stability.h"
 #include "macqc/so_methods.h"
 
 namespace macqc {
@@ -47,6 +48,10 @@ struct MolecularInput {
     double energy_tol = 1.0e-10;
     double gradient_tol = 1.0e-7;
     int print_level = 2;          // 0 silent, 1 summary, 2 full
+    // 28.0 (R-16): stability analysis of the SCF solution: "check" (default; a warning with the energy
+    // lowering if a lower solution exists, results unchanged), "follow" (continue from the lowest
+    // solution found) or "off"
+    std::string scf_stability = "check";
 };
 
 // Size and cost of a calculation, known before it runs.
@@ -72,6 +77,9 @@ struct CostEstimate {
     };
     std::optional<SOCost> so;
     double total_seconds = 0.0;  // RHF (+ Full CI or coupled cluster)
+    // 28.0 (R-16): one SCF stability analysis (scf_stability = check or follow; 0 for off). Not part of
+    // total_seconds, which is also the cost of one energy at a numerical-derivative displacement (no analysis).
+    double stability_seconds = 0.0;
 };
 
 struct MolecularResult {
@@ -86,6 +94,7 @@ struct MolecularResult {
     std::optional<FCIResultGeneral> fci;
     std::optional<CCResult> cc;
     std::optional<SOResult> so;         // 15.0
+    std::optional<SCFStability> stability;  // 28.0 (R-16)
     std::string reference = "RHF";      // 15.0: the reference used (effective)
     std::string report;
 };

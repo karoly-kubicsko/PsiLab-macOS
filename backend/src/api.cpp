@@ -107,7 +107,8 @@ json input_json_general(const Input& in) {
                 {"initialHessian", in.initialHessian},
                 {"optHessian", in.optHessian},
                 {"recalcFC", in.recalcFC},
-                {"optAlgorithm", in.optAlgorithm}};
+                {"optAlgorithm", in.optAlgorithm},
+                {"scfStability", in.scfStability}};
     }
 }
 
@@ -133,6 +134,42 @@ std::string get_string(const json& j, const char* key, const std::string& fallba
     if (it == j.end() || it->is_null()) return fallback;
     if (!it->is_string()) throw std::runtime_error(std::string("\"") + key + "\" must be a string");
     return it->get<std::string>();
+}
+
+// 28.0 (R-16): the SCF stability analysis. "eigenvalues": the lowest eigenvalue of the orbital Hessian
+// of each kind (E_h) for the SCF solution as converged; "steps": the solutions reached by following
+// the instabilities; "lowestEnergy": the lowest solution found (equal to "energy" if none is lower).
+json stability_json(const SCFStability& st) {
+    json ev = json::array();
+    for (const auto& e : st.analyses.front().eigenvalues)
+        ev.push_back({{"kind", e.kind},
+                      {"eigenvalue", std::isfinite(e.eigenvalue) ? json(e.eigenvalue) : json(nullptr)},
+                      {"unstable", e.unstable},
+                      {"converged", e.converged},
+                      {"parameters", e.parameters}});
+    json steps = json::array();
+    for (const auto& x : st.steps)
+        steps.push_back({{"kind", x.kind},
+                         {"eigenvalue", x.eigenvalue},
+                         {"referenceBefore", x.reference_before},
+                         {"referenceAfter", x.reference_after},
+                         {"energyBefore", x.energy_before},
+                         {"energyAfter", x.energy_after},
+                         {"converged", x.converged},
+                         {"lowered", x.lowered}});
+    return {{"mode", st.mode},
+            {"stable", st.stable},
+            {"reference", st.initial_reference},
+            {"energy", st.initial_energy},
+            {"eigenvalues", ev},
+            {"steps", steps},
+            {"lowerSolutionFound", st.lower_found},
+            {"lowestReference", st.lowest_reference},
+            {"lowestEnergy", st.lowest_energy},
+            {"energyLowering", st.initial_energy - st.lowest_energy},
+            {"followed", st.followed},
+            {"lowestSolutionStable", st.final_stable},
+            {"seconds", st.seconds}};
 }
 
 json molecular_json(const MolecularResult& m) {
@@ -184,6 +221,7 @@ json molecular_json(const MolecularResult& m) {
                 {"threads", e.threads},
                 {"rhfSeconds", e.rhf_seconds},
                 {"totalSeconds", e.total_seconds},
+                {"stabilitySeconds", e.stability_seconds},  // 28.0 (R-16): one SCF stability analysis
                 {"longCalculation", e.total_seconds > kLongCalculationSeconds}};
     if (e.fci) {
         const FCISize& f = *e.fci;
@@ -238,6 +276,7 @@ json molecular_json(const MolecularResult& m) {
     out["notes"] = m.notes;
     out["warnings"] = m.warnings;
     out["refusal"] = m.refusal.empty() ? json(nullptr) : json(m.refusal);
+    out["scfStability"] = m.stability ? stability_json(*m.stability) : json(nullptr);
     if (m.fci) {
         const FCIResultGeneral& f = *m.fci;
         json fc;
@@ -507,6 +546,7 @@ json estimate_json(const JobEstimate& e) {
                          {"memoryMB", s.memory_mb}});
     return {{"steps", steps},
             {"totalSeconds", e.total_seconds},
+            {"stabilitySeconds", e.stability_seconds},  // 28.0 (R-16), included in totalSeconds
             {"memoryMB", e.memory_mb},
             {"longCalculation", e.total_seconds > kLongCalculationSeconds},
             {"refusal", e.refusal.empty() ? json(nullptr) : json(e.refusal)},
@@ -1054,6 +1094,12 @@ Input parse_input_json(const std::string& text) {
     for (char& c : in.optHessian) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     in.optAlgorithm = get_string(j, "optAlgorithm", in.optAlgorithm);
     for (char& c : in.optAlgorithm) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    // 28.0 (R-16): "check" (default), "follow" or "off"; an unknown value is refused by validate()
+    if (j.contains("scfStability")) {
+        const std::string given = get_string(j, "scfStability", in.scfStability);
+        const std::string mode = canonical_stability_mode(given);
+        in.scfStability = mode.empty() ? given : mode;
+    }
     if (j.contains("recalcFC") && j["recalcFC"].is_number_integer()) in.recalcFC = j["recalcFC"].get<int>();
     for (char& c : in.hessian) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     if (auto it = j.find("scanStart"); it != j.end() && !it->is_null()) in.scanStart = get_number(j, "scanStart", 0.0);

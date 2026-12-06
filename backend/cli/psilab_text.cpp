@@ -6,6 +6,7 @@
 #include "macqc/molecule.h"
 #include "macqc/output.h"
 #include "macqc/rhf.h"
+#include "macqc/scf_stability.h"
 #include "macqc/structure_file.h"
 
 #include <algorithm>
@@ -208,6 +209,7 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
         if (k == "opthessian" || k == "optfc" || k == "fc") return "opt_hessian";
         if (k == "recalcfc" || k == "recalc") return "recalc_fc";
         if (k == "optalgorithm" || k == "algorithm" || k == "optstep") return "opt_algorithm";
+        if (k == "scfstability" || k == "stability") return "scf_stability";  // 28.0 (R-16)
         return "";
     };
     std::map<std::string, Entry> entries;
@@ -287,7 +289,7 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
                            "' (known: molecule, basis, R, angle, R_OO, dihedral, method, job, sp_method, sp_basis, temperature, "
                            "pressure, opt_convergence, max_steps, scan, scan_start, ts_hessian, opt_hessian, recalc_fc, opt_algorithm, eigen_test, "
                            "hessian, initial_hessian, zeta_He, zeta_H, exact_erf, scan_step, szabo_ostlund, threads, memory, "
-                           "fci_memory, basis_dir, geometry, charge, multiplicity, reference, title)");
+                           "fci_memory, basis_dir, geometry, charge, multiplicity, reference, title, scf_stability)");
         if (entries.count(k) && inlineLine && (k == "geometry" || k == "charge" || k == "multiplicity"))
             fail(line, "'" + key + "' is already set by the geometry block on line " + std::to_string(inlineLine));
         if (entries.count(k)) fail(line, "'" + key + "' is given twice");
@@ -407,6 +409,7 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
     only("memory", !heh, general);
     only("fci_memory", !heh, general);
     only("basis_dir", !heh, general);
+    only("scf_stability", !heh, general);
     for (const char* k : {"job", "sp_method", "sp_basis", "temperature", "pressure", "opt_convergence", "max_steps",
                           "ts_hessian", "eigen_test", "hessian", "initial_hessian", "opt_hessian", "recalc_fc",
                           "opt_algorithm"})
@@ -622,6 +625,11 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
             (k == "charge" ? s.input.chargeGiven : s.input.multiplicityGiven) = true;
         } else if (k == "title") {
             s.input.title = value;
+        } else if (k == "scf_stability") {
+            // 28.0 (R-16): check (default) | follow | off
+            const std::string mode = macqc::canonical_stability_mode(value);
+            if (mode.empty()) fail(ln, "scf_stability must be check, follow or off, got '" + value + "'");
+            s.input.scfStability = mode;
         }
     }
     if (!heh) {
@@ -733,7 +741,12 @@ std::string estimate_text(const Settings& settings) {
     std::string t = out.report;
     const std::string job = macqc::canonical_job_type(in.job);
     if (job == "energy" || !out.job) {
-        t += format("Estimated wall time: %s on %d threads (rough estimate)\n", wall_time(e.total_seconds).c_str(), e.threads);
+        // 28.0 (R-16): the SCF stability analysis after the SCF
+        if (e.stability_seconds > 0.0)
+            t += format("SCF stability check (scf_stability = %s; off skips it): about %s\n",
+                        macqc::canonical_stability_mode(in.scfStability).c_str(), wall_time(e.stability_seconds).c_str());
+        t += format("Estimated wall time: %s on %d threads (rough estimate)\n",
+                    wall_time(e.total_seconds + e.stability_seconds).c_str(), e.threads);
         return t;
     }
     t += "\nJob: " + macqc::job_title(job) + " (" + job + ")\n";
