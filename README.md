@@ -305,7 +305,8 @@ calculations and optimisation or frequency jobs it is a few per cent (H₂O CCSD
 - Terminal version (R-24): a directory or an unreadable file as input gives a message and exit
   status 2; the output file is checked before the calculation; in structure files charge and
   multiplicity outside the range of int are refused, two-letter element symbols are read only as
-  written in the periodic table ("HO" is refused, not holmium), and a method or basis set in a
+  written in the periodic table ("Br", "Ho"; all-caps "BR" was accepted before 28.0 and is now
+  refused, like "HO", which was read as holmium), and a method or basis set in a
   Gaussian route is named in a note with the method and basis set used instead.
 - C interface (R-25): a NaN or infinity in a result (outside the estimates) returns an error.
 
