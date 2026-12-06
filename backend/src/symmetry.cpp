@@ -234,6 +234,21 @@ PointGroup point_group(const Molecule& mol, double tol) {
                 if (norm(perp) > tol) linear = false;
             }
             if (linear) {
+                // 28.0 (review of 27.0, R-17): the atoms are within tol of the axis, so the molecule
+                // is taken as linear; test the inversion on that linear geometry too (the atoms
+                // projected onto the axis, about their centre of mass). On the unprojected positions
+                // the inversion doubles the offsets: in CO2 bent by 0.1 degrees C is 1.9e-3 bohr from
+                // the O-O line (linear for tol = 2e-3) but 2.8e-3 bohr from its inverted image, so
+                // 27.0 found it linear but not centrosymmetric: C-infinity-v with sigma = 1.
+                Vec3 c{0.0, 0.0, 0.0};
+                for (std::size_t a = 0; a < n; ++a) {
+                    const Vec3 d{x[a][0] - x[a0][0], x[a][1] - x[a0][1], x[a][2] - x[a0][2]};
+                    const double along = dot(d, e);
+                    for (std::size_t k = 0; k < 3; ++k) x[a][k] = x[a0][k] + along * e[k];
+                    for (std::size_t k = 0; k < 3; ++k) c[k] += isotope_mass(mol.atoms[a].Z) * x[a][k];
+                }
+                for (std::size_t a = 0; a < n; ++a)
+                    for (std::size_t k = 0; k < 3; ++k) x[a][k] -= c[k] / M;
                 test(I, "E");
                 const bool centro = test(inversion, "i");
                 g.name = centro ? "D\xE2\x88\x9Eh" : "C\xE2\x88\x9Ev";

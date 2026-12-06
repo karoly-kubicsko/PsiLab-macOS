@@ -91,6 +91,7 @@ struct OptimizationOptions {
     // equals the coordinate set built at the first step.
     std::vector<CoordinateConstraint> constraints;
     const Matrix* guess_orbitals = nullptr;
+    const Matrix* guess_orbitals_b = nullptr;  // 28.0: the beta orbitals of a UHF guess (RHFResult::Cb)
     const Matrix* initial_hessian_matrix = nullptr;
     std::vector<InternalCoordinate> hessian_coordinates;
     std::string initial_hessian_label = "Hessian of the previous scan point";

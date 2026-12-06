@@ -61,6 +61,7 @@ struct ThermoResult {
     double temperature = 298.15;  // K
     double pressure = 101325.0;   // Pa
     int symmetry_number = 1;
+    int multiplicity = 1;         // 28.0: 2S + 1 = q_el, the degeneracy of the electronic ground state
     bool linear = false;
     double mass = 0.0;            // u (molecule)
     std::array<double, 3> moments{};          // principal moments of inertia, u bohr^2 (ascending)
@@ -76,9 +77,11 @@ struct ThermoResult {
     double total_u = 0.0, total_h = 0.0, total_g = 0.0, total_a = 0.0, total_zpe = 0.0;  // E_h
 };
 
+// 28.0 (review of 27.0, R-03): `multiplicity` 2S + 1 is the electronic partition function q_el (one
+// electronic level, the spin multiplet of the ground state): S_el = R ln(2S + 1), E_el = Cv_el = 0.
 ThermoResult thermochemistry(const Molecule& mol, const HarmonicAnalysis& h, double electronic_energy,
                              double temperature = 298.15, double pressure = 101325.0, int symmetry_number = 1,
-                             double low_frequency_cutoff = 10.0);
+                             double low_frequency_cutoff = 10.0, int multiplicity = 1);
 
 // Symmetry number of ΨLab's molecules: homonuclear diatomic 2, heteronuclear 1, C2v H2O 2; for four
 // atoms (7.0) the number of proper rotations of the point group (H2O2: C2, C2v, C2h 2; NH3: C3v 3,

@@ -382,8 +382,9 @@ OptimizationResult optimize_geometry(const Molecule& start, const BasisSet& basi
     std::vector<double> q_prev, g_prev;
     double e_prev = 0.0, predicted_prev = 0.0, step_prev = 0.0;
     double trust = oo.trust_radius;
-    Matrix orbitals;
+    Matrix orbitals, orbitals_b;  // 28.0 (R-01): with the UHF beta orbitals (empty otherwise)
     const Matrix* guess = oo.guess_orbitals;
+    const Matrix* guess_b = oo.guess_orbitals_b;
     int removed0 = -1;
     std::vector<double> negative_direction;  // of the initial analytic Hessian, if it had a negative eigenvalue
     double negative_curvature = 0.0;
@@ -397,7 +398,7 @@ OptimizationResult optimize_geometry(const Molecule& start, const BasisSet& basi
         rec.geometry = x;
         if (oo.on_step_start) oo.on_step_start(step, x);
         const BasisSet bx = basis_at_geometry(basis, x);
-        GradientResult g = run_gradient(x, bx, method, eo, guess, cb);
+        GradientResult g = run_gradient(x, bx, method, eo, guess, cb, false, guess_b);
         rec.warnings = g.point.warnings;
         if (!g.point.converged) {
             res.message = format("The optimisation stopped at step %d: the %s calculation did not converge.", step,
@@ -419,7 +420,9 @@ OptimizationResult optimize_geometry(const Molecule& start, const BasisSet& basi
             removed0 = g.point.rhf.removed_functions;
         }
         orbitals = g.point.rhf.C;
+        orbitals_b = g.point.rhf.Cb;
         guess = &orbitals;
+        guess_b = &orbitals_b;
         rec.energy = g.point.energy;
         rec.delta_e = step == 1 ? 0.0 : rec.energy - e_prev;
         rec.gradient_description = g.description;
@@ -507,7 +510,7 @@ OptimizationResult optimize_geometry(const Molecule& start, const BasisSet& basi
             report_progress_text(ctx);
             const HessianResult hr = run_hessian(x, bx, method, eo, ho, cb, &orbitals, [&](int i, int n, const std::string& what) {
                 report_progress_text(ctx + format(": displacement %d of %d (%s)", i, n, what.c_str()));
-            });
+            }, &orbitals_b);
             H = internal_hessian(ic, x, hr.hessian, B, Gi, gq0);
             ++res.hessian_evaluations;
             rec.hessian_computed = true;
@@ -565,7 +568,7 @@ OptimizationResult optimize_geometry(const Molecule& start, const BasisSet& basi
                     ho.dipoles = false;
                     ho.analytic_only = true;
                     report_progress_text(format("Step %d · initial Hessian (analytic %s)", step, method.c_str()));
-                    const HessianResult hr = run_hessian(x, bx, method, eo, ho, cb, &orbitals);
+                    const HessianResult hr = run_hessian(x, bx, method, eo, ho, cb, &orbitals, DisplacementProgress(), &orbitals_b);
                     if (hr.analytic && hr.hessian.rows() == n3) {
                         Hcorr = hr.hessian;
                         ++res.hessian_evaluations;
