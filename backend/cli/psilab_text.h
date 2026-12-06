@@ -75,6 +75,11 @@ std::string input_echo_text(const Settings& settings);
 // `base_directory`: the folder of the input file (relative structure-file paths of molecule = custom).
 Settings parse_input_text(const std::string& text, const std::string& base_directory = "");
 
+// 28.0 (R-24): reads a whole file into `text`; false with a message in `error` ("cannot open X",
+// "cannot read X: it is a directory", "cannot read X: ...") instead of an exception (27.0: a
+// directory gave an uncaught std::ios_base::failure).
+bool read_text_file(const std::string& path, std::string& text, std::string& error);
+
 // A commented example input file (the Szabo-Ostlund default case).
 std::string example_input();
 

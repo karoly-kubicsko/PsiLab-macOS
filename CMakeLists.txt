@@ -115,6 +115,8 @@ target_include_directories(macqc_tests PRIVATE third_party)
 target_compile_definitions(macqc_tests PRIVATE
   MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
 add_test(NAME macqc_tests COMMAND macqc_tests)
+# 28.0 (WP2): the R-05 checks run N2, H2 and LiH in STO-3G
+set_tests_properties(macqc_tests PROPERTIES ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis")
 # ΨLab 3.0: basis sets, integrals, RHF (against PySCF and published HF limits), API.
 add_executable(macqc_rhf_tests backend/tests/test_rhf.cpp)
 target_link_libraries(macqc_rhf_tests PRIVATE macqc)
@@ -158,6 +160,29 @@ add_test(NAME psilab_example_nuclear
   COMMAND psilab ${CMAKE_CURRENT_SOURCE_DIR}/examples/water-levels.inp ${CMAKE_CURRENT_BINARY_DIR}/water-levels.out)
 add_test(NAME psilab_missing_input COMMAND psilab does-not-exist.inp)
 set_tests_properties(psilab_missing_input PROPERTIES WILL_FAIL TRUE)
+# 28.0 (WP2, R-24): a directory as input (27.0: an uncaught std::ios_base::failure, exit status 134),
+# and an output file that cannot be written (27.0: found after the calculation, reported twice)
+set(PSILAB_CLI_STATUS ${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/cli_status.cmake)
+add_test(NAME psilab_directory_input
+  COMMAND ${CMAKE_COMMAND} "-DARGS=$<TARGET_FILE:psilab>|wp2-directory.inp" -DEXPECT=2
+          "-DERROR_REGEX=error: cannot read wp2-directory.inp: it is a directory" -DMKDIR=wp2-directory.inp -P ${PSILAB_CLI_STATUS})
+add_test(NAME psilab_estimate_directory_input
+  COMMAND ${CMAKE_COMMAND} "-DARGS=$<TARGET_FILE:psilab>|--estimate|wp2-directory.inp" -DEXPECT=2
+          "-DERROR_REGEX=error: cannot read wp2-directory.inp: it is a directory" -DMKDIR=wp2-directory.inp -P ${PSILAB_CLI_STATUS})
+add_test(NAME psilab_directory_structure_file
+  COMMAND ${CMAKE_COMMAND} "-DARGS=$<TARGET_FILE:psilab>|wp2-directory.xyz" -DEXPECT=2
+          "-DERROR_REGEX=cannot read .*wp2-directory.xyz: it is a directory" -DMKDIR=wp2-directory.xyz -P ${PSILAB_CLI_STATUS})
+add_test(NAME cli_directory_input
+  COMMAND ${CMAKE_COMMAND} "-DARGS=$<TARGET_FILE:macqc_cli>|--input|wp2-directory.json" -DEXPECT=2
+          "-DERROR_REGEX=error: cannot read wp2-directory.json: it is a directory" -DMKDIR=wp2-directory.json -P ${PSILAB_CLI_STATUS})
+add_test(NAME psilab_unwritable_output
+  COMMAND ${CMAKE_COMMAND} "-DARGS=$<TARGET_FILE:psilab>|${CMAKE_CURRENT_SOURCE_DIR}/examples/h2o.inp|wp2-no-such-directory/h2o.out"
+          -DEXPECT=2 "-DERROR_REGEX=error: cannot write wp2-no-such-directory/h2o.out" -DONCE=1 -DNO_OUTPUT=1 -P ${PSILAB_CLI_STATUS})
+add_test(NAME psilab_unwritable_output_nuclear
+  COMMAND ${CMAKE_COMMAND} "-DARGS=$<TARGET_FILE:psilab>|${CMAKE_CURRENT_SOURCE_DIR}/examples/water-radau-small.inp|wp2-no-such-directory/w.out"
+          -DEXPECT=2 "-DERROR_REGEX=error: cannot write wp2-no-such-directory/w.out" -DONCE=1 -DNO_OUTPUT=1 -P ${PSILAB_CLI_STATUS})
+set_tests_properties(psilab_unwritable_output psilab_unwritable_output_nuclear PROPERTIES
+  ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis")
 # ΨLab 5.0: derivative integrals, RHF gradient and Hessian (finite differences, PySCF).
 add_executable(macqc_gradient_tests backend/tests/test_gradients.cpp)
 target_link_libraries(macqc_gradient_tests PRIVATE macqc)

@@ -288,6 +288,27 @@ calculations and optimisation or frequency jobs it is a few per cent (H₂O CCSD
 +4 %, CO₂ HF/aug-cc-pVDZ opt+freq +3.5 %). An instability adds the SCF iterations of the search
 (O₂ ROHF/cc-pVTZ 0.13 s → 0.81 s). `psilab --estimate` includes the analyses.
 
+**Work package WP2: guards against silent wrong results.**
+
+- Nuclear motion: a grid that reaches r(O–H) > 3.5 bohr is refused (R-04). The CVRQD code evaluates
+  part of its terms at min(r, 3.5 bohr), and beyond 3.5 bohr the surface falls with r(O–H) (below its
+  minimum beyond 7.1 bohr); 27.0 reported spurious "converged" levels on such grids (Radau, ns1 = 40,
+  np = 16, Re = 4.0, Rmax = 2.8 bohr: 547 cm⁻¹ instead of ν₂ ≈ 1595 cm⁻¹). The default grids
+  (Re ± Rmax = 2.0 ± 0.8 bohr) reach 2.97 bohr (Jacobi and Radau).
+- Nuclear motion (R-19): Lanczos needs max_iterations ≥ levels, (Jacobi-)Davidson subspace_size = 0
+  or ≥ levels + 1; Rayleigh-quotient iteration ends with a Rayleigh–Ritz step over all levels; the
+  dense diagonalisation (up to 4000 functions, about 10 min on one thread) can be cancelled; the
+  memory estimates of Lanczos, Davidson and the dense diagonalisation follow the measured peaks.
+- A bond length R for a molecule of the menu (N₂, CO, CH₄, …) is refused by the JSON input instead
+  of ignored, and the app offers no potential curve for these molecules (R-05). The curve's labels
+  name the reference of its points (RHF, UHF or ROHF) and the method (R-27).
+- Terminal version (R-24): a directory or an unreadable file as input gives a message and exit
+  status 2; the output file is checked before the calculation; in structure files charge and
+  multiplicity outside the range of int are refused, two-letter element symbols are read only as
+  written in the periodic table ("HO" is refused, not holmium), and a method or basis set in a
+  Gaussian route is named in a note with the method and basis set used instead.
+- C interface (R-25): a NaN or infinity in a result (outside the estimates) returns an error.
+
 ### 27.0
 **Exact solutions for every one-electron system of the menus: the hydrogen-like ions He⁺ … Ar¹⁷⁺ (an atom with the charge that leaves one electron) and the hydrogen molecule ion H₂⁺ in prolate spheroidal (elliptic) coordinates (lecture notes, pp. 60–67), with the job "Exact solution of the Schrödinger equation" and the method "Analytical solution".**
 

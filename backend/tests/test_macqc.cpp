@@ -1,5 +1,7 @@
 // MacQC backend tests (run by CTest). Plain C++17, no test framework.
+#include <climits>
 #include <cmath>
+#include <limits>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -231,12 +233,69 @@ static void test_api() {
     CHECK(nc["fci"].is_null());
 }
 
+// 28.0 (WP2): R-05 (an explicit R for a molecule of the menu) and R-25 (the C boundary).
+static void test_wp2() {
+    auto energy = [](const json& j) { return j["rhf"].is_object() ? j["rhf"]["totalEnergy"].get<double>() : 0.0; };
+    // R-05: 27.0 gave -107.49588788362631 E_h for N2 at R = 1.5 and at R = 2.5 bohr (R ignored)
+    for (const char* r : {"1.5", "2.5"}) {
+        const json j = run_json((std::string("{\"molecule\":\"N2\",\"R\":") + r + ",\"basis\":\"STO-3G\",\"method\":\"HF\",\"printLevel\":0}").c_str());
+        CHECK(j["error"].is_string() && j["error"].get<std::string>().find("\"R\"") != std::string::npos);
+        CHECK(!j.contains("rhf") || j["rhf"].is_null());
+    }
+    // R = 0 (the app's value for a menu molecule) and no R: the molecule's own geometry
+    const json n2 = run_json("{\"molecule\":\"N2\",\"R\":0,\"basis\":\"STO-3G\",\"method\":\"HF\",\"printLevel\":0}");
+    CHECK(n2["error"].is_null());
+    check_near("N2 HF/STO-3G, R = 0 (own geometry)", energy(n2), -107.49588788362631, 1e-9);
+    const json n2b = run_json("{\"molecule\":\"N2\",\"basis\":\"STO-3G\",\"method\":\"HF\",\"printLevel\":0}");
+    check_near("N2 HF/STO-3G, no R", energy(n2b), -107.49588788362631, 1e-9);
+    // the molecules with a real R: H2, LiH (general path) and HeH+ (Szabo-Ostlund) depend on R
+    for (const char* m : {"H2", "LiH"}) {
+        const json a = run_json((std::string("{\"molecule\":\"") + m + "\",\"R\":2.5,\"basis\":\"STO-3G\",\"method\":\"HF\",\"printLevel\":0}").c_str());
+        const json b = run_json((std::string("{\"molecule\":\"") + m + "\",\"R\":3.5,\"basis\":\"STO-3G\",\"method\":\"HF\",\"printLevel\":0}").c_str());
+        CHECK(a["error"].is_null() && b["error"].is_null());
+        CHECK(std::fabs(energy(a) - energy(b)) > 1e-3);
+    }
+    const json h1 = run_json("{\"R\":1.4632}"), h2 = run_json("{\"R\":2.0}");
+    CHECK(h1["error"].is_null() && h2["error"].is_null());
+    CHECK(std::fabs(h1["hf"]["totalEnergy"].get<double>() - h2["hf"]["totalEnergy"].get<double>()) > 1e-3);
+
+    // R-25: a NaN in a result is an error, not 0.0 (27.0: "totalEnergy":0.0 and no error)
+    {
+        macqc::Output out = macqc::run_calculation(macqc::Input());
+        CHECK(out.error.empty() && out.hf);
+        out.hf->total_energy = std::numeric_limits<double>::quiet_NaN();
+        const json j = json::parse(macqc::output_to_json(out));
+        CHECK(j["error"].is_string() && j["error"].get<std::string>().find("/hf/totalEnergy") != std::string::npos);
+        CHECK(j["hf"].is_null() && j["input"].is_object() && j["report"].is_string());
+        out.hf->total_energy = -std::numeric_limits<double>::infinity();
+        const json k = json::parse(macqc::output_to_json(out));
+        CHECK(k["error"].is_string() && k["hf"].is_null());
+    }
+    // the fallback of macqc_run_job for an exception that is not a std::exception: decodable
+    {
+        const json f = json::parse(macqc::internal_error_output_json());
+        CHECK(f["input"].is_object() && f["error"] == "internal error" && f["report"].is_string());
+    }
+    // R-25: l = INT_MAX in macqc_hydrogen_angular (27.0: l + 1 overflowed)
+    {
+        double theta = 0.5, phi = 0.5, value = 0.0;
+        char* e = macqc_hydrogen_angular(INT_MAX, 0, 1, &theta, &phi, 1, &value);
+        CHECK(e != nullptr && std::string(e).find("l must be 0") != std::string::npos &&
+              std::string(e).find("2147483647") != std::string::npos);
+        macqc_free(e);
+        e = macqc_hydrogen_angular(2, 1, 1, &theta, &phi, 1, &value);
+        CHECK(e == nullptr && std::isfinite(value));
+        macqc_free(e);
+    }
+}
+
 int main() {
     test_number_formats();
     test_reports();
     test_numbers();
     test_other_basis_sizes_and_curve();
     test_api();
+    test_wp2();
     std::printf("%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

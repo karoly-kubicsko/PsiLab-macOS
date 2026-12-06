@@ -1,5 +1,7 @@
 #include "macqc/linalg.h"
 
+#include "macqc/job.h"
+
 #include <algorithm>
 #include <cmath>
 #include <numeric>
@@ -85,7 +87,14 @@ EigenResult jacobi_eigen(const Matrix& symmetric) {
     return result;
 }
 
-EigenResult symmetric_eigen(const Matrix& symmetric) {
+namespace {
+
+// 28.0 (R-19): `cancellable`: check_cancelled() once per Householder step, per accumulation step
+// and per QL iteration (the arithmetic is the same either way)
+EigenResult symmetric_eigen_impl(const Matrix& symmetric, bool cancellable) {
+    auto poll = [cancellable]() {
+        if (cancellable) check_cancelled();
+    };
     const std::size_t n = symmetric.rows();
     if (symmetric.cols() != n) throw std::invalid_argument("symmetric_eigen: matrix not square");
     EigenResult result;
@@ -107,6 +116,7 @@ EigenResult symmetric_eigen(const Matrix& symmetric) {
     // ---- tred2: Householder reduction to tridiagonal form.
     for (std::size_t j = 0; j < n; ++j) d[j] = v(n - 1, j);
     for (std::size_t i = n - 1; i > 0; --i) {
+        poll();
         double scale = 0.0, h = 0.0;
         for (std::size_t k = 0; k < i; ++k) scale += std::fabs(d[k]);
         if (scale == 0.0) {
@@ -156,6 +166,7 @@ EigenResult symmetric_eigen(const Matrix& symmetric) {
         d[i] = h;
     }
     for (std::size_t i = 0; i + 1 < n; ++i) {
+        poll();
         v(n - 1, i) = v(i, i);
         v(i, i) = 1.0;
         const double h = d[i + 1];
@@ -195,6 +206,7 @@ EigenResult symmetric_eigen(const Matrix& symmetric) {
         if (m > l) {
             int iter = 0;
             do {
+                poll();
                 if (++iter > 200) throw std::runtime_error("symmetric_eigen: no convergence");
                 double g = d[l];
                 double p = (d[l + 1] - g) / (2.0 * e[l]);
@@ -249,5 +261,11 @@ EigenResult symmetric_eigen(const Matrix& symmetric) {
     }
     return result;
 }
+
+}  // namespace
+
+EigenResult symmetric_eigen(const Matrix& symmetric) { return symmetric_eigen_impl(symmetric, false); }
+
+EigenResult symmetric_eigen_cancellable(const Matrix& symmetric) { return symmetric_eigen_impl(symmetric, true); }
 
 }  // namespace macqc

@@ -3,6 +3,8 @@
 #include <fstream>
 #include <iterator>
 
+#include <sys/stat.h>
+
 #include "macqc/molecule.h"
 #include "macqc/output.h"
 #include "macqc/rhf.h"
@@ -165,6 +167,30 @@ std::string input_echo_text(const Settings& settings) {
     return s;
 }
 
+bool read_text_file(const std::string& path, std::string& text, std::string& error) {
+    struct stat st;
+    if (::stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode)) {
+        error = "cannot read " + path + ": it is a directory";
+        return false;
+    }
+    std::ifstream f(path, std::ios::binary);
+    if (!f) {
+        error = "cannot open " + path;
+        return false;
+    }
+    try {
+        text.assign((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    } catch (const std::exception& e) {
+        error = "cannot read " + path + ": " + e.what();
+        return false;
+    }
+    if (f.bad()) {
+        error = "cannot read " + path;
+        return false;
+    }
+    return true;
+}
+
 Settings parse_input_text(const std::string& text, const std::string& base_directory) {
     struct Entry {
         std::string key, value;
@@ -319,6 +345,7 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
     const bool preset = macqc::find_molecule_preset(molecule) != nullptr && macqc::canonical_molecule_name(molecule).empty();
     if (molecule != "HeH+" && molecule != "custom" && !preset) s.input.angle = macqc::default_angle(molecule);
     const bool custom = molecule == "custom";
+    std::string routeMethod, routeFile;  // 28.0 (R-24): the method/basis of a Gaussian route
     if (custom) {
         // 9.0: the atoms from a structure file (.xyz or Gaussian .gjf/.com), relative to the input file
         if (!entries.count("geometry"))
@@ -334,9 +361,9 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
             if (path.size() >= 2 && (path.front() == '"' || path.front() == '\'') && path.back() == path.front())
                 path = path.substr(1, path.size() - 2);
             if (!path.empty() && path[0] != '/' && !base_directory.empty()) path = base_directory + "/" + path;
-            std::ifstream f(path, std::ios::binary);
-            if (!f) fail(e.line, "cannot open the structure file " + path);
-            content.assign((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+            std::string why;
+            if (!read_text_file(path, content, why))
+                fail(e.line, why.rfind("cannot open", 0) == 0 ? "cannot open the structure file " + path : why);
         }
         macqc::StructureFile sf;
         try {
@@ -358,6 +385,8 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
         s.input.multiplicity = sf.multiplicity;
         s.input.geometryFile = inlineXYZ.empty() ? e.value : std::string();
         s.structureWarnings = sf.warnings;
+        routeMethod = sf.route_method;
+        routeFile = inlineXYZ.empty() ? e.value : std::string();
     }
     // 7.0: HeH+ with a basis set of the library (14.0: also Pople and def2) is a general molecule (all methods and
     // jobs); with STO-1G/2G/3G (or no basis) it is the Szabo-Ostlund calculation
@@ -670,6 +699,12 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
     if (!heh && !custom && !preset && !s.rGiven) s.input.R = macqc::default_bond_length(molecule);
     const std::string problem = macqc::validate(s.input);
     if (!problem.empty()) throw std::runtime_error(problem);
+    // 28.0 (R-24): the route of a Gaussian input may name a method and a basis set; ΨLab takes
+    // them from its own input (27.0 ignored them without a word: "#p HF/STO-3G" ran aug-cc-pVDZ)
+    if (!routeMethod.empty())
+        s.structureWarnings.push_back("the method and basis set of the route section of " + routeFile + " ('" + routeMethod +
+                                      "') are ignored: \xCE\xA8Lab uses method = " + s.input.method + " and basis = " + s.input.basis +
+                                      " (from the input or the defaults; set them with method = ... and basis = ...)");
     s.sourceText = text;
     return s;
 }

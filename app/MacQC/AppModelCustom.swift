@@ -340,8 +340,15 @@ extension AppModel {
 
     /// Why the potential curve is not available for the selected molecule, or nil.
     var curveUnavailableReason: String? {
-        molecule == .custom
-            ? "The potential curve stretches the X–H bonds of the built-in molecules. For a custom molecule use the job Relaxed scan (any bond, angle or dihedral angle)."
-            : nil
+        switch molecule {
+        case .custom:
+            return "The potential curve stretches the X–H bonds of the built-in molecules. For a custom molecule use the job Relaxed scan (any bond, angle or dihedral angle)."
+        case .preset:
+            // 28.0 (R-05): a molecule of the menu has its own geometry, so the backend refuses a
+            // bond length R for it (27.0 ignored R: the curve was flat)
+            return "The potential curve stretches the bond of H₂, LiH and HeH⁺ and the X–H bonds of H₂O, H₂O₂ and NH₃. A molecule of the menu has a fixed geometry: use the job Relaxed scan (any bond, angle or dihedral angle)."
+        default:
+            return nil
+        }
     }
 }

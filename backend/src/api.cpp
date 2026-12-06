@@ -1054,6 +1054,12 @@ Input parse_input_json(const std::string& text) {
     }
     if (preset) in.R = 0.0;
     in.R = get_number(j, "R", in.R);
+    // 28.0 (R-05): an atom or molecule of the menu has its own geometry (its atoms, or "atoms" for a
+    // changed geometry); 27.0 ignored "R" for it, so that a potential curve of N2 was flat. R = 0
+    // (the app's value for these molecules) means no bond length.
+    if (preset && in.R != 0.0)
+        throw std::runtime_error("\"R\" applies to H2, LiH, H2O, H2O2, NH3 and HeH+ only: " + std::string(preset->key) +
+                                 " is a molecule of the menu with its own geometry (give \"atoms\" to change it)");
     in.zeta1 = get_number(j, "zeta1", in.zeta1);
     in.zeta2 = get_number(j, "zeta2", in.zeta2);
     in.ZA = get_number(j, "ZA", in.ZA);
@@ -1406,22 +1412,79 @@ std::string archive_text(json j, const char* kind = nullptr) {
 }  // namespace
 
 namespace {
-// 16.0: JSON has no infinity: non-finite numbers (the estimates of impossible calculations, e.g.
-// Full CI determinant counts beyond 1e308) become the largest finite double instead of null.
-void finite_numbers(json& j) {
+// 16.0: JSON has no infinity: non-finite numbers become the largest finite double (NaN: 0) instead
+// of null. That is meant for the estimates of impossible calculations (e.g. Full-CI determinant
+// counts beyond 1e308): the objects under an "estimate" key. 28.0 (R-25): anywhere else a
+// non-finite number is a failed result (27.0 rewrote it as well, so that a NaN energy was
+// displayed as 0): the paths of those numbers are collected in `bad` (at most 3), and the caller
+// returns an error instead of the result.
+void finite_numbers(json& j, std::vector<std::string>* bad, std::vector<std::string>& path, bool estimate) {
     if (j.is_number_float()) {
         const double v = j.get<double>();
-        if (!std::isfinite(v)) j = std::isnan(v) ? 0.0 : (v > 0 ? std::numeric_limits<double>::max() : -std::numeric_limits<double>::max());
-    } else if (j.is_structured()) {
-        for (auto& x : j) finite_numbers(x);
+        if (std::isfinite(v)) return;
+        if (bad && !estimate && bad->size() < 3) {
+            std::string where;
+            for (const std::string& p : path) where += "/" + p;
+            bad->push_back(where.empty() ? std::string("/") : where);
+        } else if (bad && !estimate) {
+            bad->push_back("");
+        }
+        j = std::isnan(v) ? 0.0 : (v > 0 ? std::numeric_limits<double>::max() : -std::numeric_limits<double>::max());
+    } else if (j.is_object()) {
+        for (auto it = j.begin(); it != j.end(); ++it) {
+            path.push_back(it.key());
+            finite_numbers(it.value(), bad, path, estimate || it.key() == "estimate");
+            path.pop_back();
+        }
+    } else if (j.is_array()) {
+        for (std::size_t k = 0; k < j.size(); ++k) {
+            path.push_back(std::to_string(k));
+            finite_numbers(j[k], bad, path, estimate);
+            path.pop_back();
+        }
     }
+}
+
+void finite_numbers(json& j) {
+    std::vector<std::string> path;
+    finite_numbers(j, nullptr, path, false);
+}
+
+// 28.0 (R-25): the non-finite numbers of a result (outside its estimates), as an error message;
+// "" if there are none. The numbers are replaced as by finite_numbers(j).
+std::string non_finite_error(json& j) {
+    std::vector<std::string> bad, path;
+    finite_numbers(j, &bad, path, false);
+    if (bad.empty()) return "";
+    std::string where;
+    for (const std::string& b : bad)
+        if (!b.empty()) where += (where.empty() ? "" : ", ") + b;
+    if (bad.size() > 3) where += " and " + std::to_string(bad.size() - 3) + " more";
+    return "the calculation gave a non-finite number (NaN or infinity) at " + where +
+           ": it failed numerically, and no result is reported";
 }
 }  // namespace
 
 std::string output_to_json(const Output& out, int indent) {
     json j = output_json(out);
-    finite_numbers(j);
+    const std::string failed = non_finite_error(j);
+    if (!failed.empty()) {
+        // 28.0 (R-25): an error with the input and the text written so far, without the numbers
+        Output e;
+        e.input = out.input;
+        e.error = out.error.empty() ? failed : failed + "; " + out.error;
+        e.report = out.report;
+        j = output_json(e);
+        if (out.job) j["output"] = out.job->output;
+        finite_numbers(j);
+    }
     return j.dump(indent, ' ', false, json::error_handler_t::replace);
+}
+
+const char* internal_error_output_json() {
+    // 28.0 (R-25): with "input" (every key of it optional in the app) and "report", the keys the
+    // app needs to decode the output and show the error (27.0: "could not be decoded: keyNotFound")
+    return "{\"input\":{},\"error\":\"internal error\",\"hf\":null,\"fci\":null,\"report\":\"\",\"output\":null}";
 }
 
 std::string output_appendix(const Output& out) {
@@ -1766,6 +1829,8 @@ char* macqc_nuclear_run_job(const char* input_json, macqc_job* job) {
             auto r = std::make_shared<macqc::NuclearMotionResult>(
                 macqc::run_nuclear_motion(in, sink, macqc::nuclear_archive_text));
             j = macqc::nuclear_result_json(*r);
+            // 28.0 (R-25): a non-finite number in the result is an error, not a number
+            if (const std::string failed = macqc::non_finite_error(j); !failed.empty()) throw std::runtime_error(failed);
             {
                 std::lock_guard<std::mutex> lock(g_nuclear_export_mutex);
                 g_nuclear_export_id = "nuclear-" + std::to_string(++g_nuclear_export_counter) + "-" +
@@ -1853,7 +1918,7 @@ char* macqc_run_job(const char* input_json, macqc_job* job) {
         result = macqc::output_to_json(out);
         macqc::report_progress(macqc::JobStage::Done);
     } catch (...) {
-        result = "{\"error\":\"internal error\",\"hf\":null,\"fci\":null,\"report\":\"\"}";
+        result = macqc::internal_error_output_json();
     }
     char* buf = static_cast<char*>(std::malloc(result.size() + 1));
     if (!buf) return nullptr;
@@ -1936,6 +2001,10 @@ char* macqc_hydrogen_radial(int n, int l, const double* r, int count, double* ou
 
 char* macqc_hydrogen_angular(int l, int m, int real, const double* theta, const double* phi, int count, double* out) {
     try {
+        // 28.0 (R-25): l is checked before l + 1 is formed (27.0: signed overflow for l = INT_MAX)
+        if (l < 0 || l >= macqc::hydrogen::kMaxN)
+            throw std::invalid_argument("hydrogen: l must be 0 ... " + std::to_string(macqc::hydrogen::kMaxN - 1) + " (got " +
+                                        std::to_string(l) + ")");
         macqc::hydrogen::check_quantum_numbers(l + 1, l, m);
         if (count < 0 || (count > 0 && (!theta || !phi || !out))) throw std::runtime_error("hydrogen: missing argument");
         for (int i = 0; i < count; ++i) out[i] = macqc::hydrogen::angular(l, m, real != 0, theta[i], phi[i]);

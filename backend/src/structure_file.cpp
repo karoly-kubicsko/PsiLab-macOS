@@ -3,8 +3,13 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cerrno>
+#include <climits>
 #include <cstdlib>
 #include <stdexcept>
+
+#include "macqc/basis.h"
+#include "macqc/molecular.h"
 
 namespace macqc {
 
@@ -78,8 +83,11 @@ bool to_number(const std::string& f, double* x) {
 bool to_integer(const std::string& f, long* n) {
     if (f.empty()) return false;
     char* end = nullptr;
+    errno = 0;
     const long v = std::strtol(f.c_str(), &end, 10);
     if (end == f.c_str() || *end != '\0') return false;
+    // 28.0 (R-24): beyond the range of long (strtol gives LONG_MAX): not an integer of the file
+    if (errno == ERANGE) return false;
     *n = v;
     return true;
 }
@@ -109,10 +117,16 @@ int element_of_label(const std::string& label, std::size_t line) {
     if (letters.empty()) throw std::runtime_error(at_line(line) + "'" + label + "' is not an element symbol");
     if (lower(letters) == "x" || lower(letters) == "xx")
         throw std::runtime_error(at_line(line) + "dummy atoms (X) are not supported; give Cartesian coordinates of real atoms only");
-    // the letters are the element symbol, in any case ("Cl", "CL", "cl"; the digits of "C1" are
-    // a label number)
+    // the letters are the element symbol (the digits of "C1" are a label number). 28.0 (R-24): a
+    // two-letter symbol only as written in the periodic table ("Cl"), a one-letter symbol in either
+    // case ("H", "h"); 27.0 read the letters in any case, so that "HO" (e.g. the label of a
+    // hydroxyl hydrogen) was holmium
     const int zz = letters.size() <= 2 ? atomic_number(letters) : 0;
     if (zz == 0) throw std::runtime_error(at_line(line) + "unknown element '" + letters + "' (Z = 1 to 118)");
+    if (letters.size() == 2 && letters != element_symbol(zz))
+        throw std::runtime_error(at_line(line) + "'" + label + "' is not an element symbol as written: two-letter symbols are read " +
+                                 "only as written in the periodic table ('" + element_symbol(zz) + "'); for a labelled atom " +
+                                 "of a one-letter element write the symbol and a number, e.g. H1 or O1");
     return zz;
 }
 
@@ -199,8 +213,23 @@ StructureFile parse_gaussian(const std::vector<std::string>& lines) {
     if (i >= L.size() || trim(L[i])[0] != '#')
         throw std::runtime_error(i < L.size() ? at(i) + "the route section (a line starting with #) is missing"
                                               : "the route section (a line starting with #) is missing");
-    std::string route;
-    while (i < L.size() && !blank(L[i])) route += " " + lower(trim(L[i++]));
+    std::string route, route_text;
+    while (i < L.size() && !blank(L[i])) {
+        route_text += " " + trim(L[i]);
+        route += " " + lower(trim(L[i++]));
+    }
+    // 28.0 (R-24): the method and basis named by the route (ΨLab does not take them from it): a
+    // keyword "method/basis", or a keyword that is a method or a basis set of ΨLab
+    for (std::string w : fields(route_text)) {
+        while (!w.empty() && w[0] == '#') w.erase(0, 1);
+        const std::string lw = lower(w);
+        if (lw.empty() || lw == "p" || lw == "n" || lw == "t") continue;
+        const auto slash = w.find('/');
+        const bool method_basis = slash != std::string::npos && slash > 0 && w.find('=') == std::string::npos;
+        const bool option = w.find('=') != std::string::npos;
+        if (method_basis || (!option && (!canonical_method_name(w).empty() || !canonical_basis_name(w).empty())))
+            f.route_method += (f.route_method.empty() ? "" : " ") + w;
+    }
     // geometry from a checkpoint file or a Z-matrix with variables cannot be read here
     if (route.find("geom=check") != std::string::npos || route.find("geom=allcheck") != std::string::npos ||
         route.find("geom(check") != std::string::npos || route.find("geom(allcheck") != std::string::npos)
@@ -219,9 +248,23 @@ StructureFile parse_gaussian(const std::vector<std::string>& lines) {
     {
         const auto fl = fields(L[i]);
         long q = 0, m = 0;
+        auto digits = [](const std::string& x) {
+            std::size_t k = (!x.empty() && (x[0] == '-' || x[0] == '+')) ? 1 : 0;
+            if (k == x.size()) return false;
+            for (; k < x.size(); ++k)
+                if (!std::isdigit(static_cast<unsigned char>(x[k]))) return false;
+            return true;
+        };
+        if (fl.size() >= 2 && digits(fl[0]) && !to_integer(fl[0], &q))
+            throw std::runtime_error(at(i) + "the charge " + fl[0] + " is out of range");
+        if (fl.size() >= 2 && digits(fl[1]) && !to_integer(fl[1], &m))
+            throw std::runtime_error(at(i) + "the multiplicity " + fl[1] + " is out of range");
         if (fl.size() < 2 || !to_integer(fl[0], &q) || !to_integer(fl[1], &m))
             throw std::runtime_error(at(i) + "expected the charge and the multiplicity, e.g. '0 1'");
         if (m < 1) throw std::runtime_error(at(i) + "the multiplicity must be at least 1");
+        // 28.0 (R-24): 27.0 truncated the values to int (multiplicity 4294967297 ran as a singlet)
+        if (q < INT_MIN || q > INT_MAX) throw std::runtime_error(at(i) + "the charge " + fl[0] + " is out of range");
+        if (m > INT_MAX) throw std::runtime_error(at(i) + "the multiplicity " + fl[1] + " is out of range");
         f.charge = static_cast<int>(q);
         f.multiplicity = static_cast<int>(m);
         f.has_charge = true;
