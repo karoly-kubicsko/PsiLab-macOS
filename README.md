@@ -251,6 +251,43 @@ same calculations run in the terminal on Linux and macOS
   the harmonic analysis treats it as linear (R-17).
 - Open-shell Full-CI warns when the Davidson iterations do not converge (R-22).
 
+**SCF stability check (R-16).** The SCF stops at any stationary point of the energy, which need
+not be a minimum: UHF from the default guess cannot break the spin symmetry of a singlet (H₂ at
+4 bohr), and RHF, UHF and ROHF can converge to saddle points (NO₂ UHF/STO-3G, O₂ ROHF/6-31G,
+N₂ RHF/6-31G at 4 bohr). After every SCF whose energy is reported (single point, final
+geometry of an optimisation or transition-state search, the reference geometry of a frequency
+job, every point of a scan, the single point of opt+freq+sp and ts+freq+sp; not the displaced
+geometries of numerical derivatives), ΨLab computes the lowest eigenvalue of the orbital Hessian
+with a Davidson method from Hessian-vector products (no Hessian is stored): RHF → RHF and
+RHF → UHF for RHF, UHF → UHF for UHF, ROHF → ROHF and ROHF → UHF for ROHF. An eigenvalue below
+−10⁻⁵ E_h means that a lower solution exists; the orbitals are then rotated along the
+eigenvector and the SCF is converged again, up to four times, so that the energy lowering is
+known. The input key `scf_stability` (JSON `scfStability`; also `psilab FILE scf_stability=follow`):
+
+- `check` (default): the results are those of the SCF solution as converged, unchanged from
+  27.0; the analysis is printed after the SCF results, and a warning appears in the output file,
+  in its summary and in the app, e.g.
+  `SCF stability: the UHF solution (E = -201.2720400041 E_h) is unstable (UHF -> UHF: -0.146599 E_h;
+  lowest eigenvalues of the orbital Hessian). A lower solution exists: UHF, E = -201.2864466645 E_h,
+  14.407 mE_h below the reported energy. The reported results refer to the higher solution;
+  scf_stability = follow continues from the lower one.`
+- `follow`: the calculation continues from the lowest solution found, and the warning gives the
+  energies before and after. An RHF or ROHF calculation with an RHF → UHF or ROHF → UHF
+  instability continues as UHF (the warning says "The reference changed from RHF to UHF"). In
+  optimisations, frequency jobs and scans the solution is followed at the starting geometry and
+  the job continues from it; the final geometry and every scan point are checked.
+- `off`: no analysis.
+
+The eigenvalues are second derivatives of the energy with respect to real orbital rotations
+C' = C exp(κ), in E_h; they agree with PySCF's `stability()` for RHF → RHF, UHF → UHF and
+ROHF → ROHF, and are 4 times PySCF's value for RHF → UHF. ROHF → UHF is the UHF Hessian at the
+ROHF determinant (PySCF has no such analysis). Cost (4 threads): the analysis of a stable
+solution takes about as long as 20–25 SCF iterations, i.e. 1.5–2 times the SCF (H₂O RHF/aug-cc-pVTZ
+0.27 s → 0.67 s; H₂CO RHF/aug-cc-pVTZ, integral-direct, 7.5 s → 20.5 s); in correlated
+calculations and optimisation or frequency jobs it is a few per cent (H₂O CCSD(T)/aug-cc-pVTZ
++4 %, CO₂ HF/aug-cc-pVDZ opt+freq +3.5 %). An instability adds the SCF iterations of the search
+(O₂ ROHF/cc-pVTZ 0.13 s → 0.81 s). `psilab --estimate` includes the analyses.
+
 ### 27.0
 **Exact solutions for every one-electron system of the menus: the hydrogen-like ions He⁺ … Ar¹⁷⁺ (an atom with the charge that leaves one electron) and the hydrogen molecule ion H₂⁺ in prolate spheroidal (elliptic) coordinates (lecture notes, pp. 60–67), with the job "Exact solution of the Schrödinger equation" and the method "Analytical solution".**
 

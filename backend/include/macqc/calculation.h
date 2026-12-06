@@ -94,6 +94,10 @@ struct Input {
     // 15.0: the step of minimisations, "rfo" (default) or "gediis" (the hybrid GEDIIS/RFO step of
     // Li and Frisch 2006, Gaussian's default)
     std::string optAlgorithm = "rfo";
+    // 28.0 (R-16): stability analysis of the SCF solutions whose energies are reported (single point, final
+    // geometry, scan points, the single point of opt+freq+sp and ts+freq+sp): "check" (default; a warning
+    // with the energy lowering, results unchanged), "follow" (continue from the lower solution) or "off"
+    std::string scfStability = "check";
     std::string echo;                   // input text for the output file ("": generated from the keys)
 };
 

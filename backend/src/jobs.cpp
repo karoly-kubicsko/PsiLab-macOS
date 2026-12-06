@@ -296,6 +296,24 @@ std::string plan_scan(const Molecule& mol, const JobSettings& s, ScanPlan* plan)
 
 static bool fewer_than_two_atoms(const MolecularResult& p) { return p.molecule.atoms.size() < 2; }
 
+namespace {
+// 28.0 (R-16): the SCF stability analyses (`checks` with the job's method and basis, one more for the single-point
+// step `sp`; none for scf_stability = off): a note and est.stability_seconds, which the total includes (no step of
+// its own: the steps are the derivative and energy evaluations)
+void add_stability_estimate(JobEstimate& est, const MolecularResult& p, int checks, const MolecularResult* sp) {
+    const double one = p.estimate.stability_seconds, extra = sp ? sp->estimate.stability_seconds : 0.0;
+    if (!(one > 0.0) && !(extra > 0.0)) return;
+    const int n = (one > 0.0 ? checks : 0) + (extra > 0.0 ? 1 : 0);
+    est.stability_seconds = (one > 0.0 ? checks * one : 0.0) + extra;
+    std::string note = strprintf("SCF stability check (scf_stability = %s; off skips it): lowest orbital-Hessian "
+                                 "eigenvalues after %s",
+                                 p.input.scf_stability.c_str(),
+                                 n == 1 ? "the reported SCF" : strprintf("each of the %d reported SCFs", n).c_str());
+    if (p.input.scf_stability == "follow") note += "; following an instability adds SCF calculations";
+    est.notes.push_back(note + " — " + human_time(est.stability_seconds));
+}
+}  // namespace
+
 JobEstimate estimate_job(const MolecularResult& p, const JobSettings& s, const MolecularResult* sp) {
     JobEstimate est;
     const std::string& m = p.input.method;
@@ -316,7 +334,8 @@ JobEstimate estimate_job(const MolecularResult& p, const JobSettings& s, const M
     if (t == "energy") {
         JobStepEstimate st{"Energy", m, p.input.basis, "single point", true, 1, "energies", e.total_seconds, 0.0};
         est.steps.push_back(st);
-        est.total_seconds = e.total_seconds;
+        add_stability_estimate(est, p, 1, nullptr);
+        est.total_seconds = e.total_seconds + est.stability_seconds;
         return est;
     }
     bool analytic = false;
@@ -503,7 +522,15 @@ JobEstimate estimate_job(const MolecularResult& p, const JobSettings& s, const M
         if (!sp->refusal.empty() && est.refusal.empty())
             est.refusal = "The single-point step is not possible: " + sp->refusal;
     }
+    // 28.0 (R-16): the stability analyses (the final geometry or transition state, the reference point of a
+    // frequency job, every scan point, and the single-point step)
+    {
+        int checks = 1;
+        if (job_has_scan(t)) checks = std::max(1, s.scan_steps + 1);
+        add_stability_estimate(est, p, checks, job_has_single_point(t) ? sp : nullptr);
+    }
     for (const auto& st : est.steps) est.total_seconds += st.seconds;
+    est.total_seconds += est.stability_seconds;
     // refusals
     if (est.refusal.empty() && job_has_scan(t)) {
         ScanPlan plan;
@@ -552,8 +579,13 @@ JobEstimate estimate_job(const MolecularResult& p, const JobSettings& s, const M
         est.warnings.push_back(strprintf("Long calculation: %s with %s/%s, estimated %s on %d threads.", job_title(t).c_str(),
                                          method_label(m).c_str(), p.input.basis.c_str(), human_time(est.total_seconds).c_str(),
                                          e.threads));
-    for (const auto& st : est.steps)
-        est.notes.push_back(st.name + ": " + st.how + (st.seconds > 0 ? " — " + human_time(st.seconds) : ""));
+    {
+        std::vector<std::string> notes;
+        for (const auto& st : est.steps)
+            notes.push_back(st.name + ": " + st.how + (st.seconds > 0 ? " — " + human_time(st.seconds) : ""));
+        notes.insert(notes.end(), est.notes.begin(), est.notes.end());  // 28.0: the stability check last
+        est.notes = std::move(notes);
+    }
     return est;
 }
 
@@ -741,6 +773,7 @@ ElectronicCallbacks stream_callbacks(Streams& s) {
 void write_point_details(OutputWriter& w, const SinglePoint& sp, const BasisSet& b, bool full_orbitals) {
     w.line();
     w.write(scf_result_block(sp.rhf, sp.molecule, b, full_orbitals));
+    if (sp.stability) w.write(sp.stability->text);  // 28.0 (R-16)
     write_correlated(w, sp);
     for (const auto& x : sp.warnings) w.line("    Warning: " + x);
 }
@@ -853,6 +886,7 @@ MolecularResult final_point_result(const JobResult& job, const MolecularInput& i
         r.fci = sp->fci;
         r.so = sp->so;
         r.reference = sp->rhf.reference;
+        r.stability = sp->stability;
         r.warnings = sp->warnings;
     }
     r.report = molecular_report(r);
@@ -893,6 +927,9 @@ JobResult run_energy_job(MolecularResult& p, const JobSettings& s, const OutputS
         sp.fci = p.fci;
         sp.so = p.so;
         sp.reference = p.reference;
+        sp.stability = p.stability;
+        if (p.stability)
+            for (const auto& x : p.stability->warnings) r.warnings.push_back(x);
         sp.energy = p.so ? p.so->total_energy
                          : (p.cc ? p.cc->total_energy : (p.fci ? p.fci->total_energy : p.rhf->total_energy));
         sp.converged = p.rhf->converged && (!p.cc || p.cc->converged) && (!p.fci || p.fci->converged) &&
@@ -906,6 +943,7 @@ JobResult run_energy_job(MolecularResult& p, const JobSettings& s, const OutputS
         w.section("Summary");
         w.write(summary_lines(p));
         w.write(final_summary(r, p));
+        for (const auto& x : r.warnings) w.line("    Warning: " + x);
         r.completed = sp.converged;
         r.termination = sp.converged ? "normal" : "error";
         if (!sp.converged) r.message = "the calculation did not converge";
@@ -1003,8 +1041,12 @@ std::string scan_summary_block(const ScanResult& sr) {
 
 }  // namespace
 
+// 28.0 (R-16): `stability` ("check", "follow" or "off"): every scan point is checked (in mode follow the
+// lower solution was followed at the starting geometry, see run_job); `guess`, `guess_b`: the starting
+// orbitals of the first point (empty: the SAD guess).
 static void run_scan(OutputWriter& w, Streams& st, ElectronicCallbacks& cb, const MolecularResult& p, const JobSettings& s,
-                     const ElectronicOptions& eo, JobResult& r) {
+                     const ElectronicOptions& eo, JobResult& r, const std::string& stability, const Matrix& guess,
+                     const Matrix& guess_b) {
     const auto t0 = Clock::now();
     const std::string method = p.input.method;
     ScanResult sr;
@@ -1039,9 +1081,18 @@ static void run_scan(OutputWriter& w, Streams& st, ElectronicCallbacks& cb, cons
         w.line("    A diatomic has no other coordinate to relax: the relaxed scan is a series of single-point energies.");
     }
     Molecule geom = p.molecule;
-    Matrix orbitals, orbitals_b, hessian;  // 28.0 (R-01): orbitals_b, the UHF beta orbitals (empty otherwise)
+    Matrix orbitals = guess, orbitals_b = guess_b, hessian;  // 28.0 (R-01): orbitals_b, the UHF beta orbitals (empty otherwise)
     std::vector<InternalCoordinate> hessian_coords;
     std::vector<int> failed;
+    ElectronicOptions eo_point = eo;  // 28.0: the energies of the points are checked
+    eo_point.scf_stability = stability == "off" ? "off" : "check";
+    auto stability_warnings = [&](const SinglePoint& sp, ScanPoint& pt, int k) {
+        if (!sp.stability) return;
+        for (const auto& x : sp.stability->warnings) {
+            pt.warnings.push_back(x);
+            r.warnings.push_back(strprintf("Scan point %d: ", k + 1) + x);
+        }
+    };
     for (int k = 0; k < npts; ++k) {
         check_cancelled();
         const auto tp = Clock::now();
@@ -1064,10 +1115,12 @@ static void run_scan(OutputWriter& w, Streams& st, ElectronicCallbacks& cb, cons
             st.context = ctx;
             w.write(geometry_table(geom));
             report_progress_text(ctx + "energy");
-            const SinglePoint sp = run_single_point(geom, basis_at_geometry(p.basis, geom), method, eo,
+            const SinglePoint sp = run_single_point(geom, basis_at_geometry(p.basis, geom), method, eo_point,
                                                     orbitals.rows() ? &orbitals : nullptr, cb, &orbitals_b);
             if (!sp.converged) throw std::runtime_error(strprintf("the energy at scan point %d did not converge", k + 1));
             st.scf_done_line();
+            if (sp.stability) w.write(sp.stability->text);
+            stability_warnings(sp, pt, k);
             orbitals = sp.rhf.C;
             orbitals_b = sp.rhf.Cb;
             pt.energy = sp.energy;
@@ -1122,6 +1175,11 @@ static void run_scan(OutputWriter& w, Streams& st, ElectronicCallbacks& cb, cons
             pt.measured = internal_value(opt.final_geometry, pl.coordinate.coordinate);
             geom = opt.final_geometry;
             r.point = opt.final_point.point;
+            if (stability != "off") {
+                check_scf_stability(*r.point, basis_at_geometry(p.basis, geom), eo);
+                if (r.point->stability) w.write(r.point->stability->text);
+                stability_warnings(*r.point, pt, k);
+            }
             if (!opt.converged) {
                 failed.push_back(k + 1);
                 pt.warnings.push_back(opt.message);
@@ -1212,7 +1270,7 @@ JobResult run_job(const MolecularInput& input, const JobSettings& s, const Outpu
         return r;
     }
     const std::string method = p.input.method;
-    const ElectronicOptions eo = electronic_options(p);
+    ElectronicOptions eo = electronic_options(p);
     Streams st;
     st.w = &w;
     st.method = method;
@@ -1221,10 +1279,45 @@ JobResult run_job(const MolecularInput& input, const JobSettings& s, const Outpu
     Matrix orbitals, orbitals_b;  // 28.0 (R-01): orbitals_b, the UHF beta orbitals (empty otherwise)
     const Matrix* guess = nullptr;
     const Matrix* guess_b = nullptr;
+    // 28.0 (R-16): the stability analysis of the reported SCF solutions
+    const std::string stability = p.input.scf_stability;
+    auto add_job_warnings = [&r](const SinglePoint& sp, const std::string& prefix) {
+        if (!sp.stability) return;
+        for (const auto& x : sp.stability->warnings)
+            if (std::find(r.warnings.begin(), r.warnings.end(), prefix + x) == r.warnings.end()) r.warnings.push_back(prefix + x);
+    };
     try {
         Molecule x = p.molecule;
+        // ---- 28.0 (R-16), scf_stability = follow: the SCF at the starting geometry follows its instabilities, and
+        // the job continues from the lowest solution found (its orbitals, and UHF if the reference changed)
+        if (stability == "follow") {
+            w.section("SCF stability at the starting geometry (scf_stability = follow)");
+            st.reset();
+            st.context = "SCF stability · ";
+            ElectronicOptions ef = eo;
+            ef.scf_stability = "follow";
+            const SinglePoint s0 = run_single_point(x, basis_at_geometry(p.basis, x), "RHF", ef, nullptr, cb);
+            st.scf_done_line();
+            if (s0.stability) w.write(s0.stability->text);
+            add_job_warnings(s0, "Starting geometry: ");
+            if (s0.stability && s0.stability->followed) {
+                orbitals = s0.rhf.C;
+                orbitals_b = s0.rhf.Cb;
+                guess = &orbitals;
+                guess_b = &orbitals_b;
+                if (s0.rhf.reference != p.reference) {
+                    w.line("    The job continues with the " + s0.rhf.reference + " reference (" + p.reference + " -> " +
+                           s0.rhf.reference + " instability) from the orbitals of the lower solution.");
+                    p.reference = s0.rhf.reference;
+                    eo.reference = p.reference;
+                    st.reference = p.reference;
+                } else {
+                    w.line("    The job continues from the orbitals of the lower solution.");
+                }
+            }
+        }
         // ---- relaxed scan (7.0)
-        if (job_has_scan(s.type)) run_scan(w, st, cb, p, s, eo, r);
+        if (job_has_scan(s.type)) run_scan(w, st, cb, p, s, eo, r, stability, orbitals, orbitals_b);
         // ---- optimisation
         if (job_has_optimization(s.type)) {
             const bool ts = job_has_ts(s.type);
@@ -1274,6 +1367,8 @@ JobResult run_job(const MolecularInput& input, const JobSettings& s, const Outpu
             oo.algorithm = s.opt_algorithm;
             oo.numerical_hessian = s.hessian == "numerical";
             oo.eigen_test = s.eigen_test;
+            oo.guess_orbitals = guess;  // 28.0: the followed solution (scf_stability = follow), else none
+            oo.guess_orbitals_b = guess_b;
             oo.on_step_start = [&](int step, const Molecule& geom) {
                 st.reset();
                 st.context = strprintf("%s %d · ", label.c_str(), step);
@@ -1301,6 +1396,10 @@ JobResult run_job(const MolecularInput& input, const JobSettings& s, const Outpu
             guess_b = &orbitals_b;
             {
                 SinglePoint sp = opt.final_point.point;
+                if (stability != "off") {  // 28.0 (R-16)
+                    check_scf_stability(sp, basis_at_geometry(p.basis, x), eo);
+                    add_job_warnings(sp, std::string(ts ? "Transition state" : "Final geometry") + ": ");
+                }
                 r.point = sp;
                 st.reset();
                 w.subsection("Electronic structure at the " +
@@ -1352,11 +1451,16 @@ JobResult run_job(const MolecularInput& input, const JobSettings& s, const Outpu
             (void)last_index;
             r.hessian = h;
             if (at_input) {
-                r.point = h.reference.point;
+                SinglePoint sp0 = h.reference.point;
+                if (stability != "off") {  // 28.0 (R-16)
+                    check_scf_stability(sp0, basis_at_geometry(p.basis, x), eo);
+                    add_job_warnings(sp0, "");
+                }
+                r.point = sp0;
                 r.final_energy = h.reference.point.energy;
                 r.final_energy_label = job_label(method, p.reference) + "/" + p.input.basis;
                 w.subsection("Electronic structure at the input geometry");
-                write_point_details(w, h.reference.point, basis_at_geometry(p.basis, x), true);
+                write_point_details(w, sp0, basis_at_geometry(p.basis, x), true);
                 if (h.reference.has_dipole && method != "RHF") {
                     const auto& d = h.reference.dipole;
                     const double nd = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
@@ -1430,8 +1534,10 @@ JobResult run_job(const MolecularInput& input, const JobSettings& s, const Outpu
             ElectronicCallbacks cb2 = stream_callbacks(st);
             ElectronicOptions eo2 = eo;
             eo2.reference = psp->reference;
+            eo2.scf_stability = stability;  // 28.0 (R-16): checked, or followed
             const bool restart = b2 == p.input.basis && eo2.reference == eo.reference;
             const SinglePoint sp = run_single_point(xs, bs, m2, eo2, restart ? guess : nullptr, cb2, restart ? guess_b : nullptr);
+            add_job_warnings(sp, "Single point: ");
             write_point_details(w, sp, bs, true);
             r.single_point = sp;
             r.final_energy = sp.energy;

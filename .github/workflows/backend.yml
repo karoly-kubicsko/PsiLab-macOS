@@ -299,6 +299,9 @@ jobs:
       - name: Elements beyond Kr (def2 sets with ECPs, I in 6-311G*; energies, gradients, Hessians)
         run: python3 reference/pyscf_ecp_reference.py --check
 
+      - name: SCF stability (28.0; orbital-Hessian eigenvalues and the lower solutions, R-16)
+        run: python3 reference/pyscf_stability_reference.py --check
+
   # On request only: every RHF reference case, including H2O/aug-cc-pCV5Z (341 functions), and
   # every Full CI case, including LiH/aug-cc-pCVTZ (11 million determinants).
   rhf-full:

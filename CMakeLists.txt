@@ -49,6 +49,7 @@ add_library(macqc STATIC
   backend/src/scf_open.cpp
   backend/src/scf_open_derivatives.cpp
   backend/src/scf_open_hessian.cpp
+  backend/src/scf_stability.cpp
   backend/src/so_engine.cpp
   backend/src/so_methods.cpp
   backend/src/so_derivatives.cpp
@@ -296,3 +297,14 @@ target_compile_definitions(macqc_so_tests PRIVATE
 add_test(NAME macqc_so_tests COMMAND macqc_so_tests)
 set_tests_properties(macqc_so_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 3600)
+
+# ΨLab 28.0 (review of 27.0, R-16): SCF stability analysis (RHF, UHF, ROHF; check, follow, off) against
+# PySCF, its warnings in the output file, the result and the JSON, and the jobs that run it.
+add_executable(macqc_stability_tests backend/tests/test_scf_stability.cpp)
+target_link_libraries(macqc_stability_tests PRIVATE psilab_text)
+target_include_directories(macqc_stability_tests PRIVATE third_party)
+target_compile_definitions(macqc_stability_tests PRIVATE
+  MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
+add_test(NAME macqc_stability_tests COMMAND macqc_stability_tests)
+set_tests_properties(macqc_stability_tests PROPERTIES
+  ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 1800)

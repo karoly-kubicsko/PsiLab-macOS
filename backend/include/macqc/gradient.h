@@ -22,6 +22,7 @@
 #include "macqc/correlated_gradient.h"
 #include "macqc/molecule.h"
 #include "macqc/rhf.h"
+#include "macqc/scf_stability.h"
 #include "macqc/so_methods.h"
 
 namespace macqc {
@@ -44,6 +45,10 @@ struct ElectronicOptions {
     // and the spin multiplicity of the molecule
     std::string reference = "RHF";
     int multiplicity = 1;
+    // 28.0 (R-16): the stability analysis after the SCF of run_single_point, "off" (default here: the
+    // displaced geometries of numerical derivatives and the steps of optimisations), "check" or
+    // "follow"; the jobs set it for the calculations whose energies they report.
+    std::string scf_stability = "off";
 };
 
 // Callbacks for progress and for the text output (each may be empty).
@@ -66,6 +71,7 @@ struct SinglePoint {
     std::optional<FCIResultGeneral> fci;
     std::optional<SOResult> so;   // 15.0: MPn, CI, QCI and open-shell coupled cluster
     std::string reference = "RHF";  // 15.0: the SCF reference of the calculation
+    std::optional<SCFStability> stability;  // 28.0: the stability analysis (ElectronicOptions::scf_stability)
     std::vector<std::string> warnings;
     bool converged = false;       // SCF and the correlated method
     double seconds = 0.0;
@@ -111,6 +117,12 @@ SinglePoint run_single_point(const Molecule& mol, const BasisSet& basis, const s
                              const ElectronicOptions& options, const Matrix* guess_orbitals = nullptr,
                              const ElectronicCallbacks& callbacks = ElectronicCallbacks(),
                              const Matrix* guess_orbitals_b = nullptr);
+
+// 28.0 (R-16): the stability analysis ("check") of the converged SCF of a calculation that was run without
+// it (the last step of an optimisation, the reference point of a Hessian): sets sp.stability and adds its
+// warnings to sp.warnings; the results are not changed. Does nothing if the SCF did not converge or the
+// point has been analysed. `basis` is the basis set at sp.molecule.
+void check_scf_stability(SinglePoint& sp, const BasisSet& basis, const ElectronicOptions& options);
 
 // `force_numerical`: central differences of energies even where an analytic gradient exists
 // (tests and comparisons). The displaced calculations of a numerical gradient start from the

@@ -67,6 +67,8 @@ void usage(const char* prog) {
                  "  R = <number> [bohr | angstrom]       bond length (H2O, H2O2: O–H; NH3: N–H)\n"
                  "  charge = <n>   multiplicity = <2S+1>   (15.0: every molecule; default: the molecule's)\n"
                  "  reference = RHF | UHF | ROHF   (15.0; default RHF for closed-shell singlets, else UHF)\n"
+                 "  scf_stability = check | follow | off   (28.0; default check: a warning with the energy lowering\n"
+                 "             if a lower SCF solution exists; follow: continue from the lower solution)\n"
                  "HeH+ (Hartree–Fock and Full CI, Szabo–Ostlund):\n"
                  "  basis = STO-1G | STO-2G | STO-3G      zeta_He = <number>   zeta_H = <number>\n"
                  "  exact_erf = yes | no   scan = yes | no   scan_step = <bohr>  (R = 0.8 ... 5.0 bohr)\n"
