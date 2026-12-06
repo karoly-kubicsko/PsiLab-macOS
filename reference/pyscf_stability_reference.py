@@ -95,29 +95,47 @@ def build(name, basis, multiplicity):
                  spin=multiplicity - 1, verbose=0)
 
 
+# Largest orbital-gradient element accepted for an SCF that its solver does not flag as converged (below).
+GRAD_ACCEPT = 1e-6
+
+
+def max_gradient(mf):
+    """Largest orbital-gradient element of the solution held by mf (not the solver's own flag)."""
+    return float(numpy.max(numpy.abs(mf.get_grad(mf.mo_coeff, mf.mo_occ))))
+
+
 def converge(mf, dm=None, grad=1e-8):
-    # the SCFs started from rotated orbitals reach |dE| < 1e-12 but can stall at an orbital gradient of
-    # about 1e-8 (DIIS): grad 1e-7 for them
+    # The SCFs started from rotated orbitals can end on saddle points (N2 at 4 bohr: the first UHF solution is
+    # unstable itself). DIIS and the second-order solver then stall at an orbital gradient of 1e-8 to 1e-7, and
+    # whether they reach conv_tol_grad depends on the summation order, i.e. on the number of OpenMP threads.
+    # Such a solution is accepted when its largest orbital-gradient element is below GRAD_ACCEPT: the energy
+    # error is then of the order of (1e-6)^2 / |eigenvalue| < 1e-10 E_h.
     mf.conv_tol = 1e-12
     mf.conv_tol_grad = grad
     mf.max_cycle = 500
     mf.kernel(dm)
-    if not mf.converged and dm is not None:
-        # DIIS stalls close to the solution: finish with the second-order solver from the last density
-        e_diis, cls = mf.e_tot, type(mf)
-        so = mf.newton()
-        so.conv_tol = 1e-12
-        so.conv_tol_grad = grad
-        so.kernel(mf.make_rdm1())
-        if not so.converged or abs(so.e_tot - e_diis) > 1e-6:
-            raise RuntimeError("the second-order solver did not converge to the same solution")
-        mf = cls(mf.mol)  # a plain SCF object at the converged density (one or two iterations)
-        mf.conv_tol = 1e-12
-        mf.conv_tol_grad = grad
-        mf.kernel(so.make_rdm1())
-    if not mf.converged:
+    if mf.converged:
+        return mf
+    if dm is None:
         raise RuntimeError("PySCF SCF did not converge")
-    return mf
+    if max_gradient(mf) < GRAD_ACCEPT:
+        return mf
+    # DIIS stalls farther from the solution: finish with the second-order solver from the last density
+    e_diis, cls = mf.e_tot, type(mf)
+    so = mf.newton()
+    so.conv_tol = 1e-12
+    so.conv_tol_grad = grad
+    so.kernel(mf.make_rdm1())
+    if not (so.converged or max_gradient(so) < GRAD_ACCEPT) or abs(so.e_tot - e_diis) > 1e-6:
+        raise RuntimeError("the second-order solver did not converge to the same solution")
+    plain = cls(mf.mol)  # a plain SCF object at the converged density (one or two iterations)
+    plain.conv_tol = 1e-12
+    plain.conv_tol_grad = grad
+    plain.max_cycle = 500
+    plain.kernel(so.make_rdm1())
+    if not (plain.converged or max_gradient(plain) < GRAD_ACCEPT) or abs(plain.e_tot - so.e_tot) > 1e-8:
+        raise RuntimeError("PySCF SCF did not converge")
+    return plain
 
 
 def dense_lowest(op, n):
@@ -193,6 +211,8 @@ def compute():
             name=title, input=text, nbf=mol.nao, reference=ref, energy=float(mf.e_tot),
             eigenvalues=ev, stable=all(v is None or v >= THRESHOLD for v in ev.values()),
             steps=steps, lowest_reference=kind_of(last), lowest_energy=float(last.e_tot),
+            # lowest_eigenvalues: at the last solution, informational (not compared: the following SCFs are
+            # converged to an orbital gradient of 1e-7, which leaves these eigenvalues uncertain by about 1e-7)
             lowering_mEh=(float(mf.e_tot) - float(last.e_tot)) * 1e3, lowest_eigenvalues=last_ev,
             lowest_rhf_energy=min([float(mf.e_tot)] + [s["energy_after"] for s in steps if s["reference_after"] == ref])))
     return {"description": "SCF stability analysis (ΨLab 28.0, R-16): SCF energies, lowest orbital-Hessian eigenvalues "
