@@ -346,19 +346,26 @@ static void test_integrals() {
 
 // ---------------------------------------------------------------- RHF energies
 
+// 28.0 (R-32): tight = true converges the orbital gradient to 1e-9 (default 1e-7), so that the kinetic
+// energy, which is linear in the error of the density, agrees with PySCF to 1e-8 E_h (1e-7 by default).
 static RHFResult rhf(const std::string& molecule, const std::string& basis, double R, double angle,
-                     double memory_mb = 1024.0) {
+                     double memory_mb = 1024.0, bool tight = false) {
     const Molecule mol = make_molecule(molecule, R, angle);
     const BasisSet b = build_basis(mol, basis, default_basis_directory());
     RHFOptions opt;
     opt.memory_limit_mb = memory_mb;
+    if (tight) {
+        opt.gradient_tol = 1e-9;
+        opt.energy_tol = 1e-12;
+    }
     return run_rhf(mol, b, opt);
 }
 
 static void test_rhf_reference() {
     const json ref = json::parse(read_file(std::string(MACQC_TEST_DATA_DIR) + "/rhf_reference.json"));
     const int limit = max_nbf();
-    int run = 0, skipped = 0;
+    int run = 0, skipped = 0, kinetic = 0;
+    double worst_e = 0.0, worst_t = 0.0;
     for (const auto& c : ref["cases"]) {
         const std::string m = c["molecule"].get<std::string>(), b = c["basis"].get<std::string>();
         if (c["nbf"].get<int>() > limit) {
@@ -367,15 +374,19 @@ static void test_rhf_reference() {
         }
         const double R = c["R_bohr"].get<double>();
         const double angle = c["angle"].is_null() ? kDefaultWaterAngle : c["angle"].get<double>();
-        const RHFResult r = rhf(m, b, R, angle);
+        const RHFResult r = rhf(m, b, R, angle, 1024.0, true);
         ++run;
         CHECK(r.converged);
         CHECK(r.n_basis == c["nbf"].get<int>());
         check_near(m + "/" + b + " E_RHF", r.total_energy, c["energy"].get<double>(), 1e-8);
         check_near(m + "/" + b + " E_nuc", r.nuclear_repulsion, c["nuclear_repulsion"].get<double>(), 1e-10);
-        // 28.0 (review of 27.0, R-32): the kinetic energy against PySCF (stored for the cases up to 110 functions)
-        if (c.contains("kinetic_energy"))
+        // 28.0 (review of 27.0, R-32): the kinetic energy against PySCF (stored for the cases up to 130 functions)
+        worst_e = std::max(worst_e, std::fabs(r.total_energy - c["energy"].get<double>()));
+        if (c.contains("kinetic_energy")) {
             check_near(m + "/" + b + " kinetic energy", r.kinetic_energy, c["kinetic_energy"].get<double>(), 1e-8);
+            worst_t = std::max(worst_t, std::fabs(r.kinetic_energy - c["kinetic_energy"].get<double>()));
+            ++kinetic;
+        }
         check_near(m + "/" + b + " HOMO", r.orbital_energies[r.n_occupied - 1], c["homo"].get<double>(), 1e-6);
         check_near(m + "/" + b + " LUMO", r.orbital_energies[r.n_occupied], c["lumo"].get<double>(), 1e-6);
         std::printf("  %-4s %-13s %4d functions  E = %.10f  (PySCF %.10f)  %d it, %.1f s\n", m.c_str(), b.c_str(),
@@ -383,13 +394,15 @@ static void test_rhf_reference() {
                     r.integral_seconds + r.scf_seconds);
         std::fflush(stdout);
     }
-    std::printf("RHF against PySCF: %d cases run, %d larger cases skipped (PSILAB_TEST_MAX_NBF)\n", run, skipped);
+    std::printf("RHF against PySCF: %d cases run, %d larger cases skipped (PSILAB_TEST_MAX_NBF); largest "
+                "|dE| %.1e E_h, largest |dT| %.1e E_h (%d kinetic energies)\n",
+                run, skipped, worst_e, worst_t, kinetic);
     CHECK(run >= 10);
 
     // Integral-direct Fock builds give the same energy as stored integrals.
     const double R = default_bond_length("H2O");
-    const RHFResult stored = rhf("H2O", "aug-cc-pVDZ", R, kDefaultWaterAngle);
-    const RHFResult direct = rhf("H2O", "aug-cc-pVDZ", R, kDefaultWaterAngle, 0.0);
+    const RHFResult stored = rhf("H2O", "aug-cc-pVDZ", R, kDefaultWaterAngle, 1024.0, true);
+    const RHFResult direct = rhf("H2O", "aug-cc-pVDZ", R, kDefaultWaterAngle, 0.0, true);
     CHECK(stored.eri_stored && !direct.eri_stored);
     check_near("direct vs stored", direct.total_energy, stored.total_energy, 1e-10);
     // The kinetic energy against PySCF (28.0, R-32; 27.0 checked only the virial ratio, 2 +- 5e-3, which

@@ -234,7 +234,9 @@ void build_cluster_method(SOMethodState& s) {
             if (t.cl[k][0] > nmax) return false;
         if (mi.family == "CC") return t.kind == 'C';
         if (mi.family == "CI") return (t.kind == 'C' && t.nclusters <= 1) || t.kind == 'D';
-        // QCI
+        // QCI (Cremer and He, Theor. Chim. Acta 88 (1994) 47, Eqs. (79)-(83) and (89)-(92)): the linear
+        // connected terms and, in the rank-m equation, (T1 T2)_C (m = 1), (T2^2/2)_C (m = 2) or (T2 T_m)_C
+        // (m >= 3). 28.0 (review of 27.0, R-06): no (T2^2/2)_C in the quadruples equation (15.0-27.0 had it).
         if (t.kind != 'C') return false;
         if (t.nclusters <= 1) return true;
         if (t.nclusters != 2 || m == 0) return false;
@@ -242,7 +244,6 @@ void build_cluster_method(SOMethodState& s) {
         if (r1 > r2) std::swap(r1, r2);
         if (r1 == 2 && r2 == 2 && m == 2) return true;
         if (std::min(r1, r2) == 2 && std::max(r1, r2) == m) return true;
-        if (nmax == 4 && m == 4 && r1 == 2 && r2 == 2) return true;
         if (m == 1 && r1 == 1 && r2 == 2) return true;
         return false;
     };

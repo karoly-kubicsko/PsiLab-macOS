@@ -190,9 +190,11 @@ static void test_exactness() {
     int cases = 0;
     for (const auto& c : data["cases"]) {
         const int nel = c["electrons"].get<int>();
-        if (nel > 4) continue;
-        ++cases;
         const std::string name = c["name"].get<std::string>();
+        // LiH/6-31G (4 electrons, 22 spin orbitals): its quadruples take minutes (see test_energies); the
+        // 4-electron cases in STO-3G test CISDTQ and CCSDTQ
+        if (nel > 4 || name == "LiH") continue;
+        ++cases;
         const std::string ref = c["reference"].get<std::string>();
         Molecule mol = molecule_from(c["atoms"], c["charge"].get<int>());
         BasisSet b = build_basis(mol, basis_name(c["basis_file"].get<std::string>()), "");
