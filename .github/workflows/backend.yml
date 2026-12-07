@@ -317,7 +317,8 @@ jobs:
       - name: Build
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-          cmake --build build --parallel --target macqc_rhf_tests macqc_fci_tests macqc_gradient_tests macqc_correlated_gradient_tests
+          # 28.0 (review of 27.0, R-10): macqc_job_tests too; 27.0 ran it in the last step without building it
+          cmake --build build --parallel --target macqc_rhf_tests macqc_fci_tests macqc_gradient_tests macqc_correlated_gradient_tests macqc_job_tests
 
       - name: All RHF cases against PySCF
         env:
