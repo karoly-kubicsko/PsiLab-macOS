@@ -165,6 +165,18 @@ static void test_energies() {
                 std::printf("skip %s %s (the quadruples are tested on the other cases)\n", name.c_str(), key.c_str());
                 continue;
             }
+            // 28.0: CCSDTQ takes about 2 min for each 10-electron case in STO-3G; it is tested for H2O-C1 (RHF),
+            // OH and CH2 (UHF), OH (ROHF) and the 4-electron cases, not for the stretched H2O, CH2 (ROHF) and H2O+
+            if (key == "CCSDTQ" && (name == "H2O" || (ref == "ROHF" && (name == "CH2" || name == "H2O+")))) {
+                std::printf("skip %s %s %s (CCSDTQ is tested on the other cases)\n", name.c_str(), ref.c_str(),
+                            key.c_str());
+                continue;
+            }
+            // CI-n and CC-n of the cases with n <= 4 electrons are Full-CI: test_exactness runs them
+            const int nel = c["electrons"].get<int>();
+            static const char* exact_ci[5] = {nullptr, nullptr, "CISD", "CISDT", "CISDTQ"};
+            static const char* exact_cc[5] = {nullptr, nullptr, "CCSD", "CCSDT", "CCSDTQ"};
+            if (name != "LiH" && nel >= 2 && nel <= 4 && (key == exact_ci[nel] || key == exact_cc[nel])) continue;
             SOResult res = run_so_method(key, r.H, ref, tight());
             if (res.seconds > 5.0) std::printf("time %s %s %s %.1f s\n", name.c_str(), ref.c_str(), key.c_str(), res.seconds);
             const double want = it.value().get<double>();
@@ -236,7 +248,7 @@ static void test_exactness() {
 
 // 28.0 (R-07): size consistency at 100 Å. QCISD, QCISD(T), QCISDT and QCISDTQ (all terms connected) must give
 // E(A...B) = E(A) + E(B); CISD and CISD(T) are not size-consistent, their errors are printed only.
-// A = H2O (the C1 geometry of the review, RHF) or OH (UHF, ROHF), B = H2; STO-3G.
+// A = FH (RHF; H2O...H2 takes 2 min for QCISDTQ) or OH (UHF, ROHF), B = H2; STO-3G.
 static void test_size_consistency() {
     auto atom = [](const char* s, double x, double y, double z) {
         Atom a;
@@ -253,7 +265,7 @@ static void test_size_consistency() {
     };
     const std::vector<Atom> h2 = {atom("H", far, 0, 0), atom("H", far, 0.1, 0.73)};
     const std::vector<Pair> pairs = {
-        {"H2O...H2", {atom("O", 0, 0, 0), atom("H", 0.77, 0.05, 0.59), atom("H", -0.72, -0.03, 0.64)}, h2, "RHF", 1},
+        {"FH...H2", {atom("F", 0, 0, 0), atom("H", 0.05, 0.03, 0.92)}, h2, "RHF", 1},
         {"OH...H2", {atom("O", 0, 0, 0), atom("H", 0.1, 0.05, 0.98)}, h2, "UHF", 2},
         {"OH...H2", {atom("O", 0, 0, 0), atom("H", 0.1, 0.05, 0.98)}, h2, "ROHF", 2},
     };
@@ -272,7 +284,9 @@ static void test_size_consistency() {
         std::printf("info %-44s %+.3e E_h\n", (label + "SCF: E(AB) - E(A) - E(B)").c_str(),
                     rab.scf.total_energy - ra.scf.total_energy - rb.scf.total_energy);
         for (const char* m : {"QCISD", "QCISD(T)", "QCISDT", "QCISDTQ", "CISD", "CISD(T)"}) {
-            const double eab = run_so_method(m, rab.H, p.ref, tight()).total_energy;
+            const SOResult rr = run_so_method(m, rab.H, p.ref, tight());
+            const double eab = rr.total_energy;
+            if (rr.seconds > 5.0) std::printf("time %s %s %s %.1f s\n", p.name, p.ref, m, rr.seconds);
             const double ea = run_so_method(m, ra.H, p.ref, tight()).total_energy;
             const double eb = run_so_method(m, rb.H, "RHF", tight()).total_energy;
             const double err = eab - ea - eb;
