@@ -139,8 +139,9 @@ static Molecule molecule_from(const json& atoms, int charge) {
 // 28.0 (review of 27.0, R-07, R-32): the energies of every method against the determinant-space reference
 // (reference/so_brute_force.py, written from the published definitions; RHF, UHF and ROHF cases) within
 // kEnergyTol, and the Moller-Plesset orders E(2) ... E(5) of MP5 (ROMPn for ROHF) one by one.
-// kEnergyTol is the largest deviation measured on Linux and macOS (both below 1e-11 E_h; 27.0: 2e-8).
-static const double kEnergyTol = 1e-10;
+// kEnergyTol: the largest deviation measured (Linux, GCC, all 16 cases and the MP orders) is 2.2e-12 E_h; the
+// tolerance leaves a factor of about 5 for other compilers and BLAS libraries (27.0: 2e-8).
+static const double kEnergyTol = 1e-11;
 
 static void test_energies() {
     const json data = json::parse(read_file(std::string(MACQC_TEST_DATA_DIR) + "/so_reference.json"));

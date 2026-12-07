@@ -331,12 +331,14 @@ calculations and optimisation or frequency jobs it is a few per cent (H₂O CCSD
 - New tests (R-07): CI-n = CC-n = Full-CI for n electrons (2, 3 and 4 electrons; RHF, UHF and
   ROHF), against ΨLab's determinant Full-CI and the reference's; QCI-n is not exact (its deviation
   from Full-CI is printed). Size consistency at 100 Å (H₂O⋯H₂ RHF, OH⋯H₂ UHF and ROHF; STO-3G):
-  QCISD, QCISD(T), QCISDT and QCISDTQ to TOL_SIZE E_h; the errors of CISD and CISD(T) are printed.
-- Tolerances (R-32): the spin-orbital methods agree with the reference within TOL_SO E_h (27.0:
-  2 × 10⁻⁸); the RHF test compares the kinetic energy with PySCF (1 × 10⁻⁸ E_h; largest deviation
-  7.3 × 10⁻⁹ E_h) instead of the virial ratio (2 ± 5 × 10⁻³); the `psilab_example*` tests compare
-  key values of their output files with stored values (`backend/tests/data/example_values.txt`)
-  instead of the exit status alone.
+  QCISD, QCISD(T), QCISDT and QCISDTQ to 1 × 10⁻¹⁰ E_h (largest error 1.7 × 10⁻¹¹ E_h, that of the
+  SCF); the errors of CISD and CISD(T) are printed.
+- Tolerances (R-32): the spin-orbital methods agree with the reference within 1 × 10⁻¹¹ E_h
+  (largest deviation 2.2 × 10⁻¹² E_h; 27.0 tested 2 × 10⁻⁸ and claimed 10⁻¹²); the RHF test
+  compares the kinetic energy with PySCF (1 × 10⁻⁸ E_h; largest deviation 7.3 × 10⁻⁹ E_h) instead
+  of the virial ratio (2 ± 5 × 10⁻³); the `psilab_example*` tests compare key values of their
+  output files with stored values (`backend/tests/data/example_values.txt`) instead of the exit
+  status alone.
 
 ### 27.0
 **Exact solutions for every one-electron system of the menus: the hydrogen-like ions He⁺ … Ar¹⁷⁺ (an atom with the charge that leaves one electron) and the hydrogen molecule ion H₂⁺ in prolate spheroidal (elliptic) coordinates (lecture notes, pp. 60–67), with the job "Exact solution of the Schrödinger equation" and the method "Analytical solution".**
@@ -1162,7 +1164,7 @@ equation), with E = ⟨0|F T₁ + V T₂|0⟩ (Pople, Head-Gordon and Raghavacha
 and CISD(T) (as in Psi4's fnocc). **Verified** (`macqc_so_tests`, references from
 `reference/so_brute_force.py`, which evaluates every method from its definition with sparse matrices
 over all determinants, independently of the generated equations): all 16 methods for H₂O (RHF),
-OH and CH₂ (UHF) in STO-3G and LiH/6-31G agree within 1e-12 Eₕ; MP2, CISD, CCSD and CCSD(T) with
+OH and CH₂ (UHF) in STO-3G and LiH/6-31G agree within 1e-11 Eₕ; MP2, CISD, CCSD and CCSD(T) with
 RHF and UHF agree with PySCF within 1e-11 Eₕ.
 
 **Analytic gradients and Hessians.** The engine differentiates the Lagrangian L = E + Σ λ R
