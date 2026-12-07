@@ -201,24 +201,31 @@ static void test_exactness() {
         mol = attach_ecps(mol, b);
         Reference r;
         build_reference(r, mol, b, ref, c["multiplicity"].get<int>(), nullptr);
-        FCIOptions fo;
-        fo.residual_tol = 1e-10;
-        fo.energy_tol = 1e-14;
-        fo.max_iter = 300;
-        const FCIResultGeneral f =
-            run_fci_determinants(r.aa, r.scf.n_alpha, r.scf.n_beta, r.scf.nuclear_repulsion, r.scf.total_energy, fo);
         const std::string label = name + " " + ref + " (" + std::to_string(nel) + " electrons) ";
-        check_near(label + "Full-CI", f.total_energy, c["energies"]["Full-CI"].get<double>(), kEnergyTol);
+        const double fci_ref = c["energies"]["Full-CI"].get<double>();
+        double fci = fci_ref;
+        // PsiLab's determinant Full-CI needs alpha and beta electrons; without beta electrons (triplet H2) the
+        // reference's Full-CI (checked against PySCF's) is the target
+        if (r.scf.n_beta >= 1) {
+            FCIOptions fo;
+            fo.residual_tol = 1e-10;
+            fo.energy_tol = 1e-14;
+            fo.max_iter = 300;
+            const FCIResultGeneral f = run_fci_determinants(r.aa, r.scf.n_alpha, r.scf.n_beta,
+                                                            r.scf.nuclear_repulsion, r.scf.total_energy, fo);
+            check_near(label + "Full-CI", f.total_energy, fci_ref, kEnergyTol);
+            fci = f.total_energy;
+        }
         static const char* exact[5][2] = {{nullptr, nullptr}, {nullptr, nullptr}, {"CISD", "CCSD"}, {"CISDT", "CCSDT"},
                                           {"CISDTQ", "CCSDTQ"}};
         static const char* qci[5] = {nullptr, nullptr, "QCISD", "QCISDT", "QCISDTQ"};
         for (const char* m : exact[nel]) {
             const SOResult res = run_so_method(m, r.H, ref, tight());
-            check_near(label + m + " = Full-CI", res.total_energy, f.total_energy, kEnergyTol);
+            check_near(label + m + " = Full-CI", res.total_energy, fci, kEnergyTol);
         }
         const SOResult q = run_so_method(qci[nel], r.H, ref, tight());
         std::printf("info %-44s %+.3e E_h (not exact; not asserted)\n", (label + qci[nel] + " - Full-CI").c_str(),
-                    q.total_energy - f.total_energy);
+                    q.total_energy - fci);
     }
     ++g_checks;
     if (cases < 8) ++g_failures;
