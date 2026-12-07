@@ -4,6 +4,7 @@
 //
 // Cases with more basis functions than PSILAB_TEST_MAX_NBF (default 130) are skipped;
 // PSILAB_TEST_MAX_NBF=400 runs the complete set (minutes).
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
@@ -372,6 +373,9 @@ static void test_rhf_reference() {
         CHECK(r.n_basis == c["nbf"].get<int>());
         check_near(m + "/" + b + " E_RHF", r.total_energy, c["energy"].get<double>(), 1e-8);
         check_near(m + "/" + b + " E_nuc", r.nuclear_repulsion, c["nuclear_repulsion"].get<double>(), 1e-10);
+        // 28.0 (review of 27.0, R-32): the kinetic energy against PySCF (stored for the cases up to 110 functions)
+        if (c.contains("kinetic_energy"))
+            check_near(m + "/" + b + " kinetic energy", r.kinetic_energy, c["kinetic_energy"].get<double>(), 1e-8);
         check_near(m + "/" + b + " HOMO", r.orbital_energies[r.n_occupied - 1], c["homo"].get<double>(), 1e-6);
         check_near(m + "/" + b + " LUMO", r.orbital_energies[r.n_occupied], c["lumo"].get<double>(), 1e-6);
         std::printf("  %-4s %-13s %4d functions  E = %.10f  (PySCF %.10f)  %d it, %.1f s\n", m.c_str(), b.c_str(),
@@ -388,8 +392,17 @@ static void test_rhf_reference() {
     const RHFResult direct = rhf("H2O", "aug-cc-pVDZ", R, kDefaultWaterAngle, 0.0);
     CHECK(stored.eri_stored && !direct.eri_stored);
     check_near("direct vs stored", direct.total_energy, stored.total_energy, 1e-10);
-    // Virial theorem near equilibrium and the energy decomposition.
-    check_near("virial ratio", stored.virial_ratio, 2.0, 5e-3);
+    // The kinetic energy against PySCF (28.0, R-32; 27.0 checked only the virial ratio, 2 +- 5e-3, which
+    // passes a 0.2 E_h error in T), the virial ratio -V/T from it, and the energy decomposition.
+    const auto h2o = std::find_if(ref["cases"].begin(), ref["cases"].end(), [](const json& c) {
+        return c["molecule"] == "H2O" && c["basis"] == "aug-cc-pVDZ";
+    });
+    CHECK(h2o != ref["cases"].end() && h2o->contains("kinetic_energy"));
+    if (h2o != ref["cases"].end() && h2o->contains("kinetic_energy"))
+        check_near("H2O/aug-cc-pVDZ kinetic energy (PySCF)", stored.kinetic_energy,
+                   (*h2o)["kinetic_energy"].get<double>(), 1e-8);
+    check_near("virial ratio -V/T", stored.virial_ratio,
+               -(stored.total_energy - stored.kinetic_energy) / stored.kinetic_energy, 1e-12);
     check_near("energy components",
                stored.kinetic_energy + stored.nuclear_attraction_energy + stored.two_electron_energy +
                    stored.nuclear_repulsion,

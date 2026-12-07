@@ -1,9 +1,11 @@
 // Tests of the correlated methods of ΨLab 15.0 (CTest):
 //  - the energies of MP2-MP5, CISD, CISD(T), CISDT, CISDTQ, QCISD, QCISD(T), QCISDT, QCISDTQ and
-//    CCSD ... CCSDTQ of the spin-orbital engine, on RHF and UHF references, against brute-force
+//    CCSD ... CCSDTQ of the spin-orbital engine, on RHF, UHF and ROHF references, against brute-force
 //    references in the determinant space (backend/tests/data/so_reference.json, written by
-//    reference/so_brute_force.py from the definitions of the methods, independently of the
-//    engine's generated equations);
+//    reference/so_brute_force.py from the published definitions of the methods, independently of the
+//    engine's generated equations; 28.0: ROHF cases and ROMPn order by order);
+//  - (28.0) exactness: CI-n = CC-n = Full-CI for 2, 3 and 4 electrons (RHF, UHF, ROHF references);
+//  - (28.0) size consistency of QCISD, QCISD(T), QCISDT and QCISDTQ at 100 Å (RHF, UHF, ROHF);
 //  - closed-shell analytic gradients against differences of energies and an analytic Hessian
 //    against differences of analytic gradients;
 //  - UHF-based analytic gradients against differences of energies;
@@ -14,6 +16,7 @@
 //  - open-shell Full CI (ROHF and UHF orbitals): the energy of the spin-resolved densities, the
 //    gradient against differences of energies, the Hessian and dipole derivatives against
 //    differences of analytic gradients and dipole moments (OH, H2O+).
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdio>
@@ -133,8 +136,15 @@ static Molecule molecule_from(const json& atoms, int charge) {
     return make_custom_molecule(list, charge, "test");
 }
 
+// 28.0 (review of 27.0, R-07, R-32): the energies of every method against the determinant-space reference
+// (reference/so_brute_force.py, written from the published definitions; RHF, UHF and ROHF cases) within
+// kEnergyTol, and the Moller-Plesset orders E(2) ... E(5) of MP5 (ROMPn for ROHF) one by one.
+// kEnergyTol is the largest deviation measured on Linux and macOS (both below 1e-11 E_h; 27.0: 2e-8).
+static const double kEnergyTol = 1e-10;
+
 static void test_energies() {
     const json data = json::parse(read_file(std::string(MACQC_TEST_DATA_DIR) + "/so_reference.json"));
+    double worst = 0.0;
     for (const auto& c : data["cases"]) {
         const std::string name = c["name"].get<std::string>();
         const std::string ref = c["reference"].get<std::string>();
@@ -146,15 +156,118 @@ static void test_energies() {
         build_reference(r, mol, b, ref, mult, nullptr);
         check_near(name + " " + ref + " SCF", r.scf.total_energy, c["scf"].get<double>(), 1e-9);
         for (auto it = c["energies"].begin(); it != c["energies"].end(); ++it) {
-            // the quadruples of LiH/6-31G take minutes in the dense spin-orbital engine (o^4 v^6 per
-            // iteration); H2O/STO-3G, OH and CH2 test them
             const std::string key = it.key();
+            if (key == "Full-CI") continue;  // test_exactness
+            // the quadruples of LiH/6-31G take minutes in the dense spin-orbital engine (o^4 v^6 per
+            // iteration); the other cases test them
             if (name == "LiH" && key.size() > 2 && key.compare(key.size() - 2, 2, "TQ") == 0) {
-                std::printf("skip %s %s (the quadruples are tested on H2O, OH, CH2)\n", name.c_str(), key.c_str());
+                std::printf("skip %s %s (the quadruples are tested on the other cases)\n", name.c_str(), key.c_str());
                 continue;
             }
-            SOResult res = run_so_method(it.key(), r.H, ref, tight());
-            check_near(name + " " + ref + " " + it.key(), res.total_energy, it.value().get<double>(), 2e-8);
+            SOResult res = run_so_method(key, r.H, ref, tight());
+            const double want = it.value().get<double>();
+            check_near(name + " " + ref + " " + key, res.total_energy, want, kEnergyTol);
+            worst = std::max(worst, std::fabs(res.total_energy - want));
+            if (key == "MP5" && c.contains("mp_orders")) {
+                for (const SOEnergyTerm& t : res.terms) {
+                    if (!c["mp_orders"].contains(t.label)) continue;
+                    const double w = c["mp_orders"][t.label].get<double>();
+                    check_near(name + " " + ref + " MP " + t.label, t.value, w, kEnergyTol);
+                    worst = std::max(worst, std::fabs(t.value - w));
+                }
+            }
+        }
+    }
+    std::printf("largest |PsiLab - reference| over all energies: %.1e E_h (tolerance %.0e)\n", worst, kEnergyTol);
+}
+
+// 28.0 (R-07): CI-n and CC-n are Full-CI for n >= the number of electrons (2, 3 and 4 electrons; closed shells
+// with RHF, open shells with UHF and ROHF references), against PsiLab's determinant Full-CI and the reference's
+// Full-CI. QCI-n is not exact for n electrons (Cremer and He, Theor. Chim. Acta 88 (1994) 47, p. 63); its
+// deviation is printed, not asserted.
+static void test_exactness() {
+    const json data = json::parse(read_file(std::string(MACQC_TEST_DATA_DIR) + "/so_reference.json"));
+    int cases = 0;
+    for (const auto& c : data["cases"]) {
+        const int nel = c["electrons"].get<int>();
+        if (nel > 4) continue;
+        ++cases;
+        const std::string name = c["name"].get<std::string>();
+        const std::string ref = c["reference"].get<std::string>();
+        Molecule mol = molecule_from(c["atoms"], c["charge"].get<int>());
+        BasisSet b = build_basis(mol, basis_name(c["basis_file"].get<std::string>()), "");
+        mol = attach_ecps(mol, b);
+        Reference r;
+        build_reference(r, mol, b, ref, c["multiplicity"].get<int>(), nullptr);
+        FCIOptions fo;
+        fo.residual_tol = 1e-10;
+        fo.energy_tol = 1e-14;
+        fo.max_iter = 300;
+        const FCIResultGeneral f =
+            run_fci_determinants(r.aa, r.scf.n_alpha, r.scf.n_beta, r.scf.nuclear_repulsion, r.scf.total_energy, fo);
+        const std::string label = name + " " + ref + " (" + std::to_string(nel) + " electrons) ";
+        check_near(label + "Full-CI", f.total_energy, c["energies"]["Full-CI"].get<double>(), kEnergyTol);
+        static const char* exact[5][2] = {{nullptr, nullptr}, {nullptr, nullptr}, {"CISD", "CCSD"}, {"CISDT", "CCSDT"},
+                                          {"CISDTQ", "CCSDTQ"}};
+        static const char* qci[5] = {nullptr, nullptr, "QCISD", "QCISDT", "QCISDTQ"};
+        for (const char* m : exact[nel]) {
+            const SOResult res = run_so_method(m, r.H, ref, tight());
+            check_near(label + m + " = Full-CI", res.total_energy, f.total_energy, kEnergyTol);
+        }
+        const SOResult q = run_so_method(qci[nel], r.H, ref, tight());
+        std::printf("info %-44s %+.3e E_h (not exact; not asserted)\n", (label + qci[nel] + " - Full-CI").c_str(),
+                    q.total_energy - f.total_energy);
+    }
+    ++g_checks;
+    if (cases < 8) ++g_failures;
+    std::printf("%s exactness cases in so_reference.json: %d (expected 8)\n", cases >= 8 ? "ok  " : "FAIL", cases);
+}
+
+// 28.0 (R-07): size consistency at 100 Å. QCISD, QCISD(T), QCISDT and QCISDTQ (all terms connected) must give
+// E(A...B) = E(A) + E(B); CISD and CISD(T) are not size-consistent, their errors are printed only.
+// A = H2O (the C1 geometry of the review, RHF) or OH (UHF, ROHF), B = H2; STO-3G.
+static void test_size_consistency() {
+    auto atom = [](const char* s, double x, double y, double z) {
+        Atom a;
+        a.Z = atomic_number(s);
+        a.position = {x / kBohrInAngstrom, y / kBohrInAngstrom, z / kBohrInAngstrom};
+        return a;
+    };
+    const double far = 100.0;  // angstrom
+    struct Pair {
+        const char* name;
+        std::vector<Atom> a, b;
+        const char* ref;
+        int mult;
+    };
+    const std::vector<Atom> h2 = {atom("H", far, 0, 0), atom("H", far, 0.1, 0.73)};
+    const std::vector<Pair> pairs = {
+        {"H2O...H2", {atom("O", 0, 0, 0), atom("H", 0.77, 0.05, 0.59), atom("H", -0.72, -0.03, 0.64)}, h2, "RHF", 1},
+        {"OH...H2", {atom("O", 0, 0, 0), atom("H", 0.1, 0.05, 0.98)}, h2, "UHF", 2},
+        {"OH...H2", {atom("O", 0, 0, 0), atom("H", 0.1, 0.05, 0.98)}, h2, "ROHF", 2},
+    };
+    for (const Pair& p : pairs) {
+        std::vector<Atom> ab = p.a;
+        ab.insert(ab.end(), p.b.begin(), p.b.end());
+        const Molecule ma = make_custom_molecule(p.a, 0, "A"), mb = make_custom_molecule(p.b, 0, "B"),
+                       mab = make_custom_molecule(ab, 0, "AB");
+        const BasisSet ba = build_basis(ma, "STO-3G", ""), bb = build_basis(mb, "STO-3G", ""),
+                       bab = build_basis(mab, "STO-3G", "");
+        Reference ra, rb, rab;
+        build_reference(ra, ma, ba, p.ref, p.mult, nullptr);
+        build_reference(rb, mb, bb, "RHF", 1, nullptr);
+        build_reference(rab, mab, bab, p.ref, p.mult, nullptr);
+        const std::string label = std::string(p.name) + " " + p.ref + " ";
+        std::printf("info %-44s %+.3e E_h\n", (label + "SCF: E(AB) - E(A) - E(B)").c_str(),
+                    rab.scf.total_energy - ra.scf.total_energy - rb.scf.total_energy);
+        for (const char* m : {"QCISD", "QCISD(T)", "QCISDT", "QCISDTQ", "CISD", "CISD(T)"}) {
+            const double eab = run_so_method(m, rab.H, p.ref, tight()).total_energy;
+            const double ea = run_so_method(m, ra.H, p.ref, tight()).total_energy;
+            const double eb = run_so_method(m, rb.H, "RHF", tight()).total_energy;
+            const double err = eab - ea - eb;
+            if (std::string(m).rfind("QCI", 0) == 0) check_small(label + m + ": E(AB) - E(A) - E(B)", err, 1e-9);
+            else std::printf("info %-44s %+.3e E_h (not size-consistent; not asserted)\n",
+                             (label + m + ": E(AB) - E(A) - E(B)").c_str(), err);
         }
     }
 }
@@ -487,7 +600,7 @@ static void test_open_shell_fci() {
     }
 }
 
-// Arguments (optional): the groups to run (energies, closed, uhf, open, fci); none: all.
+// Arguments (optional): the groups to run (energies, exact, size, closed, uhf, open, fci); none: all.
 int main(int argc, char** argv) {
     auto run = [&](const char* group) {
         if (argc < 2) return true;
@@ -497,6 +610,8 @@ int main(int argc, char** argv) {
     };
     try {
         if (run("energies")) test_energies();
+        if (run("exact")) test_exactness();
+        if (run("size")) test_size_consistency();
         if (run("closed")) test_closed_shell_derivatives();
         if (run("uhf")) test_uhf_derivatives();
         if (run("open")) test_open_shell_derivatives();
