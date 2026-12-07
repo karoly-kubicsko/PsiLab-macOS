@@ -1,0 +1,11 @@
+# ΨLab 28.0 (review of 27.0, R-32): key values of the example outputs checked by the psilab_example* tests
+# (backend/tests/example_values.cmake).
+# name | label | regular expression (one group: the number) | expected | tolerance | source of the expected value
+heh | HeH+ STO-3G E_HF (E_h) | total energy: +(-?[0-9.]+) E_h | -2.86066199 | 0.00000002 | Szabo and Ostlund, Modern Quantum Chemistry, App. B: -2.860662
+heh | HeH+ STO-3G E_Full-CI (E_h) | state 1: +(-?[0-9.]+) E_h | -2.88071185 | 0.00000002 | ΨLab 27.0 (2 x 2 CI; regression value)
+h2o | H2O aug-cc-pVTZ E_RHF (E_h) | Final energy .HF/aug-cc-pVTZ.: (-?[0-9.]+) E_h | -76.0606132999 | 0.000000002 | PySCF 2.15.1: -76.06061329990 (rhf_reference.json)
+h2o | H2O aug-cc-pVTZ kinetic energy (E_h) | kinetic energy +(-?[0-9.]+) | 75.9588697411 | 0.0000001 | PySCF 2.15.1: 75.95886974110 (rhf_reference.json); the tolerance reflects the default SCF gradient threshold 1e-7
+nuclear | H2(16)O ZPE (cm-1) | [ ]+1 +0\.[0-9]+ +([0-9]+\.[0-9]+) +[0-9]+\.[0-9]+ +[0-9.]+e | 4638.305505 | 0.0001 | review of 27.0, A.4: 4638.3055 (converged grid)
+nuclear | H2(16)O nu2 (cm-1) | [ ]+2 +0\.[0-9]+ +[0-9]+\.[0-9]+ +([0-9]+\.[0-9]+) +[0-9.]+e | 1595.075190 | 0.0001 | review of 27.0, A.4: 1595.075
+nuclear | H2(16)O nu1 (cm-1) | [ ]+4 +0\.[0-9]+ +[0-9]+\.[0-9]+ +([0-9]+\.[0-9]+) +[0-9.]+e | 3657.048420 | 0.0001 | review of 27.0, A.4: 3657.048
+nuclear | H2(16)O nu3 (cm-1) | [ ]+5 +0\.[0-9]+ +[0-9]+\.[0-9]+ +([0-9]+\.[0-9]+) +[0-9.]+e | 3755.727514 | 0.0001 | review of 27.0, A.4: 3755.728

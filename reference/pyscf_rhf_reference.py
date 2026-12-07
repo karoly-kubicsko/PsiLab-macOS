@@ -101,8 +101,10 @@ def run(name, basis, threads=None):
     if not mf.converged:
         raise RuntimeError(f"PySCF did not converge for {name}/{basis}")
     s_min = float(min(__import__("numpy").linalg.eigvalsh(mol.intor("int1e_ovlp"))))
+    # 28.0 (review of 27.0, R-32): the kinetic energy <T> = tr(D T) of the RHF density
+    kinetic = float(__import__("numpy").einsum("pq,qp->", mf.make_rdm1(), mol.intor("int1e_kin")))
     return dict(molecule=name, basis=basis, R_bohr=geo["R"], angle=geo.get("angle"),
-                nbf=mol.nao, energy=float(e), nuclear_repulsion=float(mol.energy_nuc()),
+                nbf=mol.nao, energy=float(e), kinetic_energy=kinetic, nuclear_repulsion=float(mol.energy_nuc()),
                 homo=float(mf.mo_energy[mol.nelectron // 2 - 1]),
                 lumo=float(mf.mo_energy[mol.nelectron // 2]),
                 smallest_overlap_eigenvalue=s_min)
@@ -138,6 +140,8 @@ def main():
                 ref = next((c for c in stored["cases"] if c["molecule"] == name and c["basis"] == basis), None)
                 if ref:
                     d = abs(ref["energy"] - r["energy"])
+                    if "kinetic_energy" in ref:  # 28.0
+                        d = max(d, abs(ref["kinetic_energy"] - r["kinetic_energy"]))
                     worst = max(worst, d)
                     line += f"   stored {ref['energy']:.10f}  |diff| = {d:.1e}"
             print(line, flush=True)

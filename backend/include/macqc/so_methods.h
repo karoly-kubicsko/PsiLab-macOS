@@ -8,10 +8,13 @@
 // backend/tools/so_equations.py (connected coupled-cluster terms up to quadruples with the full Fock
 // matrix, and the disconnected terms of linear CI):
 //   CC-n     all connected terms with clusters up to rank n;
-//   QCI-n    (Pople, Head-Gordon, Raghavachari 1987; He and Cremer 1994 for QCISDT, QCISDTQ) the
-//            connected terms linear in the clusters (CI-n made size-extensive), plus in the rank-m
-//            equation the quadratic coupling (T2 T_m)_C, i.e. T1 T2 (singles), T2^2/2 (doubles),
-//            T2 T3 (triples), T2 T4 and T2^2/2 (quadruples); E = <0|F T1 + V T2|0>;
+//   QCI-n    (Pople, Head-Gordon, Raghavachari, J. Chem. Phys. 87 (1987) 5968, for QCISD; Cremer and
+//            He, Theor. Chim. Acta 88 (1994) 47, Eqs. (79)-(83), and Chem. Phys. Lett. 222 (1994) 40,
+//            Eqs. (10)-(17), for QCISDT and QCISDTQ) the connected terms linear in the clusters (CI-n made
+//            size-extensive), plus in the rank-m equation the quadratic coupling (T2 T_m)_C, i.e. T1 T2
+//            (singles), T2^2/2 (doubles), T2 T3 (triples), T2 T4 (quadruples; 28.0: the T2^2/2 term that
+//            15.0-27.0 also had in the quadruples equation is removed, review of 27.0, R-06);
+//            E = <0|F T1 + V T2|0> (F T1 vanishes for Hartree-Fock references);
 //   CI-n     <mu|H_N (1 + C)|0> = E_c c_mu with the connected terms linear in C and the
 //            disconnected ones, E_c = <0|H_N C|0> (intermediate normalisation);
 //   MPn      the order-by-order expansion of the coupled-cluster equations with H0 = f_oo + f_vv

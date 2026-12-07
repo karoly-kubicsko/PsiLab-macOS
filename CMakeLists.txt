@@ -151,13 +151,20 @@ set_tests_properties(cli_invalid PROPERTIES WILL_FAIL TRUE)
 add_executable(psilab_tests backend/tests/test_psilab.cpp)
 target_link_libraries(psilab_tests PRIVATE psilab_text)
 add_test(NAME psilab_tests COMMAND psilab_tests)
+# 28.0 (review of 27.0, R-32): the example tests compare key values of their output files with
+# backend/tests/data/example_values.txt (27.0: only the exit status)
+set(PSILAB_EXAMPLE_VALUES -DVALUES=${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data/example_values.txt
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/example_values.cmake)
 add_test(NAME psilab_example
-  COMMAND psilab ${CMAKE_CURRENT_SOURCE_DIR}/examples/heh.inp ${CMAKE_CURRENT_BINARY_DIR}/heh.out)
+  COMMAND ${CMAKE_COMMAND} "-DARGS=$<TARGET_FILE:psilab>|${CMAKE_CURRENT_SOURCE_DIR}/examples/heh.inp|${CMAKE_CURRENT_BINARY_DIR}/heh.out"
+          -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/heh.out -DNAME=heh ${PSILAB_EXAMPLE_VALUES})
 add_test(NAME psilab_example_h2o
-  COMMAND psilab ${CMAKE_CURRENT_SOURCE_DIR}/examples/h2o.inp ${CMAKE_CURRENT_BINARY_DIR}/h2o.out)
+  COMMAND ${CMAKE_COMMAND} "-DARGS=$<TARGET_FILE:psilab>|${CMAKE_CURRENT_SOURCE_DIR}/examples/h2o.inp|${CMAKE_CURRENT_BINARY_DIR}/h2o.out"
+          -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/h2o.out -DNAME=h2o ${PSILAB_EXAMPLE_VALUES})
 # 22.0: a nuclear-motion input file (the vibrational levels of H2(16)O)
 add_test(NAME psilab_example_nuclear
-  COMMAND psilab ${CMAKE_CURRENT_SOURCE_DIR}/examples/water-levels.inp ${CMAKE_CURRENT_BINARY_DIR}/water-levels.out)
+  COMMAND ${CMAKE_COMMAND} "-DARGS=$<TARGET_FILE:psilab>|${CMAKE_CURRENT_SOURCE_DIR}/examples/water-levels.inp|${CMAKE_CURRENT_BINARY_DIR}/water-levels.out"
+          -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/water-levels.out -DNAME=nuclear ${PSILAB_EXAMPLE_VALUES})
 add_test(NAME psilab_missing_input COMMAND psilab does-not-exist.inp)
 set_tests_properties(psilab_missing_input PROPERTIES WILL_FAIL TRUE)
 # 28.0 (WP2, R-24): a directory as input (27.0: an uncaught std::ios_base::failure, exit status 134),
