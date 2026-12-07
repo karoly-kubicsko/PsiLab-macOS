@@ -129,8 +129,14 @@ std::string input_echo(const Input& in);
 // with a descriptive message on malformed input.
 Input parse_input_json(const std::string& text);
 
-// Serialise to the documented output JSON (never throws).
+// Serialise to the documented output JSON (never throws). 28.0 (R-25): a non-finite number in
+// the result (outside its estimates) gives an error output (the input, "error", the text) instead
+// of the result.
 std::string output_to_json(const Output& out, int indent = -1);
+
+// 28.0 (R-25): the output JSON of macqc_run_job when it fails with an exception that is not a
+// std::exception: {"input":{},"error":"internal error",...} (decodable by the app).
+const char* internal_error_output_json();
 
 // 13.0: the appendix of an output file, written before its termination banner: for the general
 // molecules the basis set in full and the molecular orbitals of the app's Orbitals tab (AO

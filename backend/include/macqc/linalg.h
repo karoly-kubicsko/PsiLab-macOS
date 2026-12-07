@@ -63,6 +63,8 @@ EigenResult jacobi_eigen(const Matrix& symmetric);
 // and the implicit QL algorithm (EISPACK tred2/tql2, as in the public-domain JAMA).
 // O(n^3); used for the general molecules. Eigenvalues ascending, vectors in columns.
 EigenResult symmetric_eigen(const Matrix& symmetric);
+// 28.0 (R-19): the same, cancellable: throws Cancelled (job.h) when the current job is cancelled.
+EigenResult symmetric_eigen_cancellable(const Matrix& symmetric);
 
 // General matrix product on row-major arrays:
 //   C = alpha * op(A) * op(B) + beta * C,  op(X) = X or X^T,

@@ -10,13 +10,17 @@
 //  - 21.0: Radau coordinates (the same levels as Jacobi), inverse power and Rayleigh-quotient
 //    iteration, Chebyshev and BiCG, the linear solvers in Davidson and Jacobi-Davidson, the
 //    eigenvalues only, the Gaussian start vector of Algorithm 5, the eigenvector pictures.
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <stdexcept>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "macqc/cvrqd.h"
+#include "macqc/job.h"
 #include "macqc/macqc_api.h"
 #include "macqc/nuclear_motion.h"
 #include "nlohmann/json.hpp"
@@ -763,6 +767,155 @@ int main() {
                   what + "the same eigenvectors");
             check(a.matrix_whole.density == b.matrix_whole.density && a.matrix_whole.magnitude == b.matrix_whole.magnitude,
                   what + "the same matrix pictures");
+        }
+    }
+
+    // ---- 28.0 (WP2): guards against silent wrong results
+    {
+        auto has = [](const std::string& text, const std::string& part) { return text.find(part) != std::string::npos; };
+        auto refusal = [](const NuclearMotionInput& in) { return estimate_nuclear_motion(in).refusal; };
+        // R-04: the reproducer of the review (Radau, ns1 = 40, np = 16, re = 4.0, rmax = 2.8, 4 levels) reaches
+        // R1, R2 = 6.8 bohr and r(O-H) = 7.21 bohr, where the CVRQD surface falls (27.0: "converged", spurious levels 547.43 cm-1 above
+        // the zero-point level); refused by the estimate and by the run, with the limit in the message
+        {
+            NuclearMotionInput in;
+            in.coordinates = "radau";
+            in.radial_points = 40;
+            in.angular_points = 16;
+            in.r_centre = 4.0;
+            in.r_half_width = 2.8;
+            in.levels = 4;
+            const std::string why = refusal(in);
+            check(has(why, "r(O-H)") && has(why, "3.5 bohr"), "R-04: grid up to r(O-H) = 7.21 bohr refused (" + why + ")");
+            bool threw = false;
+            try {
+                run_nuclear_motion(in);
+            } catch (const std::invalid_argument& e) {
+                threw = has(e.what(), "3.5 bohr");
+            }
+            check(threw, "R-04: run_nuclear_motion refuses the grid");
+            char* out = macqc_nuclear_estimate(
+                R"({"isotopologue":"H2(16)O","coordinates":"radau","radialPoints":40,"angularPoints":16,"rCentre":4.0,"rHalfWidth":2.8,"levels":4})");
+            const json e = json::parse(out);
+            macqc_free(out);
+            check(e["refusal"].is_string() && has(e["refusal"].get<std::string>(), "3.5 bohr"), "R-04: C API estimate refuses the grid");
+        }
+        {
+            // the angular part counts: Jacobi, Re = 2.6, Rmax = 0.8 bohr: R1 <= 3.4 bohr, but r(O-H2) reaches
+            // 3.6 bohr at the outermost Legendre point
+            NuclearMotionInput in;
+            in.r_centre = 2.6;
+            in.r_half_width = 0.8;
+            check(has(refusal(in), "3.5 bohr"), "R-04: Jacobi grid with R1 <= 3.4 bohr but r(O-H2) = 3.6 bohr refused");
+            // grids inside the range: the default grids, and r(O-H) up to 3.49 bohr
+            check(refusal(NuclearMotionInput{}).empty(), "R-04: default Jacobi grid accepted");
+            NuclearMotionInput r;
+            r.coordinates = "radau";
+            check(refusal(r).empty(), "R-04: default Radau grid accepted");
+            r.r_centre = 2.49;
+            r.r_half_width = 0.8;
+            check(refusal(r).empty(), "R-04: Radau grid up to r(O-H) = 3.49 bohr accepted (" + refusal(r) + ")");
+            r.r_centre = 2.5;
+            check(has(refusal(r), "r(O-H) = 3.5012 bohr"), "R-04: Radau grid up to r(O-H) = 3.5012 bohr refused");
+        }
+        // R-19: eigensolver parameters
+        {
+            NuclearMotionInput in;
+            in.levels = 12;
+            in.max_iterations = 8;
+            check(has(refusal(in), "max_iterations"), "R-19: Lanczos with max_iterations < levels refused (27.0: 0 levels)");
+            in.max_iterations = 12;
+            check(refusal(in).empty(), "R-19: Lanczos with max_iterations = levels accepted");
+            in.max_iterations = 1000;
+            for (const char* s : {"davidson", "jacobi-davidson"}) {
+                in.eigensolver = s;
+                in.subspace_size = 12;
+                check(has(refusal(in), "subspace_size"), std::string("R-19: ") + s + " with subspace_size = levels refused");
+                in.subspace_size = -1;
+                check(has(refusal(in), "subspace_size"), std::string("R-19: ") + s + " with a negative subspace_size refused");
+                in.subspace_size = 13;
+                check(refusal(in).empty(), std::string("R-19: ") + s + " with subspace_size = levels + 1 accepted");
+                in.subspace_size = 0;
+                check(refusal(in).empty(), std::string("R-19: ") + s + " with the automatic subspace accepted");
+            }
+        }
+        {
+            // R-19: Rayleigh-quotient iteration, 40 levels of the example grid (Radau, ns1 = 10, np = 12):
+            // 27.0 ended NOT CONVERGED with the pairs 15/16 and 23/24 mixed (+-0.078, +-0.263 cm-1) and
+            // levels 25 ... 27 off by 3.3 ... 14.1 cm-1; the final Rayleigh-Ritz step gives the dense levels
+            NuclearMotionInput in;
+            in.coordinates = "radau";
+            in.radial_points = 10;
+            in.angular_points = 12;
+            in.levels = 40;
+            in.threads = 2;
+            in.eigensolver = "dense";
+            const NuclearMotionResult d = run_nuclear_motion(in);
+            in.eigensolver = "rayleigh-quotient";
+            const NuclearMotionResult q = run_nuclear_motion(in);
+            double worst = 0.0;
+            for (std::size_t k = 0; k < 40 && k < q.levels.size(); ++k)
+                worst = std::max(worst, std::fabs(q.levels[k].energy - d.levels[k].energy) * kCm);
+            check(q.levels.size() == 40 && d.levels.size() == 40, "R-19: Rayleigh-quotient iteration, 40 levels");
+            check_near("R-19: Rayleigh-quotient iteration vs dense, 40 levels, largest difference (cm-1)", worst, 0.0, 1e-4);
+            check(q.converged, "R-19: Rayleigh-quotient iteration, 40 levels: converged");
+        }
+        {
+            // R-19: memory estimates against the peak resident memory measured for 28.0 (ΨLab 27.0
+            // terminal version, 2 threads, without the 12.6 MB of the program itself): Radau
+            // ns1 = 24, np = 30 (17 280 functions): Lanczos 10 levels 27.0 MB (27.0 estimated 148.7 MB),
+            // Davidson 40 levels 66.6 MB (27.0: 43.5 MB); dense, ns1 = 12, np = 16 (2304 functions)
+            // 168.0 MB (27.0: 41.6 MB)
+            NuclearMotionInput in;
+            in.coordinates = "radau";
+            in.radial_points = 24;
+            in.angular_points = 30;
+            in.levels = 10;
+            const double lz = estimate_nuclear_motion(in).memory_mb;
+            check(lz > 27.0 && lz < 40.0, "R-19: Lanczos memory estimate " + std::to_string(lz) + " MB, measured 27.0 MB");
+            in.levels = 40;
+            in.eigensolver = "davidson";
+            const double dv = estimate_nuclear_motion(in).memory_mb;
+            check(dv > 60.0 && dv < 80.0, "R-19: Davidson memory estimate " + std::to_string(dv) + " MB, measured 66.6 MB");
+            in.radial_points = 12;
+            in.angular_points = 16;
+            in.levels = 10;
+            in.eigensolver = "dense";
+            const double de = estimate_nuclear_motion(in).memory_mb;
+            check(de > 160.0 && de < 190.0, "R-19: dense memory estimate " + std::to_string(de) + " MB, measured 168.0 MB");
+        }
+        {
+            // R-19: the dense diagonalisation can be cancelled (27.0: symmetric_eigen ran to its end,
+            // 117 s for 2304 functions on one thread)
+            NuclearMotionInput in;
+            in.coordinates = "radau";
+            in.radial_points = 12;
+            in.angular_points = 16;
+            in.levels = 4;
+            in.threads = 1;
+            in.eigensolver = "dense";
+            Job job;
+            bool cancelled = false, finished = false;
+            std::thread worker([&] {
+                JobScope scope(&job);
+                try {
+                    run_nuclear_motion(in);
+                    finished = true;
+                } catch (const Cancelled&) {
+                    cancelled = true;
+                }
+            });
+            const auto t0 = std::chrono::steady_clock::now();
+            while (job.progress_text().find("Dense diagonalisation") == std::string::npos &&
+                   std::chrono::steady_clock::now() - t0 < std::chrono::seconds(60))
+                std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            std::this_thread::sleep_for(std::chrono::milliseconds(500));
+            const auto t1 = std::chrono::steady_clock::now();
+            job.cancelled.store(true);
+            worker.join();
+            const double wait = std::chrono::duration<double>(std::chrono::steady_clock::now() - t1).count();
+            check(cancelled && !finished && wait < 5.0,
+                  "R-19: dense diagonalisation cancelled within 5 s (" + std::to_string(wait) + " s)");
         }
     }
 

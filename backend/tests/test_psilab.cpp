@@ -1,9 +1,11 @@
 // Tests for the ΨLab terminal version (text input -> text output).
 #include <cmath>
 #include <cstdio>
+#include <fstream>
 #include <stdexcept>
 #include <string>
 
+#include "macqc/structure_file.h"
 #include "psilab_text.h"
 
 static int g_checks = 0, g_failures = 0;
@@ -326,6 +328,63 @@ int main() {
     psilab::Settings single = ex;
     single.scan = false;
     CHECK(!contains(psilab::run_to_text(single).text, "POTENTIAL CURVE"));
+
+
+    // ---- 28.0 (WP2, R-24): structure files
+    {
+        auto refuses = [](const std::string& text, const std::string& format, const std::string& part) {
+            try {
+                macqc::parse_structure_file(text, format);
+            } catch (const std::exception& e) {
+                if (!contains(e.what(), part)) std::printf("  message was: %s\n", e.what());
+                return contains(e.what(), part);
+            }
+            std::printf("  accepted: %s\n", text.c_str());
+            return false;
+        };
+        auto gjf = [](const std::string& cm, const std::string& atoms) { return "#p HF/STO-3G\n\nt\n\n" + cm + "\n" + atoms + "\n\n"; };
+        const std::string h2 = "H 0 0 0\nH 0 0 0.74";
+        // charge and multiplicity outside the range of int (27.0: "0 4294967297" ran as a singlet)
+        CHECK(refuses(gjf("0 4294967297", h2), "gaussian", "multiplicity"));
+        CHECK(refuses(gjf("4294967296 1", h2), "gaussian", "charge"));
+        CHECK(refuses(gjf("-2147483649 1", h2), "gaussian", "charge"));
+        CHECK(refuses(gjf("0 99999999999999999999", h2), "gaussian", "multiplicity"));
+        const macqc::StructureFile ok = macqc::parse_structure_file(gjf("-1 2", h2), "gaussian");
+        CHECK(ok.charge == -1 && ok.multiplicity == 2);
+        // element labels: two-letter symbols only as in the periodic table (27.0: "HO" was holmium)
+        CHECK(refuses("2\n\nHO 0 0 0\nH 0 0 0.97\n", "xyz", "'HO'"));
+        CHECK(refuses("2\n\nho 0 0 0\nH 0 0 0.97\n", "xyz", "Ho"));
+        CHECK(refuses("2\n\nCL 0 0 0\nH 0 0 1.27\n", "xyz", "Cl"));
+        CHECK(refuses(gjf("0 1", "HO1 0 0 0\nH 0 0 0.97"), "gaussian", "'HO1'"));
+        const macqc::StructureFile labels = macqc::parse_structure_file(
+            "8\n\nHo 0 0 0\nCl 0 0 3\nh 0 0 5\nH1 0 0 6\nC12 0 0 7\nCl2 0 0 9\nC-C_3 0 0 11\n6 0 0 13\n", "xyz");
+        CHECK(labels.atoms.size() == 8 && labels.atoms[0].Z == 67 && labels.atoms[1].Z == 17 && labels.atoms[2].Z == 1 &&
+              labels.atoms[3].Z == 1 && labels.atoms[4].Z == 6 && labels.atoms[5].Z == 17 && labels.atoms[6].Z == 6 &&
+              labels.atoms[7].Z == 6);
+        CHECK(macqc::parse_structure_file(gjf("0 1", "C(Fragment=1) 0 0 0\nO 0 0 1.13"), "gaussian").atoms[0].Z == 6);
+        // the method and basis of the route are named, and the note says what is used instead
+        {
+            std::ofstream f("wp2_route.gjf");
+            f << "%chk=x.chk\n#p MP2/cc-pVTZ opt freq\n\nwater\n\n0 1\nO 0 0 0.117\nH 0 0.757 -0.469\nH 0 -0.757 -0.469\n\n";
+        }
+        const psilab::Settings d = psilab::parse_input_text("molecule = custom\ngeometry = wp2_route.gjf\n", ".");
+        bool note = false;
+        for (const auto& w : d.structureWarnings)
+            if (contains(w, "MP2/cc-pVTZ") && contains(w, "ignored") && contains(w, "aug-cc-pVDZ")) note = true;
+        CHECK(note);
+        const psilab::Settings g = psilab::parse_input_text("molecule = custom\ngeometry = wp2_route.gjf\nbasis = 6-31G\nmethod = MP2\n", ".");
+        note = false;
+        for (const auto& w : g.structureWarnings)
+            if (contains(w, "MP2/cc-pVTZ") && contains(w, "6-31G") && contains(w, "MP2")) note = true;
+        CHECK(note);
+        {
+            std::ofstream f("wp2_noroute.gjf");
+            f << "#p opt units=angstrom\n\nwater\n\n0 1\nO 0 0 0.117\nH 0 0.757 -0.469\nH 0 -0.757 -0.469\n\n";
+        }
+        CHECK(psilab::parse_input_text("molecule = custom\ngeometry = wp2_noroute.gjf\n", ".").structureWarnings.empty());
+        std::remove("wp2_route.gjf");
+        std::remove("wp2_noroute.gjf");
+    }
 
     std::printf("%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;

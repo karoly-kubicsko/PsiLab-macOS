@@ -7,6 +7,8 @@
 #include <iterator>
 #include <string>
 
+#include <sys/stat.h>
+
 #include "macqc/calculation.h"
 #include "macqc/macqc_api.h"
 
@@ -46,12 +48,24 @@ int main(int argc, char** argv) {
         if (input_file == "-") {
             text.assign(std::istreambuf_iterator<char>(std::cin), std::istreambuf_iterator<char>());
         } else {
+            // 28.0 (R-24): a directory or an unreadable file: a message and exit status 2 (27.0: an
+            // uncaught std::ios_base::failure, exit status 134)
+            struct stat st;
+            if (::stat(input_file.c_str(), &st) == 0 && S_ISDIR(st.st_mode)) {
+                std::fprintf(stderr, "error: cannot read %s: it is a directory\n", input_file.c_str());
+                return 2;
+            }
             std::ifstream f(input_file);
             if (!f) {
                 std::fprintf(stderr, "error: cannot open %s\n", input_file.c_str());
                 return 2;
             }
-            text.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
+            try {
+                text.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
+            } catch (const std::exception& e) {
+                std::fprintf(stderr, "error: cannot read %s: %s\n", input_file.c_str(), e.what());
+                return 2;
+            }
         }
         try {
             in = macqc::parse_input_json(text);

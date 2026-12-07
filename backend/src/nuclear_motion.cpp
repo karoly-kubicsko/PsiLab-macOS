@@ -854,6 +854,80 @@ std::vector<int> k_values(int J, int parity_block) {
     return k;
 }
 
+// The coordinates of an input and the reduced masses of R1 and R2 (m_e). 28.0: also used by
+// validate (the range of the grid in r(O-H)).
+Coordinates make_coordinates(const NuclearMotionInput& in, const IsotopologueData& iso, double& tred1, double& tred2) {
+    // masses: xmass = {H, H, O} as in the original: atom C = xmass[0] (H2), B = xmass[1] (H1),
+    // A = xmass[2] (O)
+    const double m0 = iso.hydrogen, m1 = iso.hydrogen, m2 = iso.oxygen;
+    Coordinates co;
+    co.radau = in.coordinates == "radau";
+    if (!co.radau) {
+        // R1 joins atoms 2 and 3 (O-H), R2 joins atom 1 to their centre of mass (original: nkoord = 1)
+        co.g1 = m1 / (m1 + m2);
+        co.g2 = 0.0;
+        tred1 = kAmuToMe / (1.0 / m1 + 1.0 / m2);
+        tred2 = kAmuToMe / (1.0 / m0 + co.g1 * co.g1 / m1 + (1.0 - co.g1) * (1.0 - co.g1) / m2);
+    } else {
+        // original: nkoord = 2 (a, b, g1, g2); the distances from the canonical point K
+        const double alpha = std::sqrt(m2 / (m0 + m1 + m2)), beta = m1 / (m0 + m1);
+        co.g1 = 1.0 - alpha / (alpha + beta - alpha * beta);
+        co.g2 = 1.0 - alpha / (1.0 - beta + alpha * beta);
+        co.k1 = 1.0 - beta + alpha * beta;
+        co.k2 = alpha + beta - alpha * beta;
+        tred1 = kAmuToMe * m1;
+        tred2 = kAmuToMe * m0;
+    }
+    return co;
+}
+
+// 28.0 (R-04): the range of the CVRQD surfaces in r(O-H). The surface code evaluates its Breit
+// term (BREITB3lin) at min(r, 3.5 bohr) and, because Fortran passes the distances by reference,
+// every term computed after it as well (see cvrqd.cpp); beyond 3.5 bohr the potential decreases
+// with r(O-H) along every O-H stretch (H2(16)O, r(O-H2) = 1.81 bohr, 104.5 deg: from 34045 cm-1
+// at 3.5 bohr to 33346 cm-1 at 5.0 bohr, 4425 cm-1 at 7.0 bohr and below its own minimum beyond
+// 7.10 bohr), so that a grid reaching there supports spurious states localised at large r(O-H).
+constexpr double kCvrqdMaxOH = 3.5;  // bohr
+
+// The largest root of the Legendre polynomial P_np: the outermost cos(theta) point of the DVR of
+// the block K = 0 (the blocks K > 0 have their points inside it).
+double largest_legendre_root(int np) {
+    double x = std::cos(kPi * 0.75 / (np + 0.5));
+    for (int it = 0; it < 100; ++it) {
+        double p0 = 1.0, p1 = x;
+        for (int k = 2; k <= np; ++k) {
+            const double p2 = ((2.0 * k - 1.0) * x * p1 - (k - 1.0) * p0) / k;
+            p0 = p1;
+            p1 = p2;
+        }
+        const double dp = np * (x * p1 - p0) / (x * x - 1.0);
+        const double dx = p1 / dp;
+        x -= dx;
+        if (std::fabs(dx) < 1e-15) break;
+    }
+    return x;
+}
+
+// 28.0 (R-04): the largest O-H distance at the points of the grid. r(O-H) is a norm of a linear
+// function of (R1, R2) for a fixed angle, so convex: its largest value on the grid is at
+// R = Re +- Rmax; and r(O-H)^2 is linear in cos(theta): the largest value is at the outermost
+// Legendre points.
+double grid_max_oh(const NuclearMotionInput& in) {
+    double tred1, tred2;
+    const Coordinates co = make_coordinates(in, isotopologue_data(in.isotopologue), tred1, tred2);
+    const double q = largest_legendre_root(in.angular_points);
+    const double R[2] = {in.r_centre - in.r_half_width, in.r_centre + in.r_half_width};
+    double largest = 0.0;
+    for (double R1 : R)
+        for (double R2 : R)
+            for (double c : {-q, q}) {
+                double r1, r2, cb;
+                co.to_bond(R1, R2, c, r1, r2, cb);
+                largest = std::max(largest, std::max(r1, r2));
+            }
+    return largest;
+}
+
 void validate(const NuclearMotionInput& in) {
     if (in.J < 0 || in.J > 30) throw std::invalid_argument("J must be from 0 to 30");
     if (in.parity_block != 0 && in.parity_block != 1) throw std::invalid_argument("the parity block must be 0 (K = 0 ... J) or 1 (K = 1 ... J)");
@@ -880,6 +954,26 @@ void validate(const NuclearMotionInput& in) {
     if (in.max_linear_iterations < 1) throw std::invalid_argument("the maximum number of linear-solver iterations must be positive");
     parse_linear(in.linear_solver);
     parse_precond(in.preconditioner);
+    // 28.0 (R-19): Lanczos finds at most as many levels as it takes steps (27.0: 0 levels and
+    // "NOT converged" for max_iterations < levels); (Jacobi-)Davidson keeps the wanted Ritz
+    // vectors at a restart and needs room for a correction vector (27.0: subspace_size <= levels
+    // did not converge)
+    if (s == "lanczos" && in.max_iterations < in.levels)
+        throw std::invalid_argument(fmt("Lanczos finds at most one level per step: max_iterations (%d) must be at least the "
+                                        "number of levels (%d)",
+                                        in.max_iterations, in.levels));
+    if ((s == "davidson" || s == "jacobi-davidson") && (in.subspace_size < 0 || (in.subspace_size > 0 && in.subspace_size < in.levels + 1)))
+        throw std::invalid_argument(fmt("the (Jacobi-)Davidson subspace holds the %d wanted levels and a correction vector: "
+                                        "subspace_size must be 0 (automatic) or at least levels + 1 = %d (here %d)",
+                                        in.levels, in.levels + 1, in.subspace_size));
+    // 28.0 (R-04): the grid must stay inside the range of the surface
+    const double reach = grid_max_oh(in);
+    if (reach > kCvrqdMaxOH)
+        throw std::invalid_argument(fmt("the grid reaches r(O-H) = %.4f bohr, beyond the range of the CVRQD surface, r(O-H) <= "
+                                        "3.5 bohr: there the surface evaluates part of its terms at 3.5 bohr and decreases with "
+                                        "r(O-H) (below its minimum beyond 7.1 bohr), which gives spurious levels localised at large "
+                                        "r(O-H); lower Re + Rmax (here %.4f + %.4f bohr)",
+                                        reach, in.r_centre, in.r_half_width));
 }
 
 // Every hardware thread of the processor by default (as resolve_threads, at most 256).
@@ -903,23 +997,7 @@ Problem build_problem(const NuclearMotionInput& in, const IsotopologueData& iso,
     const double m0 = iso.hydrogen, m1 = iso.hydrogen, m2 = iso.oxygen;
     double tred1, tred2;
     Coordinates& co = p.coords;
-    co.radau = in.coordinates == "radau";
-    if (!co.radau) {
-        // R1 joins atoms 2 and 3 (O-H), R2 joins atom 1 to their centre of mass (original: nkoord = 1)
-        co.g1 = m1 / (m1 + m2);
-        co.g2 = 0.0;
-        tred1 = kAmuToMe / (1.0 / m1 + 1.0 / m2);
-        tred2 = kAmuToMe / (1.0 / m0 + co.g1 * co.g1 / m1 + (1.0 - co.g1) * (1.0 - co.g1) / m2);
-    } else {
-        // original: nkoord = 2 (a, b, g1, g2); the distances from the canonical point K
-        const double alpha = std::sqrt(m2 / (m0 + m1 + m2)), beta = m1 / (m0 + m1);
-        co.g1 = 1.0 - alpha / (alpha + beta - alpha * beta);
-        co.g2 = 1.0 - alpha / (1.0 - beta + alpha * beta);
-        co.k1 = 1.0 - beta + alpha * beta;
-        co.k2 = alpha + beta - alpha * beta;
-        tred1 = kAmuToMe * m1;
-        tred2 = kAmuToMe * m0;
-    }
+    co = make_coordinates(in, iso, tred1, tred2);
     res.g1 = co.g1;
     res.g2 = co.g2;
     res.masses[0] = m0;
@@ -1854,6 +1932,48 @@ Eigenpairs rayleigh_quotient(Solver& sv) {
     }
     res.iterations = it_total;
     res.converged = all_converged;
+    // 28.0 (R-19): a final Rayleigh-Ritz step over the vectors of all levels: H in the space they
+    // span, its eigenvalues and the rotated vectors. Levels found one after the other on the
+    // complement of the previous ones can be left as mixtures of nearly degenerate pairs (27.0: 40
+    // levels of the example grid, pairs off by up to 0.26 cm-1 and levels by up to 14 cm-1); the
+    // Ritz pairs of the whole space are the best approximations it contains. The levels are then
+    // judged by the residuals of the Ritz vectors.
+    if (locked.size() > 1) {
+        report_progress_text("Rayleigh-quotient iteration: Rayleigh-Ritz step over the levels");
+        orthonormalize(locked, 40u);
+        const std::size_t k = locked.size();
+        std::vector<std::vector<double>> hl(k);
+        for (std::size_t i = 0; i < k; ++i) {
+            check_cancelled();
+            sv.H(locked[i], hl[i]);
+        }
+        Matrix G(k, k);
+        for (std::size_t i = 0; i < k; ++i)
+            for (std::size_t j = i; j < k; ++j) {
+                const double g = 0.5 * (dot(locked[i], hl[j]) + dot(locked[j], hl[i]));
+                G(i, j) = g;
+                G(j, i) = g;
+            }
+        const EigenResult ev = symmetric_eigen(G);
+        std::vector<std::vector<double>> x(k, std::vector<double>(n, 0.0)), hx(k, std::vector<double>(n, 0.0));
+        for (std::size_t c = 0; c < k; ++c)
+            for (std::size_t q = 0; q < k; ++q) {
+                axpy(ev.vectors(q, c), locked[q], x[c]);
+                axpy(ev.vectors(q, c), hl[q], hx[c]);
+            }
+        bool converged = true;
+        for (std::size_t c = 0; c < k; ++c) {
+            values[c] = ev.values[c];
+            std::vector<double> r = hx[c];
+            axpy(-values[c], x[c], r);
+            residuals[c] = norm(r);
+            if (!(residuals[c] < in.residual_tolerance)) converged = false;
+        }
+        locked = std::move(x);
+        res.converged = converged;
+        if (converged && !all_converged)
+            res.notes.push_back("Rayleigh-quotient iteration: the final Rayleigh-Ritz step over all levels converged them");
+    }
     // sorted by energy
     std::vector<std::size_t> order(values.size());
     for (std::size_t k = 0; k < order.size(); ++k) order[k] = k;
@@ -1880,7 +2000,8 @@ Eigenpairs dense(Solver& sv) {
     for (std::size_t i = 0; i < n; ++i)
         for (std::size_t p = a.row[i]; p < a.row[i + 1]; ++p) h(i, static_cast<std::size_t>(a.col[p])) = a.val[p];
     report_progress_text(fmt("Dense diagonalisation of the %zu x %zu Hamiltonian", n, n));
-    const EigenResult e = symmetric_eigen(h);
+    // 28.0 (R-19): cancellable (27.0: 117 s for 2304 functions on one thread without a way out)
+    const EigenResult e = symmetric_eigen_cancellable(h);
     Eigenpairs out;
     const std::size_t want = std::min<std::size_t>(static_cast<std::size_t>(in.levels), n);
     for (std::size_t k = 0; k < want; ++k) {
@@ -2315,15 +2436,33 @@ NuclearMotionEstimate estimate_nuclear_motion(const NuclearMotionInput& in) {
     // J = 10, K = 1 ... 10)
     e.nonzeros = e.dimension * (2 * ns + np - 2) + 2 * (nb - 1) * ns * ns * np * np;
     double vectors = 0.0;
-    if (in.eigensolver == "lanczos") vectors = std::min<double>(in.max_iterations, static_cast<double>(e.dimension)) + 8;
-    else if (in.eigensolver == "dense") vectors = static_cast<double>(e.dimension);
+    const double n = static_cast<double>(e.dimension);
+    // 28.0 (R-19): Lanczos: the Lanczos vectors of the steps it takes (full reorthogonalisation)
+    // and the Ritz vectors; it converged in about 4 levels + 20 steps on the grids measured (Radau
+    // ns1 = 24, np = 30: 63 steps for 10 levels, 173 for 40), so 4 levels + 30, at most
+    // max_iterations (27.0 counted max_iterations vectors: 148.7 MB estimated, 27.0 MB measured).
+    // (Jacobi-)Davidson: the basis and its products with H (2 x subspace), the vectors kept at a
+    // restart and their products while the old ones still exist (2 x keep) and the Ritz vectors
+    // (27.0: 2 x subspace + 10; 40 levels: 43.5 MB estimated, 66.6 MB measured).
+    if (in.eigensolver == "lanczos") vectors = std::min<double>(std::min(in.max_iterations, 4 * in.levels + 30), n) + in.levels + 8;
+    else if (in.eigensolver == "dense") vectors = 0.0;
     else if (in.eigensolver == "inverse-power")
         vectors = 3.0 * (in.levels == 1 ? 1 : in.levels + std::max(2, in.levels / 2)) + 12;
     else if (in.eigensolver == "rayleigh-quotient") vectors = in.levels + 14.0;
-    else vectors = 2.0 * (in.subspace_size > 0 ? in.subspace_size : std::max(2 * in.levels + 20, 40)) + 10;
+    else {
+        const int sub = in.subspace_size > 0 ? in.subspace_size : std::max(2 * in.levels + 20, 40);
+        const int keep = std::min(sub - 1, std::max(in.levels + 5, in.levels * 3 / 2));
+        vectors = 2.0 * sub + 2.0 * keep + in.levels + 10;
+    }
     // per non-zero element: the value and the column (12 bytes); per row: the vectors, the row
-    // offsets, diagonals, preconditioner and potential (40 bytes) and (23.0) the ILU level schedule (8)
-    e.memory_mb = (static_cast<double>(e.nonzeros) * 12.0 + static_cast<double>(e.dimension) * (8.0 * vectors + 48.0)) / 1048576.0;
+    // offsets, diagonals, preconditioner and potential (40 bytes) and (23.0) the ILU level schedule (8);
+    // 28.0: the two pictures of the matrix (2 x 2 bytes per pixel, at most 1024 x 1024 pixels)
+    const double pixels = std::min(n, 1024.0) * std::min(n, 1024.0);
+    e.memory_mb = (static_cast<double>(e.nonzeros) * 12.0 + n * (8.0 * vectors + 48.0) + 4.0 * pixels) / 1048576.0;
+    // 28.0 (R-19): dense: four n x n matrices (the Hamiltonian, the working copy and the
+    // transposed eigenvectors of symmetric_eigen, the eigenvectors it returns); 27.0 counted one
+    // (2304 functions: 41.6 MB estimated, 168.0 MB measured)
+    if (in.eigensolver == "dense") e.memory_mb += 4.0 * 8.0 * n * n / 1048576.0;
     if (in.eigensolver == "dense" && e.dimension > 4000)
         e.refusal = fmt("dense diagonalisation is limited to 4000 basis functions (here %lld); choose Lanczos or (Jacobi-)Davidson",
                         e.dimension);

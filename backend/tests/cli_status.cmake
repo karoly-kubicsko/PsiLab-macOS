@@ -1,0 +1,30 @@
+# ΨLab 28.0 (WP2, R-24): runs a command-line program and checks its exit status and its messages.
+#   ARGS          the command and its arguments, separated by "|"
+#   EXPECT        the exit status (a number)
+#   ERROR_REGEX   a regular expression the standard error must match
+#   ONCE          if set: the standard error matches ERROR_REGEX exactly once
+#   MKDIR         directories to create first (separated by "|"), e.g. a directory named like an input
+#   NO_OUTPUT     if set: the standard output must be empty (nothing was computed)
+if(DEFINED MKDIR)
+  string(REPLACE "|" ";" dirs "${MKDIR}")
+  foreach(d IN LISTS dirs)
+    file(MAKE_DIRECTORY "${d}")
+  endforeach()
+endif()
+string(REPLACE "|" ";" command "${ARGS}")
+execute_process(COMMAND ${command} RESULT_VARIABLE status OUTPUT_VARIABLE out ERROR_VARIABLE err)
+message(STATUS "exit status: ${status}\nstandard output:\n${out}\nstandard error:\n${err}")
+if(NOT "${status}" STREQUAL "${EXPECT}")
+  message(FATAL_ERROR "exit status ${status}, expected ${EXPECT}")
+endif()
+string(REGEX MATCHALL "${ERROR_REGEX}" hits "${err}")
+list(LENGTH hits n)
+if(n EQUAL 0)
+  message(FATAL_ERROR "the standard error does not match '${ERROR_REGEX}'")
+endif()
+if(DEFINED ONCE AND NOT n EQUAL 1)
+  message(FATAL_ERROR "the standard error matches '${ERROR_REGEX}' ${n} times, expected once")
+endif()
+if(DEFINED NO_OUTPUT AND NOT "${out}" STREQUAL "")
+  message(FATAL_ERROR "the standard output is not empty")
+endif()

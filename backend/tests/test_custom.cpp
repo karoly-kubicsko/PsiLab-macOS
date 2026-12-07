@@ -113,7 +113,9 @@ static void test_structure_files() {
     }
     {
         // atomic numbers, labels with numbers, lower case, tabs, extra columns, D exponents
-        const StructureFile f = parse_structure_file("4\n\n6\t0.0 0.0 0.0  extra\nCl1 1.77D0 0 0\nh 0 1.09 0\nBR -1.94 0 0\n");
+        // (28.0, R-24: two-letter symbols as in the periodic table, "Br"; "BR" is refused, as is
+        // "HO", which 27.0 read as holmium)
+        const StructureFile f = parse_structure_file("4\n\n6\t0.0 0.0 0.0  extra\nCl1 1.77D0 0 0\nh 0 1.09 0\nBr -1.94 0 0\n");
         CHECK(f.atoms.size() == 4 && f.atoms[0].Z == 6 && f.atoms[1].Z == 17 && f.atoms[2].Z == 1 && f.atoms[3].Z == 35);
         CHECK(f.title.empty());
         check_max("XYZ: Fortran D exponent", std::fabs(f.atoms[1].position[0] * kBohrInAngstrom - 1.77), 1e-12);
@@ -125,6 +127,7 @@ static void test_structure_files() {
     CHECK(contains(parse_error("3\nx\nO 0 0 0\nH 0 0 1\n", "xyz"), "ends after 2 of 3 atoms"));
     CHECK(contains(parse_error("2\nx\nO 0 0 0\nH 0 0 1\nH 1 0 0\n", "xyz"), "more lines than the 2 atoms"));
     CHECK(contains(parse_error("1\nx\nQq 0 0 0\n", "xyz"), "unknown element 'Qq'"));
+    CHECK(contains(parse_error("1\nx\nBR 0 0 0\n", "xyz"), "('Br')"));
     CHECK(contains(parse_error("1\nx\nXx 0 0 0\n", "xyz"), "dummy atoms"));
     CHECK(contains(parse_error("1\nx\nK 0 0 0\n", "xyz"), ""));  // K is known (no basis set: refused later)
     CHECK(parse_error("1\nx\nRb 0 0 0\n", "xyz").empty());   // any element is read (Z = 1 ... 118)

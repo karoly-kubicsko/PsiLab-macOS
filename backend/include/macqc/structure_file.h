@@ -9,7 +9,9 @@
 // the title section (up to a blank line), the line "charge multiplicity", then one line per atom
 // "label x y z" or "label freeze-code x y z" (angstrom, or bohr with Units=AU in the route) up to
 // a blank line. Labels such as "C1", "C(Fragment=1)" or "C-C_3" give the element; Z-matrices,
-// ghost atoms (Bq, "C-Bq") and dummy atoms (X) are not accepted.
+// ghost atoms (Bq, "C-Bq") and dummy atoms (X) are not accepted. 28.0: a two-letter element
+// symbol only as written in the periodic table ("Cl"; "CL", "cl" and "HO" are refused), a
+// one-letter symbol in either case; charge and multiplicity within the range of int.
 #pragma once
 
 #include <string>
@@ -27,6 +29,9 @@ struct StructureFile {
     int multiplicity = 1;         // Gaussian input; XYZ files: 1
     bool has_charge = false;      // the file gave the charge and the multiplicity
     std::vector<std::string> warnings;
+    // 28.0 (R-24): Gaussian input: the keywords of the route that name a method or a basis set
+    // (e.g. "HF/STO-3G"), as written; ΨLab ignores them (the caller notes which it uses)
+    std::string route_method;
 };
 
 // Reads the text of a structure file. `format_hint` is "xyz", "gaussian", a file name whose

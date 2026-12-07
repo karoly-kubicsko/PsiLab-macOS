@@ -178,9 +178,10 @@ bool is_input_file(const std::string& path) {
 // Errors in the added lines name the command-line option (or the structure file).
 std::string read_input(const std::string& path, const std::vector<std::string>& options, psilab::Settings& settings,
                        int& status) {
-    std::ifstream file(path, std::ios::binary);
-    if (!file) {
-        std::fprintf(stderr, "error: cannot open %s\n", path.c_str());
+    // 28.0 (R-24): a directory or an unreadable file is reported (exit status 2), not an exception
+    std::string content, why;
+    if (!psilab::read_text_file(path, content, why)) {
+        std::fprintf(stderr, "error: %s\n", why.c_str());
         status = 2;
         return "";
     }
@@ -191,7 +192,7 @@ std::string read_input(const std::string& path, const std::vector<std::string>& 
     if (structure) {
         text = "molecule = custom\ngeometry = " + (slash == std::string::npos ? path : path.substr(slash + 1)) + "\n";
     } else {
-        text.assign((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+        text = std::move(content);
         if (!text.empty() && text.back() != '\n') text += '\n';
     }
     const int fileLines = static_cast<int>(std::count(text.begin(), text.end(), '\n'));
@@ -287,9 +288,8 @@ bool parse_arguments(int first, int argc, char** argv, Arguments& a, const char*
 // if the input is not a nuclear-motion input (or cannot be read: read_input reports that).
 std::string nuclear_input(const std::string& path, const std::vector<std::string>& options) {
     if (is_structure_file(path)) return "";
-    std::ifstream file(path, std::ios::binary);
-    if (!file) return "";
-    std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    std::string text, why;
+    if (!psilab::read_text_file(path, text, why)) return "";  // read_input reports it
     if (!text.empty() && text.back() != '\n') text += '\n';
     for (const auto& o : options) text += o + "\n";
     return macqc::is_nuclear_input_text(text) ? text : "";
@@ -324,6 +324,14 @@ std::string nuclear_estimate_text(const macqc::NuclearMotionInput& in) {
     return buf;
 }
 
+// 28.0 (R-24): opens (truncates) the output file; false, with the message, if it cannot be written.
+bool open_output(std::ofstream& out, const std::string& path) {
+    out.open(path, std::ios::binary | std::ios::trunc);
+    if (out) return true;
+    std::fprintf(stderr, "error: cannot write %s\n", path.c_str());
+    return false;
+}
+
 // Runs a nuclear-motion input (22.0): the output file as the app writes it, archive included.
 int run_nuclear(const std::string& inputPath, const std::string& text, std::size_t options, const std::string& outputPath) {
     macqc::NuclearMotionInput in;
@@ -336,6 +344,9 @@ int run_nuclear(const std::string& inputPath, const std::string& text, std::size
     const bool to_stdout = outputPath.empty();
     std::ofstream out;
     bool write_failed = false, written = false;
+    // 28.0 (R-24): the output file is opened before the calculation (27.0: at its first piece, and
+    // the error was reported twice after the whole calculation)
+    if (!to_stdout && !open_output(out, outputPath)) return 2;
     auto sink = [&](const std::string& piece) {
         if (write_failed) return;
         written = true;
@@ -344,14 +355,6 @@ int run_nuclear(const std::string& inputPath, const std::string& text, std::size
             std::fflush(stdout);
             if (std::ferror(stdout)) write_failed = true;
             return;
-        }
-        if (!out.is_open()) {
-            out.open(outputPath, std::ios::binary | std::ios::trunc);
-            if (!out) {
-                write_failed = true;
-                std::fprintf(stderr, "error: cannot write %s\n", outputPath.c_str());
-                return;
-            }
         }
         out << piece;
         out.flush();
@@ -374,6 +377,7 @@ int run_nuclear(const std::string& inputPath, const std::string& text, std::size
         return 2;
     }
     if (!error.empty()) {
+        if (!to_stdout && !written) std::remove(outputPath.c_str());  // 28.0: no empty output file
         std::fprintf(stderr, "error: %s\n", error.c_str());
         return 1;
     }
@@ -406,22 +410,18 @@ int run_one(const std::string& inputPath, const std::vector<std::string>& option
     // `tail -f` follows the job; HeH+ (Szabo–Ostlund) writes it at the end.
     const bool to_stdout = outputPath.empty();
     std::ofstream out;
-    bool write_failed = false;
+    bool write_failed = false, written = false;
+    // 28.0 (R-24): the output file is opened before the calculation (27.0: at its first piece, and
+    // the error was reported twice after the whole calculation)
+    if (!to_stdout && !open_output(out, outputPath)) return 2;
     auto sink = [&](const std::string& text) {
         if (write_failed) return;
+        written = true;
         if (to_stdout) {
             std::fwrite(text.data(), 1, text.size(), stdout);
             std::fflush(stdout);
             if (std::ferror(stdout)) write_failed = true;
             return;
-        }
-        if (!out.is_open()) {
-            out.open(outputPath, std::ios::binary | std::ios::trunc);
-            if (!out) {
-                write_failed = true;
-                std::fprintf(stderr, "error: cannot write %s\n", outputPath.c_str());
-                return;
-            }
         }
         out << text;
         out.flush();
@@ -430,6 +430,10 @@ int run_one(const std::string& inputPath, const std::vector<std::string>& option
     const bool streamed = !macqc::is_heh_input(settings.input);
     const psilab::RunResult result = psilab::run_to_text(settings, streamed ? macqc::OutputSink(sink) : macqc::OutputSink());
     if (result.text.empty()) {
+        if (!to_stdout && !written) {  // 28.0: no empty output file
+            out.close();
+            std::remove(outputPath.c_str());
+        }
         std::fprintf(stderr, "error: %s\n", result.error.c_str());
         return 1;
     }
@@ -496,7 +500,7 @@ int run_one(const std::string& inputPath, const std::vector<std::string>& option
 
 }  // namespace
 
-int main(int argc, char** argv) {
+static int run_main(int argc, char** argv) {
     if (argc < 2 || !std::strcmp(argv[1], "-h") || !std::strcmp(argv[1], "--help")) {
         usage(argv[0]);
         return argc < 2 ? 2 : 0;
@@ -566,4 +570,14 @@ int main(int argc, char** argv) {
         worst = std::max(worst, run_one(input, args.options, default_output_name(input)));
     }
     return worst;
+}
+
+// 28.0 (R-24): an exception that escapes is reported (exit status 2) instead of aborting
+int main(int argc, char** argv) {
+    try {
+        return run_main(argc, argv);
+    } catch (const std::exception& e) {
+        std::fprintf(stderr, "error: %s\n", e.what());
+        return 2;
+    }
 }

@@ -430,8 +430,8 @@ final class AppModel {
     var scanMessage: String?
     var curvePoints: [CurvePoint] = []
     var curveInputDescription: String?   // parameters the scan was computed with
-    var curveHFLabel = "HF"               // "HF" for HeH+, "RHF" for the other molecules
-    var curveCorrelatedLabel = "FCI"      // "FCI", "CCSD", "CCSD(T)", "CCSDT" or "CCSDTQ"
+    var curveHFLabel = "HF"               // "HF" for HeH+ (Szabo–Ostlund); 28.0: the reference of the points (RHF, UHF, ROHF)
+    var curveCorrelatedLabel = "Full-CI"  // 28.0: the method's title ("Full-CI", "CCSD(T)", "MP2", …)
     var showLongScanConfirmation = false
 
     @ObservationIgnored private var scanTask: Task<Void, Never>?
@@ -1063,6 +1063,7 @@ final class AppModel {
         let grid = scanGrid()
         var points: [CurvePoint] = []
         var failures: [String] = []
+        var reference: String?   // 28.0 (R-27): the SCF reference of the points (RHF, UHF or ROHF)
         var template = currentInput(printLevel: 0)
         template.job = "energy"   // a curve is a series of single-point energies, whatever the job
         template.scan = ""
@@ -1086,6 +1087,7 @@ final class AppModel {
                 }
                 if general, let rhf = output.rhf, output.error == nil {
                     points.append(CurvePoint(R: r, hf: rhf.totalEnergy, correlated: output.correlatedEnergy))
+                    if reference == nil { reference = output.referenceLabel }
                 } else if !general, let hf = output.hf, let fci = output.fci, output.error == nil {
                     points.append(CurvePoint(R: r, hf: hf.totalEnergy, correlated: fci.totalEnergy))
                 } else {
@@ -1098,8 +1100,11 @@ final class AppModel {
         }
 
         curvePoints = points
-        curveHFLabel = general ? "RHF" : "HF"
-        curveCorrelatedLabel = general ? (template.method == "FCI" ? "FCI" : template.method) : "FCI"
+        // 28.0 (R-27): the labels from the reference of the points and the method (27.0: "RHF" also
+        // for UHF and ROHF points, "RHF and HF" for the method HF, "FCI min" under "RHF and Full-CI")
+        let scfOnly = ["HF", "RHF", "UHF", "ROHF", "SCF"].contains(template.method.uppercased())
+        curveHFLabel = general ? (reference ?? template.reference.flatMap { $0.isEmpty ? nil : $0.uppercased() } ?? "RHF") : "HF"
+        curveCorrelatedLabel = general ? MethodChoice.title(of: template.method) : MethodChoice.fci.title
         if general {
             let choice = MoleculeChoice(rawValue: template.molecule)
             var fixed = ""
@@ -1111,7 +1116,7 @@ final class AppModel {
             }
             curveInputDescription = String(
                 format: "%@ · %@ · %@%@", choice?.title ?? template.molecule, template.basis,
-                template.method == "RHF" ? "RHF" : "RHF and " + MethodChoice.title(of: template.method), fixed)
+                scfOnly ? curveHFLabel : curveHFLabel + " and " + curveCorrelatedLabel, fixed)
         } else {
             curveInputDescription = String(
                 format: "STO-%ldG, ζ(He) = %.4f, ζ(H) = %.4f, %@ erf",
@@ -1360,7 +1365,8 @@ final class AppModel {
             lines.append(description)
         }
         lines.append("")
-        let hfHead = curveHFLabel == "HF" ? " E_HF (E_h)" : "E_RHF (E_h)"
+        let hfTitle = "E_\(curveHFLabel) (E_h)"   // 28.0 (R-27): E_HF, E_RHF, E_UHF or E_ROHF
+        let hfHead = String(repeating: " ", count: max(0, 11 - hfTitle.count)) + hfTitle
         let hasCorrelated = curvePoints.contains { $0.correlated != nil }
         let corrHead = String(repeating: " ", count: max(0, 11 - curveCorrelatedLabel.count)) + "E_\(curveCorrelatedLabel) (E_h)"
         lines.append("    R (bohr)       R (Å)     \(hfHead)" + (hasCorrelated ? "  " + corrHead : ""))
