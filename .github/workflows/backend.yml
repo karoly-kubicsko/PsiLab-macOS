@@ -19,19 +19,27 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
+# 28.0 (review of 27.0, R-31): the jobs only read the repository.
+permissions:
+  contents: read
+
 jobs:
   build-and-test:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
+    # 28.0 (R-31): about 47 minutes (run 47734523594)
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
+      # 28.0 (R-31): Python 3.12 and the pinned NumPy of reference/requirements-ci.txt ("3.x" would
+      # select 3.13 or later, on which geomeTRIC does not build)
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.x"
+          python-version: "3.12"
 
       - name: Install NumPy (needed by the reference script)
-        run: python3 -m pip install numpy
+        run: python3 -m pip install "$(grep '^numpy==' reference/requirements-ci.txt)"
 
       - name: Expected reports match the reference script
         run: |
@@ -238,6 +246,8 @@ jobs:
   pyscf-reference:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
+    # 28.0 (R-31): about 27 minutes (run 47734523594)
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -245,8 +255,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      # 28.0 (R-31): pinned versions (pyscf 2.15.1, geomeTRIC 1.1.1, NumPy, SciPy, h5py)
       - name: Install PySCF and geomeTRIC
-        run: python3 -m pip install pyscf geometric
+        run: python3 -m pip install -r reference/requirements-ci.txt
 
       - name: Integral invariants (S, T, V, ERI; l up to 5)
         run: python3 reference/pyscf_integral_reference.py --check

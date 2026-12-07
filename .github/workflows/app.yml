@@ -30,6 +30,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
+# 28.0 (review of 27.0, R-31): the workflow only reads the repository (artifacts are uploaded
+# with the runner's own token, not GITHUB_TOKEN).
+permissions:
+  contents: read
+
 jobs:
   build-app:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository

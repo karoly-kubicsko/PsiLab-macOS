@@ -16,3 +16,12 @@ build.log
 
 # Output of the terminal version run on the examples
 examples/*.out
+
+# 28.0 (review of 27.0, R-31): CTest output, further build directories, the UI smoke test's
+# output directory, Python virtual environments and editor settings
+Testing/
+build-*/
+ui-smoke/
+.venv/
+.vscode/
+.idea/
