@@ -39,10 +39,20 @@ jobs:
   build-app:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: macos-26
+    # 28.0 (review of 27.0, R-08): build about 6 min, the four UI smoke shards at most 60 min each
+    timeout-minutes: 280
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v4
+
+      # 28.0 (R-09): the accessibility helper of the UI smoke test, compiled first so that an error
+      # in it stops the job before the app build; `trusted` says whether the runner lets it read
+      # other applications' windows
+      - name: Build the accessibility helper of the UI smoke test
+        run: |
+          swiftc -O -o "$RUNNER_TEMP/axtool" xcode/ci/axtool.swift
+          "$RUNNER_TEMP/axtool" trusted || true
 
       - name: Show toolchain
         run: |
@@ -120,18 +130,68 @@ jobs:
       # after every successful build of main and takes the artifact ΨLab-app of this run (22.0:
       # this job published it itself).
 
-      # Launch the app on the runner, screenshot each tab and dump the visible text.
-      # Evidence only: this step never fails the job (accessibility / screen-recording
-      # permissions on the runner decide how much it can see).
-      - name: UI smoke test (launch, screenshots, tab text, menus)
-        continue-on-error: true
-        # 7.0 adds relaxed scans and transition states, 8.0 the orbitals: about 50 minutes in all;
-        # with the open-shell jobs and screenshots of 15.0 about 95 minutes (90 cut off the last ones);
-        # 19.0 about 111 minutes, 20.0 adds the H3+ run after the start-up example and nuclear motion
-        # (about 25 minutes; they run first); 28.0: 170 minutes cut off the last screenshots on main
-        # and, with the SCF stability check (R-16), a few more (the run had reached d3 after 169 minutes)
-        timeout-minutes: 200
-        run: bash xcode/ci/ui_smoke.sh "build/app/ΨLab.app" ui-smoke
+      # Launch the app on the runner, screenshot each tab, dump the visible text and compare it with
+      # expected values (xcode/ci/ui_smoke.sh).
+      # 28.0 (review of 27.0, R-08, R-09): the smoke test fails the job. 27.0 ran it as one step with
+      # continue-on-error and a time limit of 170 (later 200) minutes: a run cut off by the limit was
+      # reported as a success, and the last 16-18 checks and the crash reports never ran. Now:
+      #  - four shards, each a step with its own limit of 60 minutes; a later shard runs also when an
+      #    earlier one failed or was cut off (`!cancelled()`), so one slow part cannot hide the rest;
+      #  - no continue-on-error: a failed assertion, an empty or cut-off text dump fails its step;
+      #  - each shard writes a sentinel at its last line; the check step fails the job if one is
+      #    missing and writes a table of the shards to the job summary;
+      #  - the crash reports are collected by their own step (`if: always()`).
+      # A failed smoke test also keeps releases.yml from publishing the build (it takes only
+      # successful runs).
+      - name: Prepare the UI smoke test
+        id: smoke-prepare
+        run: |
+          mkdir -p ui-smoke
+          touch ui-smoke/.started
+
+      - name: "UI smoke 1/4: exact solutions, H atom, H₃⁺ from the sidebar, nuclear motion"
+        id: smoke1
+        if: ${{ !cancelled() && steps.smoke-prepare.outcome == 'success' }}
+        timeout-minutes: 60
+        env:
+          PSILAB_AXTOOL: ${{ runner.temp }}/axtool
+        run: bash xcode/ci/ui_smoke.sh "build/app/ΨLab.app" ui-smoke 1
+
+      - name: "UI smoke 2/4: HeH⁺, menus, H₂/LiH/H₂O, coupled cluster, jobs, scans, transition states"
+        id: smoke2
+        if: ${{ !cancelled() && steps.smoke-prepare.outcome == 'success' }}
+        timeout-minutes: 60
+        env:
+          PSILAB_AXTOOL: ${{ runner.temp }}/axtool
+        run: bash xcode/ci/ui_smoke.sh "build/app/ΨLab.app" ui-smoke 2
+
+      - name: "UI smoke 3/4: orbitals, custom molecules, Hessians, 3D viewer, opened outputs, basis sets"
+        id: smoke3
+        if: ${{ !cancelled() && steps.smoke-prepare.outcome == 'success' }}
+        timeout-minutes: 60
+        env:
+          PSILAB_AXTOOL: ${{ runner.temp }}/axtool
+        run: bash xcode/ci/ui_smoke.sh "build/app/ΨLab.app" ui-smoke 3
+
+      - name: "UI smoke 4/4: open shells, start-up window, geometries, H₃⁺, nuclear-motion example"
+        id: smoke4
+        if: ${{ !cancelled() && steps.smoke-prepare.outcome == 'success' }}
+        timeout-minutes: 60
+        env:
+          PSILAB_AXTOOL: ${{ runner.temp }}/axtool
+        run: bash xcode/ci/ui_smoke.sh "build/app/ΨLab.app" ui-smoke 4
+
+      - name: UI smoke check (every shard reached its last line, every assertion passed)
+        if: ${{ !cancelled() && steps.smoke-prepare.outcome == 'success' }}
+        env:
+          SMOKE_OUTCOMES: ${{ steps.smoke1.outcome }} ${{ steps.smoke2.outcome }} ${{ steps.smoke3.outcome }} ${{ steps.smoke4.outcome }}
+        run: bash xcode/ci/ui_smoke_check.sh ui-smoke 4
+
+      - name: Crash reports of the UI smoke test
+        if: always()
+        run: |
+          pkill -x "ΨLab" || true
+          bash xcode/ci/ui_smoke_crashes.sh ui-smoke
 
       - uses: actions/upload-artifact@v4
         if: always()
