@@ -20,8 +20,9 @@
 //    a rough start, OH rigid and NH2 relaxed scans); q_el = 2S + 1 in the thermochemistry (NH2
 //    doublet, CH2 triplet against independent rigid-rotor/harmonic-oscillator formulas); nearly
 //    linear CO2 and HCN keep both bending modes; CO2 bent by 0.1 degrees is D-infinity-h, sigma = 2.
-// PSILAB_TEST_MAX_NBF >= 100 (the manual "full" CI job) adds H2O CCSDT frequencies (numerical
-// Hessian from 19 energies).
+// PSILAB_TEST_MAX_NBF > 200 (the manual "full" CI job; 28.0, R-11: the same threshold as the other
+// test programs, 27.0 used >= 100 here) adds LiH CCSDT and CCSDTQ opt+freq and H2O CCSDT frequencies
+// (numerical Hessian from 19 energies).
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -43,6 +44,7 @@
 #include "macqc/jobs.h"
 #include "macqc/macqc_api.h"
 #include "nlohmann/json.hpp"
+#include "test_limits.h"
 
 using nlohmann::json;
 
@@ -364,9 +366,12 @@ static void test_open_shell_and_linear() {
 
 int main() {
     std::setvbuf(stdout, nullptr, _IOLBF, 0);  // progress visible in CI logs
-    // full mode (manual "full" CI job): PSILAB_TEST_MAX_NBF >= 100, as for the other test programs
-    const char* max_nbf = std::getenv("PSILAB_TEST_MAX_NBF");
-    const bool full = max_nbf && std::atoi(max_nbf) >= 100;
+    // full mode (manual "full" CI job): PSILAB_TEST_MAX_NBF > 200, as for the other test programs
+    // (28.0, R-11: 27.0 used >= 100 here; a value that does not parse is an error)
+    psilab_test::print_limits();
+    const bool full = psilab_test::full_mode();
+    psilab_test::CaseCount full_cases("full-mode jobs (LiH CCSDT and CCSDTQ opt+freq, H2O CCSDT freq)",
+                                      "PSILAB_TEST_MAX_NBF > 200", false);
     const std::string data = MACQC_TEST_DATA_DIR;
     const json opt_ref = json::parse(read_file(data + "/optimization_reference.json"))["cases"];
     const json freq_ref = json::parse(read_file(data + "/frequency_reference.json"))["cases"];
@@ -563,7 +568,11 @@ int main() {
                 const std::string& m = methods[static_cast<std::size_t>(k)];
                 const bool numerical = m == "CCSDT" || m == "CCSDTQ";
                 // LiH CCSDT and CCSDTQ (about 90 s per energy in aug-cc-pVDZ): full mode only
-                if (mol == "LiH" && numerical && !full) continue;
+                if (mol == "LiH" && numerical && !full) {
+                    ++full_cases.skipped;
+                    continue;
+                }
+                if (mol == "LiH" && numerical) ++full_cases.run;
                 json in = {{"molecule", mol}, {"basis", "aug-cc-pVDZ"}, {"method", m}, {"job", "opt+freq"},
                            {"optConvergence", "tight"}};
                 const json r = run_logged(mol + " " + m + "/aug-cc-pVDZ " + in["job"].get<std::string>(), in);
@@ -862,7 +871,11 @@ int main() {
         const json r = run_logged("H2O CCSDT/aug-cc-pVDZ freq", {{"molecule", "H2O"}, {"method", "CCSDT"}, {"job", "freq"}});
         CHECK(r["error"].is_null());
         CHECK(r["frequencies"]["energyEvaluations"].get<int>() == 19);
+        ++full_cases.run;
+    } else {
+        ++full_cases.skipped;
     }
+    full_cases.report();
 
     std::printf("%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;

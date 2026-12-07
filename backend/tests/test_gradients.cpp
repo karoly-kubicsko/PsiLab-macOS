@@ -29,6 +29,7 @@
 #include "macqc/rhf.h"
 #include "macqc/rhf_derivatives.h"
 #include "nlohmann/json.hpp"
+#include "test_limits.h"
 
 using nlohmann::json;
 using namespace macqc;
@@ -66,12 +67,9 @@ static std::string read_file(const std::string& path) {
     return std::string(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
 }
 
-static int max_nbf() {
-    const char* e = std::getenv("PSILAB_TEST_MAX_NBF");
-    return e ? std::atoi(e) : 130;
-}
-
-static bool full_mode() { return max_nbf() > 200; }
+// 28.0 (R-11): a value that does not parse is an error; full mode is PSILAB_TEST_MAX_NBF > 200
+using psilab_test::full_mode;
+using psilab_test::max_nbf;
 
 using Clock = std::chrono::steady_clock;
 static double since(Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); }
@@ -337,7 +335,15 @@ static void test_rhf_gradient_fd() {
     gradient_fd_case("H2 R = 1.30 aug-cc-pVTZ", geometry("H2-1.30"), "aug-cc-pVTZ", 1e-7, 1e-8);
     // Removed near-linear dependencies: threshold 1e-2 removes two combinations.
     gradient_fd_case("H2O distorted aug-cc-pVDZ, lindep 1e-2", geometry("H2O-distorted"), "aug-cc-pVDZ", 1e-2, 1e-8);
-    if (full_mode()) gradient_fd_case("H2O distorted aug-cc-pVTZ", geometry("H2O-distorted"), "aug-cc-pVTZ", 1e-7, 1e-8);
+    psilab_test::CaseCount full("full-mode finite-difference gradients (H2O aug-cc-pVTZ)", "PSILAB_TEST_MAX_NBF > 200",
+                                false);
+    if (full_mode()) {
+        gradient_fd_case("H2O distorted aug-cc-pVTZ", geometry("H2O-distorted"), "aug-cc-pVTZ", 1e-7, 1e-8);
+        ++full.run;
+    } else {
+        ++full.skipped;
+    }
+    full.report();
 }
 
 // ---------------------------------------------------------------- against PySCF
@@ -346,14 +352,18 @@ static void test_pyscf() {
     std::printf("\n== RHF energy, gradient, dipole moment and Hessian against PySCF\n");
     const json ref = json::parse(read_file(std::string(MACQC_TEST_DATA_DIR) + "/gradient_reference.json"));
     std::printf("     reference: %s\n", ref["program"].get<std::string>().c_str());
+    psilab_test::CaseCount cases("RHF energies, gradients, dipoles and Hessians against PySCF", "PSILAB_TEST_MAX_NBF",
+                                 true);
     for (const auto& c : ref["cases"]) {
         const std::string label = c["geometry"].get<std::string>() + " " + c["basis"].get<std::string>() +
                                   (c["lindep_threshold"].get<double>() > 1e-6 ? " (lindep 1e-2)" : "");
         if (c["nbf"].get<int>() > max_nbf()) {
             std::printf("     skipped %s (%d functions; PSILAB_TEST_MAX_NBF=%d)\n", label.c_str(), c["nbf"].get<int>(),
                         max_nbf());
+            ++cases.skipped;
             continue;
         }
+        ++cases.run;
         const Molecule mol = molecule_from_json(c["atoms"]);
         const double lindep = c["lindep_threshold"].get<double>();
         const BasisSet b = build_basis(mol, c["basis"].get<std::string>(), default_basis_directory());
@@ -388,6 +398,7 @@ static void test_pyscf() {
         std::printf("     %s: %d functions, RHF + gradient%s %.2f s (Hessian %.2f s)\n", label.c_str(), b.n_functions,
                     c.contains("hessian") ? " + Hessian" : "", since(t0), th);
     }
+    CHECK(cases.report());
 }
 
 // ---------------------------------------------------------------- RHF Hessian
@@ -446,6 +457,7 @@ static void test_rhf_hessian_fd() {
 }
 
 int main() {
+    psilab_test::print_limits();
     try {
         const auto t0 = Clock::now();
         test_derivative_integrals();

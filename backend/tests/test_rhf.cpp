@@ -3,7 +3,8 @@
 // PySCF and against published Hartree-Fock limits, and the JSON API.
 //
 // Cases with more basis functions than PSILAB_TEST_MAX_NBF (default 130) are skipped;
-// PSILAB_TEST_MAX_NBF=400 runs the complete set (minutes).
+// PSILAB_TEST_MAX_NBF=400 runs the complete set (minutes). 28.0 (R-11): a value that does not parse
+// is an error, and the program fails if the limit skips every PySCF case or every published limit.
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -24,6 +25,7 @@
 #include "macqc/molecular.h"
 #include "macqc/rhf.h"
 #include "nlohmann/json.hpp"
+#include "test_limits.h"
 
 using nlohmann::json;
 using namespace macqc;
@@ -54,10 +56,7 @@ static std::string read_file(const std::string& path) {
     return std::string(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
 }
 
-static int max_nbf() {
-    const char* e = std::getenv("PSILAB_TEST_MAX_NBF");
-    return e ? std::atoi(e) : 130;
-}
+using psilab_test::max_nbf;  // 28.0 (R-11): a value that does not parse is an error
 
 static bool throws_with(const std::string& text, const std::string& part) {
     try {
@@ -364,18 +363,21 @@ static RHFResult rhf(const std::string& molecule, const std::string& basis, doub
 static void test_rhf_reference() {
     const json ref = json::parse(read_file(std::string(MACQC_TEST_DATA_DIR) + "/rhf_reference.json"));
     const int limit = max_nbf();
+    psilab_test::CaseCount cases("RHF energies against PySCF", "PSILAB_TEST_MAX_NBF", true);
     int run = 0, skipped = 0, kinetic = 0;
     double worst_e = 0.0, worst_t = 0.0;
     for (const auto& c : ref["cases"]) {
         const std::string m = c["molecule"].get<std::string>(), b = c["basis"].get<std::string>();
         if (c["nbf"].get<int>() > limit) {
             ++skipped;
+            ++cases.skipped;
             continue;
         }
         const double R = c["R_bohr"].get<double>();
         const double angle = c["angle"].is_null() ? kDefaultWaterAngle : c["angle"].get<double>();
         const RHFResult r = rhf(m, b, R, angle, 1024.0, true);
         ++run;
+        ++cases.run;
         CHECK(r.converged);
         CHECK(r.n_basis == c["nbf"].get<int>());
         check_near(m + "/" + b + " E_RHF", r.total_energy, c["energy"].get<double>(), 1e-8);
@@ -397,6 +399,7 @@ static void test_rhf_reference() {
     std::printf("RHF against PySCF: %d cases run, %d larger cases skipped (PSILAB_TEST_MAX_NBF); largest "
                 "|dE| %.1e E_h, largest |dT| %.1e E_h (%d kinetic energies)\n",
                 run, skipped, worst_e, worst_t, kinetic);
+    CHECK(cases.report());
     CHECK(run >= 10);
 
     // Integral-direct Fock builds give the same energy as stored integrals.
@@ -435,6 +438,7 @@ static void test_hf_limits() {
         {"H2", 1.4, -1.133629571, "numerical HF; Kolos & Roothaan 1960: -1.13363"},
         {"LiH", 3.015, -7.987352, "numerical HF, Laaksonen, Pyykko & Sundholm 1986"},
     };
+    psilab_test::CaseCount cases("RHF energies against published Hartree-Fock limits", "PSILAB_TEST_MAX_NBF", true);
     for (const Limit& L : limits) {
         double previous = 0.0;
         const char* bases[] = {"aug-cc-pVDZ", "aug-cc-pVTZ", "aug-cc-pVQZ", "aug-cc-pV5Z"};
@@ -442,7 +446,11 @@ static void test_hf_limits() {
         for (int k = 0; k < 4; ++k) {
             const Molecule mol = make_molecule(L.molecule, L.R, 0.0);
             const BasisSet b = build_basis(mol, bases[k], default_basis_directory());
-            if (b.n_functions > max_nbf()) continue;
+            if (b.n_functions > max_nbf()) {
+                ++cases.skipped;
+                continue;
+            }
+            ++cases.run;
             const RHFResult r = run_rhf(mol, b, RHFOptions());
             const double above = r.total_energy - L.limit;
             std::printf("  %-3s R = %.3f bohr %-12s E = %.10f, %.2e E_h above the HF limit %.9f (%s)\n", L.molecule,
@@ -453,6 +461,7 @@ static void test_hf_limits() {
             previous = r.total_energy;
         }
     }
+    CHECK(cases.report());
 }
 
 // ---------------------------------------------------------------- API
@@ -569,6 +578,7 @@ static void test_jobs() {
 }
 
 int main() {
+    psilab_test::print_limits();
     try {
         test_boys();
         test_solid_harmonics();
