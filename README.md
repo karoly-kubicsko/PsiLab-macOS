@@ -310,6 +310,34 @@ calculations and optimisation or frequency jobs it is a few per cent (H₂O CCSD
   Gaussian route is named in a note with the method and basis set used instead.
 - C interface (R-25): a NaN or infinity in a result (outside the estimates) returns an error.
 
+**Work package WP3: the definitions of the QCI methods and their verification.**
+
+- QCISDTQ (R-06): the quadruples equation no longer contains ½(H T₂²)_C. Its quadratic term is
+  (H T₂T₄)_C alone, as in Cremer and He, Theor. Chim. Acta 88, 47 (1994), Eq. (83), and Chem.
+  Phys. Lett. 222, 40 (1994), Eq. (13); 15.0–27.0 had both terms. H₂O/STO-3G (O 0 0 0;
+  H 0.77 0.05 0.59; H −0.72 −0.03 0.64 Å; RHF, all electrons): QCISDTQ −75.016203683701 →
+  −75.016166414162 E_h (the term was −3.727 × 10⁻⁵ E_h); Full-CI −75.016182853416 E_h, so
+  QCISDTQ lies 1.64 × 10⁻⁵ E_h above Full-CI instead of 2.08 × 10⁻⁵ E_h below. No other energy
+  changes: QCISD and QCISD(T) (Pople, Head-Gordon and Raghavachari 1987), QCISDT (Cremer and He,
+  Eqs. (79)–(82)) and CISD(T) are as in 27.0.
+- Reference program (R-07): `reference/so_brute_force.py` evaluates MPn (Rayleigh–Schrödinger
+  perturbation theory to fifth order), CI-n, CC-n, QCI-n (Cremer and He, Eqs. (79)–(83); QCISD
+  also in the unlinked form of Pople et al.) and the (T) corrections from their published
+  definitions with matrices over all determinants, independently of the generated equations, for
+  RHF, UHF and ROHF references (ROHF: semicanonical orbitals, H₀ = f_oo + f_vv; ROMPn, ROHF-CI-n,
+  ROHF-CC-n, ROHF-QCI-n). It checks itself against PySCF (Full-CI, MP2/UMP2/ROMP2, CISD, CCSD,
+  UCCSD on the ROHF orbitals, CCSD(T)) to 10⁻¹² E_h. Its 16 cases (`so_reference.json`) cover
+  every family with RHF, UHF and ROHF references; CI runs `so_brute_force.py --check`.
+- New tests (R-07): CI-n = CC-n = Full-CI for n electrons (2, 3 and 4 electrons; RHF, UHF and
+  ROHF), against ΨLab's determinant Full-CI and the reference's; QCI-n is not exact (its deviation
+  from Full-CI is printed). Size consistency at 100 Å (H₂O⋯H₂ RHF, OH⋯H₂ UHF and ROHF; STO-3G):
+  QCISD, QCISD(T), QCISDT and QCISDTQ to TOL_SIZE E_h; the errors of CISD and CISD(T) are printed.
+- Tolerances (R-32): the spin-orbital methods agree with the reference within TOL_SO E_h (27.0:
+  2 × 10⁻⁸); the RHF test compares the kinetic energy with PySCF (1 × 10⁻⁸ E_h; largest deviation
+  7.3 × 10⁻⁹ E_h) instead of the virial ratio (2 ± 5 × 10⁻³); the `psilab_example*` tests compare
+  key values of their output files with stored values (`backend/tests/data/example_values.txt`)
+  instead of the exit status alone.
+
 ### 27.0
 **Exact solutions for every one-electron system of the menus: the hydrogen-like ions He⁺ … Ar¹⁷⁺ (an atom with the charge that leaves one electron) and the hydrogen molecule ion H₂⁺ in prolate spheroidal (elliptic) coordinates (lecture notes, pp. 60–67), with the job "Exact solution of the Schrödinger equation" and the method "Analytical solution".**
 
@@ -1126,9 +1154,11 @@ up to quadruples with a non-diagonal Fock matrix) and every term's sign and weig
 checked against brute force. Definitions: MPn is Rayleigh–Schrödinger perturbation theory with the
 Møller–Plesset H₀ (non-canonical orbitals: f_oo + f_vv), evaluated order by order (MP5 needs the
 third-order quadruples); CI-n is the eigenvalue problem in the excitations up to n; QCI-n keeps the
-linear connected terms of CC-n plus (T₂T_m)_C (and ½T₂² in the quadruples equation), with E = ⟨0|F
-T₁ + V T₂|0⟩ (Pople, Head-Gordon and Raghavachari, J. Chem. Phys. 87, 5968 (1987), for QCISD and
-QCISD(T)); (T) is E = (1/36) Σ t₃ X + f (1/36) Σ t₃ Y with f = 1 for CCSD(T) and f = 2 for QCISD(T)
+linear connected terms of CC-n plus (T₂T_m)_C (T₁T₂ in the singles, ½T₂² in the doubles
+equation), with E = ⟨0|F T₁ + V T₂|0⟩ (Pople, Head-Gordon and Raghavachari, J. Chem. Phys. 87,
+5968 (1987), for QCISD and QCISD(T); Cremer and He, Theor. Chim. Acta 88, 47 (1994), Eqs.
+(79)–(83), for QCISDT and QCISDTQ; before 28.0 the quadruples equation also had ½(T₂²)_C, see
+28.0); (T) is E = (1/36) Σ t₃ X + f (1/36) Σ t₃ Y with f = 1 for CCSD(T) and f = 2 for QCISD(T)
 and CISD(T) (as in Psi4's fnocc). **Verified** (`macqc_so_tests`, references from
 `reference/so_brute_force.py`, which evaluates every method from its definition with sparse matrices
 over all determinants, independently of the generated equations): all 16 methods for H₂O (RHF),
