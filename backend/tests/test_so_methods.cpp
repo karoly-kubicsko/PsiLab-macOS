@@ -166,6 +166,7 @@ static void test_energies() {
                 continue;
             }
             SOResult res = run_so_method(key, r.H, ref, tight());
+            if (res.seconds > 5.0) std::printf("time %s %s %s %.1f s\n", name.c_str(), ref.c_str(), key.c_str(), res.seconds);
             const double want = it.value().get<double>();
             check_near(name + " " + ref + " " + key, res.total_energy, want, kEnergyTol);
             worst = std::max(worst, std::fabs(res.total_energy - want));
