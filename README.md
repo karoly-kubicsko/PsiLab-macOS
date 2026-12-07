@@ -330,7 +330,7 @@ calculations and optimisation or frequency jobs it is a few per cent (H₂O CCSD
   every family with RHF, UHF and ROHF references; CI runs `so_brute_force.py --check`.
 - New tests (R-07): CI-n = CC-n = Full-CI for n electrons (2, 3 and 4 electrons; RHF, UHF and
   ROHF), against ΨLab's determinant Full-CI and the reference's; QCI-n is not exact (its deviation
-  from Full-CI is printed). Size consistency at 100 Å (H₂O⋯H₂ RHF, OH⋯H₂ UHF and ROHF; STO-3G):
+  from Full-CI is printed). Size consistency at 100 Å (FH⋯H₂ RHF, OH⋯H₂ UHF and ROHF; STO-3G):
   QCISD, QCISD(T), QCISDT and QCISDTQ to 1 × 10⁻¹⁰ E_h (largest error 1.7 × 10⁻¹¹ E_h, that of the
   SCF); the errors of CISD and CISD(T) are printed.
 - Tolerances (R-32): the spin-orbital methods agree with the reference within 1 × 10⁻¹¹ E_h
