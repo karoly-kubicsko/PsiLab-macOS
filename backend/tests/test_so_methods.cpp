@@ -274,7 +274,7 @@ static void test_size_consistency() {
             const double ea = run_so_method(m, ra.H, p.ref, tight()).total_energy;
             const double eb = run_so_method(m, rb.H, "RHF", tight()).total_energy;
             const double err = eab - ea - eb;
-            if (std::string(m).rfind("QCI", 0) == 0) check_small(label + m + ": E(AB) - E(A) - E(B)", err, 1e-9);
+            if (std::string(m).rfind("QCI", 0) == 0) check_small(label + m + ": E(AB) - E(A) - E(B)", err, 1e-10);
             else std::printf("info %-44s %+.3e E_h (not size-consistent; not asserted)\n",
                              (label + m + ": E(AB) - E(A) - E(B)").c_str(), err);
         }
