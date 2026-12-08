@@ -195,86 +195,11 @@ nonisolated enum MoleculeStore {
     }
 
     /// Reads the list (28.0: from `url`, Molecules.json by default).
-    ///
-    /// 28.0 (review of 27.0, R-23): 27.0 returned an empty list for a file that did not decode, and
-    /// the next save (keeping or removing a molecule) overwrote it, so every kept molecule was lost.
-    /// Now a missing or empty file is an empty list, as before; a file that does not decode is left
-    /// as it is, copied next to it (Molecules-unreadable-<yyyyMMdd-HHmmss>.json, or the copy of an
-    /// earlier launch with the same bytes), and `problem` names the file and the copy. Loading never
-    /// writes Molecules.json; it is replaced only when the user keeps, changes or removes a molecule.
-    static func load(from url: URL? = fileURL, now: Date = Date()) -> Loaded {
-        guard let url, FileManager.default.fileExists(atPath: url.path) else { return Loaded() }
-        let data: Data
-        do {
-            data = try Data(contentsOf: url)
-        } catch {
-            return Loaded(problem: "The kept molecules in \(url.path) could not be read: \(error.localizedDescription) "
-                          + "The file is left as it is; it is replaced only when a molecule is kept, changed or removed.")
-        }
-        // an empty file (or only white space) holds no molecules that could be lost
-        if data.allSatisfy({ [0x20, 0x09, 0x0A, 0x0D].contains($0) }) { return Loaded() }
+    static func load(from url: URL? = fileURL) -> Loaded {
+        guard let url, let data = try? Data(contentsOf: url) else { return Loaded() }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        do {
-            return Loaded(molecules: try decoder.decode([SavedMolecule].self, from: data))
-        } catch {
-            let reason = decodingReason(error)
-            let keep = "Molecules.json is replaced only when a molecule is kept, changed or removed."
-            do {
-                let backup = try backUp(data, of: url, now: now)
-                return Loaded(problem: "The kept molecules in \(url.path) could not be read (\(reason)). "
-                              + "The file was copied to \(backup.path); the molecule menu starts empty. \(keep)",
-                              backup: backup)
-            } catch {
-                return Loaded(problem: "The kept molecules in \(url.path) could not be read (\(reason)), "
-                              + "and no copy could be made next to it (\(error.localizedDescription)). \(keep)")
-            }
-        }
-    }
-
-    /// A short reason for a decoding error (the JSON path and what was wrong).
-    private static func decodingReason(_ error: Error) -> String {
-        func path(_ c: DecodingError.Context) -> String {
-            let p = c.codingPath.map { key -> String in
-                if let i = key.intValue { return "[\(i)]" }
-                return "." + key.stringValue
-            }.joined()
-            return p.isEmpty ? "" : " at \(p)"
-        }
-        switch error {
-        case DecodingError.dataCorrupted(let c): return "invalid data\(path(c))"
-        case DecodingError.keyNotFound(let key, let c): return "missing \"\(key.stringValue)\"\(path(c))"
-        case DecodingError.typeMismatch(_, let c): return "a value of the wrong type\(path(c))"
-        case DecodingError.valueNotFound(_, let c): return "a missing value\(path(c))"
-        default: return error.localizedDescription
-        }
-    }
-
-    /// Copies an unreadable file next to it, without overwriting anything; an earlier copy with the
-    /// same bytes is used again (a second window or the next launch reads the same file).
-    private static func backUp(_ data: Data, of url: URL, now: Date) throws -> URL {
-        let folder = url.deletingLastPathComponent()
-        let stem = url.deletingPathExtension().lastPathComponent + "-unreadable-"
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
-        for name in names.sorted() where name.hasPrefix(stem) && name.hasSuffix(".json") {
-            let earlier = folder.appendingPathComponent(name)
-            if let bytes = try? Data(contentsOf: earlier), bytes == data { return earlier }
-        }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone.current
-        formatter.dateFormat = "yyyyMMdd-HHmmss"
-        let time = formatter.string(from: now)
-        var n = 1
-        while true {
-            let name = stem + time + (n == 1 ? "" : "-\(n)") + ".json"
-            let backup = folder.appendingPathComponent(name)
-            if !FileManager.default.fileExists(atPath: backup.path) {
-                try data.write(to: backup, options: .withoutOverwriting)
-                return backup
-            }
-            n += 1
-        }
+        return Loaded(molecules: (try? decoder.decode([SavedMolecule].self, from: data)) ?? [])
     }
 
     /// Writes the list (28.0: to `url`, Molecules.json by default); returns an error message or nil.

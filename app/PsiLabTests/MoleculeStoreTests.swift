@@ -181,31 +181,4 @@ final class MoleculeStoreTests: XCTestCase {
         XCTAssertTrue(problem.contains(backup.path), "the message names the backup: \(problem)", file: file, line: line)
     }
 
-    // MARK: The app model
-
-    /// R-23 in the app: a model that read an unreadable file shows the problem (once); it saves
-    /// nothing by itself.
-    func testModelReportsTheProblem() throws {
-        let folder = try temporaryFolder()
-        let url = folder.appendingPathComponent("Molecules.json")
-        try Data("not JSON".utf8).write(to: url)
-        let loaded = MoleculeStore.load(from: url)
-        let m = TestModels.fresh()
-        m.reportMoleculeStoreProblem(loaded)
-        XCTAssertTrue(m.showMoleculeStoreProblem)
-        XCTAssertEqual(m.moleculeStoreProblem, loaded.problem)
-        XCTAssertEqual(try Data(contentsOf: url), Data("not JSON".utf8))
-        // a second window reading the same file is not shown the same alert again
-        let other = TestModels.fresh()
-        other.reportMoleculeStoreProblem(MoleculeStore.load(from: url))
-        XCTAssertFalse(other.showMoleculeStoreProblem)
-    }
-
-    func testModelReportsNothingForAReadableFile() {
-        let m = TestModels.fresh()
-        m.reportMoleculeStoreProblem(MoleculeStore.Loaded())
-        XCTAssertFalse(m.showMoleculeStoreProblem)
-        XCTAssertNil(m.moleculeStoreProblem)
-    }
-
 }

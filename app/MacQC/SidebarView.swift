@@ -106,12 +106,6 @@ struct SidebarView: View {
         } message: {
             Text(model.structureError ?? "The file could not be read.")
         }
-        // 28.0 (R-23): Molecules.json could not be read; it is kept, and a copy was made next to it
-        .alert("Saved molecules", isPresented: $model.showMoleculeStoreProblem) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(model.moleculeStoreProblem ?? "The kept molecules could not be read.")
-        }
         .confirmationDialog("Remove \(model.customMolecule?.menuTitle ?? "the molecule") from the molecule menu?",
                             isPresented: $confirmRemove) {
             Button("Remove", role: .destructive) { model.removeCustomMolecule() }
