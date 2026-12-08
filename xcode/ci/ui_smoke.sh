@@ -658,7 +658,7 @@ shard_1() {
     print_shot "x0-heplus-summary"
     # 28.0 (R-09): was `grep … | head -8 || echo "… not found"` (the || belonged to head: it could not miss)
     expect "x0-heplus-summary" "ion (hydrogen-like, Z = 2) · analytic solution of the Schrödinger equation" "Ground state E₁ (1s)"
-    expect_line "x0-heplus-summary" "-2.00000001" "-54.4228"   # E1 = -Z²/2 E_h, in eV
+    expect_line "x0-heplus-summary" "-2.00000000" "-54.4228"   # E1 = -Z²/2 E_h, in eV
     scroll_shot "x1-heplus-summary-ion" "Hydrogen-like ion: scaling, reduced mass, relativity"
     view_tab "x2-heplus-analytic" "Analytic"
     print_shot "x2-heplus-analytic"
