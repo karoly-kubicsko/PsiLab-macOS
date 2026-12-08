@@ -2,6 +2,9 @@ name: backend
 
 on:
   push:
+    # 28.0 (R-12): branches only. A tag push (a release tag v*) would build the tagged commit a second
+    # time (path filters are not evaluated for tags); releases.yml takes the push run of main.
+    branches: ["**"]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -11,8 +14,13 @@ on:
         default: false
 
 # One run at a time per branch and event (26.0). A newer push to a branch cancels the run still going for the
-# previous commit of that branch, so the macOS runner is not taken by builds nobody needs; on main
-# every run is kept (each build of main may become a release). A pull_request run from a branch of
+# previous commit of that branch, so the macOS runner is not taken by builds nobody needs. On main a
+# running run is not cancelled (cancel-in-progress is false), but not every commit of main is built
+# either (28.0, review of 27.0, R-12; 26.0-27.0 said "on main every run is kept"): GitHub holds at
+# most one pending run per group, so a third push while one run is going and one is waiting cancels
+# the waiting one ("Canceling since a higher priority waiting request ... exists"). Since 28.0 only
+# a tagged commit becomes a release; releases.yml names such a cancelled run, and
+# `gh workflow run <this file> --ref <tag>` builds the commit. A pull_request run from a branch of
 # this repository skips its jobs: the push run of the same commit already checks it, and its result
 # is shown on the pull request. Pull requests from forks are still built.
 concurrency:
