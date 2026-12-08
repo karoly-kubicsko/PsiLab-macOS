@@ -122,7 +122,10 @@ final class AppModel {
     var dihedral: Double = MoleculeChoice.defaultPeroxideDihedral     // degrees, H2O2
 
     // ΨLab 9.0: custom molecules (structure files), kept in Application Support/ΨLab/Molecules.json
-    var savedMolecules: [SavedMolecule] = MoleculeStore.load().molecules
+    // 28.0 (R-23): read in init(placeholder:); an unreadable file is kept and reported, not emptied
+    var savedMolecules: [SavedMolecule] = []
+    var moleculeStoreProblem: String?      // why Molecules.json could not be read, and where its copy is
+    var showMoleculeStoreProblem = false
     var customID: UUID?                    // the selected one (molecule == .custom)
     var structureError: String?            // why the last structure file could not be read
     var showStructureError = false
@@ -467,7 +470,10 @@ final class AppModel {
         nuclear = NuclearModel(launchArguments: first)
         // 27.0: the nuclear charge of Methods ▸ Analytic follows the selected one-electron atom
         hydrogen.zSource = { [unowned self] in self.hydrogenZ }
+        let loaded = MoleculeStore.load()
+        savedMolecules = loaded.molecules
         guard !placeholder else { return }
+        reportMoleculeStoreProblem(loaded)
         AppModel.liveModels.removeAll { $0.model == nil }
         AppModel.liveModels.append(WeakModel(model: self))
         if first { applyLaunchArguments() }
@@ -482,6 +488,19 @@ final class AppModel {
                 && !UserDefaults.standard.bool(forKey: "psilabNuclearExample")
             if !skip { nuclear.showStartupExample() }
         }
+    }
+
+    /// 28.0 (R-23): problems of Molecules.json already shown (one alert per problem, not one per window).
+    private static var reportedMoleculeStoreProblems: Set<String> = []
+
+    /// 28.0 (review of 27.0, R-23): shows why the kept molecules could not be read (the file and its
+    /// copy); nothing is saved here, so Molecules.json stays as it is until the user keeps, changes
+    /// or removes a molecule.
+    func reportMoleculeStoreProblem(_ loaded: MoleculeStore.Loaded) {
+        guard let problem = loaded.problem,
+              AppModel.reportedMoleculeStoreProblems.insert(problem).inserted else { return }
+        moleculeStoreProblem = problem
+        showMoleculeStoreProblem = true
     }
 
     /// 23.0: the kept molecules saved by `source`: the same list in the menus of the other windows.

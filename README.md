@@ -2960,6 +2960,17 @@ XcodeGen project spec in `xcode/project.yml`. See [`app/SETUP.md`](app/SETUP.md)
   Szabo–Ostlund calculation; without any `-psilab…` argument the app opens with the H₂ example)
   and the viewer settings `-viewer3D.*` (12.0); screenshots on the runner's 1024-pt-wide screen,
   where the window has its minimum width of 1000 pt) and publishes the **ΨLab-app** download.
+- **Unit tests** (28.0, review of 27.0, R-14): `app/PsiLabTests` is an XCTest bundle hosted by the
+  app (`@testable import PsiLab`). `app.yml` builds it (`xcodebuild build-for-testing`, Debug) and
+  runs it (`test-without-building`) before the Release build and the UI smoke test; a failing test
+  fails the job. The tests cover the request that `currentInput` sends for every molecule, job,
+  method and reference (presets send no potential-curve R), the checks made before a run (spin,
+  scan, refused Full-CI), the decoding of backend JSON, `MoleculeStore` (a corrupt or foreign
+  Molecules.json is kept, copied to `Molecules-unreadable-<time>.json` and reported, R-23), the
+  formatting of numbers, units and Full-CI labels, and the exact energies (reduced mass, Dirac
+  Ar¹⁷⁺). The backend JSON fixtures in `app/PsiLabTests/Fixtures` are made with the CLI:
+  `bash app/PsiLabTests/Fixtures/regenerate.sh` (builds `macqc` if needed; commit the changed
+  files together with the backend change that caused them).
 - **How a release is made** (28.0; `.github/workflows/releases.yml`, job *publish*, and
   `.github/scripts/release-tags.sh`). A release is published from a tag; a push to `main` alone
   publishes nothing.
