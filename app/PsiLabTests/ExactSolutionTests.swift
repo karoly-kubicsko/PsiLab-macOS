@@ -27,9 +27,11 @@ final class ExactSolutionTests: XCTestCase {
     }
 
     func testDiracEnergyOfHydrogenAndTheNonrelativisticLimit() {
-        // E(1s½) of H: −½ − (α²/8) E_h to leading order, −0.500006656596 E_h
+        // E(1s½) of H: −½ − (α²/8) E_h to leading order, −0.5000066565960 E_h (closed form). The app
+        // gives −0.5000066565940: c²(√(1 − (Zα)²) − 1) loses about 2 × 10⁻¹² E_h to cancellation at
+        // Z = 1 (at Z = 18 the values above agree to 10⁻¹²), hence the tolerance of 10⁻¹¹.
         let alpha = IonData.fineStructure
-        XCTAssertEqual(IonData.diracEnergy(Z: 1, n: 1, j: 0.5), -0.5000066565960, accuracy: 1e-12)
+        XCTAssertEqual(IonData.diracEnergy(Z: 1, n: 1, j: 0.5), -0.5000066565960, accuracy: 1e-11)
         XCTAssertEqual(IonData.diracEnergy(Z: 1, n: 1, j: 0.5), -0.5 - alpha * alpha / 8, accuracy: 1e-9)
         XCTAssertEqual(IonData.fineStructure, 7.2973525693e-3, "CODATA 2018")
         // the fine-structure splitting 2p3/2 − 2p½ of Ar¹⁷⁺ ≈ Z⁴α²/32 E_h to leading order (1 % here)

@@ -143,8 +143,10 @@ final class DecodingTests: XCTestCase {
     func testUHFOpenShellUMP2() throws {
         let out = try Fixtures.output("o2-ump2-sto3g.json")
         XCTAssertNil(out.error)
-        XCTAssertEqual(out.input.molecule, "O2")
-        XCTAssertEqual(out.input.R, 0)
+        // the backend echoes a molecule of the menu as the geometry it built: "custom", with the
+        // O–O distance of the preset (2.2818820916 bohr = 1.2075 Å) in R
+        XCTAssertEqual(out.input.molecule, "custom")
+        XCTAssertEqual(out.input.R, 2.2818820915561653, accuracy: 1e-12)
         XCTAssertEqual(out.input.reference, "UHF")
         let rhf = try XCTUnwrap(out.rhf)
         XCTAssertEqual(rhf.reference, "UHF")
