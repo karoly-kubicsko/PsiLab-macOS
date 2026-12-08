@@ -1346,7 +1346,9 @@ shard_4() {
     sleep 40
     view_tab "a6-no2-romp2-summary" "Summary"
     print_shot "a6-no2-romp2-summary"
-    expect_line "a6-no2-romp2-summary" "-201.5173991214"
+    # the optimised ROMP2 energy ends in ...1213 or ...1214 on different runners (runs 47799277940,
+    # attempts 1, 2, 4 and 5): compared to 1e-8 E_h
+    expect_re "a6-no2-romp2-summary" '^-201\.51739912[0-9]{2}$'
     view_tab "a7-no2-romp2-frequencies" "Frequencies"
     print_shot "a7-no2-romp2-frequencies"
     expect "a7-no2-romp2-frequencies" "681.97 cm⁻¹"

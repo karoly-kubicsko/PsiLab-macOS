@@ -17,8 +17,10 @@
 //   axtool layout                        the window frame and the frames of the tab buttons,
 //                                        segmented controls, pop-up buttons and menu buttons
 //   axtool press NAME [ROLE ...]         press the first control whose title or description is NAME
+//                                        (a control with neither: whose label is NAME, see label(of:))
 //   axtool press-after-popup NAME        press the first button after the pop-up button NAME
 //   axtool popup NAME ITEM               choose the menu item ITEM of the pop-up button NAME
+//                                        (press, press-after-popup and popup wait up to 10 s for NAME)
 //   axtool scroll TEXT                   scroll the content pane until the static text TEXT is in view
 //   axtool textarea [MAXCHARS]           the value of the first text area (the output file)
 //
@@ -152,15 +154,65 @@ func named(_ i: Info, _ name: String) -> Bool { i.title == name || i.description
 
 let notControls: Set<String> = ["AXStaticText", "AXImage", "AXGroup", "AXScrollArea"]
 
-/// The first control named `name` (title or description), optionally of one of `roles`.
-func findControl(_ window: AXUIElement, _ name: String, roles: [String] = []) -> Info? {
-    var found: Info?
+/// A short static text of the window with its frame: a candidate label of a control.
+struct Label { let text: String; let frame: CGRect }
+
+func labels(_ window: AXUIElement) -> [Label] {
+    var out: [Label] = []
     walk(window) { i in
-        let roleOK = roles.isEmpty ? !notControls.contains(i.role) : roles.contains(i.role)
-        if roleOK && named(i, name) { found = i; return false }
+        if i.role == "AXStaticText", !i.value.isEmpty, i.value.count <= 80, let f = frame(i.e) {
+            out.append(Label(text: i.value, frame: f))
+        }
         return true
     }
-    return found
+    return out
+}
+
+/// The label of a control that has neither a title nor a description (the pop-up buttons of the
+/// sidebar's form rows: "Basis set", "Method", "Step (Å)"; System Events reported this label as the
+/// control's name): the value of its AXTitleUIElement, else the nearest static text on the same row
+/// to its left, else the nearest static text at most 40 points above it.
+func label(of i: Info, _ all: [Label]) -> String {
+    if let t = element(of: attribute(i.e, kAXTitleUIElementAttribute as String)) {
+        let v = text(of: attribute(t, kValue))
+        if !v.isEmpty { return v }
+    }
+    guard let c = frame(i.e) else { return "" }
+    let row = all.filter { abs($0.frame.midY - c.midY) <= max(6, c.height / 2) && $0.frame.maxX <= c.minX + 4 }
+    if let l = row.min(by: { c.minX - $0.frame.maxX < c.minX - $1.frame.maxX }) { return l.text }
+    // a section header above the row (left-aligned in the sidebar, the pop-up button at the right)
+    let above = all.filter { $0.frame.maxY <= c.minY + 2 && c.minY - $0.frame.maxY <= 40 && $0.frame.minX < c.maxX }
+    if let l = above.min(by: { c.minY - $0.frame.maxY < c.minY - $1.frame.maxY }) { return l.text }
+    return ""
+}
+
+/// The first control named `name` (title or description; for a control with neither, its label),
+/// optionally of one of `roles`. A control that is not there yet (the sidebar is rebuilt after a
+/// change of the molecule: the H atom has no basis-set pop-up) is looked for again for up to
+/// `wait` seconds.
+func findControl(_ window: AXUIElement, _ name: String, roles: [String] = [], wait: Double = 0) -> Info? {
+    let until = Date().addingTimeInterval(wait)
+    while true {
+        var found: Info?
+        var unnamed: [Info] = []
+        walk(window) { i in
+            let roleOK = roles.isEmpty ? !notControls.contains(i.role) : roles.contains(i.role)
+            if roleOK && named(i, name) { found = i; return false }
+            if roleOK && i.title.isEmpty && i.description.isEmpty && i.role != "AXStaticText" { unnamed.append(i) }
+            return true
+        }
+        if let f = found { return f }
+        if !unnamed.isEmpty {
+            let all = labels(window)
+            if let f = unnamed.first(where: { label(of: $0, all) == name }) {
+                // on standard error: the callers match the first line of standard output (CLICKED, SELECTED)
+                FileHandle.standardError.write("axtool: \(f.role) found by its label \"\(name)\"\n".data(using: .utf8)!)
+                return f
+            }
+        }
+        if Date() >= until { return nil }
+        Thread.sleep(forTimeInterval: 0.5)
+    }
 }
 
 func press(_ i: Info) -> AXError {
@@ -247,7 +299,9 @@ case "layout":
 case "press":
     guard let name = args.first else { usage() }
     bringToFront(app, ax)
-    guard let c = findControl(frontWindow(ax), name, roles: Array(args.dropFirst())) else { die("NOT FOUND: \(name)", 3) }
+    guard let c = findControl(frontWindow(ax), name, roles: Array(args.dropFirst()), wait: 10) else {
+        die("NOT FOUND: \(name) (looked for 10 s)", 3)
+    }
     let err = press(c)
     guard err == .success else { die("NOT PRESSED: \(c.role) | \(name) (AXError \(err.rawValue))", 3) }
     print("CLICKED \(c.role) | \(c.title) | \(c.description)")
@@ -255,10 +309,14 @@ case "press":
 case "press-after-popup":
     guard let name = args.first else { usage() }
     bringToFront(app, ax)
+    let w = frontWindow(ax)
+    guard let p = findControl(w, name, roles: ["AXPopUpButton"], wait: 10) else {
+        die("NOT FOUND: pop-up button \(name) (looked for 10 s)", 3)
+    }
     var seen = false
     var target: Info?
-    walk(frontWindow(ax)) { i in
-        if i.role == "AXPopUpButton" && named(i, name) { seen = true }
+    walk(w) { i in
+        if CFEqual(i.e, p.e) { seen = true }
         else if seen && i.role == "AXButton" { target = i; return false }
         return true
     }
@@ -271,8 +329,8 @@ case "popup":
     guard args.count == 2 else { usage() }
     let (name, item) = (args[0], args[1])
     bringToFront(app, ax)
-    guard let p = findControl(frontWindow(ax), name, roles: ["AXPopUpButton", "AXMenuButton"]) else {
-        die("NOT FOUND: \(name)", 3)
+    guard let p = findControl(frontWindow(ax), name, roles: ["AXPopUpButton", "AXMenuButton"], wait: 10) else {
+        die("NOT FOUND: \(name) (looked for 10 s)", 3)
     }
     _ = press(p)
     Thread.sleep(forTimeInterval: 1)
@@ -378,6 +436,13 @@ case "scroll":
             e.post(tap: .cghidEventTap)
         }
         Thread.sleep(forTimeInterval: 0.25)
+    }
+    // The pane cannot scroll further and the text is partly in view: a heading at the top of the
+    // content, partly under the control bar above the pane (Methods ▸ Analytic, |ψ|²).
+    if let f = frame(t.e), f.minY < pf.minY, f.maxY > pf.minY + 2 {
+        print("SCROLLED (as far as the pane scrolls; partly in view, its top \(Int(pf.minY - f.minY)) px above the pane) "
+              + "to \"\(target)\"\(how); \(why); \(paneText)")
+        exit(0)
     }
     die("NOT SCROLLED: \"\(target)\"\(how) at y \(top().map { String(Int($0)) } ?? "?"), \(why); \(paneText)", 4)
 
