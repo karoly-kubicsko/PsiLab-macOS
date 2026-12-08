@@ -2,6 +2,9 @@ name: backend
 
 on:
   push:
+    # 28.0 (R-12): branches only. A tag push (a release tag v*) would build the tagged commit a second
+    # time (path filters are not evaluated for tags); releases.yml takes the push run of main.
+    branches: ["**"]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -11,8 +14,13 @@ on:
         default: false
 
 # One run at a time per branch and event (26.0). A newer push to a branch cancels the run still going for the
-# previous commit of that branch, so the macOS runner is not taken by builds nobody needs; on main
-# every run is kept (each build of main may become a release). A pull_request run from a branch of
+# previous commit of that branch, so the macOS runner is not taken by builds nobody needs. On main a
+# running run is not cancelled (cancel-in-progress is false), but not every commit of main is built
+# either (28.0, review of 27.0, R-12; 26.0-27.0 said "on main every run is kept"): GitHub holds at
+# most one pending run per group, so a third push while one run is going and one is waiting cancels
+# the waiting one ("Canceling since a higher priority waiting request ... exists"). Since 28.0 only
+# a tagged commit becomes a release; releases.yml names such a cancelled run, and
+# `gh workflow run <this file> --ref <tag>` builds the commit. A pull_request run from a branch of
 # this repository skips its jobs: the push run of the same commit already checks it, and its result
 # is shown on the pull request. Pull requests from forks are still built.
 concurrency:
@@ -31,6 +39,11 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+
+      # 28.0 (review of 27.0, R-12): MARKETING_VERSION (xcode/project.yml) is the version; the copy
+      # kProgramVersion (jobs.h) must agree with it, and `psilab --version` is compared with it below
+      - name: Version (xcode/project.yml and jobs.h agree)
+        run: echo "version $(bash .github/scripts/check-version.sh)"
 
       # 28.0 (R-31): Python 3.12 and the pinned NumPy of reference/requirements-ci.txt ("3.x" would
       # select 3.13 or later, on which geomeTRIC does not build)
@@ -138,7 +151,8 @@ jobs:
           ./build/psilab xyzrun/co2.xyz molecule=CO2; test $? -eq 2 || exit 1
           ./build/psilab xyzrun/co2.xyz --foo; test $? -eq 2 || exit 1
           set -e
-          ./build/psilab --version | grep -q "27.0"
+          # 28.0 (R-12): the whole line, with the version of xcode/project.yml (27.0: grep -q "27.0", a literal)
+          test "$(./build/psilab --version)" = "ΨLab $(bash .github/scripts/check-version.sh)"
           # ORCA-style geometry blocks: the atoms in the input file, or '* xyzfile' (the same result)
           ./build/psilab examples/water-orca-style.inp inline.out
           grep -q "Normal termination" inline.out
