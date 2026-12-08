@@ -2960,13 +2960,42 @@ XcodeGen project spec in `xcode/project.yml`. See [`app/SETUP.md`](app/SETUP.md)
   Szabo–Ostlund calculation; without any `-psilab…` argument the app opens with the H₂ example)
   and the viewer settings `-viewer3D.*` (12.0); screenshots on the runner's 1024-pt-wide screen,
   where the window has its minimum width of 1000 pt) and publishes the **ΨLab-app** download.
-- `.github/workflows/releases.yml`, job *publish* (23.0): after every successful build of `main`
-  by the app workflow it publishes the first build with a new app version as a GitHub Release
-  (tag `v<version>` at the built commit, asset `PsiLab-<version>.app.zip`, marked as the latest);
-  each of these runs is listed on the workflow's page (*Publish the build of app run …*). A
-  published release is not changed by later builds: a new release needs a new
-  `MARKETING_VERSION`. Until 22.0 the app workflow published the releases itself, so the releases
-  of 8.0 to 22.0 do not appear among the runs of `releases.yml`.
+- **How a release is made** (28.0; `.github/workflows/releases.yml`, job *publish*, and
+  `.github/scripts/release-tags.sh`). A release is published from a tag; a push to `main` alone
+  publishes nothing.
+  1. Set the version on `main`: `MARKETING_VERSION` in `xcode/project.yml` and `kProgramVersion`
+     in `backend/include/macqc/jobs.h` (the backend workflow fails when they differ).
+  2. Push a tag `v<version>` on that commit of `main` or a later one, e.g.
+     `git tag v28.0 <commit> && git push origin v28.0`. The tag may be pushed before the builds of
+     the commit have finished.
+  3. The workflow publishes the release when, for the tagged commit, the commit is on `main`, the
+     tag equals its `MARKETING_VERSION`, and the latest *backend* run and the latest *app* run (push
+     runs of `main` and runs started by hand) have both passed. It runs on the tag push and again
+     whenever a backend or app run completes, so a tag waits for builds still going. The release
+     holds the build of that app run (`PsiLab-<version>.app.zip`, title *ΨLab <version>*) and is
+     marked as the latest unless a higher version is already released.
+  4. A tag with a suffix, e.g. `v28.0-rc1`, is published the same way as a **prerelease** and is
+     never marked as the latest; only its numeric part is compared with `MARKETING_VERSION`.
+  5. Otherwise the run fails with a message naming the cause, and nothing is published: a tag
+     outside `main` or with another version (delete it with `git push origin :refs/tags/<tag>` and
+     push a correct one), or a backend or app run that did not pass (the run is named; re-run it
+     if the cause was temporary, otherwise fix `main` and tag a new commit). A release that exists
+     is left unchanged; to replace it, delete the release and run *releases* again.
+  6. **Expired build**: CI artifacts are kept 90 days, and a run cannot be re-run after 30 days.
+     If the app run's artifact has expired, build the commit again with
+     `gh workflow run app.yml --ref <tag>` (or *Actions* ▸ *app* ▸ *Run workflow*, *Tags*: the
+     tag); when that run has passed, the tag is published. The same applies when the app workflow
+     did not run for the commit (it runs only when `app/`, `backend/`, `third_party/`, `xcode/` or
+     `app.yml` changed).
+  7. *Actions* ▸ *releases* ▸ *Run workflow* with a tag runs the same check by hand (without a
+     tag it runs the job *repair* below).
+  A macOS job cancelled because no runner was found is re-run once, after 30 minutes, by
+  `.github/workflows/runner-retry.yml` (push runs of `main`; not a run cancelled by a person or by
+  a newer run). 23.0–27.0 published instead the first successful app build of `main` with a new
+  `MARKETING_VERSION`, without the backend tests, and created its tag; each of those runs is
+  listed on the workflow's page (*Publish the build of app run …*). Until 22.0 the app workflow
+  published the releases itself, so the releases of 8.0 to 22.0 do not appear among the runs of
+  `releases.yml`.
 - `.github/workflows/releases.yml`, job *repair*, lists the builds of versions 1.0 to 4.0, 6.0 and 7.0 (CI
   artifacts) and makes their releases hold them. For a tag at the version's commit it creates a
   missing release on the tag, or attaches the build and sets the notes of a release that lacks
