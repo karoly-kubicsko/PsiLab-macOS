@@ -185,17 +185,27 @@ nonisolated enum MoleculeStore {
         return base.appendingPathComponent("ΨLab", isDirectory: true).appendingPathComponent("Molecules.json")
     }
 
-    static func load() -> [SavedMolecule] {
-        guard let url = fileURL, let data = try? Data(contentsOf: url) else { return [] }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return (try? decoder.decode([SavedMolecule].self, from: data)) ?? []
+    /// 28.0 (review of 27.0, R-23): the list read from the file, and why the file could not be read.
+    nonisolated struct Loaded: Sendable {
+        var molecules: [SavedMolecule] = []
+        /// nil, or the message for the user (the file, why it could not be read, its backup)
+        var problem: String? = nil
+        /// the copy of an unreadable file next to it, nil if none was made
+        var backup: URL? = nil
     }
 
-    /// Writes the list; returns an error message or nil.
+    /// Reads the list (28.0: from `url`, Molecules.json by default).
+    static func load(from url: URL? = fileURL) -> Loaded {
+        guard let url, let data = try? Data(contentsOf: url) else { return Loaded() }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return Loaded(molecules: (try? decoder.decode([SavedMolecule].self, from: data)) ?? [])
+    }
+
+    /// Writes the list (28.0: to `url`, Molecules.json by default); returns an error message or nil.
     @discardableResult
-    static func save(_ molecules: [SavedMolecule]) -> String? {
-        guard let url = fileURL else { return "The Application Support folder is not available." }
+    static func save(_ molecules: [SavedMolecule], to url: URL? = fileURL) -> String? {
+        guard let url else { return "The Application Support folder is not available." }
         do {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             let encoder = JSONEncoder()

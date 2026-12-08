@@ -47,8 +47,9 @@ jobs:
   build-app:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: macos-26
-    # 28.0 (review of 27.0, R-08): build about 6 min, the four UI smoke shards at most 60 min each
-    timeout-minutes: 280
+    # 28.0 (review of 27.0, R-08): build about 6 min, the four UI smoke shards at most 60 min each;
+    # (R-14) the unit tests at most 30 min to build and 15 min to run
+    timeout-minutes: 325
     permissions:
       contents: read
     steps:
@@ -75,6 +76,55 @@ jobs:
         run: |
           cd xcode
           xcodegen generate --spec project.yml
+
+      # 28.0 (review of 27.0, R-14, WP6): the Swift unit tests (target PsiLabTests, XCTest, hosted
+      # by the app) before the app build and the UI smoke test. A failed test fails the job (no
+      # continue-on-error); the later steps, the UI smoke test included, then do not run. Debug
+      # build for the native architecture; the hardened runtime is off for this build only, so that
+      # the ad-hoc signed test bundle can be loaded into the app (library validation). The release
+      # build below is unaffected.
+      - name: Build the unit tests (Debug)
+        timeout-minutes: 30
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing \
+            -project xcode/PsiLab.xcodeproj \
+            -scheme PsiLab \
+            -configuration Debug \
+            -destination 'platform=macOS' \
+            -derivedDataPath "$RUNNER_TEMP/tests-derived" \
+            ENABLE_HARDENED_RUNTIME=NO \
+            2>&1 | tee tests-build.log | grep -E "error:|warning: .*PsiLabTests|BUILD (SUCCEEDED|FAILED)|\*\* " || true
+          grep -q "TEST BUILD SUCCEEDED" tests-build.log
+
+      - name: Unit tests (XCTest, PsiLabTests)
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          start=$(date +%s)
+          status=0
+          xcodebuild test-without-building \
+            -project xcode/PsiLab.xcodeproj \
+            -scheme PsiLab \
+            -configuration Debug \
+            -destination 'platform=macOS' \
+            -derivedDataPath "$RUNNER_TEMP/tests-derived" \
+            -resultBundlePath "$RUNNER_TEMP/PsiLabTests.xcresult" \
+            -parallel-testing-enabled NO \
+            2>&1 | tee tests.log || status=$?
+          end=$(date +%s)
+          # every test case with its result and time, the failures with their messages
+          grep -E "^Test Case .*(passed|failed|skipped)|error: -\[|XCTExpectFailure|expected failure" tests.log || true
+          totals=$(grep -E "Executed [0-9]+ tests?, with" tests.log | tail -n 1 | sed -E 's/^[[:space:]]+//')
+          {
+            echo "### Swift unit tests (PsiLabTests)"
+            echo ""
+            echo "- ${totals:-no test summary found}"
+            echo "- step duration: $((end - start)) s (test-without-building; the build is the step before)"
+            echo "- exit status of xcodebuild: $status"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "${totals:-no test summary found}; step duration $((end - start)) s"
+          exit $status
 
       - name: Build (universal, Release)
         run: |
@@ -214,3 +264,14 @@ jobs:
         with:
           name: build-log
           path: build.log
+
+      # 28.0 (R-14): the log and the result bundle of the unit tests
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unit-tests
+          path: |
+            tests-build.log
+            tests.log
+            ${{ runner.temp }}/PsiLabTests.xcresult
+          if-no-files-found: warn

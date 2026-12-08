@@ -1,0 +1,2103 @@
+{
+  "basis": {
+    "atoms": [
+      {
+        "basis": "STO-3G",
+        "contraction": "[2s1p]",
+        "ecp": null,
+        "ecpElectrons": 0,
+        "functions": 5,
+        "primitives": "(6s3p)",
+        "symbol": "N"
+      },
+      {
+        "basis": "STO-3G",
+        "contraction": "[1s]",
+        "ecp": null,
+        "ecpElectrons": 0,
+        "functions": 1,
+        "primitives": "(3s)",
+        "symbol": "H"
+      },
+      {
+        "basis": "STO-3G",
+        "contraction": "[1s]",
+        "ecp": null,
+        "ecpElectrons": 0,
+        "functions": 1,
+        "primitives": "(3s)",
+        "symbol": "H"
+      },
+      {
+        "basis": "STO-3G",
+        "contraction": "[1s]",
+        "ecp": null,
+        "ecpElectrons": 0,
+        "functions": 1,
+        "primitives": "(3s)",
+        "symbol": "H"
+      }
+    ],
+    "cartesianD": false,
+    "functionTypes": "spherical harmonics (5D, 7F)",
+    "functions": 8,
+    "maxL": 1,
+    "name": "STO-3G",
+    "shells": 6
+  },
+  "correlated": null,
+  "coupledCluster": null,
+  "error": null,
+  "estimate": {
+    "basisFunctions": 8,
+    "correlated": null,
+    "coupledCluster": null,
+    "fci": null,
+    "integralMemoryMB": 0.0050811767578125,
+    "integralsStored": true,
+    "longCalculation": false,
+    "rhfSeconds": 0.00070027272,
+    "stabilitySeconds": 0.00072591372,
+    "threads": 1,
+    "totalSeconds": 0.00070027272,
+    "uniqueIntegrals": 666
+  },
+  "fci": null,
+  "frequencies": {
+    "analytic": true,
+    "coordinates": [],
+    "description": "analytic (second-derivative integrals, coupled-perturbed Hartree–Fock for all 3N coordinates)",
+    "dipole": [
+      -7.771561172376096e-16,
+      4.440892098500626e-15,
+      -0.00029067795418477593
+    ],
+    "energy": -55.43766531864203,
+    "energyEvaluations": 0,
+    "geometry": {
+      "R": 1.9000891787693697,
+      "R1": 1.9000891787693617,
+      "R2": 1.9000891787693721,
+      "R3": 1.9000891787693759,
+      "angle": 119.99999841385964,
+      "angle1": 119.99999841386013,
+      "angle2": 119.99999841385872,
+      "angle3": 119.99999841386007,
+      "atoms": [
+        {
+          "Z": 7,
+          "position": [
+            -2.563765451217156e-16,
+            6.816554616203975e-15,
+            0.14451749821952214
+          ],
+          "symbol": "N"
+        },
+        {
+          "Z": 1,
+          "position": [
+            1.9000891635847965,
+            -9.204690209605954e-15,
+            0.14427728153648656
+          ],
+          "symbol": "H"
+        },
+        {
+          "Z": 1,
+          "position": [
+            -0.9500445817924037,
+            1.6455254851199759,
+            0.14427728153647973
+          ],
+          "symbol": "H"
+        },
+        {
+          "Z": 1,
+          "position": [
+            -0.9500445817923932,
+            -1.6455254851199725,
+            0.14427728153647998
+          ],
+          "symbol": "H"
+        }
+      ],
+      "pyramidal": 4.758421084716247e-06
+    },
+    "gradientEvaluations": 0,
+    "intensities": true,
+    "intensityDescription": "analytic (CPHF response of the SCF density)",
+    "isotopes": [
+      "14N",
+      "1H",
+      "1H",
+      "1H"
+    ],
+    "linear": false,
+    "lowFrequencies": [
+      -0.0016965055370451421,
+      -0.0016908198469450554,
+      -0.001215329995126524,
+      8.528570200704623,
+      8.528571623842929,
+      8.530229079728416
+    ],
+    "masses": [
+      14.003074004251,
+      1.007825031898,
+      1.007825031898,
+      1.007825031898
+    ],
+    "modes": [
+      {
+        "displacement": [
+          [
+            8.377830722229817e-13,
+            -2.2672366827544607e-18,
+            -0.12370120002541043
+          ],
+          [
+            6.006784650074278e-05,
+            1.999147421885876e-18,
+            0.5729159339984168
+          ],
+          [
+            -3.0033929070604445e-05,
+            5.202029257994772e-05,
+            0.57291593399842
+          ],
+          [
+            -3.0033929070589788e-05,
+            -5.2020292579918226e-05,
+            0.5729159339984109
+          ]
+        ],
+        "forceConstant": -0.8313295803495346,
+        "imaginary": true,
+        "irIntensity": 574.0707872928905,
+        "reducedMass": 1.2066781612756865,
+        "symmetry": "A2''",
+        "wavenumber": -1081.3487199299966
+      },
+      {
+        "displacement": [
+          [
+            2.043851622146604e-05,
+            -0.07961631774629795,
+            -2.775086229458538e-17
+          ],
+          [
+            1.8774477321358698e-05,
+            0.810612214667246,
+            2.393456476285683e-08
+          ],
+          [
+            0.38252205023438435,
+            0.14770415854994304,
+            -8.075571215312829e-05
+          ],
+          [
+            -0.38282480461508944,
+            0.1479006327722059,
+            8.073177758875101e-05
+          ]
+        ],
+        "forceConstant": 2.2376512266434396,
+        "imaginary": false,
+        "irIntensity": 9.173353681800764,
+        "reducedMass": 1.0901987763810268,
+        "symmetry": "E'",
+        "wavenumber": 1866.4580477179352
+      },
+      {
+        "displacement": [
+          [
+            -0.07961631774550551,
+            -2.0438516221178027e-05,
+            1.0889808948358001e-13
+          ],
+          [
+            -0.07313421069365793,
+            0.0002080944129084523,
+            -9.32348461787383e-05
+          ],
+          [
+            0.5897738454471555,
+            0.38271137016178747,
+            4.659669439177528e-05
+          ],
+          [
+            0.5895773712248871,
+            -0.38263548467131603,
+            4.663815027389479e-05
+          ]
+        ],
+        "forceConstant": 2.23765122694115,
+        "imaginary": false,
+        "irIntensity": 9.17335375631559,
+        "reducedMass": 1.0901987763793872,
+        "symmetry": "E'",
+        "wavenumber": 1866.458047843501
+      },
+      {
+        "displacement": [
+          [
+            3.1243975628699296e-12,
+            9.768459194590658e-15,
+            1.0749056732732883e-05
+          ],
+          [
+            0.5773502669643293,
+            2.3530752553624374e-15,
+            -4.9783719767876364e-05
+          ],
+          [
+            -0.2886751335038289,
+            0.4999999981391631,
+            -4.9783719775429784e-05
+          ],
+          [
+            -0.28867513350391194,
+            -0.4999999981393011,
+            -4.9783719775372924e-05
+          ]
+        ],
+        "forceConstant": 9.612950121017962,
+        "imaginary": false,
+        "irIntensity": 4.32088217969427e-07,
+        "reducedMass": 1.0078250333994998,
+        "symmetry": "A1'",
+        "wavenumber": 4023.561590127477
+      },
+      {
+        "displacement": [
+          [
+            -0.08716972495281392,
+            -3.8315126343562316e-05,
+            -1.1907853897617202e-12
+          ],
+          [
+            0.8133669188598839,
+            -2.6031941965036776e-06,
+            -0.00010208027254132138
+          ],
+          [
+            0.19874395167519635,
+            -0.3544952231097744,
+            5.100128684584226e-05
+          ],
+          [
+            0.19905582091498594,
+            0.3550301900900346,
+            5.107900224066841e-05
+          ]
+        ],
+        "forceConstant": 12.413051602636129,
+        "imaginary": false,
+        "irIntensity": 6.66453086203498,
+        "reducedMass": 1.106570242331058,
+        "symmetry": "E'",
+        "wavenumber": 4363.3963785709875
+      },
+      {
+        "displacement": [
+          [
+            3.831512634340437e-05,
+            -0.08716972495206826,
+            5.273345606668127e-16
+          ],
+          [
+            -0.0003575123848451116,
+            -0.005922457865715693,
+            4.48690017411748e-08
+          ],
+          [
+            -0.35485013233326906,
+            0.6087005092726585,
+            -8.842654852765388e-05
+          ],
+          [
+            0.3546752809320525,
+            0.6083886400327628,
+            8.838167951858575e-05
+          ]
+        ],
+        "forceConstant": 12.413051602952336,
+        "imaginary": false,
+        "irIntensity": 6.66453089583029,
+        "reducedMass": 1.1065702423293686,
+        "symmetry": "E'",
+        "wavenumber": 4363.396378629895
+      }
+    ],
+    "numericalReason": null,
+    "pointGroup": "D3h",
+    "seconds": 0.055979956,
+    "vibrations": 6
+  },
+  "fullCI": null,
+  "hf": null,
+  "input": {
+    "R": 1.9124,
+    "ROO": null,
+    "angle": 119.0,
+    "basis": "STO-3G",
+    "basisDirectory": "basis",
+    "dihedral": null,
+    "eigenTest": true,
+    "energyConvergence": 1e-10,
+    "estimateOnly": false,
+    "fciMemoryMB": 4096.0,
+    "gradientConvergence": 1e-07,
+    "hessian": "analytic",
+    "initialHessian": "auto",
+    "job": "ts+freq",
+    "maxSteps": 50,
+    "memoryMB": 1024.0,
+    "method": "RHF",
+    "molecule": "NH3",
+    "optAlgorithm": "rfo",
+    "optConvergence": "normal",
+    "optHessian": "auto",
+    "pressure": 101325.0,
+    "printLevel": 2,
+    "recalcFC": 0,
+    "reference": null,
+    "scan": null,
+    "scanStart": null,
+    "scfMaxIter": 100,
+    "scfStability": "check",
+    "spBasis": "",
+    "spMethod": "",
+    "temperature": 298.15,
+    "threads": 1,
+    "tsHessian": "calcfc"
+  },
+  "job": {
+    "completed": true,
+    "estimate": {
+      "longCalculation": false,
+      "memoryMB": 0.0,
+      "notes": [
+        "Transition-state optimisation: analytic gradient (derivative integrals); typically 6 steps (at most 50); P-RFO steps, Bofill updates; Hessian computed at the first step (CalcFC): analytic Hessian (second-derivative integrals, CPHF) — less than a second",
+        "Hessian: analytic Hessian (second-derivative integrals, CPHF), analytic dipole derivatives — less than a second",
+        "SCF stability check (scf_stability = check; off skips it): lowest orbital-Hessian eigenvalues after the reported SCF — less than a second"
+      ],
+      "refusal": null,
+      "stabilitySeconds": 0.00072591372,
+      "steps": [
+        {
+          "analytic": true,
+          "basis": "STO-3G",
+          "evaluationKind": "steps",
+          "evaluations": 6,
+          "how": "analytic gradient (derivative integrals); typically 6 steps (at most 50); P-RFO steps, Bofill updates; Hessian computed at the first step (CalcFC): analytic Hessian (second-derivative integrals, CPHF)",
+          "memoryMB": 0.0,
+          "method": "RHF",
+          "name": "Transition-state optimisation",
+          "seconds": 0.03641418144
+        },
+        {
+          "analytic": true,
+          "basis": "STO-3G",
+          "evaluationKind": "Hessians",
+          "evaluations": 1,
+          "how": "analytic Hessian (second-derivative integrals, CPHF), analytic dipole derivatives",
+          "memoryMB": 0.0,
+          "method": "RHF",
+          "name": "Hessian",
+          "seconds": 0.01960763616
+        }
+      ],
+      "totalSeconds": 0.056747731319999994,
+      "warnings": []
+    },
+    "finalEnergy": -55.43766531864203,
+    "finalEnergyLabel": "HF/STO-3G",
+    "finalGeometry": {
+      "R": 1.9000891787693697,
+      "R1": 1.9000891787693617,
+      "R2": 1.9000891787693721,
+      "R3": 1.9000891787693759,
+      "angle": 119.99999841385964,
+      "angle1": 119.99999841386013,
+      "angle2": 119.99999841385872,
+      "angle3": 119.99999841386007,
+      "atoms": [
+        {
+          "Z": 7,
+          "position": [
+            -2.563765451217156e-16,
+            6.816554616203975e-15,
+            0.14451749821952214
+          ],
+          "symbol": "N"
+        },
+        {
+          "Z": 1,
+          "position": [
+            1.9000891635847965,
+            -9.204690209605954e-15,
+            0.14427728153648656
+          ],
+          "symbol": "H"
+        },
+        {
+          "Z": 1,
+          "position": [
+            -0.9500445817924037,
+            1.6455254851199759,
+            0.14427728153647973
+          ],
+          "symbol": "H"
+        },
+        {
+          "Z": 1,
+          "position": [
+            -0.9500445817923932,
+            -1.6455254851199725,
+            0.14427728153647998
+          ],
+          "symbol": "H"
+        }
+      ],
+      "pyramidal": 4.758421084716247e-06
+    },
+    "initialGeometry": {
+      "R": 1.9124000000000005,
+      "R1": 1.9124000000000003,
+      "R2": 1.9124,
+      "R3": 1.9124000000000003,
+      "angle": 119.0,
+      "angle1": 119.0,
+      "angle2": 119.00000000000003,
+      "angle3": 118.99999999999997,
+      "atoms": [
+        {
+          "Z": 7,
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "symbol": "N"
+        },
+        {
+          "Z": 1,
+          "position": [
+            1.9026919986731947,
+            0.0,
+            0.19244978094298945
+          ],
+          "symbol": "H"
+        },
+        {
+          "Z": 1,
+          "position": [
+            -0.9513459993365969,
+            1.647779606428374,
+            0.19244978094298945
+          ],
+          "symbol": "H"
+        },
+        {
+          "Z": 1,
+          "position": [
+            -0.9513459993365982,
+            -1.6477796064283736,
+            0.19244978094298945
+          ],
+          "symbol": "H"
+        }
+      ],
+      "pyramidal": 3.0
+    },
+    "message": null,
+    "seconds": 0.13962729,
+    "singlePointBasis": null,
+    "singlePointMethod": null,
+    "termination": "normal",
+    "title": "Transition-state optimisation + frequencies",
+    "type": "ts+freq",
+    "warnings": [
+      "The imaginary frequency 1081.35i cm-1 is left out of the vibrational sums."
+    ]
+  },
+  "molecule": {
+    "R": 1.9000891787693617,
+    "ROO": null,
+    "angle": 119.99999841386013,
+    "atoms": [
+      {
+        "Z": 7,
+        "position": [
+          -2.563765451217156e-16,
+          6.816554616203975e-15,
+          0.14451749821952214
+        ],
+        "symbol": "N"
+      },
+      {
+        "Z": 1,
+        "position": [
+          1.9000891635847965,
+          -9.204690209605954e-15,
+          0.14427728153648656
+        ],
+        "symbol": "H"
+      },
+      {
+        "Z": 1,
+        "position": [
+          -0.9500445817924037,
+          1.6455254851199759,
+          0.14427728153647973
+        ],
+        "symbol": "H"
+      },
+      {
+        "Z": 1,
+        "position": [
+          -0.9500445817923932,
+          -1.6455254851199725,
+          0.14427728153647998
+        ],
+        "symbol": "H"
+      }
+    ],
+    "charge": 0,
+    "coreElectrons": 0,
+    "custom": false,
+    "dihedral": null,
+    "electrons": 10,
+    "formula": "H3N",
+    "multiplicity": 1,
+    "name": "NH3",
+    "nuclearRepulsion": 11.963675745016044,
+    "preset": null,
+    "reference": "RHF",
+    "title": null
+  },
+  "notes": [],
+  "optimization": {
+    "algorithm": "p-rfo",
+    "computedHessian": "calcfc",
+    "converged": true,
+    "criteria": {
+      "energy": 1e-06,
+      "maxDisplacement": 0.0018,
+      "maxForce": 0.00045,
+      "rmsDisplacement": 0.0012,
+      "rmsForce": 0.0003
+    },
+    "eigenTestFailed": false,
+    "finalEnergy": -55.43766531864203,
+    "finalGeometry": {
+      "R": 1.9000891787693697,
+      "R1": 1.9000891787693617,
+      "R2": 1.9000891787693721,
+      "R3": 1.9000891787693759,
+      "angle": 119.99999841385964,
+      "angle1": 119.99999841386013,
+      "angle2": 119.99999841385872,
+      "angle3": 119.99999841386007,
+      "atoms": [
+        {
+          "Z": 7,
+          "position": [
+            -2.563765451217156e-16,
+            6.816554616203975e-15,
+            0.14451749821952214
+          ],
+          "symbol": "N"
+        },
+        {
+          "Z": 1,
+          "position": [
+            1.9000891635847965,
+            -9.204690209605954e-15,
+            0.14427728153648656
+          ],
+          "symbol": "H"
+        },
+        {
+          "Z": 1,
+          "position": [
+            -0.9500445817924037,
+            1.6455254851199759,
+            0.14427728153647973
+          ],
+          "symbol": "H"
+        },
+        {
+          "Z": 1,
+          "position": [
+            -0.9500445817923932,
+            -1.6455254851199725,
+            0.14427728153647998
+          ],
+          "symbol": "H"
+        }
+      ],
+      "pyramidal": 4.758421084716247e-06
+    },
+    "finalParameters": [
+      {
+        "angle": false,
+        "name": "R(N1–H2)",
+        "value": 1.9000891787693617
+      },
+      {
+        "angle": false,
+        "name": "R(N1–H3)",
+        "value": 1.9000891787693721
+      },
+      {
+        "angle": false,
+        "name": "R(N1–H4)",
+        "value": 1.9000891787693759
+      },
+      {
+        "angle": true,
+        "name": "A(H2–N1–H3)",
+        "value": 119.99999841386013
+      },
+      {
+        "angle": true,
+        "name": "A(H2–N1–H4)",
+        "value": 119.99999841385872
+      },
+      {
+        "angle": true,
+        "name": "A(H3–N1–H4)",
+        "value": 119.99999841386007
+      },
+      {
+        "angle": true,
+        "name": "D(H2–N1–H3–H4)",
+        "value": 179.9749075868445
+      },
+      {
+        "angle": true,
+        "name": "D(H3–N1–H4–H2)",
+        "value": 179.9749075868445
+      },
+      {
+        "angle": true,
+        "name": "D(H4–N1–H2–H3)",
+        "value": 179.9749075868445
+      }
+    ],
+    "gediisSteps": 0,
+    "gradient": "analytic (RHF: derivative integrals, energy-weighted density)",
+    "hessianEvaluations": 1,
+    "history": [
+      {
+        "converged": false,
+        "convergence": [
+          {
+            "applicable": true,
+            "met": false,
+            "name": "Maximum force",
+            "threshold": 0.00045,
+            "value": 0.005201354104170812
+          },
+          {
+            "applicable": true,
+            "met": false,
+            "name": "RMS force",
+            "threshold": 0.0003,
+            "value": 0.0037409832505903846
+          },
+          {
+            "applicable": true,
+            "met": false,
+            "name": "Maximum displacement",
+            "threshold": 0.0018,
+            "value": 0.17204567772659865
+          },
+          {
+            "applicable": true,
+            "met": false,
+            "name": "RMS displacement",
+            "threshold": 0.0012,
+            "value": 0.1
+          },
+          {
+            "applicable": false,
+            "met": false,
+            "name": "Energy change",
+            "threshold": 1e-06,
+            "value": null
+          }
+        ],
+        "coordinates": [
+          {
+            "definition": "R(N1–H2)",
+            "gradient": 0.005201354104170117,
+            "name": "R",
+            "step": -0.009394906773933828,
+            "value": 1.9124000000000003
+          },
+          {
+            "definition": "R(N1–H3)",
+            "gradient": 0.005201354104170814,
+            "name": "R",
+            "step": -0.009394906773974072,
+            "value": 1.9124
+          },
+          {
+            "definition": "R(N1–H4)",
+            "gradient": 0.0052013541041685055,
+            "name": "R",
+            "step": -0.009394906773971442,
+            "value": 1.9124000000000003
+          },
+          {
+            "definition": "A(H2–N1–H3)",
+            "gradient": 0.0003946499418811807,
+            "name": "A",
+            "step": 0.017664102080541474,
+            "value": 2.076941809873252
+          },
+          {
+            "definition": "A(H2–N1–H4)",
+            "gradient": 0.00039464994188250993,
+            "name": "A",
+            "step": 0.017664102080531756,
+            "value": 2.0769418098732526
+          },
+          {
+            "definition": "A(H3–N1–H4)",
+            "gradient": 0.00039464994188372093,
+            "name": "A",
+            "step": 0.017664102080755504,
+            "value": 2.0769418098732517
+          },
+          {
+            "definition": "D(H2–N1–H3–H4)",
+            "gradient": -0.003843830634926757,
+            "name": "D",
+            "step": -0.17204567772655283,
+            "value": -2.796458380351041
+          },
+          {
+            "definition": "D(H3–N1–H4–H2)",
+            "gradient": -0.0038438306349264932,
+            "name": "D",
+            "step": -0.17204567772655527,
+            "value": -2.796458380351041
+          },
+          {
+            "definition": "D(H4–N1–H2–H3)",
+            "gradient": -0.003843830634927,
+            "name": "D",
+            "step": -0.17204567772659865,
+            "value": -2.796458380351041
+          }
+        ],
+        "deltaE": null,
+        "energy": -55.4395606175302,
+        "geometry": {
+          "R": 1.9124000000000005,
+          "R1": 1.9124000000000003,
+          "R2": 1.9124,
+          "R3": 1.9124000000000003,
+          "angle": 119.0,
+          "angle1": 119.0,
+          "angle2": 119.00000000000003,
+          "angle3": 118.99999999999997,
+          "atoms": [
+            {
+              "Z": 7,
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "symbol": "N"
+            },
+            {
+              "Z": 1,
+              "position": [
+                1.9026919986731947,
+                0.0,
+                0.19244978094298945
+              ],
+              "symbol": "H"
+            },
+            {
+              "Z": 1,
+              "position": [
+                -0.9513459993365969,
+                1.647779606428374,
+                0.19244978094298945
+              ],
+              "symbol": "H"
+            },
+            {
+              "Z": 1,
+              "position": [
+                -0.9513459993365982,
+                -1.6477796064283736,
+                0.19244978094298945
+              ],
+              "symbol": "H"
+            }
+          ],
+          "pyramidal": 3.0
+        },
+        "hessianUpdate": "computed Hessian (CalcFC): analytic (second-derivative integrals, coupled-perturbed Hartree–Fock for all 3N coordinates), transformed to internal coordinates",
+        "predictedChange": 0.0014042462090193073,
+        "ratio": null,
+        "seconds": 0.050813355,
+        "step": 1,
+        "stepNorm": 0.3,
+        "stepScaled": true,
+        "trustRadius": 0.3,
+        "ts": {
+          "followedEigenvalue": -0.010733896050512032,
+          "followedGradient": -0.006496151674566528,
+          "followedMode": [
+            0.012496045267858873,
+            0.012496045267928416,
+            0.012496045267927369,
+            -0.05895333574255482,
+            -0.058953335742545014,
+            -0.05895333574321049,
+            0.5741965572787271,
+            0.5741965572787304,
+            0.5741965572788637
+          ],
+          "followedOverlap": 1.0,
+          "gediisCoefficients": [],
+          "gediisSteps": [],
+          "hessianComputed": true,
+          "hessianEigenvalues": [
+            -0.010733896050512032,
+            0.14719985619469245,
+            0.14719985619977213,
+            0.5953075946245295,
+            0.6372978835352141,
+            0.6372978835397385
+          ],
+          "lambdaN": -0.00014065809105967553,
+          "lambdaP": 0.00305944608401593,
+          "negativeEigenvalues": 1,
+          "stepType": "P-RFO"
+        },
+        "warnings": []
+      },
+      {
+        "converged": false,
+        "convergence": [
+          {
+            "applicable": true,
+            "met": false,
+            "name": "Maximum force",
+            "threshold": 0.00045,
+            "value": 0.0019122186416616015
+          },
+          {
+            "applicable": true,
+            "met": false,
+            "name": "RMS force",
+            "threshold": 0.0003,
+            "value": 0.0013142207880968498
+          },
+          {
+            "applicable": true,
+            "met": false,
+            "name": "Maximum displacement",
+            "threshold": 0.0018,
+            "value": 0.16068026402281108
+          },
+          {
+            "applicable": true,
+            "met": false,
+            "name": "RMS displacement",
+            "threshold": 0.0012,
+            "value": 0.09292405161164756
+          },
+          {
+            "applicable": true,
+            "met": false,
+            "name": "Energy change",
+            "threshold": 1e-06,
+            "value": 0.0014048528489425394
+          }
+        ],
+        "coordinates": [
+          {
+            "definition": "R(N1–H2)",
+            "gradient": 0.0012311402206217896,
+            "name": "R",
+            "step": -0.004607848023774981,
+            "value": 1.9030050932260665
+          },
+          {
+            "definition": "R(N1–H3)",
+            "gradient": 0.0012311402205999146,
+            "name": "R",
+            "step": -0.00460784802372084,
+            "value": 1.903005093226026
+          },
+          {
+            "definition": "R(N1–H4)",
+            "gradient": 0.0012311402206025448,
+            "name": "R",
+            "step": -0.0046078480237300035,
+            "value": 1.903005093226029
+          },
+          {
+            "definition": "A(H2–N1–H3)",
+            "gradient": 9.613773081476107e-05,
+            "name": "A",
+            "step": 0.008078279143998779,
+            "value": 2.0900660211987785
+          },
+          {
+            "definition": "A(H2–N1–H4)",
+            "gradient": 9.613773081425863e-05,
+            "name": "A",
+            "step": 0.008078279144006233,
+            "value": 2.090066021198769
+          },
+          {
+            "definition": "A(H3–N1–H4)",
+            "gradient": 9.613773084670693e-05,
+            "name": "A",
+            "step": 0.008078279143784069,
+            "value": 2.090066021198994
+          },
+          {
+            "definition": "D(H2–N1–H3–H4)",
+            "gradient": -0.0019122186416586123,
+            "name": "D",
+            "step": -0.16068026402281108,
+            "value": -2.9687323033137423
+          },
+          {
+            "definition": "D(H3–N1–H4–H2)",
+            "gradient": -0.0019122186416586527,
+            "name": "D",
+            "step": -0.1606802640228084,
+            "value": -2.968732303313743
+          },
+          {
+            "definition": "D(H4–N1–H2–H3)",
+            "gradient": -0.0019122186416616026,
+            "name": "D",
+            "step": -0.16068026402276703,
+            "value": -2.968732303313765
+          }
+        ],
+        "deltaE": 0.0014048528489425394,
+        "energy": -55.438155764681255,
+        "geometry": {
+          "R": 1.9030050932260405,
+          "R1": 1.9030050932260665,
+          "R2": 1.903005093226026,
+          "R3": 1.903005093226029,
+          "angle": 119.75196191839439,
+          "angle1": 119.75196191839045,
+          "angle2": 119.75196191838992,
+          "angle3": 119.7519619184028,
+          "atoms": [
+            {
+              "Z": 7,
+              "position": [
+                -7.028340553742395e-14,
+                3.0167105912970107e-15,
+                0.07293880292501727
+              ],
+              "symbol": "N"
+            },
+            {
+              "Z": 1,
+              "position": [
+                1.900622455228271,
+                -3.3759425675966845e-15,
+                0.16813684663465508
+              ],
+              "symbol": "H"
+            },
+            {
+              "Z": 1,
+              "position": [
+                -0.9503112276141017,
+                1.6459873292309324,
+                0.16813684663464787
+              ],
+              "symbol": "H"
+            },
+            {
+              "Z": 1,
+              "position": [
+                -0.950311227614099,
+                -1.6459873292309313,
+                0.16813684663464817
+              ],
+              "symbol": "H"
+            }
+          ],
+          "pyramidal": 0.7441142448168421
+        },
+        "hessianUpdate": "Bofill update (phi = 0.0004: Murtagh-Sargent weight)",
+        "predictedChange": 0.0004890903938935233,
+        "ratio": 1.000432003960086,
+        "seconds": 0.009168248,
+        "step": 2,
+        "stepNorm": 0.2787721548349427,
+        "stepScaled": false,
+        "trustRadius": 0.3,
+        "ts": {
+          "followedEigenvalue": -0.010861968506492348,
+          "followedGradient": -0.003282830036337026,
+          "followedMode": [
+            0.008938998884566673,
+            0.008938998884494266,
+            0.008938998884511338,
+            -0.028986478532023987,
+            -0.02898647853203631,
+            -0.028986478532037053,
+            0.5765528698173489,
+            0.5765528698173408,
+            0.5765528698172705
+          ],
+          "followedOverlap": 0.9986256740217373,
+          "gediisCoefficients": [],
+          "gediisSteps": [],
+          "hessianComputed": false,
+          "hessianEigenvalues": [
+            -0.010861968506492348,
+            0.14581399766699243,
+            0.14581399767202316,
+            0.5956509098086564,
+            0.6372910225613471,
+            0.6372910225658704
+          ],
+          "lambdaN": -8.003932051359186e-06,
+          "lambdaP": 0.00091508248186499,
+          "negativeEigenvalues": 1,
+          "stepType": "P-RFO"
+        },
+        "warnings": []
+      },
+      {
+        "converged": false,
+        "convergence": [
+          {
+            "applicable": true,
+            "met": false,
+            "name": "Maximum force",
+            "threshold": 0.00045,
+            "value": 0.0010448438622275538
+          },
+          {
+            "applicable": true,
+            "met": false,
+            "name": "RMS force",
+            "threshold": 0.0003,
+            "value": 0.0006081440410749476
+          },
+          {
+            "applicable": true,
+            "met": false,
+            "name": "Maximum displacement",
+            "threshold": 0.0018,
+            "value": 0.012604790666434868
+          },
+          {
+            "applicable": true,
+            "met": false,
+            "name": "RMS displacement",
+            "threshold": 0.0012,
+            "value": 0.007342691310383956
+          },
+          {
+            "applicable": true,
+            "met": false,
+            "name": "Energy change",
+            "threshold": 1e-06,
+            "value": 0.0004906419620809288
+          }
+        ],
+        "coordinates": [
+          {
+            "definition": "R(N1–H2)",
+            "gradient": -0.0010448438622275532,
+            "name": "R",
+            "step": 0.0016919335670702942,
+            "value": 1.8983972452022915
+          },
+          {
+            "definition": "R(N1–H3)",
+            "gradient": -0.0010448438622214472,
+            "name": "R",
+            "step": 0.0016919335670668736,
+            "value": 1.8983972452023052
+          },
+          {
+            "definition": "R(N1–H4)",
+            "gradient": -0.0010448438622270798,
+            "name": "R",
+            "step": 0.0016919335670766745,
+            "value": 1.898397245202299
+          },
+          {
+            "definition": "A(H2–N1–H3)",
+            "gradient": 4.688568021008933e-07,
+            "name": "A",
+            "step": 4.4273002380522585e-05,
+            "value": 2.0943737354107737
+          },
+          {
+            "definition": "A(H2–N1–H4)",
+            "gradient": 4.6885680496515474e-07,
+            "name": "A",
+            "step": 4.4273002358176704e-05,
+            "value": 2.094373735410772
+          },
+          {
+            "definition": "A(H3–N1–H4)",
+            "gradient": 4.6885680179848014e-07,
+            "name": "A",
+            "step": 4.4273002379881646e-05,
+            "value": 2.094373735410774
+          },
+          {
+            "definition": "D(H2–N1–H3–H4)",
+            "gradient": -0.00013348635821010374,
+            "name": "D",
+            "step": -0.012604790666434747,
+            "value": -3.129425811049562
+          },
+          {
+            "definition": "D(H3–N1–H4–H2)",
+            "gradient": -0.0001334863582100835,
+            "name": "D",
+            "step": -0.012604790666434868,
+            "value": -3.129425811049562
+          },
+          {
+            "definition": "D(H4–N1–H2–H3)",
+            "gradient": -0.0001334863582100813,
+            "name": "D",
+            "step": -0.012604790666434863,
+            "value": -3.129425811049562
+          }
+        ],
+        "deltaE": 0.0004906419620809288,
+        "energy": -55.437665122719174,
+        "geometry": {
+          "R": 1.8983972452022986,
+          "R1": 1.8983972452022915,
+          "R2": 1.8983972452023052,
+          "R3": 1.898397245202299,
+          "angle": 119.99877576208627,
+          "angle1": 119.9987757620863,
+          "angle2": 119.9987757620862,
+          "angle3": 119.99877576208632,
+          "atoms": [
+            {
+              "Z": 7,
+              "position": [
+                2.1991949295069198e-15,
+                -7.220862386169777e-16,
+                0.13933651849780834
+              ],
+              "symbol": "N"
+            },
+            {
+              "Z": 1,
+              "position": [
+                1.898385535558533,
+                -2.408345246924966e-15,
+                0.14600427477705782
+              ],
+              "symbol": "H"
+            },
+            {
+              "Z": 1,
+              "position": [
+                -0.9491927677792694,
+                1.644050099970626,
+                0.14600427477705102
+              ],
+              "symbol": "H"
+            },
+            {
+              "Z": 1,
+              "position": [
+                -0.9491927677792663,
+                -1.644050099970622,
+                0.14600427477705125
+              ],
+              "symbol": "H"
+            }
+          ],
+          "pyramidal": 0.003672713741195821
+        },
+        "hessianUpdate": "Bofill update (phi = 0.0000: Murtagh-Sargent weight)",
+        "predictedChange": -1.26606753650419e-07,
+        "ratio": 1.0031723546542262,
+        "seconds": 0.0092113,
+        "step": 3,
+        "stepNorm": 0.022028073931151866,
+        "stepScaled": false,
+        "trustRadius": 0.3,
+        "ts": {
+          "followedEigenvalue": -0.010988492858661214,
+          "followedGradient": -0.00023986116028098313,
+          "followedMode": [
+            0.002761887962826781,
+            0.0027618879627708884,
+            0.0027618879627547,
+            -0.0020278464255028164,
+            -0.002027846425445654,
+            -0.0020278464255177766,
+            0.5773401018005677,
+            0.5773401018005665,
+            0.5773401018005665
+          ],
+          "followedOverlap": 0.9988516835821133,
+          "gediisCoefficients": [],
+          "gediisSteps": [],
+          "hessianComputed": false,
+          "hessianEigenvalues": [
+            -0.010988492858661214,
+            0.14197243206291077,
+            0.14197243206781,
+            0.5959229964693736,
+            0.6372722058086705,
+            0.6372722058131944
+          ],
+          "lambdaN": -5.488945865494976e-06,
+          "lambdaP": 5.23329173605664e-06,
+          "negativeEigenvalues": 1,
+          "stepType": "P-RFO"
+        },
+        "warnings": []
+      },
+      {
+        "converged": true,
+        "convergence": [
+          {
+            "applicable": true,
+            "met": true,
+            "name": "Maximum force",
+            "threshold": 0.00045,
+            "value": 5.272057730215181e-06
+          },
+          {
+            "applicable": true,
+            "met": true,
+            "name": "RMS force",
+            "threshold": 0.0003,
+            "value": 4.1293002532260786e-06
+          },
+          {
+            "applicable": true,
+            "met": true,
+            "name": "Maximum displacement",
+            "threshold": 0.0018,
+            "value": 0.0004251160266537044
+          },
+          {
+            "applicable": true,
+            "met": true,
+            "name": "RMS displacement",
+            "threshold": 0.0012,
+            "value": 0.00024546932985075056
+          },
+          {
+            "applicable": true,
+            "met": true,
+            "name": "Energy change",
+            "threshold": 1e-06,
+            "value": 1.9592285838143653e-07
+          }
+        ],
+        "coordinates": [
+          {
+            "definition": "R(N1–H2)",
+            "gradient": 5.272057724232058e-06,
+            "name": "R",
+            "step": 0.0,
+            "value": 1.9000891787693617
+          },
+          {
+            "definition": "R(N1–H3)",
+            "gradient": 5.272057726843571e-06,
+            "name": "R",
+            "step": 0.0,
+            "value": 1.9000891787693721
+          },
+          {
+            "definition": "R(N1–H4)",
+            "gradient": 5.27205773021518e-06,
+            "name": "R",
+            "step": 0.0,
+            "value": 1.9000891787693759
+          },
+          {
+            "definition": "A(H2–N1–H3)",
+            "gradient": 6.11018451833806e-10,
+            "name": "A",
+            "step": 0.0,
+            "value": 2.094395074709832
+          },
+          {
+            "definition": "A(H2–N1–H4)",
+            "gradient": 6.11017616786547e-10,
+            "name": "A",
+            "step": 0.0,
+            "value": 2.0943950747098077
+          },
+          {
+            "definition": "A(H3–N1–H4)",
+            "gradient": 6.110186230496466e-10,
+            "name": "A",
+            "step": 0.0,
+            "value": 2.094395074709831
+          },
+          {
+            "definition": "D(H2–N1–H3–H4)",
+            "gradient": 4.833091008111887e-06,
+            "name": "D",
+            "step": 0.0,
+            "value": 3.1411547083629587
+          },
+          {
+            "definition": "D(H3–N1–H4–H2)",
+            "gradient": 4.83309100811203e-06,
+            "name": "D",
+            "step": 0.0,
+            "value": 3.1411547083629587
+          },
+          {
+            "definition": "D(H4–N1–H2–H3)",
+            "gradient": 4.833091008112075e-06,
+            "name": "D",
+            "step": 0.0,
+            "value": 3.1411547083629587
+          }
+        ],
+        "deltaE": -1.9592285838143653e-07,
+        "energy": -55.43766531864203,
+        "geometry": {
+          "R": 1.9000891787693697,
+          "R1": 1.9000891787693617,
+          "R2": 1.9000891787693721,
+          "R3": 1.9000891787693759,
+          "angle": 119.99999841385964,
+          "angle1": 119.99999841386013,
+          "angle2": 119.99999841385872,
+          "angle3": 119.99999841386007,
+          "atoms": [
+            {
+              "Z": 7,
+              "position": [
+                -2.563765451217156e-16,
+                6.816554616203975e-15,
+                0.14451749821952214
+              ],
+              "symbol": "N"
+            },
+            {
+              "Z": 1,
+              "position": [
+                1.9000891635847965,
+                -9.204690209605954e-15,
+                0.14427728153648656
+              ],
+              "symbol": "H"
+            },
+            {
+              "Z": 1,
+              "position": [
+                -0.9500445817924037,
+                1.6455254851199759,
+                0.14427728153647973
+              ],
+              "symbol": "H"
+            },
+            {
+              "Z": 1,
+              "position": [
+                -0.9500445817923932,
+                -1.6455254851199725,
+                0.14427728153647998
+              ],
+              "symbol": "H"
+            }
+          ],
+          "pyramidal": 4.758421084716247e-06
+        },
+        "hessianUpdate": "Bofill update (phi = 0.2201: Murtagh-Sargent weight)",
+        "predictedChange": 3.0307267837231524e-09,
+        "ratio": 1.5474913678176294,
+        "seconds": 0.009476696,
+        "step": 4,
+        "stepNorm": 0.0007364079895522516,
+        "stepScaled": false,
+        "trustRadius": 0.3,
+        "ts": {
+          "followedEigenvalue": -0.011437704066436516,
+          "followedGradient": -8.4210157661167e-06,
+          "followedMode": [
+            0.0031601776611341835,
+            0.0031601776612573762,
+            0.003160177661483706,
+            7.298978070195536e-05,
+            7.298978048928438e-05,
+            7.298978072275834e-05,
+            0.5773416157553358,
+            0.5773416157553257,
+            0.5773416157553268
+          ],
+          "followedOverlap": 0.9999931417753887,
+          "gediisCoefficients": [],
+          "gediisSteps": [],
+          "hessianComputed": false,
+          "hessianEigenvalues": [
+            -0.011437704066436516,
+            0.14156891448074688,
+            0.14156891448563208,
+            0.595901708031498,
+            0.6372702463078102,
+            0.6372702463123314
+          ],
+          "lambdaN": -1.3852374802780787e-10,
+          "lambdaP": 6.19997402289546e-09,
+          "negativeEigenvalues": 1,
+          "stepType": "P-RFO"
+        },
+        "warnings": []
+      }
+    ],
+    "initialEnergy": -55.4395606175302,
+    "initialGeometry": {
+      "R": 1.9124000000000005,
+      "R1": 1.9124000000000003,
+      "R2": 1.9124,
+      "R3": 1.9124000000000003,
+      "angle": 119.0,
+      "angle1": 119.0,
+      "angle2": 119.00000000000003,
+      "angle3": 118.99999999999997,
+      "atoms": [
+        {
+          "Z": 7,
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "symbol": "N"
+        },
+        {
+          "Z": 1,
+          "position": [
+            1.9026919986731947,
+            0.0,
+            0.19244978094298945
+          ],
+          "symbol": "H"
+        },
+        {
+          "Z": 1,
+          "position": [
+            -0.9513459993365969,
+            1.647779606428374,
+            0.19244978094298945
+          ],
+          "symbol": "H"
+        },
+        {
+          "Z": 1,
+          "position": [
+            -0.9513459993365982,
+            -1.6477796064283736,
+            0.19244978094298945
+          ],
+          "symbol": "H"
+        }
+      ],
+      "pyramidal": 3.0
+    },
+    "initialHessian": "computed (CalcFC): analytic (second-derivative integrals, coupled-perturbed Hartree–Fock for all 3N coordinates)",
+    "initialParameters": [
+      {
+        "angle": false,
+        "name": "R(N1–H2)",
+        "value": 1.9124000000000003
+      },
+      {
+        "angle": false,
+        "name": "R(N1–H3)",
+        "value": 1.9124
+      },
+      {
+        "angle": false,
+        "name": "R(N1–H4)",
+        "value": 1.9124000000000003
+      },
+      {
+        "angle": true,
+        "name": "A(H2–N1–H3)",
+        "value": 119.0
+      },
+      {
+        "angle": true,
+        "name": "A(H2–N1–H4)",
+        "value": 119.00000000000003
+      },
+      {
+        "angle": true,
+        "name": "A(H3–N1–H4)",
+        "value": 118.99999999999997
+      },
+      {
+        "angle": true,
+        "name": "D(H2–N1–H3–H4)",
+        "value": -160.22526277810456
+      },
+      {
+        "angle": true,
+        "name": "D(H3–N1–H4–H2)",
+        "value": -160.22526277810456
+      },
+      {
+        "angle": true,
+        "name": "D(H4–N1–H2–H3)",
+        "value": -160.22526277810456
+      }
+    ],
+    "message": "Transition state found after 4 steps (1 negative eigenvalue of the Hessian, -0.011438).",
+    "negativeEigenvalues": 1,
+    "recalcFC": 0,
+    "seconds": 0.078908367,
+    "steps": 4,
+    "symmetricEnd": false,
+    "symmetricStart": false,
+    "symmetryDeviation": 0.0,
+    "transitionState": true,
+    "tsHessian": "calcfc"
+  },
+  "orbitals": {
+    "atoms": [
+      {
+        "Z": 7,
+        "position": [
+          -2.563765451217156e-16,
+          6.816554616203975e-15,
+          0.14451749821952214
+        ],
+        "symbol": "N"
+      },
+      {
+        "Z": 1,
+        "position": [
+          1.9000891635847965,
+          -9.204690209605954e-15,
+          0.14427728153648656
+        ],
+        "symbol": "H"
+      },
+      {
+        "Z": 1,
+        "position": [
+          -0.9500445817924037,
+          1.6455254851199759,
+          0.14427728153647973
+        ],
+        "symbol": "H"
+      },
+      {
+        "Z": 1,
+        "position": [
+          -0.9500445817923932,
+          -1.6455254851199725,
+          0.14427728153647998
+        ],
+        "symbol": "H"
+      }
+    ],
+    "basis": "STO-3G",
+    "functions": 8,
+    "sets": [
+      {
+        "coefficients": [
+          [
+            0.9933043397309358,
+            0.03229168227734687,
+            -1.9084525591004562e-16,
+            -1.7775153613451181e-06,
+            3.853720023509119e-16,
+            -0.006550432251898747,
+            -0.006550432251898927,
+            -0.006550432251898844
+          ],
+          [
+            -0.22324635921759658,
+            0.7406379711242137,
+            1.8226856645624903e-16,
+            -5.20294110847096e-05,
+            1.5193667886319758e-15,
+            0.16945178431468624,
+            0.16945178431468688,
+            0.16945178431468494
+          ],
+          [
+            -1.0745604966782608e-16,
+            4.3244460413915587e-16,
+            0.4315222979561756,
+            9.383097508192065e-16,
+            0.3962074609503453,
+            0.32479250719550296,
+            0.1439532816456311,
+            -0.4687457888411401
+          ],
+          [
+            -1.179078272754511e-16,
+            -1.355476449267345e-15,
+            -0.39620746095034454,
+            8.586836677920832e-16,
+            0.43152229795617447,
+            0.3537419732777702,
+            -0.4581495488290313,
+            0.10440757555125989
+          ],
+          [
+            3.307129887469583e-05,
+            -0.0001652174806323717,
+            8.26023603896492e-17,
+            -0.9999999864859656,
+            2.2860500673680395e-15,
+            4.307273017354145e-05,
+            4.3072730173555195e-05,
+            4.307273017360819e-05
+          ],
+          [
+            -0.20185592331048668,
+            1.3502650581595403,
+            2.6753744740106954e-14,
+            -0.0001997115630165736,
+            -1.7558646627906728e-14,
+            -0.7248003253293743,
+            -0.7248003253294228,
+            -0.7248003253293704
+          ],
+          [
+            2.6686966772764088e-15,
+            -1.4599774305648842e-14,
+            0.9426514247058314,
+            1.2098538439079187e-15,
+            0.5688809543867833,
+            -0.5252176542354019,
+            -0.491093196644901,
+            1.0163108508803307
+          ],
+          [
+            6.3020355853031294e-15,
+            -4.620002254410607e-14,
+            0.5688809543867881,
+            -2.292732416045617e-15,
+            -0.9426514247058353,
+            0.8703001326162536,
+            -0.8900018973920282,
+            0.019701764775847466
+          ]
+        ],
+        "kind": "canonical",
+        "orbitals": [
+          {
+            "energy": -15.258491507976245,
+            "label": "HOMO-4",
+            "number": 1,
+            "occupation": 2.0
+          },
+          {
+            "energy": -1.0433710685888493,
+            "label": "HOMO-3",
+            "number": 2,
+            "occupation": 2.0
+          },
+          {
+            "energy": -0.5775918444568015,
+            "label": "HOMO-2",
+            "number": 3,
+            "occupation": 2.0
+          },
+          {
+            "energy": -0.5775918444568005,
+            "label": "HOMO-1",
+            "number": 4,
+            "occupation": 2.0
+          },
+          {
+            "energy": -0.3115258436307771,
+            "label": "HOMO",
+            "number": 5,
+            "occupation": 2.0
+          },
+          {
+            "energy": 0.5965441105916616,
+            "label": "LUMO",
+            "number": 6,
+            "occupation": 0.0
+          },
+          {
+            "energy": 0.7996273378296186,
+            "label": "LUMO+1",
+            "number": 7,
+            "occupation": 0.0
+          },
+          {
+            "energy": 0.7996273378296219,
+            "label": "LUMO+2",
+            "number": 8,
+            "occupation": 0.0
+          }
+        ],
+        "title": "RHF canonical orbitals"
+      }
+    ],
+    "shells": [
+      {
+        "atom": 0,
+        "center": [
+          -2.563765451217156e-16,
+          6.816554616203975e-15,
+          0.14451749821952214
+        ],
+        "coefficients": [
+          3.45488072552734,
+          3.3414102255928912,
+          1.0413716180330983
+        ],
+        "exponents": [
+          99.10616896,
+          18.05231239,
+          4.885660238
+        ],
+        "first": 0,
+        "l": 0,
+        "pure": true
+      },
+      {
+        "atom": 0,
+        "center": [
+          -2.563765451217156e-16,
+          6.816554616203975e-15,
+          0.14451749821952214
+        ],
+        "coefficients": [
+          -0.19316386094714746,
+          0.25837226904664534,
+          0.19499740571503218
+        ],
+        "exponents": [
+          3.780455879,
+          0.8784966449,
+          0.2857143744
+        ],
+        "first": 1,
+        "l": 0,
+        "pure": true
+      },
+      {
+        "atom": 0,
+        "center": [
+          -2.563765451217156e-16,
+          6.816554616203975e-15,
+          0.14451749821952214
+        ],
+        "coefficients": [
+          1.1715525015782533,
+          0.7367036516360906,
+          0.11670623573784111
+        ],
+        "exponents": [
+          3.780455879,
+          0.8784966449,
+          0.2857143744
+        ],
+        "first": 2,
+        "l": 1,
+        "pure": true
+      },
+      {
+        "atom": 1,
+        "center": [
+          1.9000891635847965,
+          -9.204690209605954e-15,
+          0.14427728153648656
+        ],
+        "coefficients": [
+          0.2769343550790519,
+          0.26783885160947885,
+          0.08347367112984119
+        ],
+        "exponents": [
+          3.425250914,
+          0.6239137298,
+          0.168855404
+        ],
+        "first": 5,
+        "l": 0,
+        "pure": true
+      },
+      {
+        "atom": 2,
+        "center": [
+          -0.9500445817924037,
+          1.6455254851199759,
+          0.14427728153647973
+        ],
+        "coefficients": [
+          0.2769343550790519,
+          0.26783885160947885,
+          0.08347367112984119
+        ],
+        "exponents": [
+          3.425250914,
+          0.6239137298,
+          0.168855404
+        ],
+        "first": 6,
+        "l": 0,
+        "pure": true
+      },
+      {
+        "atom": 3,
+        "center": [
+          -0.9500445817923932,
+          -1.6455254851199725,
+          0.14427728153647998
+        ],
+        "coefficients": [
+          0.2769343550790519,
+          0.26783885160947885,
+          0.08347367112984119
+        ],
+        "exponents": [
+          3.425250914,
+          0.6239137298,
+          0.168855404
+        ],
+        "first": 7,
+        "l": 0,
+        "pure": true
+      }
+    ]
+  },
+  "output": "========================================================================================\n                                       ΨLab 27.0\n  Hartree–Fock (RHF, UHF, ROHF), Møller–Plesset, CI, QCI, coupled cluster and Full CI\n========================================================================================\n  Program      ΨLab 27.0 (C++17 backend; integrals, SCF, CC, CI, derivatives)\n  Started      2026-12-08 22:37:21\n  Job          Transition-state optimisation + frequencies (ts+freq)\n  Threads      1\n  Matrices     portable blocked GEMM\n\n---- Input ----------------------------------------------------------------------------\n    molecule         = NH3\n    job              = ts+freq\n    method           = RHF\n    basis            = STO-3G\n    R                = 1.9124000000 bohr (1.01199850 angstrom)\n    angle            = 119.000000 degrees\n    temperature      = 298.15 K\n    pressure         = 101325.00 Pa\n    ts_hessian       = calcfc (Hessian computed at the first step, then Bofill updates)\n    eigen_test       = yes (exactly one negative eigenvalue)\n    opt_convergence  = normal\n    max_steps        = 50\n    scf_stability    = check (warn if a lower SCF solution exists)\n    threads          = 1\n    memory           = 1024 MB (two-electron integrals in memory up to this size)\n    fci_memory       = 4096 MB (limit of Full CI, coupled cluster and correlated gradients)\n\n---- Molecule -------------------------------------------------------------------------\n    NH3, 10 electrons, charge 0, closed-shell singlet\n    Starting geometry\n    Atom   Z          x (Å)          y (Å)          z (Å)      x (bohr)      y (bohr)      z (bohr)\n    N1     7     0.00000000     0.00000000     0.00000000    0.00000000    0.00000000    0.00000000\n    H2     1     1.00686124     0.00000000     0.10184004    1.90269200    0.00000000    0.19244978\n    H3     1    -0.50343062     0.87196742     0.10184004   -0.95134600    1.64777961    0.19244978\n    H4     1    -0.50343062    -0.87196742     0.10184004   -0.95134600   -1.64777961    0.19244978\n    R(N1–H2)       =   1.01199850 Å   (1.91240000 bohr)\n    R(N1–H3)       =   1.01199850 Å   (1.91240000 bohr)\n    R(N1–H4)       =   1.01199850 Å   (1.91240000 bohr)\n    A(H2–N1–H3)    =   119.000000 deg\n    A(H2–N1–H4)    =   119.000000 deg\n    A(H3–N1–H4)    =   119.000000 deg\n    D(H2–N1–H3–H4) =  -160.225263 deg\n    D(H3–N1–H4–H2) =  -160.225263 deg\n    D(H4–N1–H2–H3) =  -160.225263 deg\n    Nuclear repulsion energy        11.8912822399 E_h\n\n---- Basis set ------------------------------------------------------------------------\n    STO-3G: spherical harmonics (5D, 7F), Gaussian94 files from basissetexchange.org\n    N   STO-3G        (6s3p)           -> [2s1p]              5 functions\n    H   STO-3G        (3s)             -> [1s]                1 functions\n    8 basis functions, 6 shells, highest angular momentum p (l = 1)\n    two-electron integrals: 666 unique, kept in memory (0.0 MB)\n\n---- Size, memory and time (estimates) ------------------------------------------------\n    Transition-state optimisation: analytic gradient (derivative integrals); typically 6 steps (at most 50); P-RFO steps, Bofill updates; Hessian computed at the first step (CalcFC): analytic Hessian (second-derivative integrals, CPHF) — less than a second\n    Hessian: analytic Hessian (second-derivative integrals, CPHF), analytic dipole derivatives — less than a second\n    SCF stability check (scf_stability = check; off skips it): lowest orbital-Hessian eigenvalues after the reported SCF — less than a second\n    total: less than a second on 1 threads\n\n---- Transition-state optimisation: HF/STO-3G -----------------------------------------\n    Berny-type search for a first-order saddle point (Gaussian: Opt=TS) in redundant internal\n    coordinates: Hessian computed at the first step (CalcFC), then Bofill updates; partitioned RFO steps (Baker 1986) that\n    maximise along the followed Hessian eigenvector (the lowest at the start, then the one most\n    like the previous one) and minimise along the others; trust radius 0.30 bohr/rad (fixed);\n    eigenvalue test on (exactly one negative eigenvalue); normal convergence, at most 50 steps\n    thresholds: max force 4.5e-04, RMS force 3.0e-04 E_h/bohr; max step 1.8e-03, RMS step 1.2e-03 bohr; energy change 1e-06 E_h\n\n  TS optimisation step 1\n    Atom   Z          x (Å)          y (Å)          z (Å)      x (bohr)      y (bohr)      z (bohr)\n    N1     7     0.00000000     0.00000000     0.00000000    0.00000000    0.00000000    0.00000000\n    H2     1     1.00686124     0.00000000     0.10184004    1.90269200    0.00000000    0.19244978\n    H3     1    -0.50343062     0.87196742     0.10184004   -0.95134600    1.64777961    0.19244978\n    H4     1    -0.50343062    -0.87196742     0.10184004   -0.95134600   -1.64777961    0.19244978\n\n    SCF (restricted Hartree–Fock, DIIS)\n    iter        total energy (E_h)        dE (E_h)   orbital gradient\n       1          -55.114836345342       0.000e+00     1.722e+00\n       2          -55.423496449337      -3.087e-01     1.282e-01  DIIS\n       3          -55.439305964191      -1.581e-02     1.447e-02  DIIS\n       4          -55.439542286804      -2.363e-04     3.797e-03  DIIS\n       5          -55.439560600688      -1.831e-05     1.137e-04  DIIS\n       6          -55.439560617399      -1.671e-08     1.579e-05  DIIS\n       7          -55.439560617530      -1.306e-10     6.603e-07  DIIS\n       8          -55.439560617530      -5.116e-13     8.655e-10\n\n    Orbital response (coupled-perturbed HF / Z-vector, Krylov subspace)\n    iter   largest residual\n       1      2.600e-02\n       2      4.076e-03\n       3      6.791e-04\n       4      1.315e-04\n       5      6.197e-06\n       6      1.342e-06\n       7      2.750e-07\n       8      5.027e-09\n       9      1.443e-10\n\n    Energy -55.4395606175 E_h\n    Cartesian gradient (E_h/bohr), analytic (RHF: derivative integrals, energy-weighted density)\n    Atom            dE/dx            dE/dy            dE/dz\n    N1       -0.0000000000    -0.0000000000     0.0187081020\n    H2        0.0058586429     0.0000000000    -0.0062360340\n    H3       -0.0029293214     0.0050737336    -0.0062360340\n    H4       -0.0029293214    -0.0050737336    -0.0062360340\n    largest component 1.871e-02, RMS 6.890e-03 E_h/bohr\n\n    Internal coordinates (bohr, radians; force = -dE/dq)\n    Name  Definition               Value (bohr/rad)    Value (Å/deg)       Force     Step\n    R1    R(N1–H2)                     1.91240000       1.01199850   -0.005201 -0.00939\n    R2    R(N1–H3)                     1.91240000       1.01199850   -0.005201 -0.00939\n    R3    R(N1–H4)                     1.91240000       1.01199850   -0.005201 -0.00939\n    A4    A(H2–N1–H3)                  2.07694181     119.00000000   -0.000395  0.01766\n    A5    A(H2–N1–H4)                  2.07694181     119.00000000   -0.000395  0.01766\n    A6    A(H3–N1–H4)                  2.07694181     119.00000000   -0.000395  0.01766\n    D7    D(H2–N1–H3–H4)              -2.79645838    -160.22526278    0.003844 -0.17205\n    D8    D(H3–N1–H4–H2)              -2.79645838    -160.22526278    0.003844 -0.17205\n    D9    D(H4–N1–H2–H3)              -2.79645838    -160.22526278    0.003844 -0.17205\n    computed Hessian (CalcFC): analytic (second-derivative integrals, coupled-perturbed Hartree–Fock for all 3N coordinates), transformed to internal coordinates\n    Hessian eigenvalues (non-redundant space): -0.01073 0.14720 0.14720 0.59531 0.63730 0.63730\n    1 negative eigenvalue\n    followed mode: eigenvalue -0.010734, gradient component -6.496e-03, overlap with the previous followed mode 1.0000\n    followed mode, largest components:  D7 +0.574  D8 +0.574  D9 +0.574\n    P-RFO step: lambda_p = 3.059446e-03 (followed mode), lambda_n = -1.406581e-04 (others), |step| = 0.300000 (scaled to the trust radius), trust radius 0.3000, predicted energy change 1.404e-03 E_h\n\n    Convergence             Value      Threshold   Converged?\n    Maximum force            5.20e-03     4.50e-04   NO\n    RMS force                3.74e-03     3.00e-04   NO\n    Maximum displacement     1.72e-01     1.80e-03   NO\n    RMS displacement         1.00e-01     1.20e-03   NO\n    Energy change                  --     1.00e-06   --\n\n  TS optimisation step 2\n    Atom   Z          x (Å)          y (Å)          z (Å)      x (bohr)      y (bohr)      z (bohr)\n    N1     7    -0.00000000     0.00000000     0.03859755   -0.00000000    0.00000000    0.07293880\n    H2     1     1.00576609    -0.00000000     0.08897419    1.90062246   -0.00000000    0.16813685\n    H3     1    -0.50288304     0.87101898     0.08897419   -0.95031123    1.64598733    0.16813685\n    H4     1    -0.50288304    -0.87101898     0.08897419   -0.95031123   -1.64598733    0.16813685\n\n    SCF (restricted Hartree–Fock, DIIS)\n    iter        total energy (E_h)        dE (E_h)   orbital gradient\n       1          -55.436991390015       0.000e+00     3.263e-02\n       2          -55.437987890138      -9.965e-04     1.229e-02  DIIS\n       3          -55.438155557184      -1.677e-04     3.894e-04  DIIS\n       4          -55.438155763652      -2.065e-07     4.587e-05  DIIS\n       5          -55.438155764655      -1.002e-09     4.535e-06  DIIS\n       6          -55.438155764681      -2.665e-11     4.698e-08  DIIS\n       7          -55.438155764681       0.000e+00     1.837e-09  DIIS\n       8          -55.438155764681       2.842e-14     1.270e-14\n\n    Energy -55.4381557647 E_h (change +1.405e-03 E_h)\n    Cartesian gradient (E_h/bohr), analytic (RHF: derivative integrals, energy-weighted density)\n    Atom            dE/dx            dE/dy            dE/dz\n    N1       -0.0000000000     0.0000000000     0.0101802368\n    H2        0.0014026522     0.0000000000    -0.0033934123\n    H3       -0.0007013261     0.0012147325    -0.0033934123\n    H4       -0.0007013261    -0.0012147325    -0.0033934123\n    largest component 1.018e-02, RMS 3.465e-03 E_h/bohr\n\n    Internal coordinates (bohr, radians; force = -dE/dq)\n    Name  Definition               Value (bohr/rad)    Value (Å/deg)       Force     Step\n    R1    R(N1–H2)                     1.90300509       1.00702693   -0.001231 -0.00461\n    R2    R(N1–H3)                     1.90300509       1.00702693   -0.001231 -0.00461\n    R3    R(N1–H4)                     1.90300509       1.00702693   -0.001231 -0.00461\n    A4    A(H2–N1–H3)                  2.09006602     119.75196192   -0.000096  0.00808\n    A5    A(H2–N1–H4)                  2.09006602     119.75196192   -0.000096  0.00808\n    A6    A(H3–N1–H4)                  2.09006602     119.75196192   -0.000096  0.00808\n    D7    D(H2–N1–H3–H4)              -2.96873230    -170.09583148    0.001912 -0.16068\n    D8    D(H3–N1–H4–H2)              -2.96873230    -170.09583148    0.001912 -0.16068\n    D9    D(H4–N1–H2–H3)              -2.96873230    -170.09583148    0.001912 -0.16068\n    Bofill update (phi = 0.0004: Murtagh-Sargent weight)\n    Hessian eigenvalues (non-redundant space): -0.01086 0.14581 0.14581 0.59565 0.63729 0.63729\n    1 negative eigenvalue\n    followed mode: eigenvalue -0.010862, gradient component -3.283e-03, overlap with the previous followed mode 0.9986\n    followed mode, largest components:  D7 +0.577  D8 +0.577  D9 +0.577\n    previous step: energy change / predicted = 1.000\n    P-RFO step: lambda_p = 9.150825e-04 (followed mode), lambda_n = -8.003932e-06 (others), |step| = 0.278772, trust radius 0.3000, predicted energy change 4.891e-04 E_h\n\n    Convergence             Value      Threshold   Converged?\n    Maximum force            1.91e-03     4.50e-04   NO\n    RMS force                1.31e-03     3.00e-04   NO\n    Maximum displacement     1.61e-01     1.80e-03   NO\n    RMS displacement         9.29e-02     1.20e-03   NO\n    Energy change            1.40e-03     1.00e-06   NO\n\n  TS optimisation step 3\n    Atom   Z          x (Å)          y (Å)          z (Å)      x (bohr)      y (bohr)      z (bohr)\n    N1     7     0.00000000    -0.00000000     0.07373371    0.00000000   -0.00000000    0.13933652\n    H2     1     1.00458236    -0.00000000     0.07726213    1.89838554   -0.00000000    0.14600427\n    H3     1    -0.50229118     0.86999385     0.07726213   -0.94919277    1.64405010    0.14600427\n    H4     1    -0.50229118    -0.86999385     0.07726213   -0.94919277   -1.64405010    0.14600427\n\n    SCF (restricted Hartree–Fock, DIIS)\n    iter        total energy (E_h)        dE (E_h)   orbital gradient\n       1          -55.436718193340       0.000e+00     3.172e-02\n       2          -55.437531168492      -8.130e-04     1.194e-02  DIIS\n       3          -55.437665079732      -1.339e-04     2.364e-04  DIIS\n       4          -55.437665121807      -4.207e-08     4.464e-05  DIIS\n       5          -55.437665122705      -8.984e-10     3.944e-06  DIIS\n       6          -55.437665122719      -1.397e-11     9.192e-08  DIIS\n       7          -55.437665122719       0.000e+00     3.071e-10\n\n    Energy -55.4376651227 E_h (change +4.906e-04 E_h)\n    Cartesian gradient (E_h/bohr), analytic (RHF: derivative integrals, energy-weighted density)\n    Atom            dE/dx            dE/dy            dE/dz\n    N1        0.0000000000    -0.0000000000     0.0007417204\n    H2       -0.0010439819     0.0000000000    -0.0002472401\n    H3        0.0005219910    -0.0009041149    -0.0002472401\n    H4        0.0005219910     0.0009041149    -0.0002472401\n    largest component 1.044e-03, RMS 5.776e-04 E_h/bohr\n\n    Internal coordinates (bohr, radians; force = -dE/dq)\n    Name  Definition               Value (bohr/rad)    Value (Å/deg)       Force     Step\n    R1    R(N1–H2)                     1.89839725       1.00458856    0.001045  0.00169\n    R2    R(N1–H3)                     1.89839725       1.00458856    0.001045  0.00169\n    R3    R(N1–H4)                     1.89839725       1.00458856    0.001045  0.00169\n    A4    A(H2–N1–H3)                  2.09437374     119.99877576   -0.000000  0.00004\n    A5    A(H2–N1–H4)                  2.09437374     119.99877576   -0.000000  0.00004\n    A6    A(H3–N1–H4)                  2.09437374     119.99877576   -0.000000  0.00004\n    D7    D(H2–N1–H3–H4)              -3.12942581    -179.30289127    0.000133 -0.01260\n    D8    D(H3–N1–H4–H2)              -3.12942581    -179.30289127    0.000133 -0.01260\n    D9    D(H4–N1–H2–H3)              -3.12942581    -179.30289127    0.000133 -0.01260\n    Bofill update (phi = 0.0000: Murtagh-Sargent weight)\n    Hessian eigenvalues (non-redundant space): -0.01099 0.14197 0.14197 0.59592 0.63727 0.63727\n    1 negative eigenvalue\n    followed mode: eigenvalue -0.010988, gradient component -2.399e-04, overlap with the previous followed mode 0.9989\n    followed mode, largest components:  D7 +0.577  D8 +0.577  D9 +0.577\n    previous step: energy change / predicted = 1.003\n    P-RFO step: lambda_p = 5.233292e-06 (followed mode), lambda_n = -5.488946e-06 (others), |step| = 0.022028, trust radius 0.3000, predicted energy change -1.266e-07 E_h\n\n    Convergence             Value      Threshold   Converged?\n    Maximum force            1.04e-03     4.50e-04   NO\n    RMS force                6.08e-04     3.00e-04   NO\n    Maximum displacement     1.26e-02     1.80e-03   NO\n    RMS displacement         7.34e-03     1.20e-03   NO\n    Energy change            4.91e-04     1.00e-06   NO\n\n  TS optimisation step 4\n    Atom   Z          x (Å)          y (Å)          z (Å)      x (bohr)      y (bohr)      z (bohr)\n    N1     7    -0.00000000     0.00000000     0.07647537   -0.00000000    0.00000000    0.14451750\n    H2     1     1.00548388    -0.00000000     0.07634825    1.90008916   -0.00000000    0.14427728\n    H3     1    -0.50274194     0.87077459     0.07634825   -0.95004458    1.64552549    0.14427728\n    H4     1    -0.50274194    -0.87077459     0.07634825   -0.95004458   -1.64552549    0.14427728\n\n    SCF (restricted Hartree–Fock, DIIS)\n    iter        total energy (E_h)        dE (E_h)   orbital gradient\n       1          -55.437659420625       0.000e+00     2.470e-03\n       2          -55.437664502422      -5.082e-06     9.303e-04  DIIS\n       3          -55.437665313199      -8.108e-07     7.252e-05  DIIS\n       4          -55.437665318624      -5.426e-09     2.905e-06  DIIS\n       5          -55.437665318641      -1.707e-11     9.810e-07  DIIS\n       6          -55.437665318642      -5.542e-13     8.392e-10\n\n    Energy -55.4376653186 E_h (change -1.959e-07 E_h)\n    Cartesian gradient (E_h/bohr), analytic (RHF: derivative integrals, energy-weighted density)\n    Atom            dE/dx            dE/dy            dE/dz\n    N1        0.0000000000     0.0000000000    -0.0000264320\n    H2        0.0000052732    -0.0000000000     0.0000088107\n    H3       -0.0000026366     0.0000045667     0.0000088107\n    H4       -0.0000026366    -0.0000045667     0.0000088107\n    largest component 2.643e-05, RMS 9.197e-06 E_h/bohr\n\n    Internal coordinates (bohr, radians; force = -dE/dq)\n    Name  Definition               Value (bohr/rad)    Value (Å/deg)       Force     Step\n    R1    R(N1–H2)                     1.90008918       1.00548389   -0.000005  0.00000\n    R2    R(N1–H3)                     1.90008918       1.00548389   -0.000005  0.00000\n    R3    R(N1–H4)                     1.90008918       1.00548389   -0.000005  0.00000\n    A4    A(H2–N1–H3)                  2.09439507     119.99999841   -0.000000  0.00000\n    A5    A(H2–N1–H4)                  2.09439507     119.99999841   -0.000000  0.00000\n    A6    A(H3–N1–H4)                  2.09439507     119.99999841   -0.000000  0.00000\n    D7    D(H2–N1–H3–H4)               3.14115471     179.97490759   -0.000005  0.00000\n    D8    D(H3–N1–H4–H2)               3.14115471     179.97490759   -0.000005  0.00000\n    D9    D(H4–N1–H2–H3)               3.14115471     179.97490759   -0.000005  0.00000\n    Bofill update (phi = 0.2201: Murtagh-Sargent weight)\n    Hessian eigenvalues (non-redundant space): -0.01144 0.14157 0.14157 0.59590 0.63727 0.63727\n    1 negative eigenvalue\n    followed mode: eigenvalue -0.011438, gradient component -8.421e-06, overlap with the previous followed mode 1.0000\n    followed mode, largest components:  D7 +0.577  D8 +0.577  D9 +0.577\n    previous step: energy change / predicted = 1.547\n\n    Convergence             Value      Threshold   Converged?\n    Maximum force            5.27e-06     4.50e-04   YES\n    RMS force                4.13e-06     3.00e-04   YES\n    Maximum displacement     4.25e-04     1.80e-03   YES\n    RMS displacement         2.45e-04     1.20e-03   YES\n    Energy change            1.96e-07     1.00e-06   YES\n\n    *** Transition state found after 4 steps (one negative eigenvalue of the Hessian; 1 computed Hessian) ***\n\n    Step      Energy (E_h)        dE (E_h)    Max force    RMS force    Max step\n       1      -55.4395606175              --    5.201e-03    3.741e-03   1.720e-01\n       2      -55.4381557647       1.405e-03    1.912e-03    1.314e-03   1.607e-01\n       3      -55.4376651227       4.906e-04    1.045e-03    6.081e-04   1.260e-02\n       4      -55.4376653186      -1.959e-07    5.272e-06    4.129e-06   4.251e-04\n\n    Transition-state geometry, energy -55.4376653186 E_h (+0.0018952989 E_h relative to the start)\n    Atom   Z          x (Å)          y (Å)          z (Å)      x (bohr)      y (bohr)      z (bohr)\n    N1     7    -0.00000000     0.00000000     0.07647537   -0.00000000    0.00000000    0.14451750\n    H2     1     1.00548388    -0.00000000     0.07634825    1.90008916   -0.00000000    0.14427728\n    H3     1    -0.50274194     0.87077459     0.07634825   -0.95004458    1.64552549    0.14427728\n    H4     1    -0.50274194    -0.87077459     0.07634825   -0.95004458   -1.64552549    0.14427728\n\n    Optimised parameters (start in parentheses)\n    R(N1–H2)       =   1.00548389 Å   1.90008918 bohr   (1.011998 Å)\n    R(N1–H3)       =   1.00548389 Å   1.90008918 bohr   (1.011998 Å)\n    R(N1–H4)       =   1.00548389 Å   1.90008918 bohr   (1.011998 Å)\n    A(H2–N1–H3)    =   119.999998 deg            (119.000000 deg)\n    A(H2–N1–H4)    =   119.999998 deg            (119.000000 deg)\n    A(H3–N1–H4)    =   119.999998 deg            (119.000000 deg)\n    D(H2–N1–H3–H4) =   179.974908 deg            (-160.225263 deg)\n    D(H3–N1–H4–H2) =   179.974908 deg            (-160.225263 deg)\n    D(H4–N1–H2–H3) =   179.974908 deg            (-160.225263 deg)\n    Initial Hessian: computed (CalcFC): analytic (second-derivative integrals, coupled-perturbed Hartree–Fock for all 3N coordinates); total time 0.1 s\n    Computed Hessians: 1\n\n  Electronic structure at the transition state\n\n    SCF converged in 6 iterations (integrals 0.00 s, SCF 0.00 s, 1 threads)\n    overlap matrix: smallest eigenvalue 2.770e-01; no functions removed\n\n    Energy components (E_h)\n      total energy (RHF)              -55.4376653186\n      electronic energy               -67.4013410637\n      nuclear repulsion                11.9636757450\n      kinetic energy                   55.0820127325\n      nuclear attraction             -154.3475506416\n      electron repulsion               31.8641968454\n      virial ratio -V/T                 2.0064567827\n\n    Orbital energies (E_h), 5 doubly occupied (*)\n      1*   -15.25849151      2*    -1.04337107      3*    -0.57759184      4*    -0.57759184\n      5*    -0.31152584      6      0.59654411      7      0.79962734      8      0.79962734\n    HOMO -0.31152584 E_h, LUMO 0.59654411 E_h, gap 0.90806995 E_h (24.7098 eV)\n\n    Atomic charges (SCF density)      Mulliken        Löwdin\n      N1                              -0.524932     -0.352489\n      H2                               0.174977      0.117496\n      H3                               0.174977      0.117496\n      H4                               0.174977      0.117496\n      sum                             -0.000000     -0.000000\n\n    Dipole moment (SCF density, origin at 0)\n      x  -0.00000000   y   0.00000000   z  -0.00029068   |mu|   0.00029068 e bohr   (0.000739 D)\n\n    SCF stability analysis (check): lowest eigenvalues of the orbital Hessian, E_h (negative: a lower solution exists)\n      RHF -> RHF          2.264748   stable\n      RHF -> UHF          1.328729   stable\n      The SCF solution is stable: no lower solution of these kinds.\n      Time 0.00 s (30 Hessian-vector products, 0 SCF iterations)\n\n---- Harmonic frequencies: HF/STO-3G --------------------------------------------------\n    at the transition state\n    Atom   Z          x (Å)          y (Å)          z (Å)      x (bohr)      y (bohr)      z (bohr)\n    N1     7    -0.00000000     0.00000000     0.07647537   -0.00000000    0.00000000    0.14451750\n    H2     1     1.00548388    -0.00000000     0.07634825    1.90008916   -0.00000000    0.14427728\n    H3     1    -0.50274194     0.87077459     0.07634825   -0.95004458    1.64552549    0.14427728\n    H4     1    -0.50274194    -0.87077459     0.07634825   -0.95004458   -1.64552549    0.14427728\n    energy, gradient and orbitals at this geometry: from the last optimisation step\n\n    Orbital response (coupled-perturbed HF / Z-vector, Krylov subspace)\n    iter   largest residual\n       1      1.613e-02\n       2      3.238e-03\n       3      3.889e-04\n       4      1.417e-05\n       5      1.097e-06\n       6      1.286e-07\n       7      3.257e-09\n       8      3.571e-10\n\n    Hessian: analytic (second-derivative integrals, coupled-perturbed Hartree–Fock for all 3N coordinates)\n    CPHF: 8 iterations\n    Dipole derivatives: analytic (CPHF response of the SCF density)\n\n    Isotopes (AME 2020 masses):  14N 14.003074004 u  1H 1.007825032 u  1H 1.007825032 u  1H 1.007825032 u\n    Nonlinear molecule: 6 vibrations (3N - 6); translations and rotations projected out (Eckart)\n    Residual curvature of translations and rotations (cm-1): -0.00 -0.00 -0.00 8.53 8.53 8.53\n    Warning: 1 imaginary frequency (a saddle point, not a minimum)\n\n    Point group D3h (symmetry species of the modes from their characters)\n\n    Mode  Symmetry   Wavenumber (cm-1)   Reduced mass (u)   Force const. (mdyn/Å)   IR intensity (km/mol)\n       1  A2''                1081.35i           1.206678              -0.831330               574.0708\n       2  E'                   1866.46           1.090199               2.237651                 9.1734\n       3  E'                   1866.46           1.090199               2.237651                 9.1734\n       4  A1'                  4023.56           1.007825               9.612950                 0.0000\n       5  E'                   4363.40           1.106570              12.413052                 6.6645\n       6  E'                   4363.40           1.106570              12.413052                 6.6645\n\n    Normal modes: normalised Cartesian displacements\n    Atom      mode 1                       mode 2                       mode 3                     \n              A2''                         E'                           E'                         \n              1081.35i cm-1                1866.46 cm-1                 1866.46 cm-1               \n                    x        y        z          x        y        z          x        y        z  \n    N1          0.0000  -0.0000  -0.1237     0.0000  -0.0796  -0.0000    -0.0796  -0.0000   0.0000 \n    H2          0.0001   0.0000   0.5729     0.0000   0.8106   0.0000    -0.0731   0.0002  -0.0001 \n    H3         -0.0000   0.0001   0.5729     0.3825   0.1477  -0.0001     0.5898   0.3827   0.0000 \n    H4         -0.0000  -0.0001   0.5729    -0.3828   0.1479   0.0001     0.5896  -0.3826   0.0000 \n    Atom      mode 4                       mode 5                       mode 6                     \n              A1'                          E'                           E'                         \n              4023.56 cm-1                 4363.40 cm-1                 4363.40 cm-1               \n                    x        y        z          x        y        z          x        y        z  \n    N1          0.0000   0.0000   0.0000    -0.0872  -0.0000  -0.0000     0.0000  -0.0872   0.0000 \n    H2          0.5774   0.0000  -0.0000     0.8134  -0.0000  -0.0001    -0.0004  -0.0059   0.0000 \n    H3         -0.2887   0.5000  -0.0000     0.1987  -0.3545   0.0001    -0.3549   0.6087  -0.0001 \n    H4         -0.2887  -0.5000  -0.0000     0.1991   0.3550   0.0001     0.3547   0.6084   0.0001 \n    Hessian time 0.1 s\n\n---- Thermochemistry (ideal gas, rigid rotor, harmonic oscillators) -------------------\n    Temperature 298.15 K, pressure 101325.00 Pa (1.000000 atm, 1.01325 bar)\n    Molecular mass 17.026549 u; symmetry number 6; nonlinear rigid rotor; closed-shell singlet (q_el = 1)\n    Principal moments of inertia (u bohr^2): 5.457885  5.457885  10.915770\n    Rotational constants (GHz):  330.666775  330.666775  165.333392\n    Rotational constants (cm-1):  11.029856  11.029856  5.514928\n    Rotational temperatures (K):  15.86950  15.86950  7.93475\n    Vibrational temperatures (K):  2685.42  2685.42  5789.01  6277.95  6277.95\n    Warning: The imaginary frequency 1081.35i cm-1 is left out of the vibrational sums.\n\n                                         E_h          kcal/mol      kJ/mol\n    Zero-point energy                      0.03755165      23.5640      98.5919\n    Thermal correction to U                0.04038629      25.3428     106.0342\n    Thermal correction to H = U + pV       0.04133048      25.9353     108.5132\n    Thermal correction to A = U - TS       0.01927365      12.0944      50.6030\n    Thermal correction to G = H - TS       0.02021783      12.6869      53.0819\n    (ideal gas: pV = RT per mole, k_B T per molecule)\n\n    Electronic energy E_el                    -55.4376653186 E_h\n    E_el + ZPE                                -55.4001136655 E_h\n    U = E_el + thermal energy                 -55.3972790261 E_h\n    H = E_el + thermal enthalpy               -55.3963348412 E_h\n    A = E_el + thermal Helmholtz energy       -55.4183916707 E_h\n    G = E_el + thermal Gibbs energy           -55.4174474858 E_h\n\n                        E (kcal/mol)  Cv (cal/mol K)   S (cal/mol K)   S (J/mol K)    q\n    Electronic               0.0000          0.0000          0.0000        0.0000   1.000000e+00\n    Translational            0.8887          2.9808         34.4408      144.1003   2.761493e+06\n    Rotational               0.8887          2.9808          9.9896       41.7966   3.402091e+01\n    Vibrational             23.5653          0.0395          0.0049        0.0204   5.340247e-18\n    Total                   25.3428          6.0011         44.4353      185.9173   5.017082e-10\n    (vibrational energy including the zero-point energy; vibrational q from the bottom of the well)\n\n---- Transition-state check -----------------------------------------------------------\n    One imaginary frequency, 1081.35i cm-1 (A2''): a first-order saddle point (transition state).\n    Its normal mode (normalised Cartesian displacements) is the reaction coordinate at the transition state:\n      N 1       0.000000    -0.000000    -0.123701\n      H 2       0.000060     0.000000     0.572916\n      H 3      -0.000030     0.000052     0.572916\n      H 4      -0.000030    -0.000052     0.572916\n\n---- Summary --------------------------------------------------------------------------\n    Hartree–Fock (RHF) total energy:  -55.4376653186 E_h (6 iterations)\n    Job: Transition-state optimisation + frequencies\n    Final geometry:\n      R(N1–H2)       =   1.00548389 Å   (1.90008918 bohr)\n      R(N1–H3)       =   1.00548389 Å   (1.90008918 bohr)\n      R(N1–H4)       =   1.00548389 Å   (1.90008918 bohr)\n      A(H2–N1–H3)    =   119.999998 deg\n      A(H2–N1–H4)    =   119.999998 deg\n      A(H3–N1–H4)    =   119.999998 deg\n      D(H2–N1–H3–H4) =   179.974908 deg\n      D(H3–N1–H4–H2) =   179.974908 deg\n      D(H4–N1–H2–H3) =   179.974908 deg\n    Final energy (HF/STO-3G): -55.4376653186 E_h\n    Optimisation: converged, 4 steps\n    Harmonic wavenumbers (cm-1): 1081.35i 1866.46 1866.46 4023.56 4363.40 4363.40\n    Thermochemistry at 298.15 K and 101325 Pa (corrections from HF/STO-3G):\n      E + ZPE       -55.4001136655 E_h\n      U             -55.3972790261 E_h\n      H             -55.3963348412 E_h\n      G             -55.4174474858 E_h\n      S                   185.9173 J/(mol K)\n    Warning: The imaginary frequency 1081.35i cm-1 is left out of the vibrational sums.\n\n---- Basis set in full ----------------------------------------------------------------\n    STO-3G: 8 spherical basis functions in 6 shells (real solid harmonics, m = -l ... l)\n    exponents in bohr^-2; contraction coefficients of normalised primitives, every contracted\n    function normalised; the functions are numbered as in the molecular orbitals below\n\n    N1    functions 1-5\n      shell  functions          exponent        coefficient\n      1s     1              99.1061689600       0.1543289673\n                            18.0523123900       0.5353281423\n                             4.8856602380       0.4446345422\n      2s     2               3.7804558790      -0.0999672292\n                             0.8784966449       0.3995128261\n                             0.2857143744       0.7001154689\n      2p     3-5             3.7804558790       0.1559162750\n                             0.8784966449       0.6076837186\n                             0.2857143744       0.3919573931\n\n    H2    functions 6-6\n      shell  functions          exponent        coefficient\n      1s     6               3.4252509140       0.1543289673\n                             0.6239137298       0.5353281423\n                             0.1688554040       0.4446345422\n\n    H3    functions 7-7: the same as H2\n\n    H4    functions 8-8: the same as H2\n\n---- Molecular orbitals (the orbitals of the Orbitals tab) ----------------------------\n    AO coefficients of the basis functions of the basis set above\n\n  RHF canonical orbitals (8 orbitals)\n\n                                1           2           3           4           5\n                           HOMO-4      HOMO-3      HOMO-2      HOMO-1        HOMO\n    Energy (E_h)       -15.258492   -1.043371   -0.577592   -0.577592   -0.311526\n    Occupation           2.000000    2.000000    2.000000    2.000000    2.000000\n       1  N1    1s         0.993304   -0.223246   -0.000000   -0.000000    0.000033\n       2  N1    2s         0.032292    0.740638    0.000000   -0.000000   -0.000165\n       3  N1    2p-1      -0.000000    0.000000    0.431522   -0.396207    0.000000\n       4  N1    2p0       -0.000002   -0.000052    0.000000    0.000000   -1.000000\n       5  N1    2p+1       0.000000    0.000000    0.396207    0.431522    0.000000\n       6  H2    1s        -0.006550    0.169452    0.324793    0.353742    0.000043\n       7  H3    1s        -0.006550    0.169452    0.143953   -0.458150    0.000043\n       8  H4    1s        -0.006550    0.169452   -0.468746    0.104408    0.000043\n\n                                6           7           8\n                             LUMO      LUMO+1      LUMO+2\n    Energy (E_h)         0.596544    0.799627    0.799627\n    Occupation           0.000000    0.000000    0.000000\n       1  N1    1s        -0.201856    0.000000    0.000000\n       2  N1    2s         1.350265   -0.000000   -0.000000\n       3  N1    2p-1       0.000000    0.942651    0.568881\n       4  N1    2p0       -0.000200    0.000000   -0.000000\n       5  N1    2p+1      -0.000000    0.568881   -0.942651\n       6  H2    1s        -0.724800   -0.525218    0.870300\n       7  H3    1s        -0.724800   -0.491093   -0.890002\n       8  H4    1s        -0.724800    1.016311    0.019702\n\n---- ΨLab archive: the complete results, read by File > Open Output File… of the app --\n    JSON (format 1); the lines between the markers are joined without line breaks\n@@PSILAB-ARCHIVE-BEGIN 1\n{\"archive\":{\"format\":1,\"program\":\"\\u03a8Lab 27.0\",\"written\":\"2026-12-08 22:37:22\"},\"basis\":{\"atoms\":\n[{\"basis\":\"STO-3G\",\"contraction\":\"[2s1p]\",\"ecp\":null,\"ecpElectrons\":0,\"functions\":5,\"primitives\":\"(6\ns3p)\",\"symbol\":\"N\"},{\"basis\":\"STO-3G\",\"contraction\":\"[1s]\",\"ecp\":null,\"ecpElectrons\":0,\"functions\":1\n,\"primitives\":\"(3s)\",\"symbol\":\"H\"},{\"basis\":\"STO-3G\",\"contraction\":\"[1s]\",\"ecp\":null,\"ecpElectrons\":\n0,\"functions\":1,\"primitives\":\"(3s)\",\"symbol\":\"H\"},{\"basis\":\"STO-3G\",\"contraction\":\"[1s]\",\"ecp\":null,\n\"ecpElectrons\":0,\"functions\":1,\"primitives\":\"(3s)\",\"symbol\":\"H\"}],\"cartesianD\":false,\"functionTypes\"\n:\"spherical harmonics (5D, 7F)\",\"functions\":8,\"maxL\":1,\"name\":\"STO-3G\",\"shells\":6},\"correlated\":null\n,\"coupledCluster\":null,\"error\":null,\"estimate\":{\"basisFunctions\":8,\"correlated\":null,\"coupledCluster\n\":null,\"fci\":null,\"integralMemoryMB\":0.0050811767578125,\"integralsStored\":true,\"longCalculation\":fal\nse,\"rhfSeconds\":0.00070027272,\"stabilitySeconds\":0.00072591372,\"threads\":1,\"totalSeconds\":0.00070027\n272,\"uniqueIntegrals\":666},\"fci\":null,\"frequencies\":{\"analytic\":true,\"coordinates\":[],\"description\":\n\"analytic (second-derivative integrals, coupled-perturbed Hartree\\u2013Fock for all 3N coordinates)\"\n,\"dipole\":[-7.771561172376096e-16,4.440892098500626e-15,-0.00029067795418477593],\"energy\":-55.437665\n31864203,\"energyEvaluations\":0,\"geometry\":{\"R\":1.9000891787693697,\"R1\":1.9000891787693617,\"R2\":1.900\n0891787693721,\"R3\":1.9000891787693759,\"angle\":119.99999841385964,\"angle1\":119.99999841386013,\"angle2\n\":119.99999841385872,\"angle3\":119.99999841386007,\"atoms\":[{\"Z\":7,\"position\":[-2.563765451217156e-16,\n6.816554616203975e-15,0.14451749821952214],\"symbol\":\"N\"},{\"Z\":1,\"position\":[1.9000891635847965,-9.20\n4690209605954e-15,0.14427728153648656],\"symbol\":\"H\"},{\"Z\":1,\"position\":[-0.9500445817924037,1.645525\n4851199759,0.14427728153647973],\"symbol\":\"H\"},{\"Z\":1,\"position\":[-0.9500445817923932,-1.645525485119\n9725,0.14427728153647998],\"symbol\":\"H\"}],\"pyramidal\":4.758421084716247e-06},\"gradientEvaluations\":0,\n\"intensities\":true,\"intensityDescription\":\"analytic (CPHF response of the SCF density)\",\"isotopes\":[\n\"14N\",\"1H\",\"1H\",\"1H\"],\"linear\":false,\"lowFrequencies\":[-0.0016965055370451421,-0.0016908198469450554\n,-0.001215329995126524,8.528570200704623,8.528571623842929,8.530229079728416],\"masses\":[14.003074004\n251,1.007825031898,1.007825031898,1.007825031898],\"modes\":[{\"displacement\":[[8.377830722229817e-13,-\n2.2672366827544607e-18,-0.12370120002541043],[6.006784650074278e-05,1.999147421885876e-18,0.57291593\n39984168],[-3.0033929070604445e-05,5.202029257994772e-05,0.57291593399842],[-3.0033929070589788e-05,\n-5.2020292579918226e-05,0.5729159339984109]],\"forceConstant\":-0.8313295803495346,\"imaginary\":true,\"i\nrIntensity\":574.0707872928905,\"reducedMass\":1.2066781612756865,\"symmetry\":\"A2''\",\"wavenumber\":-1081.\n3487199299966},{\"displacement\":[[2.043851622146604e-05,-0.07961631774629795,-2.775086229458538e-17],\n[1.8774477321358698e-05,0.810612214667246,2.393456476285683e-08],[0.38252205023438435,0.147704158549\n94304,-8.075571215312829e-05],[-0.38282480461508944,0.1479006327722059,8.073177758875101e-05]],\"forc\neConstant\":2.2376512266434396,\"imaginary\":false,\"irIntensity\":9.173353681800764,\"reducedMass\":1.0901\n987763810268,\"symmetry\":\"E'\",\"wavenumber\":1866.4580477179352},{\"displacement\":[[-0.07961631774550551\n,-2.0438516221178027e-05,1.0889808948358001e-13],[-0.07313421069365793,0.0002080944129084523,-9.3234\n8461787383e-05],[0.5897738454471555,0.38271137016178747,4.659669439177528e-05],[0.5895773712248871,-\n0.38263548467131603,4.663815027389479e-05]],\"forceConstant\":2.23765122694115,\"imaginary\":false,\"irIn\ntensity\":9.17335375631559,\"reducedMass\":1.0901987763793872,\"symmetry\":\"E'\",\"wavenumber\":1866.4580478\n43501},{\"displacement\":[[3.1243975628699296e-12,9.768459194590658e-15,1.0749056732732883e-05],[0.577\n3502669643293,2.3530752553624374e-15,-4.9783719767876364e-05],[-0.2886751335038289,0.499999998139163\n1,-4.9783719775429784e-05],[-0.28867513350391194,-0.4999999981393011,-4.9783719775372924e-05]],\"forc\neConstant\":9.612950121017962,\"imaginary\":false,\"irIntensity\":4.32088217969427e-07,\"reducedMass\":1.00\n78250333994998,\"symmetry\":\"A1'\",\"wavenumber\":4023.561590127477},{\"displacement\":[[-0.087169724952813\n92,-3.8315126343562316e-05,-1.1907853897617202e-12],[0.8133669188598839,-2.6031941965036776e-06,-0.0\n0010208027254132138],[0.19874395167519635,-0.3544952231097744,5.100128684584226e-05],[0.199055820914\n98594,0.3550301900900346,5.107900224066841e-05]],\"forceConstant\":12.413051602636129,\"imaginary\":fals\ne,\"irIntensity\":6.66453086203498,\"reducedMass\":1.106570242331058,\"symmetry\":\"E'\",\"wavenumber\":4363.3\n963785709875},{\"displacement\":[[3.831512634340437e-05,-0.08716972495206826,5.273345606668127e-16],[-\n0.0003575123848451116,-0.005922457865715693,4.48690017411748e-08],[-0.35485013233326906,0.6087005092\n726585,-8.842654852765388e-05],[0.3546752809320525,0.6083886400327628,8.838167951858575e-05]],\"force\nConstant\":12.413051602952336,\"imaginary\":false,\"irIntensity\":6.66453089583029,\"reducedMass\":1.106570\n2423293686,\"symmetry\":\"E'\",\"wavenumber\":4363.396378629895}],\"numericalReason\":null,\"pointGroup\":\"D3h\n\",\"seconds\":0.055979956,\"vibrations\":6},\"fullCI\":null,\"hf\":null,\"input\":{\"R\":1.9124,\"ROO\":null,\"angl\ne\":119.0,\"basis\":\"STO-3G\",\"basisDirectory\":\"basis\",\"dihedral\":null,\"eigenTest\":true,\"energyConvergen\nce\":1e-10,\"estimateOnly\":false,\"fciMemoryMB\":4096.0,\"gradientConvergence\":1e-07,\"hessian\":\"analytic\"\n,\"initialHessian\":\"auto\",\"job\":\"ts+freq\",\"maxSteps\":50,\"memoryMB\":1024.0,\"method\":\"RHF\",\"molecule\":\"\nNH3\",\"optAlgorithm\":\"rfo\",\"optConvergence\":\"normal\",\"optHessian\":\"auto\",\"pressure\":101325.0,\"printLe\nvel\":2,\"recalcFC\":0,\"reference\":null,\"scan\":null,\"scanStart\":null,\"scfMaxIter\":100,\"scfStability\":\"c\nheck\",\"spBasis\":\"\",\"spMethod\":\"\",\"temperature\":298.15,\"threads\":1,\"tsHessian\":\"calcfc\"},\"job\":{\"comp\nleted\":true,\"estimate\":{\"longCalculation\":false,\"memoryMB\":0.0,\"notes\":[\"Transition-state optimisati\non: analytic gradient (derivative integrals); typically 6 steps (at most 50); P-RFO steps, Bofill up\ndates; Hessian computed at the first step (CalcFC): analytic Hessian (second-derivative integrals, C\nPHF) \\u2014 less than a second\",\"Hessian: analytic Hessian (second-derivative integrals, CPHF), anal\nytic dipole derivatives \\u2014 less than a second\",\"SCF stability check (scf_stability = check; off \nskips it): lowest orbital-Hessian eigenvalues after the reported SCF \\u2014 less than a second\"],\"re\nfusal\":null,\"stabilitySeconds\":0.00072591372,\"steps\":[{\"analytic\":true,\"basis\":\"STO-3G\",\"evaluationK\nind\":\"steps\",\"evaluations\":6,\"how\":\"analytic gradient (derivative integrals); typically 6 steps (at \nmost 50); P-RFO steps, Bofill updates; Hessian computed at the first step (CalcFC): analytic Hessian\n (second-derivative integrals, CPHF)\",\"memoryMB\":0.0,\"method\":\"RHF\",\"name\":\"Transition-state optimis\nation\",\"seconds\":0.03641418144},{\"analytic\":true,\"basis\":\"STO-3G\",\"evaluationKind\":\"Hessians\",\"evalu\nations\":1,\"how\":\"analytic Hessian (second-derivative integrals, CPHF), analytic dipole derivatives\",\n\"memoryMB\":0.0,\"method\":\"RHF\",\"name\":\"Hessian\",\"seconds\":0.01960763616}],\"totalSeconds\":0.0567477313\n19999994,\"warnings\":[]},\"finalEnergy\":-55.43766531864203,\"finalEnergyLabel\":\"HF/STO-3G\",\"finalGeomet\nry\":{\"R\":1.9000891787693697,\"R1\":1.9000891787693617,\"R2\":1.9000891787693721,\"R3\":1.9000891787693759,\n\"angle\":119.99999841385964,\"angle1\":119.99999841386013,\"angle2\":119.99999841385872,\"angle3\":119.9999\n9841386007,\"atoms\":[{\"Z\":7,\"position\":[-2.563765451217156e-16,6.816554616203975e-15,0.14451749821952\n214],\"symbol\":\"N\"},{\"Z\":1,\"position\":[1.9000891635847965,-9.204690209605954e-15,0.14427728153648656]\n,\"symbol\":\"H\"},{\"Z\":1,\"position\":[-0.9500445817924037,1.6455254851199759,0.14427728153647973],\"symbo\nl\":\"H\"},{\"Z\":1,\"position\":[-0.9500445817923932,-1.6455254851199725,0.14427728153647998],\"symbol\":\"H\"\n}],\"pyramidal\":4.758421084716247e-06},\"initialGeometry\":{\"R\":1.9124000000000005,\"R1\":1.9124000000000\n003,\"R2\":1.9124,\"R3\":1.9124000000000003,\"angle\":119.0,\"angle1\":119.0,\"angle2\":119.00000000000003,\"an\ngle3\":118.99999999999997,\"atoms\":[{\"Z\":7,\"position\":[0.0,0.0,0.0],\"symbol\":\"N\"},{\"Z\":1,\"position\":[1\n.9026919986731947,0.0,0.19244978094298945],\"symbol\":\"H\"},{\"Z\":1,\"position\":[-0.9513459993365969,1.64\n7779606428374,0.19244978094298945],\"symbol\":\"H\"},{\"Z\":1,\"position\":[-0.9513459993365982,-1.647779606\n4283736,0.19244978094298945],\"symbol\":\"H\"}],\"pyramidal\":3.0},\"message\":null,\"seconds\":0.13962729,\"si\nnglePointBasis\":null,\"singlePointMethod\":null,\"termination\":\"normal\",\"title\":\"Transition-state optim\nisation + frequencies\",\"type\":\"ts+freq\",\"warnings\":[\"The imaginary frequency 1081.35i cm-1 is left o\nut of the vibrational sums.\"]},\"molecule\":{\"R\":1.9000891787693617,\"ROO\":null,\"angle\":119.99999841386\n013,\"atoms\":[{\"Z\":7,\"position\":[-2.563765451217156e-16,6.816554616203975e-15,0.14451749821952214],\"s\nymbol\":\"N\"},{\"Z\":1,\"position\":[1.9000891635847965,-9.204690209605954e-15,0.14427728153648656],\"symbo\nl\":\"H\"},{\"Z\":1,\"position\":[-0.9500445817924037,1.6455254851199759,0.14427728153647973],\"symbol\":\"H\"}\n,{\"Z\":1,\"position\":[-0.9500445817923932,-1.6455254851199725,0.14427728153647998],\"symbol\":\"H\"}],\"cha\nrge\":0,\"coreElectrons\":0,\"custom\":false,\"dihedral\":null,\"electrons\":10,\"formula\":\"H3N\",\"multiplicity\n\":1,\"name\":\"NH3\",\"nuclearRepulsion\":11.963675745016044,\"preset\":null,\"reference\":\"RHF\",\"title\":null}\n,\"notes\":[],\"optimization\":{\"algorithm\":\"p-rfo\",\"computedHessian\":\"calcfc\",\"converged\":true,\"criteri\na\":{\"energy\":1e-06,\"maxDisplacement\":0.0018,\"maxForce\":0.00045,\"rmsDisplacement\":0.0012,\"rmsForce\":0\n.0003},\"eigenTestFailed\":false,\"finalEnergy\":-55.43766531864203,\"finalGeometry\":{\"R\":1.9000891787693\n697,\"R1\":1.9000891787693617,\"R2\":1.9000891787693721,\"R3\":1.9000891787693759,\"angle\":119.999998413859\n64,\"angle1\":119.99999841386013,\"angle2\":119.99999841385872,\"angle3\":119.99999841386007,\"atoms\":[{\"Z\"\n:7,\"position\":[-2.563765451217156e-16,6.816554616203975e-15,0.14451749821952214],\"symbol\":\"N\"},{\"Z\":\n1,\"position\":[1.9000891635847965,-9.204690209605954e-15,0.14427728153648656],\"symbol\":\"H\"},{\"Z\":1,\"p\nosition\":[-0.9500445817924037,1.6455254851199759,0.14427728153647973],\"symbol\":\"H\"},{\"Z\":1,\"position\n\":[-0.9500445817923932,-1.6455254851199725,0.14427728153647998],\"symbol\":\"H\"}],\"pyramidal\":4.7584210\n84716247e-06},\"finalParameters\":[{\"angle\":false,\"name\":\"R(N1\\u2013H2)\",\"value\":1.9000891787693617},{\n\"angle\":false,\"name\":\"R(N1\\u2013H3)\",\"value\":1.9000891787693721},{\"angle\":false,\"name\":\"R(N1\\u2013H4\n)\",\"value\":1.9000891787693759},{\"angle\":true,\"name\":\"A(H2\\u2013N1\\u2013H3)\",\"value\":119.999998413860\n13},{\"angle\":true,\"name\":\"A(H2\\u2013N1\\u2013H4)\",\"value\":119.99999841385872},{\"angle\":true,\"name\":\"A\n(H3\\u2013N1\\u2013H4)\",\"value\":119.99999841386007},{\"angle\":true,\"name\":\"D(H2\\u2013N1\\u2013H3\\u2013H4\n)\",\"value\":179.9749075868445},{\"angle\":true,\"name\":\"D(H3\\u2013N1\\u2013H4\\u2013H2)\",\"value\":179.97490\n75868445},{\"angle\":true,\"name\":\"D(H4\\u2013N1\\u2013H2\\u2013H3)\",\"value\":179.9749075868445}],\"gediisSt\neps\":0,\"gradient\":\"analytic (RHF: derivative integrals, energy-weighted density)\",\"hessianEvaluation\ns\":1,\"history\":[{\"converged\":false,\"convergence\":[{\"applicable\":true,\"met\":false,\"name\":\"Maximum for\nce\",\"threshold\":0.00045,\"value\":0.005201354104170812},{\"applicable\":true,\"met\":false,\"name\":\"RMS for\nce\",\"threshold\":0.0003,\"value\":0.0037409832505903846},{\"applicable\":true,\"met\":false,\"name\":\"Maximum\n displacement\",\"threshold\":0.0018,\"value\":0.17204567772659865},{\"applicable\":true,\"met\":false,\"name\"\n:\"RMS displacement\",\"threshold\":0.0012,\"value\":0.1},{\"applicable\":false,\"met\":false,\"name\":\"Energy c\nhange\",\"threshold\":1e-06,\"value\":null}],\"coordinates\":[{\"definition\":\"R(N1\\u2013H2)\",\"gradient\":0.00\n5201354104170117,\"name\":\"R\",\"step\":-0.009394906773933828,\"value\":1.9124000000000003},{\"definition\":\"\nR(N1\\u2013H3)\",\"gradient\":0.005201354104170814,\"name\":\"R\",\"step\":-0.009394906773974072,\"value\":1.912\n4},{\"definition\":\"R(N1\\u2013H4)\",\"gradient\":0.0052013541041685055,\"name\":\"R\",\"step\":-0.0093949067739\n71442,\"value\":1.9124000000000003},{\"definition\":\"A(H2\\u2013N1\\u2013H3)\",\"gradient\":0.000394649941881\n1807,\"name\":\"A\",\"step\":0.017664102080541474,\"value\":2.076941809873252},{\"definition\":\"A(H2\\u2013N1\\u\n2013H4)\",\"gradient\":0.00039464994188250993,\"name\":\"A\",\"step\":0.017664102080531756,\"value\":2.07694180\n98732526},{\"definition\":\"A(H3\\u2013N1\\u2013H4)\",\"gradient\":0.00039464994188372093,\"name\":\"A\",\"step\":\n0.017664102080755504,\"value\":2.0769418098732517},{\"definition\":\"D(H2\\u2013N1\\u2013H3\\u2013H4)\",\"grad\nient\":-0.003843830634926757,\"name\":\"D\",\"step\":-0.17204567772655283,\"value\":-2.796458380351041},{\"def\ninition\":\"D(H3\\u2013N1\\u2013H4\\u2013H2)\",\"gradient\":-0.0038438306349264932,\"name\":\"D\",\"step\":-0.1720\n4567772655527,\"value\":-2.796458380351041},{\"definition\":\"D(H4\\u2013N1\\u2013H2\\u2013H3)\",\"gradient\":-\n0.003843830634927,\"name\":\"D\",\"step\":-0.17204567772659865,\"value\":-2.796458380351041}],\"deltaE\":null,\n\"energy\":-55.4395606175302,\"geometry\":{\"R\":1.9124000000000005,\"R1\":1.9124000000000003,\"R2\":1.9124,\"R\n3\":1.9124000000000003,\"angle\":119.0,\"angle1\":119.0,\"angle2\":119.00000000000003,\"angle3\":118.99999999\n999997,\"atoms\":[{\"Z\":7,\"position\":[0.0,0.0,0.0],\"symbol\":\"N\"},{\"Z\":1,\"position\":[1.9026919986731947,\n0.0,0.19244978094298945],\"symbol\":\"H\"},{\"Z\":1,\"position\":[-0.9513459993365969,1.647779606428374,0.19\n244978094298945],\"symbol\":\"H\"},{\"Z\":1,\"position\":[-0.9513459993365982,-1.6477796064283736,0.19244978\n094298945],\"symbol\":\"H\"}],\"pyramidal\":3.0},\"hessianUpdate\":\"computed Hessian (CalcFC): analytic (sec\nond-derivative integrals, coupled-perturbed Hartree\\u2013Fock for all 3N coordinates), transformed t\no internal coordinates\",\"predictedChange\":0.0014042462090193073,\"ratio\":null,\"seconds\":0.050813355,\"\nstep\":1,\"stepNorm\":0.3,\"stepScaled\":true,\"trustRadius\":0.3,\"ts\":{\"followedEigenvalue\":-0.01073389605\n0512032,\"followedGradient\":-0.006496151674566528,\"followedMode\":[0.012496045267858873,0.012496045267\n928416,0.012496045267927369,-0.05895333574255482,-0.058953335742545014,-0.05895333574321049,0.574196\n5572787271,0.5741965572787304,0.5741965572788637],\"followedOverlap\":1.0,\"gediisCoefficients\":[],\"ged\niisSteps\":[],\"hessianComputed\":true,\"hessianEigenvalues\":[-0.010733896050512032,0.14719985619469245,\n0.14719985619977213,0.5953075946245295,0.6372978835352141,0.6372978835397385],\"lambdaN\":-0.000140658\n09105967553,\"lambdaP\":0.00305944608401593,\"negativeEigenvalues\":1,\"stepType\":\"P-RFO\"},\"warnings\":[]}\n,{\"converged\":false,\"convergence\":[{\"applicable\":true,\"met\":false,\"name\":\"Maximum force\",\"threshold\"\n:0.00045,\"value\":0.0019122186416616015},{\"applicable\":true,\"met\":false,\"name\":\"RMS force\",\"threshold\n\":0.0003,\"value\":0.0013142207880968498},{\"applicable\":true,\"met\":false,\"name\":\"Maximum displacement\"\n,\"threshold\":0.0018,\"value\":0.16068026402281108},{\"applicable\":true,\"met\":false,\"name\":\"RMS displace\nment\",\"threshold\":0.0012,\"value\":0.09292405161164756},{\"applicable\":true,\"met\":false,\"name\":\"Energy \nchange\",\"threshold\":1e-06,\"value\":0.0014048528489425394}],\"coordinates\":[{\"definition\":\"R(N1\\u2013H2\n)\",\"gradient\":0.0012311402206217896,\"name\":\"R\",\"step\":-0.004607848023774981,\"value\":1.90300509322606\n65},{\"definition\":\"R(N1\\u2013H3)\",\"gradient\":0.0012311402205999146,\"name\":\"R\",\"step\":-0.004607848023\n72084,\"value\":1.903005093226026},{\"definition\":\"R(N1\\u2013H4)\",\"gradient\":0.0012311402206025448,\"nam\ne\":\"R\",\"step\":-0.0046078480237300035,\"value\":1.903005093226029},{\"definition\":\"A(H2\\u2013N1\\u2013H3)\n\",\"gradient\":9.613773081476107e-05,\"name\":\"A\",\"step\":0.008078279143998779,\"value\":2.0900660211987785\n},{\"definition\":\"A(H2\\u2013N1\\u2013H4)\",\"gradient\":9.613773081425863e-05,\"name\":\"A\",\"step\":0.0080782\n79144006233,\"value\":2.090066021198769},{\"definition\":\"A(H3\\u2013N1\\u2013H4)\",\"gradient\":9.6137730846\n70693e-05,\"name\":\"A\",\"step\":0.008078279143784069,\"value\":2.090066021198994},{\"definition\":\"D(H2\\u201\n3N1\\u2013H3\\u2013H4)\",\"gradient\":-0.0019122186416586123,\"name\":\"D\",\"step\":-0.16068026402281108,\"valu\ne\":-2.9687323033137423},{\"definition\":\"D(H3\\u2013N1\\u2013H4\\u2013H2)\",\"gradient\":-0.0019122186416586\n527,\"name\":\"D\",\"step\":-0.1606802640228084,\"value\":-2.968732303313743},{\"definition\":\"D(H4\\u2013N1\\u2\n013H2\\u2013H3)\",\"gradient\":-0.0019122186416616026,\"name\":\"D\",\"step\":-0.16068026402276703,\"value\":-2.\n968732303313765}],\"deltaE\":0.0014048528489425394,\"energy\":-55.438155764681255,\"geometry\":{\"R\":1.9030\n050932260405,\"R1\":1.9030050932260665,\"R2\":1.903005093226026,\"R3\":1.903005093226029,\"angle\":119.75196\n191839439,\"angle1\":119.75196191839045,\"angle2\":119.75196191838992,\"angle3\":119.7519619184028,\"atoms\"\n:[{\"Z\":7,\"position\":[-7.028340553742395e-14,3.0167105912970107e-15,0.07293880292501727],\"symbol\":\"N\"\n},{\"Z\":1,\"position\":[1.900622455228271,-3.3759425675966845e-15,0.16813684663465508],\"symbol\":\"H\"},{\"\nZ\":1,\"position\":[-0.9503112276141017,1.6459873292309324,0.16813684663464787],\"symbol\":\"H\"},{\"Z\":1,\"p\nosition\":[-0.950311227614099,-1.6459873292309313,0.16813684663464817],\"symbol\":\"H\"}],\"pyramidal\":0.7\n441142448168421},\"hessianUpdate\":\"Bofill update (phi = 0.0004: Murtagh-Sargent weight)\",\"predictedCh\nange\":0.0004890903938935233,\"ratio\":1.000432003960086,\"seconds\":0.009168248,\"step\":2,\"stepNorm\":0.27\n87721548349427,\"stepScaled\":false,\"trustRadius\":0.3,\"ts\":{\"followedEigenvalue\":-0.010861968506492348\n,\"followedGradient\":-0.003282830036337026,\"followedMode\":[0.008938998884566673,0.008938998884494266,\n0.008938998884511338,-0.028986478532023987,-0.02898647853203631,-0.028986478532037053,0.576552869817\n3489,0.5765528698173408,0.5765528698172705],\"followedOverlap\":0.9986256740217373,\"gediisCoefficients\n\":[],\"gediisSteps\":[],\"hessianComputed\":false,\"hessianEigenvalues\":[-0.010861968506492348,0.14581399\n766699243,0.14581399767202316,0.5956509098086564,0.6372910225613471,0.6372910225658704],\"lambdaN\":-8\n.003932051359186e-06,\"lambdaP\":0.00091508248186499,\"negativeEigenvalues\":1,\"stepType\":\"P-RFO\"},\"warn\nings\":[]},{\"converged\":false,\"convergence\":[{\"applicable\":true,\"met\":false,\"name\":\"Maximum force\",\"t\nhreshold\":0.00045,\"value\":0.0010448438622275538},{\"applicable\":true,\"met\":false,\"name\":\"RMS force\",\"\nthreshold\":0.0003,\"value\":0.0006081440410749476},{\"applicable\":true,\"met\":false,\"name\":\"Maximum disp\nlacement\",\"threshold\":0.0018,\"value\":0.012604790666434868},{\"applicable\":true,\"met\":false,\"name\":\"RM\nS displacement\",\"threshold\":0.0012,\"value\":0.007342691310383956},{\"applicable\":true,\"met\":false,\"nam\ne\":\"Energy change\",\"threshold\":1e-06,\"value\":0.0004906419620809288}],\"coordinates\":[{\"definition\":\"R\n(N1\\u2013H2)\",\"gradient\":-0.0010448438622275532,\"name\":\"R\",\"step\":0.0016919335670702942,\"value\":1.89\n83972452022915},{\"definition\":\"R(N1\\u2013H3)\",\"gradient\":-0.0010448438622214472,\"name\":\"R\",\"step\":0.\n0016919335670668736,\"value\":1.8983972452023052},{\"definition\":\"R(N1\\u2013H4)\",\"gradient\":-0.00104484\n38622270798,\"name\":\"R\",\"step\":0.0016919335670766745,\"value\":1.898397245202299},{\"definition\":\"A(H2\\u\n2013N1\\u2013H3)\",\"gradient\":4.688568021008933e-07,\"name\":\"A\",\"step\":4.4273002380522585e-05,\"value\":2\n.0943737354107737},{\"definition\":\"A(H2\\u2013N1\\u2013H4)\",\"gradient\":4.6885680496515474e-07,\"name\":\"A\n\",\"step\":4.4273002358176704e-05,\"value\":2.094373735410772},{\"definition\":\"A(H3\\u2013N1\\u2013H4)\",\"gr\nadient\":4.6885680179848014e-07,\"name\":\"A\",\"step\":4.4273002379881646e-05,\"value\":2.094373735410774},{\n\"definition\":\"D(H2\\u2013N1\\u2013H3\\u2013H4)\",\"gradient\":-0.00013348635821010374,\"name\":\"D\",\"step\":-0\n.012604790666434747,\"value\":-3.129425811049562},{\"definition\":\"D(H3\\u2013N1\\u2013H4\\u2013H2)\",\"gradi\nent\":-0.0001334863582100835,\"name\":\"D\",\"step\":-0.012604790666434868,\"value\":-3.129425811049562},{\"de\nfinition\":\"D(H4\\u2013N1\\u2013H2\\u2013H3)\",\"gradient\":-0.0001334863582100813,\"name\":\"D\",\"step\":-0.012\n604790666434863,\"value\":-3.129425811049562}],\"deltaE\":0.0004906419620809288,\"energy\":-55.43766512271\n9174,\"geometry\":{\"R\":1.8983972452022986,\"R1\":1.8983972452022915,\"R2\":1.8983972452023052,\"R3\":1.89839\n7245202299,\"angle\":119.99877576208627,\"angle1\":119.9987757620863,\"angle2\":119.9987757620862,\"angle3\"\n:119.99877576208632,\"atoms\":[{\"Z\":7,\"position\":[2.1991949295069198e-15,-7.220862386169777e-16,0.1393\n3651849780834],\"symbol\":\"N\"},{\"Z\":1,\"position\":[1.898385535558533,-2.408345246924966e-15,0.146004274\n77705782],\"symbol\":\"H\"},{\"Z\":1,\"position\":[-0.9491927677792694,1.644050099970626,0.14600427477705102\n],\"symbol\":\"H\"},{\"Z\":1,\"position\":[-0.9491927677792663,-1.644050099970622,0.14600427477705125],\"symb\nol\":\"H\"}],\"pyramidal\":0.003672713741195821},\"hessianUpdate\":\"Bofill update (phi = 0.0000: Murtagh-Sa\nrgent weight)\",\"predictedChange\":-1.26606753650419e-07,\"ratio\":1.0031723546542262,\"seconds\":0.009211\n3,\"step\":3,\"stepNorm\":0.022028073931151866,\"stepScaled\":false,\"trustRadius\":0.3,\"ts\":{\"followedEigen\nvalue\":-0.010988492858661214,\"followedGradient\":-0.00023986116028098313,\"followedMode\":[0.0027618879\n62826781,0.0027618879627708884,0.0027618879627547,-0.0020278464255028164,-0.002027846425445654,-0.00\n20278464255177766,0.5773401018005677,0.5773401018005665,0.5773401018005665],\"followedOverlap\":0.9988\n516835821133,\"gediisCoefficients\":[],\"gediisSteps\":[],\"hessianComputed\":false,\"hessianEigenvalues\":[\n-0.010988492858661214,0.14197243206291077,0.14197243206781,0.5959229964693736,0.6372722058086705,0.6\n372722058131944],\"lambdaN\":-5.488945865494976e-06,\"lambdaP\":5.23329173605664e-06,\"negativeEigenvalue\ns\":1,\"stepType\":\"P-RFO\"},\"warnings\":[]},{\"converged\":true,\"convergence\":[{\"applicable\":true,\"met\":tr\nue,\"name\":\"Maximum force\",\"threshold\":0.00045,\"value\":5.272057730215181e-06},{\"applicable\":true,\"met\n\":true,\"name\":\"RMS force\",\"threshold\":0.0003,\"value\":4.1293002532260786e-06},{\"applicable\":true,\"met\n\":true,\"name\":\"Maximum displacement\",\"threshold\":0.0018,\"value\":0.0004251160266537044},{\"applicable\"\n:true,\"met\":true,\"name\":\"RMS displacement\",\"threshold\":0.0012,\"value\":0.00024546932985075056},{\"appl\nicable\":true,\"met\":true,\"name\":\"Energy change\",\"threshold\":1e-06,\"value\":1.9592285838143653e-07}],\"c\noordinates\":[{\"definition\":\"R(N1\\u2013H2)\",\"gradient\":5.272057724232058e-06,\"name\":\"R\",\"step\":0.0,\"v\nalue\":1.9000891787693617},{\"definition\":\"R(N1\\u2013H3)\",\"gradient\":5.272057726843571e-06,\"name\":\"R\",\n\"step\":0.0,\"value\":1.9000891787693721},{\"definition\":\"R(N1\\u2013H4)\",\"gradient\":5.27205773021518e-06\n,\"name\":\"R\",\"step\":0.0,\"value\":1.9000891787693759},{\"definition\":\"A(H2\\u2013N1\\u2013H3)\",\"gradient\":\n6.11018451833806e-10,\"name\":\"A\",\"step\":0.0,\"value\":2.094395074709832},{\"definition\":\"A(H2\\u2013N1\\u2\n013H4)\",\"gradient\":6.11017616786547e-10,\"name\":\"A\",\"step\":0.0,\"value\":2.0943950747098077},{\"definiti\non\":\"A(H3\\u2013N1\\u2013H4)\",\"gradient\":6.110186230496466e-10,\"name\":\"A\",\"step\":0.0,\"value\":2.0943950\n74709831},{\"definition\":\"D(H2\\u2013N1\\u2013H3\\u2013H4)\",\"gradient\":4.833091008111887e-06,\"name\":\"D\",\n\"step\":0.0,\"value\":3.1411547083629587},{\"definition\":\"D(H3\\u2013N1\\u2013H4\\u2013H2)\",\"gradient\":4.83\n309100811203e-06,\"name\":\"D\",\"step\":0.0,\"value\":3.1411547083629587},{\"definition\":\"D(H4\\u2013N1\\u2013\nH2\\u2013H3)\",\"gradient\":4.833091008112075e-06,\"name\":\"D\",\"step\":0.0,\"value\":3.1411547083629587}],\"de\nltaE\":-1.9592285838143653e-07,\"energy\":-55.43766531864203,\"geometry\":{\"R\":1.9000891787693697,\"R1\":1.\n9000891787693617,\"R2\":1.9000891787693721,\"R3\":1.9000891787693759,\"angle\":119.99999841385964,\"angle1\"\n:119.99999841386013,\"angle2\":119.99999841385872,\"angle3\":119.99999841386007,\"atoms\":[{\"Z\":7,\"positio\nn\":[-2.563765451217156e-16,6.816554616203975e-15,0.14451749821952214],\"symbol\":\"N\"},{\"Z\":1,\"position\n\":[1.9000891635847965,-9.204690209605954e-15,0.14427728153648656],\"symbol\":\"H\"},{\"Z\":1,\"position\":[-\n0.9500445817924037,1.6455254851199759,0.14427728153647973],\"symbol\":\"H\"},{\"Z\":1,\"position\":[-0.95004\n45817923932,-1.6455254851199725,0.14427728153647998],\"symbol\":\"H\"}],\"pyramidal\":4.758421084716247e-0\n6},\"hessianUpdate\":\"Bofill update (phi = 0.2201: Murtagh-Sargent weight)\",\"predictedChange\":3.030726\n7837231524e-09,\"ratio\":1.5474913678176294,\"seconds\":0.009476696,\"step\":4,\"stepNorm\":0.00073640798955\n22516,\"stepScaled\":false,\"trustRadius\":0.3,\"ts\":{\"followedEigenvalue\":-0.011437704066436516,\"followe\ndGradient\":-8.4210157661167e-06,\"followedMode\":[0.0031601776611341835,0.0031601776612573762,0.003160\n177661483706,7.298978070195536e-05,7.298978048928438e-05,7.298978072275834e-05,0.5773416157553358,0.\n5773416157553257,0.5773416157553268],\"followedOverlap\":0.9999931417753887,\"gediisCoefficients\":[],\"g\nediisSteps\":[],\"hessianComputed\":false,\"hessianEigenvalues\":[-0.011437704066436516,0.141568914480746\n88,0.14156891448563208,0.595901708031498,0.6372702463078102,0.6372702463123314],\"lambdaN\":-1.3852374\n802780787e-10,\"lambdaP\":6.19997402289546e-09,\"negativeEigenvalues\":1,\"stepType\":\"P-RFO\"},\"warnings\":\n[]}],\"initialEnergy\":-55.4395606175302,\"initialGeometry\":{\"R\":1.9124000000000005,\"R1\":1.912400000000\n0003,\"R2\":1.9124,\"R3\":1.9124000000000003,\"angle\":119.0,\"angle1\":119.0,\"angle2\":119.00000000000003,\"a\nngle3\":118.99999999999997,\"atoms\":[{\"Z\":7,\"position\":[0.0,0.0,0.0],\"symbol\":\"N\"},{\"Z\":1,\"position\":[\n1.9026919986731947,0.0,0.19244978094298945],\"symbol\":\"H\"},{\"Z\":1,\"position\":[-0.9513459993365969,1.6\n47779606428374,0.19244978094298945],\"symbol\":\"H\"},{\"Z\":1,\"position\":[-0.9513459993365982,-1.64777960\n64283736,0.19244978094298945],\"symbol\":\"H\"}],\"pyramidal\":3.0},\"initialHessian\":\"computed (CalcFC): a\nnalytic (second-derivative integrals, coupled-perturbed Hartree\\u2013Fock for all 3N coordinates)\",\"\ninitialParameters\":[{\"angle\":false,\"name\":\"R(N1\\u2013H2)\",\"value\":1.9124000000000003},{\"angle\":false\n,\"name\":\"R(N1\\u2013H3)\",\"value\":1.9124},{\"angle\":false,\"name\":\"R(N1\\u2013H4)\",\"value\":1.912400000000\n0003},{\"angle\":true,\"name\":\"A(H2\\u2013N1\\u2013H3)\",\"value\":119.0},{\"angle\":true,\"name\":\"A(H2\\u2013N1\n\\u2013H4)\",\"value\":119.00000000000003},{\"angle\":true,\"name\":\"A(H3\\u2013N1\\u2013H4)\",\"value\":118.9999\n9999999997},{\"angle\":true,\"name\":\"D(H2\\u2013N1\\u2013H3\\u2013H4)\",\"value\":-160.22526277810456},{\"angl\ne\":true,\"name\":\"D(H3\\u2013N1\\u2013H4\\u2013H2)\",\"value\":-160.22526277810456},{\"angle\":true,\"name\":\"D(\nH4\\u2013N1\\u2013H2\\u2013H3)\",\"value\":-160.22526277810456}],\"message\":\"Transition state found after 4\n steps (1 negative eigenvalue of the Hessian, -0.011438).\",\"negativeEigenvalues\":1,\"recalcFC\":0,\"sec\nonds\":0.078908367,\"steps\":4,\"symmetricEnd\":false,\"symmetricStart\":false,\"symmetryDeviation\":0.0,\"tra\nnsitionState\":true,\"tsHessian\":\"calcfc\"},\"orbitals\":{\"atoms\":[{\"Z\":7,\"position\":[-2.563765451217156e\n-16,6.816554616203975e-15,0.14451749821952214],\"symbol\":\"N\"},{\"Z\":1,\"position\":[1.9000891635847965,-\n9.204690209605954e-15,0.14427728153648656],\"symbol\":\"H\"},{\"Z\":1,\"position\":[-0.9500445817924037,1.64\n55254851199759,0.14427728153647973],\"symbol\":\"H\"},{\"Z\":1,\"position\":[-0.9500445817923932,-1.64552548\n51199725,0.14427728153647998],\"symbol\":\"H\"}],\"basis\":\"STO-3G\",\"functions\":8,\"sets\":[{\"coefficients\":\n[[0.9933043397309358,0.03229168227734687,-1.9084525591004562e-16,-1.7775153613451181e-06,3.853720023\n509119e-16,-0.006550432251898747,-0.006550432251898927,-0.006550432251898844],[-0.22324635921759658,\n0.7406379711242137,1.8226856645624903e-16,-5.20294110847096e-05,1.5193667886319758e-15,0.16945178431\n468624,0.16945178431468688,0.16945178431468494],[-1.0745604966782608e-16,4.3244460413915587e-16,0.43\n15222979561756,9.383097508192065e-16,0.3962074609503453,0.32479250719550296,0.1439532816456311,-0.46\n87457888411401],[-1.179078272754511e-16,-1.355476449267345e-15,-0.39620746095034454,8.58683667792083\n2e-16,0.43152229795617447,0.3537419732777702,-0.4581495488290313,0.10440757555125989],[3.30712988746\n9583e-05,-0.0001652174806323717,8.26023603896492e-17,-0.9999999864859656,2.2860500673680395e-15,4.30\n7273017354145e-05,4.3072730173555195e-05,4.307273017360819e-05],[-0.20185592331048668,1.350265058159\n5403,2.6753744740106954e-14,-0.0001997115630165736,-1.7558646627906728e-14,-0.7248003253293743,-0.72\n48003253294228,-0.7248003253293704],[2.6686966772764088e-15,-1.4599774305648842e-14,0.94265142470583\n14,1.2098538439079187e-15,0.5688809543867833,-0.5252176542354019,-0.491093196644901,1.01631085088033\n07],[6.3020355853031294e-15,-4.620002254410607e-14,0.5688809543867881,-2.292732416045617e-15,-0.9426\n514247058353,0.8703001326162536,-0.8900018973920282,0.019701764775847466]],\"kind\":\"canonical\",\"orbit\nals\":[{\"energy\":-15.258491507976245,\"label\":\"HOMO-4\",\"number\":1,\"occupation\":2.0},{\"energy\":-1.04337\n10685888493,\"label\":\"HOMO-3\",\"number\":2,\"occupation\":2.0},{\"energy\":-0.5775918444568015,\"label\":\"HOM\nO-2\",\"number\":3,\"occupation\":2.0},{\"energy\":-0.5775918444568005,\"label\":\"HOMO-1\",\"number\":4,\"occupat\nion\":2.0},{\"energy\":-0.3115258436307771,\"label\":\"HOMO\",\"number\":5,\"occupation\":2.0},{\"energy\":0.5965\n441105916616,\"label\":\"LUMO\",\"number\":6,\"occupation\":0.0},{\"energy\":0.7996273378296186,\"label\":\"LUMO+\n1\",\"number\":7,\"occupation\":0.0},{\"energy\":0.7996273378296219,\"label\":\"LUMO+2\",\"number\":8,\"occupation\n\":0.0}],\"title\":\"RHF canonical orbitals\"}],\"shells\":[{\"atom\":0,\"center\":[-2.563765451217156e-16,6.81\n6554616203975e-15,0.14451749821952214],\"coefficients\":[3.45488072552734,3.3414102255928912,1.0413716\n180330983],\"exponents\":[99.10616896,18.05231239,4.885660238],\"first\":0,\"l\":0,\"pure\":true},{\"atom\":0,\n\"center\":[-2.563765451217156e-16,6.816554616203975e-15,0.14451749821952214],\"coefficients\":[-0.19316\n386094714746,0.25837226904664534,0.19499740571503218],\"exponents\":[3.780455879,0.8784966449,0.285714\n3744],\"first\":1,\"l\":0,\"pure\":true},{\"atom\":0,\"center\":[-2.563765451217156e-16,6.816554616203975e-15,\n0.14451749821952214],\"coefficients\":[1.1715525015782533,0.7367036516360906,0.11670623573784111],\"exp\nonents\":[3.780455879,0.8784966449,0.2857143744],\"first\":2,\"l\":1,\"pure\":true},{\"atom\":1,\"center\":[1.9\n000891635847965,-9.204690209605954e-15,0.14427728153648656],\"coefficients\":[0.2769343550790519,0.267\n83885160947885,0.08347367112984119],\"exponents\":[3.425250914,0.6239137298,0.168855404],\"first\":5,\"l\"\n:0,\"pure\":true},{\"atom\":2,\"center\":[-0.9500445817924037,1.6455254851199759,0.14427728153647973],\"coe\nfficients\":[0.2769343550790519,0.26783885160947885,0.08347367112984119],\"exponents\":[3.425250914,0.6\n239137298,0.168855404],\"first\":6,\"l\":0,\"pure\":true},{\"atom\":3,\"center\":[-0.9500445817923932,-1.64552\n54851199725,0.14427728153647998],\"coefficients\":[0.2769343550790519,0.26783885160947885,0.0834736711\n2984119],\"exponents\":[3.425250914,0.6239137298,0.168855404],\"first\":7,\"l\":0,\"pure\":true}]},\"referenc\ne\":\"RHF\",\"refusal\":null,\"report\":\"\\u03a8Lab \\u2013 restricted Hartree\\u2013Fock\\n===================\n===========================================================\\nMolecule        NH3, 10 electrons, clos\ned shell (charge 0, multiplicity 1)\\nGeometry        R(N\\u2013H) = 1.005484 \\u00c5 (1.900089 bohr), \nangle H\\u2013N\\u2013H = 120.0000 deg (C3v)\\nCartesian coordinates (bohr)\\n    N      -0.0000000000  \n    0.0000000000      0.1445174982\\n    H       1.9000891636     -0.0000000000      0.1442772815\\n  \n  H      -0.9500445818      1.6455254851      0.1442772815\\n    H      -0.9500445818     -1.64552548\n51      0.1442772815\\nNuclear repulsion energy         11.9636757450 E_h\\n\\nBasis set       STO-3G (\nspherical harmonics (5D, 7F); basissetexchange.org, Gaussian94 format)\\n    N   STO-3G        (6s3p)\n           -> [2s1p]              5 functions\\n    H   STO-3G        (3s)             -> [1s]       \n         1 functions\\n    8 basis functions, 6 shells, highest angular momentum p (l = 1)\\n    two-e\nlectron integrals: 0 unique, integral-direct (storing them would need 1 MB)\\n    overlap matrix: sma\nllest eigenvalue 2.770e-01; no functions removed\\n\\nSCF             orbitals of the previous geometr\ny, DIIS (up to 8 Fock matrices)\\n    converged when |dE| < 1.0e-10 E_h and max |X'(FPS - SPF)X| < 1.\n0e-07\\n    iter        total energy (E_h)        dE (E_h)      gradient\\n       1          -55.43765\n9420625       0.000e+00     2.470e-03\\n       2          -55.437664502422      -5.082e-06     9.303e\n-04  DIIS\\n       3          -55.437665313199      -8.108e-07     7.252e-05  DIIS\\n       4         \n -55.437665318624      -5.426e-09     2.905e-06  DIIS\\n       5          -55.437665318641      -1.70\n7e-11     9.810e-07  DIIS\\n       6          -55.437665318642      -5.542e-13     8.392e-10\\n    SCF\n converged in 6 iterations\\n    time: integrals 0.00 s, SCF 0.00 s, 1 threads\\n\\nEnergies (E_h)\\n   \n total energy (RHF)              -55.4376653186\\n    electronic energy               -67.4013410637\\\nn    nuclear repulsion                11.9636757450\\n    kinetic energy                   55.0820127\n325\\n    nuclear attraction             -154.3475506416\\n    electron repulsion               31.864\n1968454\\n    virial ratio -V/T                 2.0064567827\\n\\n    SCF stability analysis (check): l\nowest eigenvalues of the orbital Hessian, E_h (negative: a lower solution exists)\\n      RHF -> RHF \n         2.264748   stable\\n      RHF -> UHF          1.328729   stable\\n      The SCF solution is s\ntable: no lower solution of these kinds.\\n      Time 0.00 s (30 Hessian-vector products, 0 SCF itera\ntions)\\n\\nOrbital energies (E_h), 5 occupied (*)\\n     1*    -15.25849151     2*     -1.04337107    \n 3*     -0.57759184     4*     -0.57759184\\n     5*     -0.31152584     6       0.59654411     7    \n   0.79962734     8       0.79962734\\n    HOMO -0.31152584 E_h, LUMO 0.59654411 E_h, gap 0.90806995 \nE_h\\n\",\"rhf\":{\"S2\":0.0,\"S2Exact\":0.0,\"alphaElectrons\":5,\"betaElectrons\":5,\"converged\":true,\"electron\nRepulsionEnergy\":31.864196845439118,\"electronicEnergy\":-67.40134106365808,\"homo\":-0.3115258436307771\n,\"integralSeconds\":0.001222505,\"integralsStored\":true,\"iterations\":6,\"kineticEnergy\":55.082012732471\n82,\"lumo\":0.5965441105916616,\"multiplicity\":1,\"nuclearAttractionEnergy\":-154.347550641569,\"nuclearRe\npulsion\":11.963675745016044,\"occupiedOrbitals\":5,\"orbitalEnergies\":[-15.258491507976245,-1.043371068\n5888493,-0.5775918444568015,-0.5775918444568005,-0.3115258436307771,0.5965441105916616,0.79962733782\n96186,0.7996273378296219],\"orbitalEnergiesBeta\":null,\"reference\":\"RHF\",\"removedFunctions\":0,\"scfHist\nory\":[{\"deltaE\":0.0,\"diis\":false,\"gradient\":0.002469996575657098,\"iteration\":1,\"totalEnergy\":-55.437\n65942062508},{\"deltaE\":-5.081796643935377e-06,\"diis\":true,\"gradient\":0.0009302582066808817,\"iteratio\nn\":2,\"totalEnergy\":-55.437664502421725},{\"deltaE\":-8.107770952392457e-07,\"diis\":true,\"gradient\":7.25\n2100464828964e-05,\"iteration\":3,\"totalEnergy\":-55.43766531319882},{\"deltaE\":-5.425590643426403e-09,\"\ndiis\":true,\"gradient\":2.904857218419084e-06,\"iteration\":4,\"totalEnergy\":-55.43766531862441},{\"deltaE\n\":-1.7067236512957606e-11,\"diis\":true,\"gradient\":9.810306404371403e-07,\"iteration\":5,\"totalEnergy\":-\n55.43766531864148},{\"deltaE\":-5.542233338928781e-13,\"diis\":false,\"gradient\":8.392194083183378e-10,\"i\nteration\":6,\"totalEnergy\":-55.43766531864203}],\"scfSeconds\":0.000105035,\"smallestOverlapEigenvalue\":\n0.27699358641523686,\"threads\":1,\"totalEnergy\":-55.43766531864203,\"uniqueIntegrals\":666,\"virialRatio\"\n:2.0064567826868926},\"scan\":null,\"scfStability\":{\"eigenvalues\":[{\"converged\":true,\"eigenvalue\":2.264\n7479367878685,\"kind\":\"RHF -> RHF\",\"parameters\":15,\"unstable\":false},{\"converged\":true,\"eigenvalue\":1\n.3287290379278716,\"kind\":\"RHF -> UHF\",\"parameters\":15,\"unstable\":false}],\"energy\":-55.43766531864203\n,\"energyLowering\":0.0,\"followed\":false,\"lowerSolutionFound\":false,\"lowestEnergy\":-55.43766531864203,\n\"lowestReference\":\"RHF\",\"lowestSolutionStable\":true,\"mode\":\"check\",\"reference\":\"RHF\",\"seconds\":0.001\n636569,\"stable\":true,\"steps\":[]},\"singlePoint\":null,\"thermochemistry\":{\"corrections\":{\"enthalpy\":108\n513.15359072897,\"gibbs\":53081.91280173452,\"helmholtz\":50602.95577213213,\"thermalEnergy\":106034.19656\n112658,\"zeroPoint\":98591.8516788375},\"electronicEnergy\":-55.43766531864203,\"excludedModes\":1,\"linear\n\":false,\"mass\":17.026549099945,\"moments\":[5.457884912600515,5.457884912600638,10.915769538229187],\"p\nressure\":101325.0,\"rotationalConstantsCm\":[11.029856367730503,11.029856367730257,5.514928328850825],\n\"rotationalConstantsGHz\":[330.66677518688795,330.66677518688056,165.33339194000212],\"rotationalTempe\nratures\":[15.869502304080173,15.869502304079818,7.934751360641976],\"symmetryNumber\":6,\"temperature\":\n298.15,\"terms\":{\"electronic\":{\"cv\":0.0,\"energy\":0.0,\"entropy\":0.0,\"q\":1.0},\"rotation\":{\"cv\":12.47169\n392722986,\"energy\":3718.4355444035823,\"entropy\":41.79659874899834,\"q\":34.0209109776496},\"total\":{\"cv\n\":25.108777354218894,\"energy\":106034.19656112658,\"entropy\":185.91729260102113,\"q\":5.017082247217484e\n-10},\"translation\":{\"cv\":12.47169392722986,\"energy\":3718.4355444035823,\"entropy\":144.1002964946127,\"\nq\":2761492.967680125},\"vibration\":{\"cv\":0.16538949975917583,\"energy\":98597.32547231941,\"entropy\":0.0\n20397357410061975,\"q\":5.340246948524983e-18}},\"totals\":{\"enthalpy\":-55.396334841212514,\"gibbs\":-55.4\n17447485813746,\"helmholtz\":-55.41839167068139,\"thermalEnergy\":-55.397279026080156,\"zeroPoint\":-55.40\n011366554092},\"vibrationalTemperatures\":[2685.416681887699,2685.4166820683595,5789.007381088373,6277\n.9538168723375,6277.953816957092],\"warnings\":[\"The imaginary frequency 1081.35i cm-1 is left out of \nthe vibrational sums.\"],\"zeroPointEnergy\":98591.8516788375},\"warnings\":[\"The imaginary frequency 108\n1.35i cm-1 is left out of the vibrational sums.\"]}\n@@PSILAB-ARCHIVE-END\n\n========================================================================================\n  Normal termination of ΨLab 27.0 at 2026-12-08 22:37:22; total time 0.1 s.\n========================================================================================\n",
+  "reference": "RHF",
+  "refusal": null,
+  "report": "ΨLab – restricted Hartree–Fock\n==============================================================================\nMolecule        NH3, 10 electrons, closed shell (charge 0, multiplicity 1)\nGeometry        R(N–H) = 1.005484 Å (1.900089 bohr), angle H–N–H = 120.0000 deg (C3v)\nCartesian coordinates (bohr)\n    N      -0.0000000000      0.0000000000      0.1445174982\n    H       1.9000891636     -0.0000000000      0.1442772815\n    H      -0.9500445818      1.6455254851      0.1442772815\n    H      -0.9500445818     -1.6455254851      0.1442772815\nNuclear repulsion energy         11.9636757450 E_h\n\nBasis set       STO-3G (spherical harmonics (5D, 7F); basissetexchange.org, Gaussian94 format)\n    N   STO-3G        (6s3p)           -> [2s1p]              5 functions\n    H   STO-3G        (3s)             -> [1s]                1 functions\n    8 basis functions, 6 shells, highest angular momentum p (l = 1)\n    two-electron integrals: 0 unique, integral-direct (storing them would need 1 MB)\n    overlap matrix: smallest eigenvalue 2.770e-01; no functions removed\n\nSCF             orbitals of the previous geometry, DIIS (up to 8 Fock matrices)\n    converged when |dE| < 1.0e-10 E_h and max |X'(FPS - SPF)X| < 1.0e-07\n    iter        total energy (E_h)        dE (E_h)      gradient\n       1          -55.437659420625       0.000e+00     2.470e-03\n       2          -55.437664502422      -5.082e-06     9.303e-04  DIIS\n       3          -55.437665313199      -8.108e-07     7.252e-05  DIIS\n       4          -55.437665318624      -5.426e-09     2.905e-06  DIIS\n       5          -55.437665318641      -1.707e-11     9.810e-07  DIIS\n       6          -55.437665318642      -5.542e-13     8.392e-10\n    SCF converged in 6 iterations\n    time: integrals 0.00 s, SCF 0.00 s, 1 threads\n\nEnergies (E_h)\n    total energy (RHF)              -55.4376653186\n    electronic energy               -67.4013410637\n    nuclear repulsion                11.9636757450\n    kinetic energy                   55.0820127325\n    nuclear attraction             -154.3475506416\n    electron repulsion               31.8641968454\n    virial ratio -V/T                 2.0064567827\n\n    SCF stability analysis (check): lowest eigenvalues of the orbital Hessian, E_h (negative: a lower solution exists)\n      RHF -> RHF          2.264748   stable\n      RHF -> UHF          1.328729   stable\n      The SCF solution is stable: no lower solution of these kinds.\n      Time 0.00 s (30 Hessian-vector products, 0 SCF iterations)\n\nOrbital energies (E_h), 5 occupied (*)\n     1*    -15.25849151     2*     -1.04337107     3*     -0.57759184     4*     -0.57759184\n     5*     -0.31152584     6       0.59654411     7       0.79962734     8       0.79962734\n    HOMO -0.31152584 E_h, LUMO 0.59654411 E_h, gap 0.90806995 E_h\n",
+  "rhf": {
+    "S2": 0.0,
+    "S2Exact": 0.0,
+    "alphaElectrons": 5,
+    "betaElectrons": 5,
+    "converged": true,
+    "electronRepulsionEnergy": 31.864196845439118,
+    "electronicEnergy": -67.40134106365808,
+    "homo": -0.3115258436307771,
+    "integralSeconds": 0.001222505,
+    "integralsStored": true,
+    "iterations": 6,
+    "kineticEnergy": 55.08201273247182,
+    "lumo": 0.5965441105916616,
+    "multiplicity": 1,
+    "nuclearAttractionEnergy": -154.347550641569,
+    "nuclearRepulsion": 11.963675745016044,
+    "occupiedOrbitals": 5,
+    "orbitalEnergies": [
+      -15.258491507976245,
+      -1.0433710685888493,
+      -0.5775918444568015,
+      -0.5775918444568005,
+      -0.3115258436307771,
+      0.5965441105916616,
+      0.7996273378296186,
+      0.7996273378296219
+    ],
+    "orbitalEnergiesBeta": null,
+    "reference": "RHF",
+    "removedFunctions": 0,
+    "scfHistory": [
+      {
+        "deltaE": 0.0,
+        "diis": false,
+        "gradient": 0.002469996575657098,
+        "iteration": 1,
+        "totalEnergy": -55.43765942062508
+      },
+      {
+        "deltaE": -5.081796643935377e-06,
+        "diis": true,
+        "gradient": 0.0009302582066808817,
+        "iteration": 2,
+        "totalEnergy": -55.437664502421725
+      },
+      {
+        "deltaE": -8.107770952392457e-07,
+        "diis": true,
+        "gradient": 7.252100464828964e-05,
+        "iteration": 3,
+        "totalEnergy": -55.43766531319882
+      },
+      {
+        "deltaE": -5.425590643426403e-09,
+        "diis": true,
+        "gradient": 2.904857218419084e-06,
+        "iteration": 4,
+        "totalEnergy": -55.43766531862441
+      },
+      {
+        "deltaE": -1.7067236512957606e-11,
+        "diis": true,
+        "gradient": 9.810306404371403e-07,
+        "iteration": 5,
+        "totalEnergy": -55.43766531864148
+      },
+      {
+        "deltaE": -5.542233338928781e-13,
+        "diis": false,
+        "gradient": 8.392194083183378e-10,
+        "iteration": 6,
+        "totalEnergy": -55.43766531864203
+      }
+    ],
+    "scfSeconds": 0.000105035,
+    "smallestOverlapEigenvalue": 0.27699358641523686,
+    "threads": 1,
+    "totalEnergy": -55.43766531864203,
+    "uniqueIntegrals": 666,
+    "virialRatio": 2.0064567826868926
+  },
+  "scan": null,
+  "scfStability": {
+    "eigenvalues": [
+      {
+        "converged": true,
+        "eigenvalue": 2.2647479367878685,
+        "kind": "RHF -> RHF",
+        "parameters": 15,
+        "unstable": false
+      },
+      {
+        "converged": true,
+        "eigenvalue": 1.3287290379278716,
+        "kind": "RHF -> UHF",
+        "parameters": 15,
+        "unstable": false
+      }
+    ],
+    "energy": -55.43766531864203,
+    "energyLowering": 0.0,
+    "followed": false,
+    "lowerSolutionFound": false,
+    "lowestEnergy": -55.43766531864203,
+    "lowestReference": "RHF",
+    "lowestSolutionStable": true,
+    "mode": "check",
+    "reference": "RHF",
+    "seconds": 0.001636569,
+    "stable": true,
+    "steps": []
+  },
+  "singlePoint": null,
+  "thermochemistry": {
+    "corrections": {
+      "enthalpy": 108513.15359072897,
+      "gibbs": 53081.91280173452,
+      "helmholtz": 50602.95577213213,
+      "thermalEnergy": 106034.19656112658,
+      "zeroPoint": 98591.8516788375
+    },
+    "electronicEnergy": -55.43766531864203,
+    "excludedModes": 1,
+    "linear": false,
+    "mass": 17.026549099945,
+    "moments": [
+      5.457884912600515,
+      5.457884912600638,
+      10.915769538229187
+    ],
+    "pressure": 101325.0,
+    "rotationalConstantsCm": [
+      11.029856367730503,
+      11.029856367730257,
+      5.514928328850825
+    ],
+    "rotationalConstantsGHz": [
+      330.66677518688795,
+      330.66677518688056,
+      165.33339194000212
+    ],
+    "rotationalTemperatures": [
+      15.869502304080173,
+      15.869502304079818,
+      7.934751360641976
+    ],
+    "symmetryNumber": 6,
+    "temperature": 298.15,
+    "terms": {
+      "electronic": {
+        "cv": 0.0,
+        "energy": 0.0,
+        "entropy": 0.0,
+        "q": 1.0
+      },
+      "rotation": {
+        "cv": 12.47169392722986,
+        "energy": 3718.4355444035823,
+        "entropy": 41.79659874899834,
+        "q": 34.0209109776496
+      },
+      "total": {
+        "cv": 25.108777354218894,
+        "energy": 106034.19656112658,
+        "entropy": 185.91729260102113,
+        "q": 5.017082247217484e-10
+      },
+      "translation": {
+        "cv": 12.47169392722986,
+        "energy": 3718.4355444035823,
+        "entropy": 144.1002964946127,
+        "q": 2761492.967680125
+      },
+      "vibration": {
+        "cv": 0.16538949975917583,
+        "energy": 98597.32547231941,
+        "entropy": 0.020397357410061975,
+        "q": 5.340246948524983e-18
+      }
+    },
+    "totals": {
+      "enthalpy": -55.396334841212514,
+      "gibbs": -55.417447485813746,
+      "helmholtz": -55.41839167068139,
+      "thermalEnergy": -55.397279026080156,
+      "zeroPoint": -55.40011366554092
+    },
+    "vibrationalTemperatures": [
+      2685.416681887699,
+      2685.4166820683595,
+      5789.007381088373,
+      6277.9538168723375,
+      6277.953816957092
+    ],
+    "warnings": [
+      "The imaginary frequency 1081.35i cm-1 is left out of the vibrational sums."
+    ],
+    "zeroPointEnergy": 98591.8516788375
+  },
+  "warnings": [
+    "The imaginary frequency 1081.35i cm-1 is left out of the vibrational sums."
+  ]
+}

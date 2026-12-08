@@ -1,0 +1,205 @@
+{
+  "basis": {
+    "atoms": [
+      {
+        "basis": "aug-cc-pVTZ",
+        "contraction": "[5s4p3d2f]",
+        "ecp": null,
+        "ecpElectrons": 0,
+        "functions": 46,
+        "primitives": "(11s6p3d2f)",
+        "symbol": "O"
+      },
+      {
+        "basis": "aug-cc-pVTZ",
+        "contraction": "[4s3p2d]",
+        "ecp": null,
+        "ecpElectrons": 0,
+        "functions": 23,
+        "primitives": "(6s3p2d)",
+        "symbol": "H"
+      },
+      {
+        "basis": "aug-cc-pVTZ",
+        "contraction": "[4s3p2d]",
+        "ecp": null,
+        "ecpElectrons": 0,
+        "functions": 23,
+        "primitives": "(6s3p2d)",
+        "symbol": "H"
+      }
+    ],
+    "cartesianD": false,
+    "functionTypes": "spherical harmonics (5D, 7F)",
+    "functions": 92,
+    "maxL": 3,
+    "name": "aug-cc-pVTZ",
+    "shells": 32
+  },
+  "correlated": null,
+  "coupledCluster": null,
+  "error": null,
+  "estimate": {
+    "basisFunctions": 92,
+    "correlated": null,
+    "coupledCluster": null,
+    "fci": {
+      "alphaElectrons": 5,
+      "alphaStrings": 49177128.0,
+      "betaElectrons": 5,
+      "betaStrings": 49177128.0,
+      "determinants": 2.418389918328384e+15,
+      "feasible": false,
+      "memoryMB": 221410210750.08865,
+      "orbitals": 92,
+      "reason": "Full CI is not possible here: 10 electrons (5 alpha, 5 beta) in 92 orbitals give 2.42e+15 determinants (49,177,128 alpha x 49,177,128 beta strings); one CI vector alone would need 17.2 PB. ΨLab's limit is 20,000,000 determinants.",
+      "seconds": 556309252253889.3
+    },
+    "integralMemoryMB": 69.8301773071289,
+    "integralsStored": true,
+    "longCalculation": true,
+    "rhfSeconds": 0.86820076953,
+    "stabilitySeconds": 1.22058283803,
+    "threads": 1,
+    "totalSeconds": 556309252253890.2,
+    "uniqueIntegrals": 9152781
+  },
+  "fci": null,
+  "frequencies": null,
+  "fullCI": null,
+  "hf": null,
+  "input": {
+    "R": 1.8088,
+    "ROO": null,
+    "angle": 104.52,
+    "basis": "aug-cc-pVTZ",
+    "basisDirectory": "basis",
+    "dihedral": null,
+    "eigenTest": true,
+    "energyConvergence": 1e-10,
+    "estimateOnly": true,
+    "fciMemoryMB": 4096.0,
+    "gradientConvergence": 1e-07,
+    "hessian": "analytic",
+    "initialHessian": "auto",
+    "job": "energy",
+    "maxSteps": 50,
+    "memoryMB": 1024.0,
+    "method": "FCI",
+    "molecule": "H2O",
+    "optAlgorithm": "rfo",
+    "optConvergence": "normal",
+    "optHessian": "auto",
+    "pressure": 101325.0,
+    "printLevel": 0,
+    "recalcFC": 0,
+    "reference": null,
+    "scan": null,
+    "scanStart": null,
+    "scfMaxIter": 100,
+    "scfStability": "check",
+    "spBasis": "",
+    "spMethod": "",
+    "temperature": 298.15,
+    "threads": 1,
+    "tsHessian": "calcfc"
+  },
+  "job": {
+    "completed": false,
+    "estimate": {
+      "longCalculation": true,
+      "memoryMB": 0.0,
+      "notes": [
+        "SCF stability check (scf_stability = check; off skips it): lowest orbital-Hessian eigenvalues after the reported SCF — about 1 s"
+      ],
+      "refusal": "Full CI is not possible here: 10 electrons (5 alpha, 5 beta) in 92 orbitals give 2.42e+15 determinants (49,177,128 alpha x 49,177,128 beta strings); one CI vector alone would need 17.2 PB. ΨLab's limit is 20,000,000 determinants. Full CI for H2O is impossible in every basis set offered; use RHF.",
+      "stabilitySeconds": 1.22058283803,
+      "steps": [
+        {
+          "analytic": true,
+          "basis": "aug-cc-pVTZ",
+          "evaluationKind": "energies",
+          "evaluations": 1,
+          "how": "single point",
+          "memoryMB": 0.0,
+          "method": "FCI",
+          "name": "Energy",
+          "seconds": 556309252253890.2
+        }
+      ],
+      "totalSeconds": 556309252253891.44,
+      "warnings": []
+    },
+    "finalEnergy": null,
+    "finalEnergyLabel": null,
+    "finalGeometry": null,
+    "initialGeometry": null,
+    "message": null,
+    "seconds": 0.0,
+    "singlePointBasis": null,
+    "singlePointMethod": null,
+    "termination": "estimate",
+    "title": "Energy",
+    "type": "energy",
+    "warnings": []
+  },
+  "molecule": {
+    "R": 1.8088,
+    "ROO": null,
+    "angle": 104.52,
+    "atoms": [
+      {
+        "Z": 8,
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "symbol": "O"
+      },
+      {
+        "Z": 1,
+        "position": [
+          1.4303925532328774,
+          0.0,
+          1.1071289823936188
+        ],
+        "symbol": "H"
+      },
+      {
+        "Z": 1,
+        "position": [
+          -1.4303925532328774,
+          0.0,
+          1.1071289823936188
+        ],
+        "symbol": "H"
+      }
+    ],
+    "charge": 0,
+    "coreElectrons": 0,
+    "custom": false,
+    "dihedral": null,
+    "electrons": 10,
+    "formula": "H2O",
+    "multiplicity": 1,
+    "name": "H2O",
+    "nuclearRepulsion": 9.195197913078815,
+    "preset": null,
+    "reference": "RHF",
+    "title": null
+  },
+  "notes": [],
+  "optimization": null,
+  "orbitals": null,
+  "output": null,
+  "reference": "RHF",
+  "refusal": "Full CI is not possible here: 10 electrons (5 alpha, 5 beta) in 92 orbitals give 2.42e+15 determinants (49,177,128 alpha x 49,177,128 beta strings); one CI vector alone would need 17.2 PB. ΨLab's limit is 20,000,000 determinants. Full CI for H2O is impossible in every basis set offered; use RHF.",
+  "report": "",
+  "rhf": null,
+  "scan": null,
+  "scfStability": null,
+  "singlePoint": null,
+  "thermochemistry": null,
+  "warnings": []
+}

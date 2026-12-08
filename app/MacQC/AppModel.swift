@@ -122,7 +122,7 @@ final class AppModel {
     var dihedral: Double = MoleculeChoice.defaultPeroxideDihedral     // degrees, H2O2
 
     // ΨLab 9.0: custom molecules (structure files), kept in Application Support/ΨLab/Molecules.json
-    var savedMolecules: [SavedMolecule] = MoleculeStore.load()
+    var savedMolecules: [SavedMolecule] = MoleculeStore.load().molecules
     var customID: UUID?                    // the selected one (molecule == .custom)
     var structureError: String?            // why the last structure file could not be read
     var showStructureError = false
