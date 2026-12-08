@@ -14,6 +14,7 @@ import XCTest
 /// A class of the test bundle, to find the bundle and its resources.
 private final class FixtureBundleLocator {}
 
+@MainActor
 enum Fixtures {
     /// The folder Fixtures in the test bundle's resources.
     static var folder: URL {
@@ -59,6 +60,7 @@ enum Fixtures {
     }
 }
 
+@MainActor
 enum TestModels {
     /// A model with the defaults of AppModel and no window: the placeholder initialiser reads no
     /// launch argument and no start-up example, and registers with no other window. Defaults:

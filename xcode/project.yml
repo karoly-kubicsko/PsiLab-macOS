@@ -151,9 +151,13 @@ targets:
         # The executable of the app (its product name is ΨLab).
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/ΨLab.app/Contents/MacOS/ΨLab"
         BUNDLE_LOADER: "$(TEST_HOST)"
-        # Swift: as the app (language mode 6, main-actor isolation by default).
+        # Swift: language mode 6 as the app. Default isolation nonisolated (the app: MainActor): with
+        # MainActor by default, the initialisers an XCTestCase subclass inherits become main-actor
+        # isolated, which Swift 6 rejects ("different actor isolation from nonisolated overridden
+        # declaration"). Every test class and helper is marked @MainActor instead, so the tests still
+        # run on the main actor, as the app's code does.
         SWIFT_VERSION: "6.0"
-        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
         SWIFT_APPROACHABLE_CONCURRENCY: YES
         # The app module imports the backend's C API through its bridging header; the tests import
         # the module (@testable), so they need the same header and its search paths.
