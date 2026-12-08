@@ -1,0 +1,72 @@
+name: runner-retry
+
+# 28.0 (review of 27.0, R-13): GitHub cancels a macOS job that finds no runner ("The job was not
+# acquired by Runner of type hosted even after multiple attempts"; 35 jobs between 13 November and
+# 2 December 2026, among them app run 378 of v27.0). When a backend or app run of a push to main
+# ends so, this workflow waits about 30 minutes and re-runs its cancelled jobs once
+# (.github/scripts/runner-retry.sh, which explains how the cause is told apart). A run cancelled by
+# a person or by a newer run, a run with any other failure, attempt 2 and later, and an older run
+# of main when a newer one exists are not re-run. When the re-run passes, the releases workflow
+# publishes a tag at that commit. GitHub runs workflow_run workflows from the file on the default
+# branch.
+#
+# By hand (Run workflow): the same check for any run id; "dry_run" (default) only reports.
+
+run-name: >-
+  ${{ github.event_name == 'workflow_run'
+      && format('Runner check of {0} run {1}, attempt {2} ({3})', github.event.workflow_run.name, github.event.workflow_run.run_number, github.event.workflow_run.run_attempt, github.event.workflow_run.conclusion)
+      || format('Runner check of run id {0} (by hand{1})', inputs.run_id, inputs.dry_run && ', dry run' || '') }}
+
+on:
+  workflow_run:
+    workflows: [backend, app]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Id of a backend or app run (the number in …/actions/runs/<id>)"
+        type: string
+        required: true
+      dry_run:
+        description: "Only report, do not wait or re-run"
+        type: boolean
+        default: true
+
+# one check per run (the wait of one run does not delay the check of another)
+concurrency:
+  group: runner-retry-${{ github.event.workflow_run.id || inputs.run_id }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  retry:
+    # a push run of main, attempt 1, that did not pass (a runner cancellation ends as "failure")
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || (github.event.workflow_run.event == 'push'
+          && github.event.workflow_run.run_attempt == 1
+          && (github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'cancelled'))
+    runs-on: ubuntu-latest
+    # the wait of 30 minutes and a few REST calls
+    timeout-minutes: 45
+    permissions:
+      contents: read    # the script
+      actions: write    # re-run the cancelled jobs
+      checks: read      # the annotations that name the cause of a cancellation
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Re-run once after 30 minutes if no runner was found
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          DELAY: "1800"
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}
+        run: bash .github/scripts/runner-retry.sh
