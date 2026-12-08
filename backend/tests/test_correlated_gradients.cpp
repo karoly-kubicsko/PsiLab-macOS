@@ -28,6 +28,7 @@
 #include "macqc/mo_integrals.h"
 #include "macqc/molecule.h"
 #include "nlohmann/json.hpp"
+#include "test_limits.h"
 
 using nlohmann::json;
 using namespace macqc;
@@ -84,10 +85,8 @@ static ElectronicOptions tight() {
 
 static json g_ref;
 
-static bool full_mode() {
-    const char* e = std::getenv("PSILAB_TEST_MAX_NBF");
-    return e && std::atoi(e) > 200;
-}
+// 28.0 (R-11): a value that does not parse is an error; full mode is PSILAB_TEST_MAX_NBF > 200
+using psilab_test::full_mode;
 
 
 static Molecule geometry(const std::string& name) {
@@ -137,10 +136,16 @@ static void test_fd() {
     fd_case("LiH-3.10", "aug-cc-pVDZ", "CCSD(T)", {5});
     fd_case("LiH-3.10", "aug-cc-pVDZ", "FCI", {5});
     fd_case("H2-1.30", "aug-cc-pVTZ", "FCI", {2});
+    psilab_test::CaseCount full("full-mode finite-difference gradients (H2O aug-cc-pVTZ CCSD(T), LiH aug-cc-pCVDZ FCI)",
+                                "PSILAB_TEST_MAX_NBF > 200", false);
     if (full_mode()) {
         fd_case("H2O-distorted", "aug-cc-pVTZ", "CCSD(T)", {0, 4, 8});
         fd_case("LiH-3.10", "aug-cc-pCVDZ", "FCI", {5});
+        full.run += 2;
+    } else {
+        full.skipped += 2;
     }
+    full.report();
 }
 
 static void test_pyscf() {
@@ -297,6 +302,7 @@ static void test_numerical() {
 }
 
 int main() {
+    psilab_test::print_limits();
     try {
         const auto t0 = Clock::now();
         g_ref = json::parse(read_file(std::string(MACQC_TEST_DATA_DIR) + "/gradient_reference.json"));

@@ -8,6 +8,8 @@
 //  - 28.0 (review of 27.0, R-22): an open-shell Full-CI whose Davidson iterations do not
 //    converge reports it as a warning, as the closed-shell one does.
 // PSILAB_TEST_MAX_DET (default 500000) limits the PySCF comparison; larger cases take minutes.
+// 28.0 (R-11): a value that does not parse is an error, and the program fails if the limit skips
+// every PySCF case or every exact energy.
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -25,6 +27,7 @@
 #include "macqc/mo_integrals.h"
 #include "macqc/rhf.h"
 #include "nlohmann/json.hpp"
+#include "test_limits.h"
 
 using nlohmann::json;
 using namespace macqc;
@@ -55,10 +58,7 @@ static std::string read_file(const std::string& path) {
     return std::string(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
 }
 
-static double max_det() {
-    const char* e = std::getenv("PSILAB_TEST_MAX_DET");
-    return e ? std::atof(e) : 5.0e5;
-}
+using psilab_test::max_det;  // 28.0 (R-11): a value that does not parse is an error
 
 struct Prepared {
     Molecule mol;
@@ -228,12 +228,15 @@ static void test_brute_force() {
 static void test_reference() {
     const json ref = json::parse(read_file(std::string(MACQC_TEST_DATA_DIR) + "/fci_reference.json"));
     int run = 0, skipped = 0;
+    psilab_test::CaseCount cases("Full CI energies against PySCF", "PSILAB_TEST_MAX_DET", true);
     for (const auto& c : ref["cases"]) {
         const std::string m = c["molecule"].get<std::string>(), b = c["basis"].get<std::string>();
         if (c["determinants"].get<double>() > max_det()) {
             ++skipped;
+            ++cases.skipped;
             continue;
         }
+        ++cases.run;
         const Prepared p = prepare(m, b, c["R_bohr"].get<double>());
         const int nocc = p.rhf.n_occupied;
         const FCIResultGeneral r =
@@ -251,6 +254,7 @@ static void test_reference() {
         check_near(m + "/" + b + " <S^2>", r.s2, 0.0, 1e-8);
     }
     std::printf("Full CI against PySCF: %d cases run, %d larger cases skipped (PSILAB_TEST_MAX_DET)\n", run, skipped);
+    CHECK(cases.report());
     CHECK(run >= 4);
 }
 
@@ -270,12 +274,18 @@ static void test_exact_bounds() {
         {"LiH", 3.015, -8.070548, "explicitly correlated Gaussians, Tung, Pavanello & Adamowicz 2011",
          {"aug-cc-pVDZ", "aug-cc-pCVDZ", nullptr, nullptr}, false},
     };
+    psilab_test::CaseCount count("Full CI energies against exact non-relativistic energies", "PSILAB_TEST_MAX_DET",
+                                 true);
     for (const Exact& e : cases) {
         double previous = 0.0;
         for (int k = 0; k < 4 && e.bases[k]; ++k) {
             const Prepared p = prepare(e.molecule, e.bases[k], e.R);
             const int nocc = p.rhf.n_occupied;
-            if (binomial_count(p.mo.n, nocc) * binomial_count(p.mo.n, nocc) > max_det()) continue;
+            if (binomial_count(p.mo.n, nocc) * binomial_count(p.mo.n, nocc) > max_det()) {
+                ++count.skipped;
+                continue;
+            }
+            ++count.run;
             const FCIResultGeneral r =
                 run_fci_determinants(p.mo, nocc, nocc, p.rhf.nuclear_repulsion, p.rhf.total_energy, FCIOptions());
             std::printf("  %-3s R = %.3f bohr %-13s E_FCI = %.10f, %.2e E_h above the exact %.10f (%s)\n", e.molecule,
@@ -285,6 +295,7 @@ static void test_exact_bounds() {
             previous = r.total_energy;
         }
     }
+    CHECK(count.report());
 }
 
 static json run_json(const std::string& text) {
@@ -374,6 +385,7 @@ static void test_open_shell_nonconvergence() {
 }
 
 int main() {
+    psilab_test::print_limits();
     try {
         test_strings();
         test_brute_force();

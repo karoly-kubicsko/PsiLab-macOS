@@ -1,0 +1,9 @@
+# 28.0 (review of 27.0, R-31): the Python packages of the reference scripts, pinned to the versions
+# the review and the CI used successfully (backend run 47734523594, 7 December 2026).
+# Python 3.12: geomeTRIC does not build on Python 3.13.
+#   python3.12 -m pip install -r reference/requirements-ci.txt
+numpy==2.5.5
+scipy==1.18.1
+h5py==3.16.0
+pyscf==2.15.1
+geometric==1.1.1
