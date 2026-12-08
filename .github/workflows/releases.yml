@@ -1,18 +1,33 @@
 name: releases
 
-# 23.0: publishes every new version. After each successful build of main by the app workflow
-# (workflow_run), the job "publish" reads MARKETING_VERSION of the built commit; if there is no
-# release v<version> yet, it creates the tag at that commit and the release with the build of
-# that run (PsiLab-<version>.app.zip) and marks it as the latest. A release that exists is left
-# unchanged (the stages of a version keep the previous version's number until their last stage,
-# and their builds must not replace its release). Until 22.0 the app workflow published the
-# releases itself, so they did not appear among the runs of this workflow (the last was run 10,
-# the repair below). GitHub runs workflow_run workflows from the file on the default branch.
+# 28.0 (review of 27.0, R-12; maintainer decision of 6 December 2026): releases are published from
+# a tag. The maintainer pushes a tag v<version> (e.g. v28.0) on a commit of main; the job
+# "publish" (.github/scripts/release-tags.sh) creates the GitHub Release of that tag with the app
+# build of that commit (PsiLab-<version>.app.zip, title "ΨLab <version>"), but only when
+#   - the commit is on main,
+#   - the tag's version equals MARKETING_VERSION of the commit (xcode/project.yml); for a tag with a
+#     suffix (v28.0-rc1) the numeric part is compared, and the release is a prerelease, never the
+#     latest one,
+#   - the latest backend run and the latest app run of that commit both passed, and the app run
+#     still has its artifact ΨLab-app.
+# It runs when a tag v* is pushed and whenever a backend or app run completes (workflow_run), so a
+# tag pushed before its builds have finished is published when they finish; a run still going is
+# waited for without an error. A workflow that did not pass, a wrong version, a commit outside main
+# or an expired artifact stops it with an error naming the cause; nothing is published then. A
+# release that exists is left unchanged. A push to main alone publishes nothing. The job never
+# creates, moves or deletes a tag. GitHub runs workflow_run workflows from the file on the default
+# branch, and a tag push with the file of the tagged commit.
+# 23.0-27.0: every first successful app build of a push to main with a new MARKETING_VERSION became
+# the release, without the backend tests; v27.0 (2 December 2026) was published only by a later
+# releases run, because re-running the releases run of the cancelled app attempt replayed the
+# cancelled event and skipped the job again.
+# Until 22.0 the app workflow published the releases itself, so they did not appear among the runs
+# of this workflow (the last was run 10, the repair below).
 #
 # The job "repair" (until 22.0 the only job) makes the GitHub Releases of the versions below hold their own app builds (CI artifacts, deleted
 # after 90 days; the releases stay). Runs when this file changes on main (once, after it is
-# merged) or by hand. The app workflow publishes each new version (a new MARKETING_VERSION) once
-# and does not change existing releases.
+# merged) or by hand. The job "publish" publishes each new version from its tag (28.0; 23.0-27.0: from
+# the first app build with a new MARKETING_VERSION) and does not change existing releases.
 #
 # The job never creates, moves or deletes a tag. The workflow token may set a tag at an older
 # commit only while a branch points at a commit with the same workflow files (tags do not count);
@@ -37,64 +52,82 @@ name: releases
 
 run-name: >-
   ${{ github.event_name == 'workflow_run'
-      && format('Publish the build of app run {0} ({1})', github.event.workflow_run.run_number, github.event.workflow_run.head_sha)
+      && format('Tags of {0} after {1} run {2} ({3})', github.event.workflow_run.head_sha, github.event.workflow_run.name, github.event.workflow_run.run_number, github.event.workflow_run.conclusion)
+      || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/'))
+      && format('Publish the tag {0} ({1})', github.ref_name, github.sha)
+      || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
+      && format('Publish the tag {0} (by hand)', inputs.tag)
       || 'Repair the releases of versions 1.0 to 7.0' }}
 
 on:
-  workflow_run:
-    workflows: [app]
-    types: [completed]
-    branches: [main]
   push:
+    # main: the repair job when this file changes; tags: path filters are not evaluated for tags
     branches: [main]
     paths:
       - ".github/workflows/releases.yml"
+    tags: ["v*"]
+  workflow_run:
+    # "v*": a run started by hand on a tag (gh workflow run app.yml --ref v28.0) has the tag as head_branch
+    workflows: [backend, app]
+    types: [completed]
+    branches: [main, "v*"]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "A tag v<version> to publish (empty: repair the releases of versions 1.0 to 7.0)"
+        type: string
+        default: ""
 
-permissions:
-  contents: write
-  actions: read
+# One run at a time (28.0): two runs could otherwise both find no release and both create it, or
+# race on the latest release. GitHub keeps one pending run per group and cancels it when a third
+# arrives; every run therefore also examines the other tags without a release.
+concurrency:
+  group: releases
+  cancel-in-progress: false
+
+# 28.0: the token's rights per job
+permissions: {}
 
 jobs:
   publish:
-    # a successful build of a push to main (not of a pull request whose branch is named main)
+    # a tag push, a tag given by hand, or a completed backend or app run of this repository (not of
+    # a pull request; those skip their jobs)
     if: >-
-      github.event_name == 'workflow_run'
-      && github.event.workflow_run.conclusion == 'success'
-      && github.event.workflow_run.event == 'push'
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/'))
+      || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
+      || (github.event_name == 'workflow_run'
+          && github.event.workflow_run.event != 'pull_request'
+          && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write   # create the release
+      actions: read     # runs and artifacts of backend and app
     steps:
+      # only the script (of the default branch for workflow_run, of the tag for a tag push)
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          sparse-checkout: .github/scripts
+          persist-credentials: false
 
-      - name: Publish the build as the release of its version (new versions only)
+      - name: Publish the tags of the commit whose checks have passed
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          RUN: ${{ github.event.workflow_run.id }}
-          RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
-          SHA: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          set -euo pipefail
-          VERSION=$(sed -n 's/^ *MARKETING_VERSION: "\(.*\)"/\1/p' xcode/project.yml)
-          test -n "$VERSION"
-          TAG="v$VERSION"
-          echo "app run $RUN_NUMBER (id $RUN) built $SHA, version $VERSION"
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            echo "Release $TAG exists and is left unchanged (this build: app run $RUN_NUMBER, artifact ΨLab-app)."
-            exit 0
-          fi
-          ASSET="PsiLab-$VERSION.app.zip"
-          gh run download "$RUN" --name "ΨLab-app" --dir download
-          mv "download/ΨLab.app.zip" "$ASSET"
-          NOTES="ΨLab $VERSION for macOS 14 and later (Apple Silicon and Intel), built from $SHA by run $RUN. Unzip $ASSET; the app is not notarized: right-click ΨLab.app ▸ Open the first time, or run xattr -dr com.apple.quarantine ΨLab.app. What is new: README, section Versions."
-          gh release create "$TAG" "$ASSET" --target "$SHA" --title "ΨLab $VERSION" --notes "$NOTES" --latest
-          echo "Release: $(gh release view "$TAG" --json url --jq .url)"
+          EVENT: ${{ github.event_name }}
+          TAG_IN: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: bash .github/scripts/release-tags.sh
 
   repair:
-    if: github.event_name != 'workflow_run'
+    # 28.0: not on a tag push, nor by hand with a tag (the steps are unchanged; 27.0: every event but workflow_run)
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')
+      || (github.event_name == 'workflow_dispatch' && inputs.tag == '')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
     steps:
       - name: Attach the builds of these versions to their releases
         env:
