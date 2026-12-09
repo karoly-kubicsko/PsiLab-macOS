@@ -69,7 +69,7 @@ nonisolated enum Isotopologue: String, CaseIterable, Identifiable, Codable, Send
         switch self {
         case .h216o: return "10 electrons, X ^1A_1, closed shell, C_{2v}; nuclear masses m(H) = 1.00727647 u, m(^{16}O) = 15.990526 u"
         case .h217o: return "10 electrons, X ^1A_1, closed shell, C_{2v}; nuclear masses m(H) = 1.00727647 u, m(^{17}O) = 16.9947425 u"
-        case .h218o: return "10 electrons, X ^1A_1, closed shell, C_{2v}; nuclear masses m(H) = 1.00727647 u, m(^{18}O) = 17.999161 u"
+        case .h218o: return "10 electrons, X ^1A_1, closed shell, C_{2v}; nuclear masses m(H) = 1.00727647 u, m(^{18}O) = 17.9947710 u"
         case .d216o: return "10 electrons, X ^1A_1, closed shell, C_{2v}; nuclear masses m(D) = 2.013553214 u, m(^{16}O) = 15.990526 u"
         }
     }
@@ -227,6 +227,33 @@ nonisolated struct NuclearLevelResult: Codable, Sendable, Equatable {
     var cosTheta: Double
     var kWeights: [Double]
     var wavefunction: NuclearWavefunction?  // 21.0
+    var assignment: NuclearAssignment?      // 28.0 (R-20); nil without eigenvectors and in 27.0 results
+}
+
+/// 28.0 (review of 27.0, R-20): the assignment of a level (backend: NuclearAssignment): the
+/// normal-mode quanta (v₁ v₂ v₃), the asymmetric-top label J_KaKc and ortho/para. Approximate: derived
+/// by the backend from the spreads of the wavefunction, the K block and the energy order.
+nonisolated struct NuclearAssignment: Codable, Sendable, Equatable {
+    var v1: Int
+    var v2: Int
+    var v3: Int
+    var J: Int
+    var Ka: Int?
+    var Kc: Int?
+    var vibration: String     // "(0 1 0)"
+    var rotation: String?     // "1_01"; nil when not known
+    var spin: String?         // "ortho", "para"
+
+    /// "(0 1 0)" as printed by the backend.
+    var vibrationText: String { vibration }
+
+    /// J_KaKc with subscripts: "1₀₁" ("12₃,₁₀" when Ka or Kc has two digits); "?" when not known.
+    var rotationText: String {
+        guard let ka = Ka, let kc = Kc else { return "?" }
+        let digits = ["₀", "₁", "₂", "₃", "₄", "₅", "₆", "₇", "₈", "₉"]
+        func sub(_ k: Int) -> String { String(k).compactMap { $0.wholeNumberValue.map { digits[$0] } }.joined() }
+        return "\(J)" + sub(ka) + (ka > 9 || kc > 9 ? "," : "") + sub(kc)
+    }
 }
 
 /// 21.0: an eigenvector on the DVR grid (backend: WavefunctionPlot). ψ at the grid points scaled to
@@ -356,8 +383,8 @@ extension NuclearMatrixPicture {
 }
 
 nonisolated enum NuclearUnits {
-    static let hartreeToCm = 219474.6313632     // CODATA 2018 (as the backend)
-    static let bohrToAngstrom = 0.529177210903
+    static let hartreeToCm = Units.hartreeToCm
+    static let bohrToAngstrom = Units.bohrToAngstrom
 }
 
 nonisolated enum NuclearEngine {

@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <cerrno>
 #include <cstdarg>
 #include <cstdlib>
 #include <chrono>
@@ -18,6 +19,7 @@
 #include <stdexcept>
 #include <thread>
 
+#include "macqc/constants.h"
 #include "macqc/job.h"
 #include "macqc/jobs.h"
 #include "macqc/output.h"
@@ -27,19 +29,25 @@
 namespace macqc {
 namespace {
 
-// Conversion factors of the original program (masses in u, m_e per u) and CODATA 2018 for the
-// output units.
-constexpr double kAmuToMe = 1.8228883e3;            // original: amtoau
-constexpr double kHartreeToCm = 219474.6313632;      // CODATA 2018 (original: 219474.630)
-constexpr double kBohrToAngstrom = 0.529177210903;   // CODATA 2018 (original: 0.529177249)
+// Conversion factors, CODATA 2018 (constants.h). 28.0 (R-33): m_u/m_e is CODATA 2018 too; 20.0-27.0
+// used the original program's amtoau = 1822.8883 (1.0e-7 relative below it), which raised the
+// kinetic energy and every level by about 1e-7 relative (H2(16)O: the zero-point level by
+// 2.3e-4 cm-1). The original's other factors: 219474.630 cm-1 per E_h, 0.529177249 angstrom.
+constexpr double kAmuToMe = codata2018::kAtomicMassUnitInElectronMasses;
+constexpr double kHartreeToCm = codata2018::kHartreeInWavenumbers;
+constexpr double kBohrToAngstrom = codata2018::kBohrRadiusInAngstrom;
 constexpr double kPi = 3.14159265358979323846;
 
-// Nuclear masses (u) of the original program.
+// Nuclear masses (u): those of the original program (CODATA 2018 m_p and m_d; the atomic masses of
+// 16O and 17O less 8 m_e), except 18O. 28.0 (R-18): the nuclear mass of 18O, the AME 2020 atomic mass
+// 17.999159612 u less 8 m_e (8 x 0.000548579909 u), 17.9947710 u, the electron binding energy
+// (about 2e-6 u) neglected as for 16O and 17O; 20.0-27.0 used the atomic mass 17.999161 u of the
+// original program. (The surface's own adiabatic term keeps its 17.9947714 u, cvrqd.cpp.)
 constexpr double kMassH = 1.00727647;
 constexpr double kMassD = 2.013553214;
 constexpr double kMass16O = 15.990526;
 constexpr double kMass17O = 16.9947425;
-constexpr double kMass18O = 17.999161;
+constexpr double kMass18O = 17.9947710;
 
 struct IsotopologueData {
     const char* name;
@@ -2186,6 +2194,7 @@ void expectation_values(const Problem& p, const Eigenpairs& e, NuclearMotionResu
         for (double c : x) nrm += c * c;
         lv.k_weights.assign(static_cast<std::size_t>(p.nb), 0.0);
         double s1[6] = {0, 0, 0, 0, 0, 0}, s2[6] = {0, 0, 0, 0, 0, 0}, th = 0.0, ct = 0.0;
+        double ss = 0.0, ss2 = 0.0, aa = 0.0, aa2 = 0.0, th2 = 0.0;  // 28.0 (R-20): the spreads
         for (int b = 0; b < p.nb; ++b)
             for (int i = 0; i < p.ns; ++i)
                 for (int j = 0; j < p.ns; ++j)
@@ -2203,8 +2212,15 @@ void expectation_values(const Problem& p, const Eigenpairs& e, NuclearMotionResu
                             s1[q] += w * a1[q];
                             s2[q] += w * a2[q];
                         }
-                        th += w * std::acos(cb);
+                        const double angle = std::acos(cb);
+                        th += w * angle;
+                        th2 += w * angle * angle;
                         ct += w * cb;
+                        const double s = (r1 + r2) / std::sqrt(2.0), a = (r1 - r2) / std::sqrt(2.0);
+                        ss += w * s;
+                        ss2 += w * s * s;
+                        aa += w * a;
+                        aa2 += w * a * a;
                     }
         if (moments) {
             auto fill = [](const double* s, DistanceMoments& m) {
@@ -2219,6 +2235,16 @@ void expectation_values(const Problem& p, const Eigenpairs& e, NuclearMotionResu
             fill(s2, lv.r2);
             lv.theta = th;
             lv.cos_theta = ct;
+            lv.var_s = std::max(0.0, ss2 - ss * ss);
+            lv.var_a = std::max(0.0, aa2 - aa * aa);
+            lv.var_theta = std::max(0.0, th2 - th * th);
+            if (p.coords.radau && p.nb == 1) {
+                double ex = 0.0;
+                for (int i = 0; i < p.ns; ++i)
+                    for (int j = 0; j < p.ns; ++j)
+                        for (int l = 0; l < p.np; ++l) ex += x[p.index(0, i, j, l)] * x[p.index(0, j, i, l)];
+                lv.exchange = ex / nrm;
+            }
         }
         // 22.0: the pictures of every level (21.0: the first 60) up to 8 million numbers in all
         // (32 MB; all 500 levels up to ns1 = np = 50, fewer only for larger grids)
@@ -2332,15 +2358,179 @@ CvrqdIsotopologue isotopologue_from_name(const std::string& s) {
     throw std::invalid_argument("isotopologue must be H2(16)O, H2(17)O, H2(18)O or D2(16)O");
 }
 
+std::string nuclear_vibrational_label(const NuclearAssignment& a) {
+    return a.known ? fmt("(%d %d %d)", a.v1, a.v2, a.v3) : std::string();
+}
+
+std::string nuclear_rotational_label(const NuclearAssignment& a) {
+    if (!a.known || a.Ka < 0 || a.Kc < 0) return "";
+    if (a.Ka > 9 || a.Kc > 9) return fmt("%d_%d,%d", a.J, a.Ka, a.Kc);
+    return fmt("%d_%d%d", a.J, a.Ka, a.Kc);
+}
+
+// 28.0 (review of 27.0, R-20): the assignment of the levels (see NuclearAssignment in the header).
+//  - Vibration: q = (var / var(lowest level) - 1) / 2 along s = (r1 + r2)/sqrt(2), a = (r1 - r2)/sqrt(2)
+//    and the angle; the polyad v1 + v3 = round(q_s + q_a) (local-mode mixing of v1 and v3 keeps the
+//    sum), v2 = round(q_angle), v3 = round(q_a) (at most v1 + v3). J = 0: refined by the energy
+//    order of the polyads and bending ladders and by the exchange symmetry (below).
+//  - Rotation: a level of a planar molecule has the parity (-1)^Kc; the K block K = 0 ... J holds
+//    the J + 1 levels with Kc = J (mod 2), the block K = 1 ... J the J levels with Kc = J + 1
+//    (mod 2). The levels of one vibrational state in one block, in the order of increasing energy,
+//    take the labels J_KaKc of that Kc parity in the order of increasing tau = Ka - Kc (the energy
+//    order of an asymmetric top).
+//  - Nuclear spin: the exchange of the two H (or D) nuclei multiplies the rovibrational function
+//    by (-1)^(Ka + Kc + v3); H2O (all oxygen isotopes) ortho: Ka + Kc + v3 odd; D2O ortho: even.
+void assign_nuclear_levels(NuclearMotionResult& res) {
+    for (NuclearLevel& l : res.levels) l.assignment = NuclearAssignment{};
+    if (res.levels.empty() || !res.has_vectors || !res.input.expectation_values) return;
+    const NuclearLevel& g = res.levels.front();
+    if (!(g.var_s > 0.0 && g.var_a > 0.0 && g.var_theta > 0.0)) return;
+    const std::size_t n = res.levels.size();
+    const int J = res.input.J;
+    std::vector<double> qa(n);
+    for (std::size_t k = 0; k < n; ++k) {
+        NuclearLevel& l = res.levels[k];
+        const double qs = 0.5 * (l.var_s / g.var_s - 1.0);
+        qa[k] = 0.5 * (l.var_a / g.var_a - 1.0);
+        const double qb = 0.5 * (l.var_theta / g.var_theta - 1.0);
+        NuclearAssignment& a = l.assignment;
+        a.known = true;
+        a.J = J;
+        const int polyad = std::max(0, static_cast<int>(std::lround(qs + qa[k])));
+        a.v2 = std::max(0, static_cast<int>(std::lround(qb)));
+        a.v3 = std::min(polyad, std::max(0, static_cast<int>(std::lround(qa[k]))));
+        a.v1 = polyad - a.v3;
+    }
+    // J = 0: the vibrational labels are refined in turns, (b) then (a), until they no longer change:
+    //  (a) the levels of one bending state v2, in the order of increasing energy, fill the polyads
+    //      v1 + v3 = 0, 1, 2, ... (1, 2, 3, ... levels); within a polyad, the levels of exchange
+    //      symmetry A1 take v3 = 0, 2, 4, ... and those of B2 v3 = 1, 3, 5, ... in energy order (Radau
+    //      coordinates), else the levels take v3 = 0, 1, 2, ... in the order of increasing q_a;
+    //  (b) the levels of one stretching state (v1, v3), in the order of increasing energy, are its
+    //      bending ladder v2 = 0, 1, 2, ...
+    // A run has every level below its highest one, so no member of a polyad or of a ladder is
+    // missing below a present one. (The spreads alone give v1 + v3 and v2 too large from about
+    // v1 + v3 = 3 and v2 = 5 on, where the stretch and the bend are strongly anharmonic.)
+    if (J == 0) {
+        for (int round = 0; round < 8; ++round) {
+            std::vector<NuclearAssignment> before;
+            for (const NuclearLevel& l : res.levels) before.push_back(l.assignment);
+            // (b) the bending ladders
+            std::vector<bool> seen(n, false);
+            for (std::size_t k = 0; k < n; ++k) {
+                if (seen[k]) continue;
+                int v2 = 0;
+                for (std::size_t m = k; m < n; ++m) {
+                    NuclearAssignment& b = res.levels[m].assignment;
+                    if (seen[m] || b.v1 != res.levels[k].assignment.v1 || b.v3 != res.levels[k].assignment.v3) continue;
+                    seen[m] = true;
+                    b.v2 = v2++;
+                }
+            }
+            // (a) the polyads
+            std::fill(seen.begin(), seen.end(), false);
+            for (std::size_t k = 0; k < n; ++k) {
+                if (seen[k]) continue;
+                const int v2 = res.levels[k].assignment.v2;
+                std::vector<std::size_t> family;
+                for (std::size_t m = k; m < n; ++m)
+                    if (!seen[m] && res.levels[m].assignment.v2 == v2) {
+                        seen[m] = true;
+                        family.push_back(m);
+                    }
+                bool symmetric = true;  // every level of the family has a known exchange symmetry
+                for (std::size_t m : family) symmetric = symmetric && std::isfinite(res.levels[m].exchange) && std::fabs(res.levels[m].exchange) > 0.5;
+                if (symmetric) {
+                    // polyad N has floor(N/2) + 1 levels of A1 (v3 even) and floor((N + 1)/2) of B2 (v3
+                    // odd); each level goes to the lowest polyad from the current one with a free place
+                    // of its symmetry and takes the next v3 of that symmetry there
+                    int polyad = 0, even = 0, odd = 1;
+                    for (std::size_t m : family) {
+                        const bool a1 = res.levels[m].exchange > 0.0;
+                        while ((a1 ? even : odd) > polyad) {
+                            ++polyad;
+                            even = 0;
+                            odd = 1;
+                        }
+                        NuclearAssignment& b = res.levels[m].assignment;
+                        b.v3 = a1 ? even : odd;
+                        (a1 ? even : odd) += 2;
+                        b.v1 = polyad - b.v3;
+                    }
+                } else {
+                    // polyad N has N + 1 levels: v3 = 0 ... N in the order of increasing q_a
+                    std::size_t at = 0;
+                    for (int polyad = 0; at < family.size(); ++polyad) {
+                        std::vector<std::size_t> members(family.begin() + static_cast<std::ptrdiff_t>(at),
+                                                         family.begin() + static_cast<std::ptrdiff_t>(std::min(family.size(), at + static_cast<std::size_t>(polyad) + 1)));
+                        at += members.size();
+                        std::stable_sort(members.begin(), members.end(), [&](std::size_t x, std::size_t y) { return qa[x] < qa[y]; });
+                        for (std::size_t r = 0; r < members.size(); ++r) {
+                            NuclearAssignment& b = res.levels[members[r]].assignment;
+                            b.v3 = static_cast<int>(r);
+                            b.v1 = polyad - b.v3;
+                        }
+                    }
+                }
+            }
+            bool changed = false;
+            for (std::size_t k = 0; k < n; ++k) {
+                const NuclearAssignment &a = before[k], &b = res.levels[k].assignment;
+                changed = changed || a.v1 != b.v1 || a.v2 != b.v2 || a.v3 != b.v3;
+            }
+            if (!changed) break;
+        }
+    }
+    // the rotational labels
+    std::vector<std::pair<int, int>> rotations;  // (Ka, Kc) of the block, tau increasing
+    const int kc_parity = J == 0 ? 0 : (J + res.input.parity_block) % 2;
+    for (int ka = 0; ka <= J; ++ka)
+        for (int kc : {J - ka, J + 1 - ka})
+            if (kc >= 0 && kc <= J && kc % 2 == kc_parity) rotations.emplace_back(ka, kc);
+    std::stable_sort(rotations.begin(), rotations.end(),
+                     [](const std::pair<int, int>& x, const std::pair<int, int>& y) { return x.first - x.second < y.first - y.second; });
+    std::vector<std::size_t> used;  // levels already labelled, by vibrational state
+    for (std::size_t k = 0; k < n; ++k) {
+        NuclearAssignment& a = res.levels[k].assignment;
+        std::size_t before = 0;
+        for (std::size_t m = 0; m < k; ++m) {
+            const NuclearAssignment& b = res.levels[m].assignment;
+            if (b.v1 == a.v1 && b.v2 == a.v2 && b.v3 == a.v3) ++before;
+        }
+        if (before < rotations.size()) {
+            a.Ka = rotations[before].first;
+            a.Kc = rotations[before].second;
+            const bool odd = (a.Ka + a.Kc + a.v3) % 2 == 1;
+            const bool deuterium = res.input.isotopologue == CvrqdIsotopologue::D2_16O;
+            a.spin = (odd != deuterium) ? "ortho" : "para";
+        }
+    }
+}
+
 std::string nuclear_level_table(const NuclearMotionResult& res) {
+    bool assigned = false;
+    for (const NuclearLevel& lv : res.levels) assigned = assigned || lv.assignment.known;
     std::string out = "Energy levels (from the minimum of the potential; E - E1 from the lowest level of this run)\n\n";
-    out += "     n          E (E_h)            E (cm-1)       E - E1 (cm-1)   ||Hx-Ex|| (E_h)\n";
+    out += std::string("     n          E (E_h)            E (cm-1)       E - E1 (cm-1)   ||Hx-Ex|| (E_h)") +
+           (assigned ? "   (v1 v2 v3)  J_KaKc   spin" : "") + "\n";
     const double e1 = res.levels.empty() ? 0.0 : res.levels.front().energy;
     for (std::size_t k = 0; k < res.levels.size(); ++k) {
         const NuclearLevel& lv = res.levels[k];
-        out += fmt("  %4zu  %16.12f  %18.6f  %16.6f   %12s\n", k + 1, lv.energy, lv.energy * kHartreeToCm,
+        out += fmt("  %4zu  %16.12f  %18.6f  %16.6f   %12s", k + 1, lv.energy, lv.energy * kHartreeToCm,
                    (lv.energy - e1) * kHartreeToCm, std::isfinite(lv.residual) ? fmt("%.2e", lv.residual).c_str() : "-");
+        if (assigned) {
+            const NuclearAssignment& a = lv.assignment;
+            const std::string rot = nuclear_rotational_label(a);
+            out += fmt("    %-10s  %-7s  %s", nuclear_vibrational_label(a).c_str(), rot.empty() ? "?" : rot.c_str(),
+                       a.spin.c_str());
+            while (!out.empty() && out.back() == ' ') out.pop_back();
+        }
+        out += "\n";
     }
+    if (assigned)
+        out += "\nAssignment: approximate; (v1 v2 v3) from the spreads of each level along the symmetric stretch,\n"
+               "the bend and the antisymmetric stretch relative to the lowest level of this run, J_KaKc from the\n"
+               "K block (the parity of Kc) and the energy order, ortho/para from the nuclear-spin statistics.\n";
     return out;
 }
 
@@ -2595,6 +2785,7 @@ NuclearMotionResult run_nuclear_motion(const NuclearMotionInput& in, const Nucle
     res.has_vectors = !e.vectors.empty();
     report_progress_text(res.has_vectors ? "Expectation values" : "Energy levels");
     expectation_values(p, e, res, in.expectation_values);
+    assign_nuclear_levels(res);  // 28.0 (R-20)
     // 21.0: kept for the export (normalised)
     for (std::vector<double>& v : e.vectors) {
         const double nv = norm(v);
@@ -2777,13 +2968,20 @@ NuclearMotionInput parse_nuclear_input_text(const std::string& text) {
             if (std::find(seen.begin(), seen.end(), key) != seen.end()) throw std::runtime_error(key + " is given twice");
             seen.push_back(key);
             const std::string v = lower_trimmed(value);
+            // 28.0 (review of 27.0, R-34): an integer outside the range of int is refused (27.0 cast the
+            // long, so ns1 = 4294967316 became 20)
             auto integer = [&]() {
                 char* end = nullptr;
+                errno = 0;
                 const long x = std::strtol(v.c_str(), &end, 10);
                 if (end == v.c_str() || *end != '\0') throw std::runtime_error(key + " must be an integer, not '" + value + "'");
+                if (errno == ERANGE || x < std::numeric_limits<int>::min() || x > std::numeric_limits<int>::max())
+                    throw std::runtime_error(key + " = " + value + " is out of range");
                 return static_cast<int>(x);
             };
-            auto number_value = [&]() {
+            // a length (re, rmax: bohr or angstrom) or, with length = false, a tolerance in E_h, which
+            // takes no length unit (28.0, R-34: 27.0 accepted "1e-8 angstrom" and divided by the bohr)
+            auto number_value = [&](bool length = true) {
                 std::string t = v;
                 const std::size_t unit = t.find_first_of(" \t");
                 std::string suffix;
@@ -2795,6 +2993,11 @@ NuclearMotionInput parse_nuclear_input_text(const std::string& text) {
                 char* end = nullptr;
                 double x = std::strtod(t.c_str(), &end);
                 if (end == t.c_str() || *end != '\0') throw std::runtime_error(key + " must be a number, not '" + value + "'");
+                if (!length) {
+                    if (!suffix.empty() && suffix != "e_h" && suffix != "hartree")
+                        throw std::runtime_error(key + " is an energy in E_h and takes no unit '" + suffix + "'");
+                    return x;
+                }
                 if (suffix == "angstrom" || suffix == "a" || suffix == "\xC3\xA5" || suffix == "ang") x /= kBohrToAngstrom;
                 else if (!suffix.empty() && suffix != "bohr") throw std::runtime_error("unknown unit '" + suffix + "' of " + key + " (bohr or angstrom)");
                 return x;
@@ -2857,11 +3060,11 @@ NuclearMotionInput parse_nuclear_input_text(const std::string& text) {
                 if (q != "ilu" && q != "jacobi" && q != "none") throw std::runtime_error("preconditioner must be ilu, jacobi or none");
                 in.preconditioner = q;
             } else if (key == "eigenvalue_tolerance") {
-                in.eigenvalue_tolerance = number_value();
+                in.eigenvalue_tolerance = number_value(false);
             } else if (key == "residual_tolerance") {
-                in.residual_tolerance = number_value();
+                in.residual_tolerance = number_value(false);
             } else if (key == "linear_tolerance") {
-                in.linear_tolerance = number_value();
+                in.linear_tolerance = number_value(false);
             } else if (key == "max_iterations") {
                 in.max_iterations = integer();
             } else if (key == "max_linear_iterations") {

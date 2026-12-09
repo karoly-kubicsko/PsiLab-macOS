@@ -1114,6 +1114,7 @@ Input parse_input_json(const std::string& text) {
 
 namespace {
 
+
 json output_json(const Output& out, const OrbitalData* orbitals = nullptr) {
     json j;
     j["input"] = input_json(out.input);
@@ -1693,6 +1694,16 @@ nlohmann::json matrix_picture_json(const MatrixPicture& m) {
                 {"magnitude", base64(m.magnitude)}, {"logMin", m.log_min}, {"logMax", m.log_max}};
 }
 
+// 28.0 (review of 27.0, R-20): the assignment of a nuclear-motion level (null when not known)
+static json assignment_json(const NuclearAssignment& a) {
+    if (!a.known) return nullptr;
+    const std::string rot = nuclear_rotational_label(a);
+    return json{{"v1", a.v1}, {"v2", a.v2}, {"v3", a.v3}, {"J", a.J},
+                {"Ka", a.Ka >= 0 ? json(a.Ka) : json(nullptr)}, {"Kc", a.Kc >= 0 ? json(a.Kc) : json(nullptr)},
+                {"vibration", nuclear_vibrational_label(a)}, {"rotation", rot.empty() ? json(nullptr) : json(rot)},
+                {"spin", a.spin.empty() ? json(nullptr) : json(a.spin)}};
+}
+
 nlohmann::json nuclear_result_json(const NuclearMotionResult& r) {
     using nlohmann::json;
     auto moments = [](const DistanceMoments& m) {
@@ -1750,7 +1761,8 @@ nlohmann::json nuclear_result_json(const NuclearMotionResult& r) {
         levels.push_back(json{{"energy", l.energy}, {"residual", std::isfinite(l.residual) ? json(l.residual) : json(nullptr)},
                               {"r1", moments(l.r1)}, {"r2", moments(l.r2)},
                               {"theta", l.theta * 180.0 / 3.14159265358979323846}, {"cosTheta", l.cos_theta},
-                              {"kWeights", l.k_weights}, {"wavefunction", wavefunction_json(l.plot)}});
+                              {"kWeights", l.k_weights}, {"wavefunction", wavefunction_json(l.plot)},
+                              {"assignment", assignment_json(l.assignment)}});
     j["levels"] = levels;
     j["matrixWhole"] = matrix_picture_json(r.matrix_whole);
     j["matrixDetail"] = matrix_picture_json(r.matrix_detail);

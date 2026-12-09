@@ -29,6 +29,7 @@
 #pragma once
 
 #include <functional>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -94,6 +95,23 @@ struct WavefunctionPlot {
     std::vector<float> rho_r1r2, rho_r1t, rho_r2t;
 };
 
+// 28.0 (review of 27.0, R-20): the assignment of a level: the normal-mode quanta (v1 v2 v3) (v1
+// symmetric stretch, v2 bend, v3 antisymmetric stretch), the asymmetric-top label J_KaKc and the
+// nuclear-spin modification. Approximate: derived from the spreads of the level's wavefunction
+// along the symmetric stretch, the antisymmetric stretch and the bend, relative to those of the
+// lowest level of the run (a harmonic mode with v quanta has (2v + 1) times the spread of v = 0),
+// from the energy order within a stretching polyad, from the parity of the K block (Kc) and from
+// the energy order of the rotational levels of one vibrational state (tau = Ka - Kc increasing).
+struct NuclearAssignment {
+    bool known = false;      // false: no eigenvectors or expectation values, or not assignable
+    int v1 = 0, v2 = 0, v3 = 0;
+    int J = 0, Ka = -1, Kc = -1;  // Ka = Kc = -1: the rotational label is not known
+    std::string spin;        // "ortho", "para" ("" if not known)
+};
+// "(0 1 0)"; "1_01" ("12_3,10" when Ka or Kc has two digits); "" when not known.
+std::string nuclear_vibrational_label(const NuclearAssignment& a);
+std::string nuclear_rotational_label(const NuclearAssignment& a);
+
 struct NuclearLevel {
     double energy = 0;      // E_h, from the minimum of the potential
     double residual = 0;    // ||H x - E x|| (E_h); NaN: not known (Lanczos, eigenvalues only)
@@ -102,6 +120,13 @@ struct NuclearLevel {
     double cos_theta = 0;   // <cos HOH>
     std::vector<double> k_weights;  // J > 0: the weight of each K block (sum 1)
     WavefunctionPlot plot;  // 21.0 (with the eigenvectors, at most the first 60 levels)
+    // 28.0 (R-20): the variances of s = (r1 + r2)/sqrt(2) and a = (r1 - r2)/sqrt(2) (bohr^2) and of
+    // the angle HOH (rad^2), and the assignment derived from them
+    double var_s = 0, var_a = 0, var_theta = 0;
+    // <P12>, the exchange of the two hydrogen nuclei (+1: A1, v3 even; -1: B2, v3 odd); J = 0 in
+    // Radau coordinates only (there the exchange maps the grid onto itself), NaN otherwise
+    double exchange = std::numeric_limits<double>::quiet_NaN();
+    NuclearAssignment assignment;
 };
 
 struct NuclearSolverStep {
@@ -175,8 +200,13 @@ struct NuclearMotionResult {
     std::vector<std::vector<double>> cos_weights, cos_signs;
 };
 
+// 28.0 (R-20): assigns the levels of a result whose expectation values were computed (sets
+// NuclearLevel::assignment; see NuclearAssignment). Used by run_nuclear_motion.
+void assign_nuclear_levels(NuclearMotionResult& result);
+
 // 21.0: the table of the energy levels as in the output file: n, E (E_h), E (cm-1), E - E1 (cm-1),
-// ||Hx-Ex|| (E_h), with its two header lines.
+// ||Hx-Ex|| (E_h), with its two header lines; 28.0: and the assignment, (v1 v2 v3), J_KaKc and
+// ortho/para, when the levels have one.
 std::string nuclear_level_table(const NuclearMotionResult& result);
 
 // 21.0: writes the eigenvalues (the level table), the eigenvectors and/or the Gaussian start vector

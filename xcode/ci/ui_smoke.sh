@@ -853,7 +853,9 @@ shard_1() {
     view_tab "f2-nuclear-levels" "Energy Levels"
     print_shot "f2-nuclear-levels"
     # ZPE and the second level − first on the ns1 = 20, np = 24 grid (A.4 of the 27.0 review: ZPE 4638.3055 cm-1)
-    expect_line "f2-nuclear-levels" "4638.3055" "1595.0752"
+    expect_line "f2-nuclear-levels" "4638.3053" "1595.0751"   # 28.0 (R-33, CODATA 2018 m_u/m_e): 27.0 4638.3055, 1595.0752
+    # 28.0 (R-20): the assignment columns; level 5 is (0 0 1), the first ortho level of J = 0
+    expect_line "f2-nuclear-levels" "(v₁ v₂ v₃)" "J_KaKc" "(0 1 0)" "(0 0 1)" "0₀₀" "ortho" "para"
     view_tab "f3-nuclear-expectation" "Averaged Geometry"
     print_shot "f3-nuclear-expectation"
     view_tab "f3b-nuclear-matrix" "Matrix Structure"
@@ -877,7 +879,8 @@ shard_1() {
     view_tab "f7-nuclear-j2-levels" "Energy Levels"
     print_shot "f7-nuclear-j2-levels"
     expect "f7-nuclear-j2-levels" "rovibrational levels, J = 2, K = 0 … 2"
-    expect_line "f7-nuclear-j2-levels" "4706.9929"
+    expect_line "f7-nuclear-j2-levels" "4706.9926"   # 28.0 (R-33): 27.0 4706.9929
+    expect_line "f7-nuclear-j2-levels" "2₀₂" "2₁₂" "2₂₀"   # 28.0 (R-20): the K = 0 … 2 block holds Kc even
     view_tab "f8-nuclear-j2-expectation" "Averaged Geometry"
     view_tab "f9-nuclear-j2-matrix" "Matrix Structure"
     print_shot "f9-nuclear-j2-matrix"
@@ -893,7 +896,7 @@ shard_1() {
     print_shot "g1-nuclear-radau-sidebar"
     view_tab "g2-nuclear-radau-levels" "Energy Levels"
     print_shot "g2-nuclear-radau-levels"
-    expect_line "g2-nuclear-radau-levels" "4638.3055" "1595.0738"   # Radau, ns1 = 16, np = 20
+    expect_line "g2-nuclear-radau-levels" "4638.3053" "1595.0737"   # Radau, ns1 = 16, np = 20 (27.0: 4638.3055, 1595.0738)
     view_tab "g3-nuclear-radau-eigenvectors" "Eigenvectors"
     print_shot "g3-nuclear-radau-eigenvectors"
     # (-psilabNuclearConvergenceScroll linear: the tab opens at its charts of the linear solves)
@@ -1309,7 +1312,7 @@ shard_3() {
     sleep 3
     view_tab "94-opened-nuclear-levels" "Energy Levels"
     print_shot "94-opened-nuclear-levels"
-    expect_line "94-opened-nuclear-levels" "4640.5477"   # examples/outputs/water-radau-small.out
+    expect_line "94-opened-nuclear-levels" "4640.5474"   # examples/outputs/water-radau-small.out (28.0; 27.0: 4640.5477)
     view_tab "95-opened-nuclear-geometry" "Averaged Geometry"
     print_shot "95-opened-nuclear-geometry"
     view_tab "96-opened-nuclear-matrix" "Matrix Structure"

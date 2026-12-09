@@ -203,6 +203,7 @@ struct NuclearLevelsView: View {
         let showK = kValues.count > 1
         let tolerance = r.input?.residualTolerance ?? 1e-8
         let levels = r.levels
+        let assigned = levels.contains { $0.assignment != nil }   // 28.0 (R-20)
         return VStack(alignment: .leading, spacing: 6) {
             // 21.0: the order of the output file and of the export: E (E_h) first
             HStack(spacing: 18) {
@@ -212,6 +213,11 @@ struct NuclearLevelsView: View {
                 levelCell("E − E₁ (cm⁻¹)")
                 levelCell("‖Hx − Ex‖ (E_h)")
                 if showK { levelCell("main K") }
+                if assigned {
+                    levelCell("(v₁ v₂ v₃)")
+                    levelCell("J_KaKc")
+                    levelCell("spin")
+                }
             }
             .font(.caption.weight(.semibold))
             .foregroundStyle(.secondary)
@@ -233,6 +239,17 @@ struct NuclearLevelsView: View {
                             if let i = l.kWeights.indices.max(by: { l.kWeights[$0] < l.kWeights[$1] }), i < kValues.count {
                                 levelCell(String(format: "%d (%.0f %%)", kValues[i], 100 * l.kWeights[i]))
                             } else {
+                                levelCell("—", color: .secondary)
+                            }
+                        }
+                        if assigned {
+                            if let a = l.assignment {
+                                levelCell(a.vibrationText)
+                                levelCell(a.rotationText)
+                                levelCell(a.spin ?? "—", color: a.spin == nil ? .secondary : .primary)
+                            } else {
+                                levelCell("—", color: .secondary)
+                                levelCell("—", color: .secondary)
                                 levelCell("—", color: .secondary)
                             }
                         }
