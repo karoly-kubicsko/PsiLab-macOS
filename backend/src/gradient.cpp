@@ -166,7 +166,7 @@ void correlated_energy(SinglePoint& sp, const BasisSet& basis, const ElectronicO
         return;
     }
     if (m == "FCI" && sp.rhf.n_alpha != sp.rhf.n_beta) {
-        // open shell: Full CI in the (ROHF) orbitals of one set, alpha and beta strings
+        // open shell: Full-CI in the (ROHF) orbitals of one set, alpha and beta strings
         MOIntegrals local;
         if (!mo_in) local = transform_to_mo(basis, sp.rhf.H, sp.rhf.C, o.threads);
         const MOIntegrals& mo = mo_in ? *mo_in : local;
@@ -233,7 +233,7 @@ bool analytic_gradient_method(const std::string& m, const std::string& reference
     if (m == "RHF") return true;  // the SCF of every reference
     if (closed) return m == "CCSD" || m == "CCSD(T)" || m == "FCI" || uses_so_engine(m, "RHF");
     // 15.0: UHF (coupled-perturbed UHF) and ROHF (ROHF orbital Hessian) Z-vectors, open_shell_correlated.h;
-    // Full CI (orbital-invariant: no Z-vector)
+    // Full-CI (orbital-invariant: no Z-vector)
     if (reference == "UHF" || reference == "ROHF") return uses_so_engine(m, reference) || m == "FCI";
     return false;
 }
@@ -586,7 +586,7 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
             g.dipole = dipole_moment(mol, basis, sp.rhf.P);
             g.has_dipole = true;
         } else if (method == "FCI" && sp.rhf.open_shell()) {
-            // 15.0: Full CI on an open-shell reference (orbitals of one set: ROHF, or the alpha orbitals of
+            // 15.0: Full-CI on an open-shell reference (orbitals of one set: ROHF, or the alpha orbitals of
             // UHF); the energy is invariant to the orbital rotations, so no Z-vector
             report_progress(JobStage::Transformation);
             const MOIntegrals mo = transform_to_mo(basis, sp.rhf.H, sp.rhf.C, o.threads);

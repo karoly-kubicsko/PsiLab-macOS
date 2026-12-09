@@ -3,10 +3,10 @@
 //    rank of G, back-transformation round trip;
 //  - tight optimisations from ΨLab's default geometries against PySCF + geomeTRIC
 //    (backend/tests/data/optimization_reference.json from reference/pyscf_optimization_reference.py):
-//    RHF, CCSD, CCSD(T), Full CI for H2O, LiH, H2;
+//    RHF, CCSD, CCSD(T), Full-CI for H2O, LiH, H2;
 //  - difficult starts: asymmetric H2O (ends C2v), nearly linear and exactly linear H2O (leaves
 //    the saddle point, keeps C2v);
-//  - a numerical-gradient optimisation (CCSDT of H2, equal to Full CI) and the step limit.
+//  - a numerical-gradient optimisation (CCSDT of H2, equal to Full-CI) and the step limit.
 #include <chrono>
 #include <cmath>
 #include <cstdio>

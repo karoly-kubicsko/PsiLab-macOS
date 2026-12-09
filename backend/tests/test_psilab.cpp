@@ -157,7 +157,7 @@ int main() {
     CHECK(contains(h2.text, "Normal termination of \xCE\xA8Lab 27.0"));
     CHECK(contains(psilab::estimate_text(psilab::parse_input_text("molecule = H2O\nbasis = aug-cc-pCVDZ\n")),
                    "aug-cc-pCVDZ is not defined for H"));
-    // Full CI: H2 runs, H2O is refused with an explanation (in the output file and the error).
+    // Full-CI: H2 runs, H2O is refused with an explanation (in the output file and the error).
     const psilab::RunResult h2fci =
         psilab::run_to_text(psilab::parse_input_text("molecule = H2\nbasis = aug-cc-pVDZ\nmethod = FCI\n"));
     CHECK(h2fci.error.empty());

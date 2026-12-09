@@ -7,10 +7,10 @@
 //    the RHF orbitals of the displaced geometries (made to follow the reference orbitals);
 //  - the general Hessian with the RHF densities against the analytic RHF Hessian (the orbital
 //    part of the formalism, independent of any correlated method);
-//  - the analytic Full CI Hessian against 4-point central differences of analytic Full CI
+//  - the analytic Full-CI Hessian against 4-point central differences of analytic Full-CI
 //    gradients (H2, HeH+ and H3+ at unsymmetric geometries, LiH);
 //  - the analytic CCSD Hessian against differences of analytic CCSD gradients (LiH, H2O, HOF):
-//    also the first test of the Z-vector terms (zero for RHF and Full CI).
+//    also the first test of the Z-vector terms (zero for RHF and Full-CI).
 #include <array>
 #include <chrono>
 #include <cmath>

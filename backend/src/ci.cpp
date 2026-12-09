@@ -638,7 +638,7 @@ FCISize estimate_fci(int n, int N, int na, int nb, int threads, double memory_li
     return s;
 }
 
-// ------------------------------------------------------------------ Full CI
+// ------------------------------------------------------------------ Full-CI
 
 FCIResultGeneral run_fci_determinants(const MOIntegrals& mo, int na, int nb, double nuclear_repulsion, double rhf_energy,
                                       const FCIOptions& opt, const FCIProgress& progress) {

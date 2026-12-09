@@ -23,7 +23,7 @@ double seconds_since(Clock::time_point t) { return std::chrono::duration<double>
 std::string human_time(double s) { return estimate_duration(s); }
 
 std::string method_label(const std::string& m) { return m == "RHF" ? "HF" : (m == "FCI" ? "Full-CI" : m); }
-// 15.0: with the reference: HF (closed shell), UHF, ROHF; UMP2, ROCCSD(T); Full CI
+// 15.0: with the reference: HF (closed shell), UHF, ROHF; UMP2, ROCCSD(T); Full-CI
 std::string job_label(const std::string& m, const std::string& ref) {
     if (m == "FCI") return "Full-CI";
     if (ref.empty() || ref == "RHF") return method_label(m);
@@ -347,7 +347,7 @@ JobEstimate estimate_job(const MolecularResult& p, const JobSettings& s, const M
     if (e.fci) est.memory_mb = std::max(est.memory_mb, e.fci->memory_bytes / (1024.0 * 1024.0));
     if (e.cc) est.memory_mb = std::max(est.memory_mb, e.cc->memory_bytes / (1024.0 * 1024.0));
     const int typical_steps = 6;
-    // 10.0: the analytic Full CI, CCSD or CCSD(T) Hessian at the first point of a minimisation
+    // 10.0: the analytic Full-CI, CCSD or CCSD(T) Hessian at the first point of a minimisation
     // ("auto" or "analytic", where it fits into memory; no dipole derivatives): extra seconds
     const bool correlated_hessian_fits =
         analytic && m != "RHF" && analytic_hessian_method(m, p.reference) && p.molecule.atoms.size() >= 2 &&

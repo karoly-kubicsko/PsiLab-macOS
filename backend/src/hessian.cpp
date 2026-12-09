@@ -255,7 +255,7 @@ NumericalHessianCost numerical_hessian_cost(const Molecule& mol, bool analytic_g
 
 bool analytic_hessian_method(const std::string& m, const std::string& reference) {
     if (m == "RHF") return true;
-    // 15.0: the spin-orbital engine's methods and Full CI on UHF and ROHF references (open_shell_correlated.h)
+    // 15.0: the spin-orbital engine's methods and Full-CI on UHF and ROHF references (open_shell_correlated.h)
     if (!(reference.empty() || reference == "RHF")) return uses_so_engine(m, reference) || m == "FCI";
     return m == "FCI" || m == "CCSD" || m == "CCSD(T)" || uses_so_engine(m, "RHF");
 }
@@ -336,7 +336,7 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
         r.seconds = seconds_since(t0);
         return r;
     }
-    // ---- 10.0: analytic Full CI, CCSD and CCSD(T) Hessians
+    // ---- 10.0: analytic Full-CI, CCSD and CCSD(T) Hessians
     std::string correlated_reason;
     // ---- 15.0: analytic Hessians of the spin-orbital engine's methods (closed shells)
     if (scf_ref == "RHF" && uses_so_engine(method, "RHF") && !ho.force_numerical && !ho.from_energies) {
@@ -443,7 +443,7 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
             }
         }
     }
-    // ---- 15.0: analytic Full CI Hessians on UHF and ROHF references (orbital-invariant energy: CI vector
+    // ---- 15.0: analytic Full-CI Hessians on UHF and ROHF references (orbital-invariant energy: CI vector
     // responses in the space of the requested spin, no CPHF or Z-vector)
     if (scf_ref != "RHF" && method == "FCI" && !ho.force_numerical && !ho.from_energies) {
         const RHFResult& scf = ref.point.rhf;

@@ -2,7 +2,7 @@
 //  - the general-order spin-orbital engine (CCSD, CCSDT, CCSDTQ) against brute-force
 //    coupled cluster in the determinant space (backend/tests/data/cc_reference.json, from
 //    gen_cc_reference.py): random integrals with a non-diagonal Fock matrix, H2O/STO-3G
-//    and LiH/6-31G (CCSDTQ = Full CI for four electrons);
+//    and LiH/6-31G (CCSDTQ = Full-CI for four electrons);
 //  - the closed-shell CCSD and (T) against the same data and PySCF;
 //  - molecules through the driver and the JSON API.
 #include <cmath>
@@ -167,7 +167,7 @@ static void test_molecules_exact() {
     const MolecularResult t = run("LiH", "aug-cc-pVDZ", "CCSDT");
     CHECK(t.cc && t.cc->converged);
     const double e_fci = fci("LiH", "aug-cc-pVDZ");
-    // CCSDT lies within 0.05 mE_h of Full CI for LiH; CCSDTQ is exact.
+    // CCSDT lies within 0.05 mE_h of Full-CI for LiH; CCSDTQ is exact.
     CHECK(std::fabs(t.cc->total_energy - e_fci) < 5e-5 && std::fabs(t.cc->total_energy - e_fci) > 1e-9);
     std::printf("     LiH/aug-cc-pVDZ CCSDT - FCI = %.3e E_h\n", t.cc->total_energy - e_fci);
     const MolecularResult q = run("LiH", "aug-cc-pVDZ", "CCSDTQ");

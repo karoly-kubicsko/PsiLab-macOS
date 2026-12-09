@@ -12,7 +12,7 @@
 //  - numerical gradients (energies) and Hessians (gradients) against the analytic ones;
 //  - relaxed scans: the H2O2 torsion (RHF 0-180 degrees; CCSD(T) frozen at 180) and the NH3 umbrella
 //    (improper dihedral H2-N1-H3-H4 to -180 degrees, planar) against constrained minima from
-//    PySCF + geomeTRIC; refusals (Full CI, CCSDT frequencies of four atoms) and input errors.
+//    PySCF + geomeTRIC; refusals (Full-CI, CCSDT frequencies of four atoms) and input errors.
 #include <chrono>
 #include <cmath>
 #include <cstdio>

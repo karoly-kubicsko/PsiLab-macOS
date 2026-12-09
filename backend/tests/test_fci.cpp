@@ -1,8 +1,8 @@
-// Tests of the general determinant Full CI (CTest):
+// Tests of the general determinant Full-CI (CTest):
 //  - occupation-string addressing;
 //  - the string-driven sigma algorithm against a brute-force Hamiltonian matrix built with
 //    spin-orbital Slater-Condon rules (1, 2 and 5 electrons per spin, truncated orbital spaces);
-//  - Full CI energies against PySCF (backend/tests/data/fci_reference.json) and against
+//  - Full-CI energies against PySCF (backend/tests/data/fci_reference.json) and against
 //    exact non-relativistic energies from the literature (variational bound, monotone);
 //  - size estimates, refusals and the JSON API;
 //  - 28.0 (review of 27.0, R-22): an open-shell Full-CI whose Davidson iterations do not
@@ -258,7 +258,7 @@ static void test_reference() {
     CHECK(run >= 4);
 }
 
-// Exact non-relativistic (Born-Oppenheimer) energies: Full CI in a finite basis lies above
+// Exact non-relativistic (Born-Oppenheimer) energies: Full-CI in a finite basis lies above
 // them and approaches them as the basis grows.
 static void test_exact_bounds() {
     struct Exact {

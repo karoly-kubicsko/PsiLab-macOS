@@ -236,7 +236,7 @@ extension AppModel {
 }
 
 extension SavedMolecule {
-    /// Gaussian's keyword for a ΨLab method; nil where Gaussian has none (CCSDT, CCSDTQ, Full CI).
+    /// Gaussian's keyword for a ΨLab method; nil where Gaussian has none (CCSDT, CCSDTQ, Full-CI).
     /// ΨLab correlates all electrons: Gaussian's coupled cluster freezes the core unless asked
     /// for Full.
     static func gaussianMethod(_ method: String) -> String? {
