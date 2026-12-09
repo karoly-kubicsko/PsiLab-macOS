@@ -47,7 +47,7 @@ final class RequestMatrixTests: XCTestCase {
         m.molecule = .h2
         let json = try requestJSON(m)
         XCTAssertEqual(json["molecule"] as? String, "H2")
-        XCTAssertEqual(double(json, "R") ?? .nan, 0.74144 / 0.529177210544, accuracy: 1e-12)
+        XCTAssertEqual(double(json, "R") ?? .nan, 0.74144 / 0.529177210903, accuracy: 1e-12)
         XCTAssertNil(json["atoms"], "a built-in molecule is given by R (and its angles), not by atoms")
         XCTAssertNil(json["charge"], "the molecule's own charge is not sent")
         XCTAssertNil(json["multiplicity"], "the molecule's own multiplicity is not sent")

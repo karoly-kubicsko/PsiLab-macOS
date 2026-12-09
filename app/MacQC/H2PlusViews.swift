@@ -491,7 +491,7 @@ struct H2PlusSummaryView: View {
                     if let ex = numericalExact, abs(ex.R - rNum) < 1e-9 {
                         let error = hf.totalEnergy - ex.E
                         LaTeX.text(String(format: "Numerical %@/%@ (the last numerical calculation of H₂⁺, R = %.4f bohr): E = %.10f E_h; exact %.10f E_h; basis-set error %+.3e E_h (%.4f kcal/mol), above the exact energy as the variational principle requires.",
-                                          out.referenceLabel, out.input.basis, rNum, hf.totalEnergy, ex.E, error, error * 627.5094740631), size: 12)
+                                          out.referenceLabel, out.input.basis, rNum, hf.totalEnergy, ex.E, error, error * Units.kcalPerMolPerHartree), size: 12)
                     } else {
                         Text("Comparing with the last numerical calculation …")
                     }

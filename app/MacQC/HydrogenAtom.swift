@@ -344,11 +344,11 @@ nonisolated enum HydrogenSpectrum {
         }
     }
 
-    /// 1 E_h in cm⁻¹ and in eV (CODATA 2018)
-    static let hartreeToCm = 219_474.631_363_20
-    static let hartreeToEV = 27.211_386_245_988
-    /// m_p / m_e (CODATA 2018): the reduced mass μ = m_e m_p/(m_e + m_p) scales every level by μ/m_e
-    static let protonElectronMassRatio = 1836.152_673_43
+    /// 1 E_h in cm⁻¹ and in eV (Units)
+    static let hartreeToCm = Units.hartreeToCm
+    static let hartreeToEV = Units.hartreeToEV
+    /// m_p / m_e (Units): the reduced mass μ = m_e m_p/(m_e + m_p) scales every level by μ/m_e
+    static let protonElectronMassRatio = Units.protonElectronMassRatio
     static var reducedMassFactor: Double { protonElectronMassRatio / (protonElectronMassRatio + 1) }
 
     struct Line: Identifiable, Hashable {

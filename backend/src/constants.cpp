@@ -7,6 +7,8 @@ namespace macqc {
 namespace {
 // Atomic masses (u) of the most abundant (for radioactive elements: a long-lived) isotope:
 // Z = 1 .. 36 from AME 2020, Z = 37 .. 118 from PySCF's table (pyscf.data.elements, AME-based, 6 decimals).
+// 28.0 (review of 27.0, R-29): each label is the mass number of the mass beside it (the rounded mass);
+// 9.0-27.0 had 98Tc, 144Nd, 162Dy, 162Ho, 168Er, 261Rf ... 266Mt and 0Ds ... 0Og here.
 const double kMass[] = {
     1.007825031898, 4.002603254130, 7.016003434, 9.012183062, 11.009305167, 12.0, 14.003074004251,
     15.994914619257, 18.998403162067, 19.992440176, 22.989769282, 23.985041697, 26.981538408,
@@ -28,14 +30,14 @@ const char* const kLabel[] = {
     "1H", "4He", "7Li", "9Be", "11B", "12C", "14N", "16O", "19F", "20Ne", "23Na", "24Mg", "27Al",
     "28Si", "31P", "32S", "35Cl", "40Ar", "39K", "40Ca", "45Sc", "48Ti", "51V", "52Cr", "55Mn",
     "56Fe", "59Co", "58Ni", "63Cu", "64Zn", "69Ga", "74Ge", "75As", "80Se", "79Br", "84Kr", "85Rb",
-    "88Sr", "89Y", "90Zr", "93Nb", "98Mo", "98Tc", "102Ru", "103Rh", "106Pd", "107Ag", "114Cd",
+    "88Sr", "89Y", "90Zr", "93Nb", "98Mo", "99Tc", "102Ru", "103Rh", "106Pd", "107Ag", "114Cd",
     "115In", "120Sn", "121Sb", "130Te", "127I", "132Xe", "133Cs", "138Ba", "139La", "140Ce",
-    "141Pr", "144Nd", "145Pm", "152Sm", "153Eu", "158Gd", "159Tb", "162Dy", "162Ho", "168Er",
+    "141Pr", "142Nd", "145Pm", "152Sm", "153Eu", "158Gd", "159Tb", "164Dy", "165Ho", "166Er",
     "169Tm", "174Yb", "175Lu", "180Hf", "181Ta", "184W", "187Re", "192Os", "193Ir", "195Pt",
     "197Au", "202Hg", "205Tl", "208Pb", "209Bi", "209Po", "210At", "222Rn", "223Fr", "226Ra",
     "227Ac", "232Th", "231Pa", "238U", "237Np", "244Pu", "243Am", "247Cm", "247Bk", "251Cf",
-    "252Es", "257Fm", "258Md", "259No", "262Lr", "261Rf", "262Db", "263Sg", "262Bh", "265Hs",
-    "266Mt", "0Ds", "0Rg", "0Cn", "0Nh", "0Fl", "0Mc", "0Lv", "0Ts", "0Og"};
+    "252Es", "257Fm", "258Md", "259No", "262Lr", "267Rf", "268Db", "269Sg", "270Bh", "270Hs",
+    "278Mt", "281Ds", "282Rg", "285Cn", "286Nh", "289Fl", "290Mc", "293Lv", "294Ts", "294Og"};
 constexpr int kMaxZ = 118;
 }  // namespace
 

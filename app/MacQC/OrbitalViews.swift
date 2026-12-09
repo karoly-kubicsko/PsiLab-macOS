@@ -241,7 +241,7 @@ struct OrbitalExplorer: View {
             if !info.label.isEmpty { name += " (\(info.label))" }
             parts.append(name)
             if let e = info.energy {
-                parts.append(String(format: "ε = %.6f E_h = %.4f eV", e, e * 27.211386245981))
+                parts.append(String(format: "ε = %.6f E_h = %.4f eV", e, e * Units.hartreeToEV))
             }
             parts.append(orbitalSet.isNatural ? String(format: "occupation %.6f", info.occupation)
                                        : (info.occupation > 0 ? "occupied (2 electrons)" : "virtual"))
@@ -315,7 +315,7 @@ struct OrbitalExplorer: View {
                             Text("")
                         } else {
                             Text(o.energy.map { String(format: "%.6f", $0) } ?? "–")
-                            Text(o.energy.map { String(format: "%.3f", $0 * 27.211386245981) } ?? "–")
+                            Text(o.energy.map { String(format: "%.3f", $0 * Units.hartreeToEV) } ?? "–")
                             Text(String(format: "%.0f", o.occupation))
                         }
                     }

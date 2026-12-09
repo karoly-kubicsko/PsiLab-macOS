@@ -107,10 +107,16 @@ final class FormattingTests: XCTestCase {
     }
 
     func testUnits() {
-        XCTAssertEqual(Units.bohrToAngstrom, 0.529177210544, "CODATA 2022")
+        // 28.0 (review of 27.0, R-33): every constant CODATA 2018, as the backend (constants.h)
+        XCTAssertEqual(Units.bohrToAngstrom, 0.529177210903, "CODATA 2018 (27.0: 0.529177210544, CODATA 2022)")
         XCTAssertEqual(Units.joulePerMolPerHartree, 2_625_499.639_479_9, "CODATA 2018")
         XCTAssertEqual(Units.kcalPerMolPerHartree, 627.509474, accuracy: 1e-6)
+        XCTAssertEqual(Units.hartreeToEV, 27.211386245988, "CODATA 2018")
+        XCTAssertEqual(Units.atomicMassUnitInElectronMasses, 1822.888486209, "CODATA 2018")
         XCTAssertEqual(NuclearUnits.hartreeToCm, 219474.6313632)
+        XCTAssertEqual(NuclearUnits.bohrToAngstrom, Units.bohrToAngstrom)
+        XCTAssertEqual(HydrogenSpectrum.hartreeToEV, Units.hartreeToEV)
+        XCTAssertEqual(IonData.fineStructure, Units.fineStructure)
     }
 
     func testWavenumbers() {

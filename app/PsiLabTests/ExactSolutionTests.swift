@@ -63,8 +63,9 @@ final class ExactSolutionTests: XCTestCase {
     }
 
     func testArgonReducedMassAndScaling() {
-        // E₁ = −Z²/2 · μ/mₑ; for ⁴⁰Ar¹⁷⁺ μ/mₑ = M/(M + 1) with M = 39.9623831237 u · 1822.888486209 − 18
-        let M = 39.962_383_123_7 * 1822.888_486_209 - 18
+        // E₁ = −Z²/2 · μ/mₑ; for ⁴⁰Ar¹⁷⁺ μ/mₑ = M/(M + 1) with M = 39.962383122 u · 1822.888486209 − 18
+        // (28.0, R-29: the AME 2020 mass of the backend; 27.0: 39.9623831237 u, AME 2012)
+        let M = 39.962_383_122 * 1822.888_486_209 - 18
         XCTAssertEqual(IonData.nuclearMass(Z: 18), M, accuracy: 1e-9)
         XCTAssertEqual(-HydrogenSpectrum.limit(n1: 1, reducedMass: true, Z: 18), -162 * M / (M + 1), accuracy: 1e-9)
         XCTAssertEqual(-HydrogenSpectrum.limit(n1: 1, reducedMass: false, Z: 18), -162.0)
@@ -92,7 +93,6 @@ final class ExactSolutionTests: XCTestCase {
         XCTAssertEqual(IonData.title(Z: 2), "He⁺")
         XCTAssertEqual(IonData.title(Z: 3), "Li²⁺")
         XCTAssertEqual(IonData.title(Z: 18), "Ar¹⁷⁺")
-        XCTAssertEqual(IonData.latexTitle(Z: 18), "\\mathrm{Ar}^{17+}")
         XCTAssertEqual(IonData.minus("-0.5"), "−0.5")
     }
 
@@ -157,5 +157,17 @@ final class ExactSolutionTests: XCTestCase {
         m.h2plusR = 2.5
         XCTAssertEqual(m.h2plusR, 2.5, accuracy: 1e-9)
         XCTAssertTrue(m.presetGeometryChanged)
+    }
+
+    /// 28.0 (review of 27.0, R-34): the errors of the hydrogen-like atom and of H₂⁺ have their own
+    /// wording (27.0: every one read "The orbital could not be drawn: …").
+    func testErrorWordingOfTheOneElectronSystems() {
+        XCTAssertThrowsError(try MacQCEngine.hydrogenRadial(n: 1, l: 1, r: [1.0])) { error in
+            XCTAssertTrue(error.localizedDescription.hasPrefix("The hydrogen-like atom could not be computed: "),
+                          error.localizedDescription)
+        }
+        XCTAssertEqual(MacQCEngineError.h2plus("R must be positive").errorDescription,
+                       "The H₂⁺ calculation failed: R must be positive")
+        XCTAssertEqual(MacQCEngineError.orbital("no orbitals").errorDescription, "The orbital could not be drawn: no orbitals")
     }
 }

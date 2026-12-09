@@ -92,6 +92,27 @@ static void test_constants_and_alignment() {
     check_max("AME 2020 mass of 16O", std::fabs(isotope_mass(8) - 15.994914619257), 1e-12);
     check_max("AME 2020 mass of 1H", std::fabs(isotope_mass(1) - 1.007825031898), 1e-12);
     check_max("1 E_h = 627.5094740631 kcal/mol (CODATA 2018)", std::fabs(codata2018::kHartreeKcalPerMol - 627.5094740631), 1e-7);
+    // 28.0 (R-29): each isotope label is the mass number of its mass and the element's symbol
+    // (27.0: "144Nd" for the mass of 142Nd, "261Rf" for 267 u, "0Ds" ... "0Og", and others).
+    int label_mismatches = 0;
+    for (int Z = 1; Z <= 118; ++Z) {
+        const std::string label = isotope_label(Z), expected =
+            std::to_string(std::lround(isotope_mass(Z))) + element_symbol(Z);
+        if (label != expected) {
+            std::printf("  Z = %d: label %s, mass %.6f u\n", Z, label.c_str(), isotope_mass(Z));
+            ++label_mismatches;
+        }
+    }
+    check_max("isotope labels Z = 1 .. 118 match their masses (mismatches)", label_mismatches, 0.5);
+    // 28.0 (R-33): the output's conversion factors (CODATA 2018)
+    check_max("1 bohr = 0.529177210903 angstrom (CODATA 2018)", std::fabs(kBohrInAngstrom - 0.529177210903), 1e-15);
+    check_max("bohr factor = 1e10 kBohr", std::fabs(kBohrInAngstrom - 1e10 * codata2018::kBohr), 1e-15);
+    check_max("m_u/m_e = 1822.888486209 (CODATA 2018)",
+              std::fabs(codata2018::kAtomicMassUnitInElectronMasses - 1822.888486209), 1e-9);
+    check_max("1 E_h = 219474.6313632 cm-1 = h c x ...", std::fabs(codata2018::kHartree /
+              (codata2018::kPlanck * codata2018::kSpeedOfLight * 100.0) - codata2018::kHartreeInWavenumbers), 1e-6);
+    check_max("1 E_h = 27.211386245988 eV = E_h / e", std::fabs(codata2018::kHartree / codata2018::kElementaryCharge -
+              codata2018::kHartreeInElectronvolts), 1e-11);
     // a translated and rotated copy is aligned back
     Molecule m = make_molecule("H2O", 1.81, 104.5);
     Molecule r = m;

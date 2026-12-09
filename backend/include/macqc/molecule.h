@@ -10,10 +10,12 @@
 #include <string>
 #include <vector>
 
+#include "macqc/constants.h"
+
 namespace macqc {
 
-// 1 bohr in angstrom (CODATA 2022).
-constexpr double kBohrInAngstrom = 0.529177210544;
+// 1 bohr in angstrom: CODATA 2018 since 28.0 (R-33; 3.0-27.0: CODATA 2022, 0.529177210544).
+constexpr double kBohrInAngstrom = codata2018::kBohrRadiusInAngstrom;
 
 // 14.0: a semi-local effective core potential (ECP) of an atom, as in Gaussian's input:
 //   U(r) = U_L(r) + sum_{l < L} sum_m |lm> [U_l(r) - U_L(r)] <lm|,
