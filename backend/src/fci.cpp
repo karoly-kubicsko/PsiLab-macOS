@@ -284,7 +284,7 @@ std::string fci_report(const FCIResult& r, int print_level) {
         return s;
     };
 
-    out += "\n\n\n    FULL CI CALCULATION (TWO ELECTRONS, M_S = 0, " + std::to_string(nd) +
+    out += "\n\n\n    FULL-CI CALCULATION (TWO ELECTRONS, M_S = 0, " + std::to_string(nd) +
            " DETERMINANTS)\n";
     out += "\n    DETERMINANTS (A = ALPHA, B = BETA; ORBITALS ARE THE HF MOLECULAR ORBITALS)\n\n";
     for (std::size_t i = 0; i < nd; ++i)
@@ -307,7 +307,7 @@ std::string fci_report(const FCIResult& r, int print_level) {
                                fixed(r.eri_mo(i, j, k, l), 10, 6) + "   (MO BASIS)\n";
     }
 
-    out += "\n\n\n    FULL CI EIGENVALUES (TOTAL ENERGIES, HARTREE)\n\n";
+    out += "\n\n\n    FULL-CI EIGENVALUES (TOTAL ENERGIES, HARTREE)\n\n";
     out += "    STATE         TOTAL ENERGY          <S**2>   SPIN\n";
     for (std::size_t k = 0; k < r.states.size(); ++k)
         out += "    " + integer(static_cast<long>(k) + 1, 5) + "   " +

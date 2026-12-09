@@ -469,7 +469,7 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
             const FCIResultGeneral f =
                 run_fci_determinants(mo, scf.n_alpha, scf.n_beta, scf.nuclear_repulsion, scf.total_energy, fo, cb.fci);
             CorrelatedHessianResult ch;
-            if (!f.converged) correlated_reason = "the Full CI vector at the geometry did not converge";
+            if (!f.converged) correlated_reason = "the Full-CI vector at the geometry did not converge";
             else {
                 ch = open_shell_fci_hessian(mol, basis, scf, mo, f.vector, f.electronic_energy, eo.threads, eo.memory_mb,
                                             eo.fci_memory_mb, ho.dipoles);
@@ -480,7 +480,7 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
                 const std::size_t m = ch.perturbations;
                 r.hessian = ch.hessian;
                 r.analytic = true;
-                r.description = format("analytic (Full CI on %s orbitals: CI vector responses in the space of S = %.1f along "
+                r.description = format("analytic (Full-CI on %s orbitals: CI vector responses in the space of S = %.1f along "
                                        "%zu internal direction%s; the energy is invariant to the orbital rotations, so the "
                                        "orbitals follow the geometry by symmetric orthonormalisation without CPHF or "
                                        "Z-vector; translations and rotations by invariance)",
@@ -528,10 +528,10 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
                 fo.max_iter = 200;
                 fo.keep_vector = true;
                 const FCIResultGeneral f = run_fci_determinants(mo, nocc, nocc, rhf.nuclear_repulsion, rhf.total_energy, fo, cb.fci);
-                if (!f.converged) correlated_reason = "the Full CI vector at the geometry did not converge";
+                if (!f.converged) correlated_reason = "the Full-CI vector at the geometry did not converge";
                 else ch = fci_hessian(mol, basis, rhf, mo, f.vector, f.electronic_energy, eo.threads, eo.memory_mb,
                                       eo.fci_memory_mb, ho.dipoles);
-                what = "Full CI vector";
+                what = "Full-CI vector";
             } else {
                 const bool triples = method == "CCSD(T)";
                 std::vector<double> t1, t2, l1 = ref.l1, l2 = ref.l2;
@@ -612,7 +612,7 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
         if (!ref.analytic || ho.from_energies)
             throw std::runtime_error("a numerical Hessian from " + method + " energies is not available for a custom "
                                      "molecule of three or more atoms; use a method with analytic gradients (HF, CCSD, "
-                                     "CCSD(T), Full CI)");
+                                     "CCSD(T), Full-CI)");
         bool linear = false;
         const std::vector<std::vector<double>> dirs = vibrational_directions(mol, &linear);
         const std::size_t m = dirs.size();

@@ -1,6 +1,6 @@
 ========================================================================================
                                 ΨLab 16.0
-  Hartree–Fock (RHF, UHF, ROHF), Møller–Plesset, CI, QCI, coupled cluster and Full CI
+  Hartree–Fock (RHF, UHF, ROHF), Møller–Plesset, CI, QCI, coupled cluster and Full-CI
 ========================================================================================
   Program      ΨLab 16.0 (C++17 backend; integrals, SCF, CC, CI, derivatives)
   Started      2026-11-20 22:04:53
@@ -24,7 +24,7 @@
     max_steps        = 50
     threads          = all cores
     memory           = 4096 MB (two-electron integrals in memory up to this size)
-    fci_memory       = 9830 MB (limit of Full CI, coupled cluster and correlated gradients)
+    fci_memory       = 9830 MB (limit of Full-CI, coupled cluster and correlated gradients)
 
 ---- Molecule -------------------------------------------------------------------------
     H2, 2 electrons, charge 0, closed-shell singlet
@@ -43,15 +43,15 @@
     two-electron integrals: 9152781 unique, kept in memory (69.8 MB)
 
 ---- Size, memory and time (estimates) ------------------------------------------------
-    Full CI: 8464 determinants (2 electrons in 92 orbitals), about 391 MB
-    Geometry optimisation: analytic gradient (Full CI densities, Z-vector); typically 6 steps (at most 50); analytic initial Hessian — about 24 s
+    Full-CI: 8464 determinants (2 electrons in 92 orbitals), about 391 MB
+    Geometry optimisation: analytic gradient (Full-CI densities, Z-vector); typically 6 steps (at most 50); analytic initial Hessian — about 24 s
     Hessian: analytic Hessian: CI-vector responses along the 1 internal direction and the 3 electric-field components (IR intensities), CPHF orbital response of all 6 coordinates, Z-vector — about 13 s
     Single-point energy: single point at the optimised geometry — about 8 s
     memory of the derivative steps: about 2.0 GB
     total: about 45 s on 12 threads
-    Warning: Long calculation: Optimisation + frequencies + single-point energy with Full CI/aug-cc-pCVQZ, estimated about 45 s on 12 threads.
+    Warning: Long calculation: Optimisation + frequencies + single-point energy with Full-CI/aug-cc-pCVQZ, estimated about 45 s on 12 threads.
 
----- Geometry optimisation: Full CI/aug-cc-pCVQZ --------------------------------------
+---- Geometry optimisation: Full-CI/aug-cc-pCVQZ --------------------------------------
     Redundant internal coordinates, hybrid GEDIIS/RFO (Li and Frisch 2006) steps with a trust radius, BFGS updates; tight convergence, at most 50 steps
     thresholds: max force 1.5e-05, RMS force 1.0e-05 E_h/bohr; max step 6.0e-05, RMS step 4.0e-05 bohr; energy change 1e-08 E_h
 
@@ -86,7 +86,7 @@
        9           -1.173867246201     2.266e-07       9
       10           -1.173867246201     3.626e-08      10
       11           -1.173867246201     6.859e-09       2
-    Full CI densities from the CI vector
+    Full-CI densities from the CI vector
 
     Orbital response (coupled-perturbed HF / Z-vector, Krylov subspace)
     iter   largest residual
@@ -106,7 +106,7 @@
       13           -1.173867246201     2.101e-10       4
 
     Energy -1.1738672462 E_h
-    Cartesian gradient (E_h/bohr), analytic (Full CI one- and two-particle densities, orbital response by Z-vector)
+    Cartesian gradient (E_h/bohr), analytic (Full-CI one- and two-particle densities, orbital response by Z-vector)
     Atom            dE/dx            dE/dy            dE/dz
     H1        0.0000000000     0.0000000000     0.0003878709
     H2       -0.0000000000    -0.0000000000    -0.0003878709
@@ -154,14 +154,14 @@
        9           -1.173867449470     2.283e-07       9
       10           -1.173867449470     3.649e-08      10
       11           -1.173867449470     6.867e-09       2
-    Full CI densities from the CI vector
+    Full-CI densities from the CI vector
 
     Orbital response (coupled-perturbed HF / Z-vector, Krylov subspace)
     iter   largest residual
        1      4.621e-10
 
     Energy -1.1738674495 E_h (change -2.033e-07 E_h)
-    Cartesian gradient (E_h/bohr), analytic (Full CI one- and two-particle densities, orbital response by Z-vector)
+    Cartesian gradient (E_h/bohr), analytic (Full-CI one- and two-particle densities, orbital response by Z-vector)
     Atom            dE/dx            dE/dy            dE/dz
     H1       -0.0000000000     0.0000000000     0.0000006954
     H2        0.0000000000    -0.0000000000    -0.0000006954
@@ -208,14 +208,14 @@
        9           -1.173867449470     2.286e-07       9
       10           -1.173867449470     3.651e-08      10
       11           -1.173867449470     6.863e-09       2
-    Full CI densities from the CI vector
+    Full-CI densities from the CI vector
 
     Orbital response (coupled-perturbed HF / Z-vector, Krylov subspace)
     iter   largest residual
        1      4.614e-10
 
     Energy -1.1738674495 E_h (change -6.453e-13 E_h)
-    Cartesian gradient (E_h/bohr), analytic (Full CI one- and two-particle densities, orbital response by Z-vector)
+    Cartesian gradient (E_h/bohr), analytic (Full-CI one- and two-particle densities, orbital response by Z-vector)
     Atom            dE/dx            dE/dy            dE/dz
     H1        0.0000000000     0.0000000000     0.0000000013
     H2       -0.0000000000    -0.0000000000    -0.0000000013
@@ -299,7 +299,7 @@
     Dipole moment (SCF density, origin at 0)
       x   0.00000000   y   0.00000000   z  -0.00000000   |mu|   0.00000000 e bohr   (0.000000 D)
 
-Full CI         all electrons correlated, M_S = 0 determinants, lowest singlet state
+Full-CI         all electrons correlated, M_S = 0 determinants, lowest singlet state
     2 electrons (1 alpha, 1 beta) in 92 orbitals: 92 alpha x 92 beta strings = 8,464 determinants
     spin-adapted: 4,278 configuration state functions with S = 0 (Weyl–Paldus), the Davidson
     vectors projected onto S = 0 (Loewdin projector from S^2), sigma = H c in the determinants
@@ -308,9 +308,9 @@ Full CI         all electrons correlated, M_S = 0 determinants, lowest singlet s
     converged when |H c - E c| < 1.0e-06 and |dE| < 1.0e-10 E_h
     Davidson converged in 11 iterations (0.28 s)
 
-Full CI energies (E_h)
+Full-CI energies (E_h)
     RHF energy                       -1.1334607399
-    Full CI energy                   -1.1738674495
+    Full-CI energy                   -1.1738674495
     correlation energy               -0.0404067096
     <S^2>                             0.0000000000
     weight of the RHF determinant |C_0|^2  0.98196294
@@ -334,7 +334,7 @@ Natural orbital occupation numbers (largest 8; they sum to 2)
     Dipole moment (relaxed FCI density, origin at 0)
       x  -0.00000000   y  -0.00000000   z   0.00000000   |mu|   0.00000000 e bohr   (0.000000 D)
 
----- Harmonic frequencies: Full CI/aug-cc-pCVQZ ---------------------------------------
+---- Harmonic frequencies: Full-CI/aug-cc-pCVQZ ---------------------------------------
     at the optimised geometry
     Atom   Z          x (Å)          y (Å)          z (Å)      x (bohr)      y (bohr)      z (bohr)
     H1     1     0.00000000     0.00000000    -0.37099749    0.00000000    0.00000000   -0.70108364
@@ -357,9 +357,9 @@ Natural orbital occupation numbers (largest 8; they sum to 2)
       12           -1.173867449470     1.586e-09       3
       13           -1.173867449470     2.133e-10       4
 
-    Hessian: analytic (Full CI vector responses along 1 internal direction, CPHF orbital response of all 6 coordinates, Z-vector; translations and rotations by invariance)
+    Hessian: analytic (Full-CI vector responses along 1 internal direction, CPHF orbital response of all 6 coordinates, Z-vector; translations and rotations by invariance)
     CPHF: 9 iterations
-    Dipole derivatives: analytic (electric-field perturbations: CPHF and Full CI vector responses)
+    Dipole derivatives: analytic (electric-field perturbations: CPHF and Full-CI vector responses)
 
     Isotopes (AME 2020 masses):  1H 1.007825032 u  1H 1.007825032 u
     Linear molecule: 1 vibration (3N - 5); translations and rotations projected out (Eckart)
@@ -409,7 +409,7 @@ Natural orbital occupation numbers (largest 8; they sum to 2)
     Total                    7.7712          4.9680         31.1280      130.2395   4.701583e+00
     (vibrational energy including the zero-point energy; vibrational q from the bottom of the well)
 
----- Single-point energy at the optimised geometry: Full CI/aug-cc-pCV5Z --------------
+---- Single-point energy at the optimised geometry: Full-CI/aug-cc-pCV5Z --------------
     Atom   Z          x (Å)          y (Å)          z (Å)      x (bohr)      y (bohr)      z (bohr)
     H1     1     0.00000000     0.00000000    -0.37099749    0.00000000    0.00000000   -0.70108364
     H2     1     0.00000000     0.00000000     0.37099749    0.00000000    0.00000000    0.70108364
@@ -509,7 +509,7 @@ Natural orbital occupation numbers (largest 8; they sum to 2)
     Dipole moment (SCF density, origin at 0)
       x   0.00000000   y  -0.00000000   z  -0.00000000   |mu|   0.00000000 e bohr   (0.000000 D)
 
-Full CI         all electrons correlated, M_S = 0 determinants, lowest singlet state
+Full-CI         all electrons correlated, M_S = 0 determinants, lowest singlet state
     2 electrons (1 alpha, 1 beta) in 160 orbitals: 160 alpha x 160 beta strings = 25,600 determinants
     spin-adapted: 12,880 configuration state functions with S = 0 (Weyl–Paldus), the Davidson
     vectors projected onto S = 0 (Loewdin projector from S^2), sigma = H c in the determinants
@@ -518,9 +518,9 @@ Full CI         all electrons correlated, M_S = 0 determinants, lowest singlet s
     converged when |H c - E c| < 1.0e-06 and |dE| < 1.0e-10 E_h
     Davidson converged in 12 iterations (2.75 s)
 
-Full CI energies (E_h)
+Full-CI energies (E_h)
     RHF energy                       -1.1335981123
-    Full CI energy                   -1.1742521028
+    Full-CI energy                   -1.1742521028
     correlation energy               -0.0406539905
     <S^2>                             0.0000000000
     weight of the RHF determinant |C_0|^2  0.98200255
@@ -541,8 +541,8 @@ Natural orbital occupation numbers (largest 8; they sum to 2)
     1.96425522    0.01989148    0.00601307    0.00425969    0.00425969
     0.00019867    0.00019110    0.00014400
 
-    Final energies: Full CI/aug-cc-pCV5Z single point + thermal corrections of Full CI/aug-cc-pCVQZ (298.15 K, 101325 Pa)
-      E(Full CI/aug-cc-pCV5Z)            -1.1742521028 E_h
+    Final energies: Full-CI/aug-cc-pCV5Z single point + thermal corrections of Full-CI/aug-cc-pCVQZ (298.15 K, 101325 Pa)
+      E(Full-CI/aug-cc-pCV5Z)            -1.1742521028 E_h
       E + ZPE                             -1.1642283443 E_h
       U = E + thermal energy              -1.1618678822 E_h
       H = E + thermal enthalpy            -1.1609236973 E_h
@@ -551,14 +551,14 @@ Natural orbital occupation numbers (largest 8; they sum to 2)
 
 ---- Summary --------------------------------------------------------------------------
     Hartree–Fock (RHF) total energy:  -1.1335981123 E_h (9 iterations)
-    Full CI total energy:  -1.1742521028 E_h
+    Full-CI total energy:  -1.1742521028 E_h
     Job: Optimisation + frequencies + single-point energy
     Final geometry:
       R(H1–H2)       =   0.74199497 Å   (1.40216728 bohr)
-    Final energy (Full CI/aug-cc-pCV5Z): -1.1742521028 E_h
+    Final energy (Full-CI/aug-cc-pCV5Z): -1.1742521028 E_h
     Optimisation: converged, 3 steps
     Harmonic wavenumbers (cm-1): 4399.92
-    Thermochemistry at 298.15 K and 101325 Pa (corrections from Full CI/aug-cc-pCVQZ):
+    Thermochemistry at 298.15 K and 101325 Pa (corrections from Full-CI/aug-cc-pCVQZ):
       E + ZPE        -1.1642283443 E_h
       U              -1.1618678822 E_h
       H              -1.1609236973 E_h
@@ -1102,7 +1102,7 @@ Natural orbital occupation numbers (largest 8; they sum to 2)
      159  H2    6g+3      -0.000000
      160  H2    6g+4       0.000000
 
-  Full CI natural orbitals (11 orbitals)
+  Full-CI natural orbitals (11 orbitals)
 
                                 1           2           3           4           5
     Occupation           1.964255    0.019891    0.006013    0.004260    0.004260
@@ -1607,12 +1607,12 @@ ngs":92.0,"determinants":8464.0,"feasible":true,"memoryMB":390.6960754394531,"or
 null,"seconds":0.5778819900472222},"integralMemoryMB":69.8301773071289,"integralsStored":true,"longC
 alculation":false,"rhfSeconds":0.0434886929125,"threads":12,"totalSeconds":0.6213706829597222,"uniqu
 eIntegrals":9152781},"fci":null,"frequencies":{"analytic":true,"coordinates":[],"description":"analy
-tic (Full CI vector responses along 1 internal direction, CPHF orbital response of all 6 coordinates
+tic (Full-CI vector responses along 1 internal direction, CPHF orbital response of all 6 coordinates
 , Z-vector; translations and rotations by invariance)","dipole":[-5.524316424500054e-17,-2.951791002
 280286e-16,1.354472090042691e-13],"energy":-1.1738674494703147,"energyEvaluations":0,"geometry":{"R"
 :1.4021672802276368,"angle":null,"atoms":[{"Z":1,"position":[0.0,0.0,-0.7010836401138184],"symbol":"
 H"},{"Z":1,"position":[0.0,0.0,0.7010836401138184],"symbol":"H"}]},"gradientEvaluations":0,"intensit
-ies":true,"intensityDescription":"analytic (electric-field perturbations: CPHF and Full CI vector re
+ies":true,"intensityDescription":"analytic (electric-field perturbations: CPHF and Full-CI vector re
 sponses)","isotopes":["1H","1H"],"linear":true,"lowFrequencies":[-0.3559108633336109,-0.355910863333
 6109,-4.554617305895983e-05,4.135602660956037e-06,4.135604081849961e-06],"masses":[1.007825031898,1.
 007825031898],"modes":[{"displacement":[[0.0,0.0,0.7071067811865475],[0.0,0.0,-0.7071067811865476]],
@@ -1686,12 +1686,12 @@ lecule":"H2","optAlgorithm":"gediis","optConvergence":"tight","optHessian":"auto
 0,"printLevel":2,"recalcFC":0,"reference":null,"scan":null,"scanStart":null,"scfMaxIter":100,"spBasi
 s":"aug-cc-pCV5Z","spMethod":"","temperature":298.15,"threads":0,"tsHessian":"calcfc"},"job":{"compl
 eted":true,"estimate":{"longCalculation":true,"memoryMB":2025.048828125,"notes":["Geometry optimisat
-ion: analytic gradient (Full CI densities, Z-vector); typically 6 steps (at most 50); analytic initi
+ion: analytic gradient (Full-CI densities, Z-vector); typically 6 steps (at most 50); analytic initi
 al Hessian \u2014 about 24 s","Hessian: analytic Hessian: CI-vector responses along the 1 internal d
 irection and the 3 electric-field components (IR intensities), CPHF orbital response of all 6 coordi
 nates, Z-vector \u2014 about 13 s","Single-point energy: single point at the optimised geometry \u20
 14 about 8 s"],"refusal":null,"steps":[{"analytic":true,"basis":"aug-cc-pCVQZ","evaluationKind":"ste
-ps","evaluations":6,"how":"analytic gradient (Full CI densities, Z-vector); typically 6 steps (at mo
+ps","evaluations":6,"how":"analytic gradient (Full-CI densities, Z-vector); typically 6 steps (at mo
 st 50); analytic initial Hessian","memoryMB":830.0499114990234,"method":"FCI","name":"Geometry optim
 isation","seconds":23.639636941128533},{"analytic":true,"basis":"aug-cc-pCVQZ","evaluationKind":"res
 ponses","evaluations":4,"how":"analytic Hessian: CI-vector responses along the 1 internal direction 
@@ -1700,8 +1700,8 @@ vector","memoryMB":2714.1398544311523,"method":"FCI","name":"Hessian","seconds":
 analytic":true,"basis":"aug-cc-pCV5Z","evaluationKind":"energies","evaluations":1,"how":"single poin
 t at the optimised geometry","memoryMB":2025.048828125,"method":"FCI","name":"Single-point energy","
 seconds":8.338340791650278}],"totalSeconds":45.27527351216361,"warnings":["Long calculation: Optimis
-ation + frequencies + single-point energy with Full CI/aug-cc-pCVQZ, estimated about 45 s on 12 thre
-ads."]},"finalEnergy":-1.1742521027924047,"finalEnergyLabel":"Full CI/aug-cc-pCV5Z","finalGeometry":
+ation + frequencies + single-point energy with Full-CI/aug-cc-pCVQZ, estimated about 45 s on 12 thre
+ads."]},"finalEnergy":-1.1742521027924047,"finalEnergyLabel":"Full-CI/aug-cc-pCV5Z","finalGeometry":
 {"R":1.4021672802276368,"angle":null,"atoms":[{"Z":1,"position":[0.0,0.0,-0.7010836401138184],"symbo
 l":"H"},{"Z":1,"position":[0.0,0.0,0.7010836401138184],"symbol":"H"}]},"initialGeometry":{"R":1.4011
 18538793066,"angle":null,"atoms":[{"Z":1,"position":[0.0,0.0,-0.700559269396533],"symbol":"H"},{"Z":
@@ -1718,7 +1718,7 @@ gy":1e-08,"maxDisplacement":6e-05,"maxForce":1.5e-05,"rmsDisplacement":4e-05,"rm
 nTestFailed":false,"finalEnergy":-1.1738674494703147,"finalGeometry":{"R":1.4021672802276368,"angle"
 :null,"atoms":[{"Z":1,"position":[0.0,0.0,-0.7010836401138184],"symbol":"H"},{"Z":1,"position":[0.0,
 0.0,0.7010836401138184],"symbol":"H"}]},"finalParameters":[{"angle":false,"name":"R(H1\u2013H2)","va
-lue":1.4021672802276368}],"gediisSteps":0,"gradient":"analytic (Full CI one- and two-particle densit
+lue":1.4021672802276368}],"gediisSteps":0,"gradient":"analytic (Full-CI one- and two-particle densit
 ies, orbital response by Z-vector)","hessianEvaluations":1,"history":[{"converged":false,"convergenc
 e":[{"applicable":true,"met":false,"name":"Maximum force","threshold":1.5e-05,"value":0.000387870890
 740008},{"applicable":true,"met":false,"name":"RMS force","threshold":1e-05,"value":0.00038787089074
@@ -2569,7 +2569,7 @@ ation":0.00019866809773269568},{"energy":null,"label":"","number":7,"occupation"
 48},{"energy":null,"label":"","number":8,"occupation":0.0001439974264541997},{"energy":null,"label":
 "","number":9,"occupation":0.00014399742645416645},{"energy":null,"label":"","number":10,"occupation
 ":8.95362530935828e-05},{"energy":null,"label":"","number":11,"occupation":8.953625309358181e-05}],"
-title":"Full CI natural orbitals"}],"shells":[{"atom":0,"center":[0.0,0.0,-0.7010836401138184],"coef
+title":"Full-CI natural orbitals"}],"shells":[{"atom":0,"center":[0.0,0.0,-0.7010836401138184],"coef
 ficients":[0.8591719394034272],"exponents":[1.283],"first":0,"l":0,"pure":true},{"atom":0,"center":[
 0.0,0.0,-0.7010836401138184],"coefficients":[0.40165192820436274],"exponents":[0.4655],"first":1,"l"
 :0,"pure":true},{"atom":0,"center":[0.0,0.0,-0.7010836401138184],"coefficients":[0.01785187221253622
@@ -2628,7 +2628,7 @@ l":3,"pure":true},{"atom":1,"center":[0.0,0.0,0.7010836401138184],"coefficients"
 ],"coefficients":[11.77418559978862],"exponents":[2.358],"first":142,"l":4,"pure":true},{"atom":1,"c
 enter":[0.0,0.0,0.7010836401138184],"coefficients":[0.2075558395625144],"exponents":[0.543],"first":
 151,"l":4,"pure":true}]},"reference":"RHF","refusal":null,"report":"\u03a8Lab \u2013 restricted Hart
-ree\u2013Fock and Full CI\n=========================================================================
+ree\u2013Fock and Full-CI\n=========================================================================
 =====\nMolecule        H2, 2 electrons, closed shell (charge 0, multiplicity 1)\nGeometry        R(H
 \u2013H) = 0.741995 \u00c5 (1.402167 bohr)\nCartesian coordinates (bohr)\n    H       0.0000000000  
     0.0000000000     -0.7010836401\n    H       0.0000000000      0.0000000000      0.7010836401\nNu
@@ -2690,7 +2690,7 @@ T                 2.0077950672\n\nOrbital energies (E_h), 1 occupied (*)\n     1
  151      17.78830814   152      18.75836328\n   153      18.75836328   154      18.96712880   155  
     18.96712880   156      19.46046404\n   157      23.08997245   158      24.10171778   159      24
 .10171778   160      28.95535877\n    HOMO -0.59429872 E_h, LUMO 0.03863614 E_h, gap 0.63293486 E_h\
-n\nFull CI         all electrons correlated, M_S = 0 determinants, lowest singlet state\n    2 elect
+n\nFull-CI         all electrons correlated, M_S = 0 determinants, lowest singlet state\n    2 elect
 rons (1 alpha, 1 beta) in 160 orbitals: 160 alpha x 160 beta strings = 25,600 determinants\n    spin
 -adapted: 12,880 configuration state functions with S = 0 (Weyl\u2013Paldus), the Davidson\n    vect
 ors projected onto S = 0 (Loewdin projector from S^2), sigma = H c in the determinants\n    integral
@@ -2704,7 +2704,7 @@ rojection (C = C^T),\n    converged when |H c - E c| < 1.0e-06 and |dE| < 1.0e-1
 e-06       8\n       9           -1.174252102792     3.226e-07       9\n      10           -1.174252
 102792     5.488e-08      10\n      11           -1.174252102792     1.051e-08       2\n      12    
        -1.174252102792     2.384e-09       3\n    Davidson converged in 12 iterations (2.75 s)\n\nFu
-ll CI energies (E_h)\n    RHF energy                       -1.1335981123\n    Full CI energy        
+ll-CI energies (E_h)\n    RHF energy                       -1.1335981123\n    Full-CI energy        
            -1.1742521028\n    correlation energy               -0.0406539905\n    <S^2>             
                 0.0000000000\n    weight of the RHF determinant |C_0|^2  0.98200255\n\nLeading deter
 minants (occupied MOs, alpha | beta; excitation level relative to RHF)\n     +0.99096042   1        

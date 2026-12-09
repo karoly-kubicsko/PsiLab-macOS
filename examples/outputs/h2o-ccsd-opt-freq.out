@@ -1,6 +1,6 @@
 ========================================================================================
                                 ΨLab 13.0
-  restricted Hartree-Fock, coupled cluster and Full CI for closed-shell molecules
+  restricted Hartree-Fock, coupled cluster and Full-CI for closed-shell molecules
 ========================================================================================
   Program      ΨLab 13.0 (C++17 backend; integrals, SCF, CC, CI, derivatives)
   Started      2026-11-17 17:21:40
@@ -22,7 +22,7 @@
     max_steps        = 50
     threads          = all cores
     memory           = 1024 MB (two-electron integrals in memory up to this size)
-    fci_memory       = 4096 MB (limit of Full CI, coupled cluster and correlated gradients)
+    fci_memory       = 4096 MB (limit of Full-CI, coupled cluster and correlated gradients)
 
     Input file as given:
     | # ΨLab input file: water, CCSD/aug-cc-pVDZ geometry optimisation and harmonic frequencies.

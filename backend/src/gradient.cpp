@@ -189,7 +189,7 @@ void correlated_energy(SinglePoint& sp, const BasisSet& basis, const ElectronicO
         sp.energy = sp.fci->total_energy;
         sp.converged = sp.fci->converged;
         if (!sp.fci->converged)
-            sp.warnings.push_back(format("The Full CI (Davidson) did not converge in %d iterations.", sp.fci->iterations));
+            sp.warnings.push_back(format("The Full-CI (Davidson) did not converge in %d iterations.", sp.fci->iterations));
         return;
     }
     CCMethod ccm = CCMethod::CCSD;
@@ -597,9 +597,9 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
             sp.energy = sp.fci->total_energy;
             sp.converged = sp.fci->converged;
             if (!sp.fci->converged)
-                sp.warnings.push_back(format("The Full CI (Davidson) did not converge in %d iterations.", sp.fci->iterations));
+                sp.warnings.push_back(format("The Full-CI (Davidson) did not converge in %d iterations.", sp.fci->iterations));
             if (sp.converged) {
-                if (cb.note) cb.note("Full CI spin densities from the CI vector");
+                if (cb.note) cb.note("Full-CI spin densities from the CI vector");
                 const OpenShellGradient og = open_shell_fci_gradient(mol, basis, sp.rhf, mo, sp.fci->vector, o.threads, o.memory_mb);
                 CorrelatedGradientResult cg;
                 cg.gradient = og.gradient;
@@ -620,7 +620,7 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
             }
             sp.fci->vector.clear();
             sp.fci->vector.shrink_to_fit();
-            g.description = "analytic (Full CI on " + ref +
+            g.description = "analytic (Full-CI on " + ref +
                             " orbitals: spin-resolved one- and two-particle densities of the CI vector; the energy is "
                             "invariant to the orbital rotations, so there is no Z-vector)";
         } else if (so) {
@@ -729,11 +729,11 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
                                               fci_options(o, true), cb.fci);
                 sp.energy = sp.fci->total_energy;
                 sp.converged = sp.fci->converged;
-                if (cb.note) cb.note("Full CI densities from the CI vector");
+                if (cb.note) cb.note("Full-CI densities from the CI vector");
                 dens = fci_densities(nmo, nocc, nocc, sp.fci->vector, o.threads);
                 sp.fci->vector.clear();
                 sp.fci->vector.shrink_to_fit();
-                g.description = "analytic (Full CI one- and two-particle densities, orbital response by Z-vector)";
+                g.description = "analytic (Full-CI one- and two-particle densities, orbital response by Z-vector)";
             } else {
                 const bool triples = method == "CCSD(T)";
                 const CCIntegrals ints = cc_integrals_from_mo(mo, nocc);
