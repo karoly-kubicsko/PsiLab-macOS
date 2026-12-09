@@ -323,16 +323,68 @@ tell application "System Events"
     end tell
 end tell
 APPLESCRIPT
+# File > Export Results as Text… opens an NSSavePanel with runModal: a window of its own, whose
+# content the sandbox's open-and-save-panel service draws. 28.0 (app run 425, the merge of #72): 27.0
+# pressed Return a fixed 3 s after the menu click; a panel that came up later (the service starts
+# cold on a busy runner) did not get the Return, stayed open, and nothing was saved. The script now
+# waits for the panel's window (up to 30 s), presses Return in it until it closes (at most 5 times,
+# 4 s apart) and reports what happened; ui_smoke.sh prints the report and names it in a failure.
+# If the window cannot be seen or counted, Return is pressed anyway (no worse than 27.0).
 cat > "$OUT/export-text.applescript" <<'APPLESCRIPT'
-tell application "System Events"
-    tell process "ΨLab"
-        set frontmost to true
-        click menu item "Export Results as Text…" of menu 1 of menu bar item "File" of menu bar 1
-        delay 3
+on windowCount()
+    try
+        tell application "System Events" to return count of windows of process "ΨLab"
+    on error
+        return -1
+    end try
+end windowCount
+
+on pressReturn()
+    tell application "System Events"
+        set frontmost of process "ΨLab" to true
         key code 36
-        delay 3
     end tell
-end tell
+end pressReturn
+
+on run
+    tell application "System Events" to set frontmost of process "ΨLab" to true
+    set windowsBefore to my windowCount()
+    tell application "System Events"
+        click menu item "Export Results as Text…" of menu 1 of menu bar item "File" of menu bar 1 of process "ΨLab"
+    end tell
+    if windowsBefore < 0 then
+        delay 3
+        my pressReturn()
+        delay 3
+        return "the windows of ΨLab could not be counted; Return pressed 3 s after the menu click (as in 27.0)"
+    end if
+    -- the panel's window: up to 30 s
+    set halfSeconds to 0
+    repeat while my windowCount() ≤ windowsBefore and halfSeconds < 60
+        delay 0.5
+        set halfSeconds to halfSeconds + 1
+    end repeat
+    if my windowCount() ≤ windowsBefore then
+        my pressReturn()
+        delay 3
+        return "NO SAVE PANEL WINDOW within 30 s of the menu click (" & windowsBefore & " window(s) before); Return pressed anyway"
+    end if
+    set report to "save panel after " & (halfSeconds / 2) & " s"
+    -- Return until the panel has closed
+    repeat with attempt from 1 to 5
+        delay 1
+        my pressReturn()
+        set halfSeconds to 0
+        repeat
+            delay 0.5
+            set halfSeconds to halfSeconds + 1
+            set n to my windowCount()
+            if n ≥ 0 and n ≤ windowsBefore then return report & "; closed " & (halfSeconds / 2) & " s after Return " & attempt
+            if halfSeconds ≥ 6 then exit repeat
+        end repeat
+    end repeat
+    return report & "; STILL OPEN after Return 5 times"
+end run
 APPLESCRIPT
 cat > "$OUT/cancel.applescript" <<'APPLESCRIPT'
 tell application "System Events"
@@ -902,8 +954,13 @@ shard_2() {
     echo "::endgroup::"
     expect "clipboard-summary" "ΨLab – HeH+ (STO-3G)" "-2.86066199 E_h"
 
-    echo "== File > Export Results as Text (accept the save panel with Return)"
-    with_timeout 40 osascript "$OUT/export-text.applescript" || fail "Export Results as Text" "could not drive the export"
+    echo "== File > Export Results as Text (wait for the save panel, accept it with Return)"
+    local export_report export_status
+    export_report=$(with_timeout 90 osascript "$OUT/export-text.applescript")
+    export_status=$?
+    echo "export: ${export_report:-no report}"
+    [ "$export_status" -eq 0 ] \
+        || fail "Export Results as Text" "could not drive the export (osascript exit status $export_status): ${export_report:-no report}"
     EXPORTED=$(find "$HOME" -name 'PsiLab-HeH+-STO3G-R1.4632.txt' -mmin -10 2>/dev/null | head -n 1)
     echo "::group::exported text file"
     if [ -n "$EXPORTED" ]; then
@@ -914,7 +971,9 @@ shard_2() {
         echo "[...]"
         tail -n 60 "$EXPORTED"
     else
-        fail "Export Results as Text" "exported file PsiLab-HeH+-STO3G-R1.4632.txt NOT found"
+        # what was on the screen (a save panel still open?)
+        shot "06-export-text-not-saved"
+        fail "Export Results as Text" "exported file PsiLab-HeH+-STO3G-R1.4632.txt NOT found (${export_report:-no report})"
     fi
     echo "::endgroup::"
 
