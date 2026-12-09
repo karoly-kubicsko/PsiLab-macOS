@@ -260,10 +260,10 @@ static void test_numerical() {
         const GradientResult f = run_gradient(mol, b, "FCI", o);
         CHECK(!t.analytic && f.analytic);
         CHECK(!t.numerical_reason.empty());
-        check_max("H2 CCSDT (numerical) = Full CI (analytic) energy", std::fabs(t.point.energy - f.point.energy), 1e-9);
+        check_max("H2 CCSDT (numerical) = Full-CI (analytic) energy", std::fabs(t.point.energy - f.point.energy), 1e-9);
         double w = 0.0;
         for (std::size_t x = 0; x < t.gradient.size(); ++x) w = std::max(w, std::fabs(t.gradient[x] - f.gradient[x]));
-        check_max("H2 CCSDT (numerical) = Full CI (analytic) gradient", w, 3e-5);
+        check_max("H2 CCSDT (numerical) = Full-CI (analytic) gradient", w, 3e-5);
         std::printf("     CCSDT: %s\n     reason: %s\n", t.description.c_str(), t.numerical_reason.c_str());
     }
     // Removed near-linear dependencies: the correlated gradient falls back to numerical.

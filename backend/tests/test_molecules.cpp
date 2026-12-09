@@ -460,10 +460,8 @@ int main() {
             const json j = run(in);
             return j["error"].is_null() ? std::string() : j["error"].get<std::string>();
         };
-        CHECK(contains(err({{"molecule", "NH3"}, {"method", "FCI"}}), "Full CI for NH3 is impossible") ||
-              contains(err({{"molecule", "NH3"}, {"method", "FCI"}}), "Full-CI for NH3 is impossible"));
-        CHECK(contains(err({{"molecule", "H2O2"}, {"method", "FCI"}}), "Full CI for H2O2 is impossible") ||
-              contains(err({{"molecule", "H2O2"}, {"method", "FCI"}}), "Full-CI for H2O2 is impossible"));
+        CHECK(contains(err({{"molecule", "NH3"}, {"method", "FCI"}}), "Full-CI for NH3 is impossible"));
+        CHECK(contains(err({{"molecule", "H2O2"}, {"method", "FCI"}}), "Full-CI for H2O2 is impossible"));
         CHECK(contains(err({{"molecule", "NH3"}, {"method", "CCSDT"}, {"job", "freq"}}),
                        "CCSDT frequencies for NH3 are not possible"));
         CHECK(contains(err({{"molecule", "NH3"}, {"angle", 125.0}}), "between 60 and 120"));

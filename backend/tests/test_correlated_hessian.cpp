@@ -185,8 +185,8 @@ static void test_fci(const char* xyz, int charge, const std::string& basis_name,
                 label.c_str(), basis_name.c_str(), f.determinants, ta, h.method_iterations, h.method_residual,
                 h.zvector_iterations, tf, big, h.asymmetry);
     CHECK(h.method_converged && h.cphf_converged && h.zvector_converged);
-    check_max(label + " " + basis_name + ": analytic Full CI Hessian vs differences of analytic gradients", worst, tol);
-    check_dipoles(label + " " + basis_name + " Full CI", h, fr);
+    check_max(label + " " + basis_name + ": analytic Full-CI Hessian vs differences of analytic gradients", worst, tol);
+    check_dipoles(label + " " + basis_name + " Full-CI", h, fr);
 }
 
 static void test_ccsd(const char* xyz, int charge, const std::string& basis_name, const std::string& label, double tol,

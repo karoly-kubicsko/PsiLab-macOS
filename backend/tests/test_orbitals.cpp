@@ -278,7 +278,7 @@ static void test_natural(const json& ref) {
         scale = std::max(scale, r);
         worst = std::max(worst, std::fabs(rho - r));
     }
-    check_max("LiH: Full CI density sum_k n_k chi_k^2 at 18 points vs PySCF (relative)", worst / scale, 1e-7);
+    check_max("LiH: Full-CI density sum_k n_k chi_k^2 at 18 points vs PySCF (relative)", worst / scale, 1e-7);
     // the output keeps the occupied and ten more natural orbitals
     const OrbitalData shown = make_orbital_data(m.molecule, m.basis, *m.rhf, &*m.fci);
     CHECK(shown.sets.size() == 2 && shown.sets[1].orbitals.size() == 12);

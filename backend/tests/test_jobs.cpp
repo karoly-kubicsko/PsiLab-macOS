@@ -604,13 +604,13 @@ int main() {
                 if (!r["optimization"].is_null()) {
                     const double dr = std::fabs(r["optimization"]["finalGeometry"]["R"].get<double>() - r_fci) * kBohr;
                     const double de = std::fabs(r["optimization"]["finalEnergy"].get<double>() - e_fci);
-                    check_max("  " + mol + " " + methods[k] + " = Full CI: R_e (angstrom)", dr, numerical ? 5e-5 : 1e-6);
-                    check_max("  " + mol + " " + methods[k] + " = Full CI: energy at R_e (E_h)", de, numerical ? 1e-8 : 1e-9);
+                    check_max("  " + mol + " " + methods[k] + " = Full-CI: R_e (angstrom)", dr, numerical ? 5e-5 : 1e-6);
+                    check_max("  " + mol + " " + methods[k] + " = Full-CI: energy at R_e (E_h)", de, numerical ? 1e-8 : 1e-9);
                 } else {
-                    check_max("  " + mol + " " + methods[k] + " = Full CI: energy at the Full CI R_e (E_h)",
+                    check_max("  " + mol + " " + methods[k] + " = Full-CI: energy at the Full-CI R_e (E_h)",
                               std::fabs(r["frequencies"]["energy"].get<double>() - e_fci), 1e-9);
                 }
-                check_max("  " + mol + " " + methods[k] + " = Full CI: wavenumber (cm-1)", dw, numerical ? 0.5 : 0.05);
+                check_max("  " + mol + " " + methods[k] + " = Full-CI: wavenumber (cm-1)", dw, numerical ? 0.5 : 0.05);
             }
             if (mol == "LiH") {
                 // LiH CCSD(T) and Full-CI against PySCF + geomeTRIC
@@ -830,7 +830,7 @@ int main() {
         };
         const std::vector<std::pair<std::string, json>> jobs = {
             {"H2O RHF opt+freq", {{"molecule", "H2O"}, {"method", "RHF"}, {"job", "opt+freq"}, {"R", 1.0}, {"angle", 110.0}}},
-            {"LiH Full CI energy", {{"molecule", "LiH"}, {"method", "FCI"}}},
+            {"LiH Full-CI energy", {{"molecule", "LiH"}, {"method", "FCI"}}},
             {"H2O CCSD energy", {{"molecule", "H2O"}, {"method", "CCSD"}}},
         };
         for (const auto& [label, input] : jobs) {

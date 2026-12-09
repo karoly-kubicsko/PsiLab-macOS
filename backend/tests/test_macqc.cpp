@@ -203,9 +203,11 @@ static void test_api() {
     CHECK(ok["fci"]["groundStateVector"].size() == 4);
     CHECK(ok["input"]["nGaussians"].get<int>() == 3);
     CHECK(ok["report"].get<std::string>().find("CALCULATION CONVERGED") != std::string::npos);
-    // 28.0 (WP7, R-28): both spellings while the rename is in progress
-    CHECK(ok["report"].get<std::string>().find("FULL CI") != std::string::npos ||
-          ok["report"].get<std::string>().find("FULL-CI") != std::string::npos);
+    CHECK(ok["report"].get<std::string>().find("FULL-CI CALCULATION") != std::string::npos);
+    CHECK(ok["report"].get<std::string>().find("FULL-CI EIGENVALUES") != std::string::npos);
+    // 28.0 (WP7, R-28): the spelling of 27.0 and earlier is gone from the report
+    const std::string old_upper = "FULL CI";
+    CHECK(ok["report"].get<std::string>().find(old_upper) == std::string::npos);
 
     // Defaults when the object is empty.
     CHECK(run_json("{}")["error"].is_null());

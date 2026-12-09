@@ -183,7 +183,7 @@ static void test_numerical_and_limits() {
     const OptimizationResult f = optimize(h2, "aug-cc-pVDZ", "FCI", true);
     CHECK(t.converged && f.converged);
     CHECK(!t.final_point.analytic && f.final_point.analytic);
-    check_max("H2 CCSDT (numerical gradient) = Full CI (analytic) optimum, angstrom",
+    check_max("H2 CCSDT (numerical gradient) = Full-CI (analytic) optimum, angstrom",
               std::fabs(geo_of(t).r1 - geo_of(f).r1), 2e-5);
     const OptimizationResult l = optimize(water(1.2, 1.2, 70.0), "aug-cc-pVDZ", "RHF", false, 2);
     CHECK(!l.converged);

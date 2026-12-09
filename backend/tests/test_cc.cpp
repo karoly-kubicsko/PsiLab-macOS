@@ -152,12 +152,12 @@ static void test_molecules_pyscf() {
 
 // CCSDT and CCSDTQ through the driver: exact for two and four electrons.
 static void test_molecules_exact() {
-    std::printf("-- CCSDT/CCSDTQ equal Full CI for H2 and LiH (fci_reference.json)\n");
+    std::printf("-- CCSDT/CCSDTQ equal Full-CI for H2 and LiH (fci_reference.json)\n");
     const json data = json::parse(read_file(std::string(MACQC_TEST_DATA_DIR) + "/fci_reference.json"));
     auto fci = [&](const std::string& m, const std::string& b) {
         for (const json& c : data["cases"])
             if (c["molecule"] == m && c["basis"] == b) return c["fci_energy"].get<double>();
-        throw std::runtime_error("no Full CI reference for " + m + "/" + b);
+        throw std::runtime_error("no Full-CI reference for " + m + "/" + b);
     };
     for (const char* method : {"CCSD", "CCSDT", "CCSDTQ"}) {
         const MolecularResult r = run("H2", "aug-cc-pVDZ", method);
