@@ -258,7 +258,7 @@ final class DecodingTests: XCTestCase {
     /// app shows "internal error" (27.0: "could not be decoded: keyNotFound").
     func testInternalErrorFallbackJSON() throws {
         let json = try Fixtures.text("internal-error.json")
-        let out = try InterfaceText.decodeOutput(json)
+        let out = try JSONDecoder().decode(MacQCOutput.self, from: Data(json.utf8))
         XCTAssertEqual(out.error, "internal error")
         XCTAssertNil(out.hf)
         XCTAssertNil(out.rhf)
@@ -286,19 +286,28 @@ final class DecodingTests: XCTestCase {
         // one CI vector: 8 bytes per determinant, 17.2 PB as in the backend's message
         XCTAssertEqual(Fmt.memory(fci.determinants * 8 / 1_048_576), "17.2 PB")
         XCTAssertTrue(try XCTUnwrap(fci.reason).contains("one CI vector alone would need 17.2 PB"))
-        XCTAssertTrue(try XCTUnwrap(out.refusal).hasPrefix("Full-CI is not possible here"), "decoded in the interface's Full-CI form")
+        XCTAssertTrue(try XCTUnwrap(out.refusal).hasPrefix("Full-CI is not possible here"), "as the backend writes it (28.0)")
         XCTAssertEqual(out.job?.estimate.refusal, out.refusal)
     }
 
-    /// 17.0: texts are decoded in the Full-CI form, except the output file and the report.
+    /// 28.0 (WP7, R-28): the backend writes Full-CI; a results file of 27.0 or earlier, which has the
+    /// old spelling, is read with every text in the Full-CI form except the output file and the report.
     func testFullCIFormOfDecodedTexts() throws {
         let raw = try Fixtures.text("estimate-h2o-fci-augccpvtz.json")
-        XCTAssertTrue(raw.contains("Full CI is not possible here"), "the backend writes Full CI (until WP7)")
-        let out = try InterfaceText.decodeOutput(raw)
-        XCTAssertFalse(out.refusal?.contains("Full CI") ?? true)
-        let plain = try JSONDecoder().decode(MacQCOutput.self, from: Data(raw.utf8))
-        XCTAssertEqual(out.report, plain.report, "the report stays as the backend wrote it")
-        XCTAssertEqual(out.output, plain.output, "the output file stays as the backend wrote it")
+        XCTAssertTrue(raw.contains("Full-CI is not possible here"), "the backend writes Full-CI (28.0)")
+        XCTAssertFalse(raw.contains(OldResultsFile.oldFullCI), "and never the old spelling")
+        // the same results as ΨLab 27.0 wrote them, with a report in the old spelling
+        var old = raw.replacingOccurrences(of: "Full-CI", with: OldResultsFile.oldFullCI)
+        let oldReport = OldResultsFile.oldFullCI + " energies"
+        old = old.replacingOccurrences(of: "\"report\": \"\"", with: "\"report\": \"\(oldReport)\"")
+        XCTAssertTrue(old.contains("\"report\": \"\(oldReport)\""), "the fixture has an empty report")
+        let out = try OldResultsFile.decodeOutput(old)
+        XCTAssertTrue(try XCTUnwrap(out.refusal).hasPrefix("Full-CI is not possible here"))
+        XCTAssertEqual(out.report, oldReport, "the report stays as it was written")
+        let plain = try JSONDecoder().decode(MacQCOutput.self, from: Data(old.utf8))
+        XCTAssertEqual(out.output, plain.output, "the output file stays as it was written")
+        let current = try OldResultsFile.decodeOutput(raw)
+        XCTAssertEqual(current.refusal, out.refusal, "a file of 28.0 is read unchanged")
     }
 
     // MARK: H₂⁺ (macqc_h2plus)

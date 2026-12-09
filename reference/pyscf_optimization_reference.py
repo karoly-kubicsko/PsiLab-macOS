@@ -2,7 +2,7 @@
 """Optimised geometries for ΨLab 5.0 with PySCF analytic gradients and geomeTRIC.
 
 PySCF computes the energies and analytic gradients (RHF, CCSD, CCSD(T) through
-pyscf.grad.ccsd_t, Full CI as CASCI with every orbital active), geomeTRIC (an independent
+pyscf.grad.ccsd_t, Full-CI as CASCI with every orbital active), geomeTRIC (an independent
 optimiser in translation-rotation-internal coordinates) minimises with tight thresholds
 (gradient max 1.5e-6, RMS 1e-6 E_h/bohr; displacement 1.5e-5 / 1e-5 bohr; energy 1e-10 E_h).
 Same basis files, all electrons correlated, starting from ΨLab's default (experimental)

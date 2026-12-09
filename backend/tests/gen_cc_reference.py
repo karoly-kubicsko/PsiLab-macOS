@@ -6,14 +6,14 @@ Usage: python3 backend/tests/gen_cc_reference.py
 Each case is a set of spatial MO integrals (h, (pq|rs)) with a closed-shell reference.
 CCSD, CCSDT and CCSDTQ are solved by brute force: the cluster operator is a matrix in
 the M_S = 0 determinant space and the residuals <mu| exp(-T) H exp(T) |0> are formed
-by matrix-vector products, so no coupled-cluster equations are coded here. Full CI is
+by matrix-vector products, so no coupled-cluster equations are coded here. Full-CI is
 the lowest eigenvalue of H in the same space. Cases:
 
   random-3o4v  random integrals with the permutational symmetry of real orbitals
                (3 doubly occupied, 4 virtual orbitals; non-diagonal Fock matrix);
   h2o-sto3g    H2O, STO-3G (PySCF integrals), 5 occupied, 2 virtual orbitals;
   lih-631g     LiH, 6-31G (PySCF integrals), 2 occupied, 9 virtual orbitals
-               (CCSDTQ = Full CI for four electrons).
+               (CCSDTQ = Full-CI for four electrons).
 
 The PySCF CCSD and CCSD(T) energies of the molecular cases are stored as a check of the
 brute-force solver and of the closed-shell implementation.

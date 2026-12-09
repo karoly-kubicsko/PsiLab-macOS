@@ -1,4 +1,4 @@
-# ΨLab input file: HeH+ with Hartree-Fock and Full CI
+# ΨLab input file: HeH+ with Hartree-Fock and Full-CI
 # One 'key = value' per line; '#' starts a comment.
 
 basis     = STO-3G           # STO-1G, STO-2G or STO-3G

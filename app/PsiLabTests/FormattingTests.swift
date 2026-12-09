@@ -5,8 +5,8 @@
 //  28.0 (review of 27.0, R-14, WP6, test 2e): the formatting helpers (Formatting.swift, the scan
 //  values of Molecules.swift, the potential-curve table) and the Full-CI display labels: units,
 //  digits, negative zero, very large and very small numbers. The tests assert the strings of 28.0
-//  as they are, including some that WP7 (terminology) will change, e.g. "Full CI" in the HeH⁺ report
-//  title and a negative zero printed as "-0.00000000"; WP7 updates these assertions with the change.
+//  as they are, e.g. a negative zero printed as "-0.00000000". 28.0 (WP7, R-28): the method is
+//  written Full-CI everywhere, the HeH⁺ report title included.
 //
 
 import XCTest
@@ -139,7 +139,7 @@ final class FormattingTests: XCTestCase {
         XCTAssertEqual(ScanSettings.number(1.23456789), "1.234568")
     }
 
-    // MARK: Full-CI display labels (17.0: the interface writes Full-CI, the backend Full CI)
+    // MARK: Full-CI labels (17.0: the interface writes Full-CI; 28.0: the backend too)
 
     func testFullCILabels() {
         XCTAssertEqual(MethodChoice.fci.title, "Full-CI")
@@ -147,16 +147,14 @@ final class FormattingTests: XCTestCase {
         XCTAssertEqual(MethodChoice.title(of: "RHF"), "HF")
         XCTAssertEqual(MethodChoice.title(of: "UMP2"), "UMP2", "labels with the reference stay")
         XCTAssertEqual(MethodChoice.title(of: "CCSD(T)"), "CCSD(T)")
-        XCTAssertEqual(MethodChoice(name: "Full CI"), .fci)
+        XCTAssertEqual(MethodChoice(name: OldResultsFile.oldFullCI), .fci, "the spelling of 27.0 stays accepted (launch arguments)")
         XCTAssertEqual(MethodChoice(name: "full-ci"), .fci)
         XCTAssertEqual(MethodChoice(name: "FCI"), .fci)
         XCTAssertEqual(MethodChoice(name: "uhf"), .hf)
         XCTAssertEqual(MethodsPage.fullCI.rawValue, "Full-CI")
         XCTAssertEqual(MethodChoice.families.last?.title, "Full configuration interaction")
-        XCTAssertEqual(InterfaceText.fullCI("Full CI energy, FULL CI"), "Full-CI energy, FULL CI")
-        XCTAssertEqual(InterfaceText.backendForm("Full-CI/aug-cc-pCVQZ"), "Full CI/aug-cc-pCVQZ")
         XCTAssertEqual(SavedMolecule.fileNamePart("Full-CI/aug-cc-pCVQZ"), "Full-CI-aug-cc-pCVQZ")
-        XCTAssertEqual(SavedMolecule.fileNamePart("Full CI/aug-cc-pCVQZ"), "FullCI-aug-cc-pCVQZ")
+        XCTAssertEqual(SavedMolecule.fileNamePart("relaxed scan point 3, step 2"), "relaxedscanpoint3step2")
         XCTAssertEqual(MacQCProgress(stage: 4, iteration: 0).text, "Full-CI: setting up the string Hamiltonian…")
         XCTAssertEqual(MacQCProgress(stage: 4, iteration: 3, energy: -1.0, residual: 1e-5).text,
                        "Full-CI · Davidson iteration 3 · E = -1.00000000 E_h · residual 1.0e-05")
@@ -171,12 +169,12 @@ final class FormattingTests: XCTestCase {
         XCTAssertEqual(out.compositeLevel, "Full-CI/cc-pVDZ")
     }
 
-    /// The text export of HeH⁺ (Szabo–Ostlund): the report title still says "Full CI" (WP7).
+    /// The text export of HeH⁺ (Szabo–Ostlund): the report title says Full-CI (28.0, WP7).
     func testHeHReportTitle() throws {
         let m = TestModels.fresh()
         m.result = try Fixtures.output("heh-szabo-ostlund-sto3g.json")
         let text = try XCTUnwrap(m.fullTextReport())
-        XCTAssertTrue(text.contains("DETAILED REPORT (Hartree–Fock as in Szabo & Ostlund, Appendix B; then Full CI)"))
+        XCTAssertTrue(text.contains("DETAILED REPORT (Hartree–Fock as in Szabo & Ostlund, Appendix B; then Full-CI)"))
         XCTAssertTrue(text.contains("\nFull-CI\n"), "the summary part writes Full-CI")
     }
 

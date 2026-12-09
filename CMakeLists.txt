@@ -76,7 +76,7 @@ target_link_libraries(macqc PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
 target_compile_definitions(macqc PRIVATE MACQC_BASIS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/basis")
 
 # macOS: matrix products through Apple's Accelerate (BLAS), as in the app; much faster than the
-# portable blocked GEMM (about 5 GFlop/s) for coupled cluster, Full CI and the integral
+# portable blocked GEMM (about 5 GFlop/s) for coupled cluster, Full-CI and the integral
 # transformations. -DMACQC_USE_ACCELERATE=OFF keeps the portable GEMM (the Linux code path).
 if(APPLE)
   option(MACQC_USE_ACCELERATE "Use Apple's Accelerate for matrix products" ON)
@@ -134,7 +134,7 @@ target_compile_definitions(macqc_fci_tests PRIVATE
 add_test(NAME macqc_fci_tests COMMAND macqc_fci_tests)
 set_tests_properties(macqc_fci_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 7200)
-# ΨLab 4.0: coupled cluster (brute-force references, PySCF, Full CI).
+# ΨLab 4.0: coupled cluster (brute-force references, PySCF, Full-CI).
 add_executable(macqc_cc_tests backend/tests/test_cc.cpp)
 target_link_libraries(macqc_cc_tests PRIVATE macqc)
 target_include_directories(macqc_cc_tests PRIVATE third_party)
@@ -199,7 +199,7 @@ target_compile_definitions(macqc_gradient_tests PRIVATE
 add_test(NAME macqc_gradient_tests COMMAND macqc_gradient_tests)
 set_tests_properties(macqc_gradient_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 7200)
-# ΨLab 5.0: correlated gradients (CCSD, CCSD(T), Full CI; numerical fallbacks).
+# ΨLab 5.0: correlated gradients (CCSD, CCSD(T), Full-CI; numerical fallbacks).
 add_executable(macqc_correlated_gradient_tests backend/tests/test_correlated_gradients.cpp)
 target_link_libraries(macqc_correlated_gradient_tests PRIVATE macqc)
 target_include_directories(macqc_correlated_gradient_tests PRIVATE third_party)
@@ -302,7 +302,7 @@ add_test(NAME macqc_custom_tests COMMAND macqc_custom_tests)
 set_tests_properties(macqc_custom_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 3600)
 
-# ΨLab 10.0: analytic Hessians of the correlated methods (general framework, Full CI, CCSD, CCSD(T)).
+# ΨLab 10.0: analytic Hessians of the correlated methods (general framework, Full-CI, CCSD, CCSD(T)).
 add_executable(macqc_correlated_hessian_tests backend/tests/test_correlated_hessian.cpp)
 target_link_libraries(macqc_correlated_hessian_tests PRIVATE macqc)
 target_include_directories(macqc_correlated_hessian_tests PRIVATE third_party)
