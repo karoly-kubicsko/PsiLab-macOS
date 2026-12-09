@@ -306,6 +306,25 @@ final class AppModel {
         return nil
     }
 
+    /// 28.0 (WP6b, D2): why the chosen reference does not fit the spin state (nil if it does): RHF
+    /// needs a closed-shell singlet. The backend refuses the same (molecular.cpp,
+    /// effective_reference); the app now says so before any backend call. Reported only when the
+    /// charge and multiplicity fit (spinProblem first).
+    var referenceProblem: String? {
+        guard spinProblem == nil, reference == .rhf, multiplicity != 1 else { return nil }
+        return "Restricted Hartree–Fock (RHF) needs a closed-shell singlet; multiplicity \(multiplicity) "
+            + "(\(AppModel.spinName(multiplicity))) needs UHF or ROHF."
+    }
+
+    /// 28.0 (WP6b, D1, D2): a problem of the inputs that the app reports before any backend call:
+    /// charge and multiplicity that do not fit, or RHF for an open shell. Run and the potential
+    /// curve are not started while there is one (27.0 left both to the backend, which refused them
+    /// only when the estimate or the calculation reached it).
+    var inputProblem: String? {
+        guard isGeneral else { return nil }
+        return spinProblem ?? referenceProblem
+    }
+
     /// Name of a multiplicity ("singlet", "doublet", …).
     static func spinName(_ m: Int) -> String {
         let names = ["singlet", "doublet", "triplet", "quartet", "quintet", "sextet", "septet", "octet", "nonet", "decet"]
@@ -920,7 +939,8 @@ final class AppModel {
             selectedTab = .summary
             return
         }
-        if isGeneral && (refusal != nil || scanProblem != nil) { return }
+        // 28.0 (WP6b, D1, D2): also a spin state or reference the backend would refuse
+        if isGeneral && (inputProblem != nil || refusal != nil || scanProblem != nil) { return }
         if isGeneral && isLongCalculation {
             showLongRunConfirmation = true
         } else {
@@ -932,6 +952,11 @@ final class AppModel {
         guard !isRunning else { return }
         // 25.0: the exact solution needs no calculation (the launch task of ContentView calls run)
         if showsExactSolution { return }
+        // 28.0 (WP6b): the launch task calls run() directly; such inputs never reach the backend
+        if let problem = inputProblem {
+            errorMessage = problem
+            return
+        }
         isRunning = true
         errorMessage = nil
         savedMessage = nil
@@ -1046,6 +1071,11 @@ final class AppModel {
         guard !isScanning else { return }
         if let reason = curveUnavailableReason {
             scanMessage = reason
+            return
+        }
+        // 28.0 (WP6b, D1, D2)
+        if let problem = inputProblem {
+            scanMessage = problem
             return
         }
         if isGeneral && energyRefusal != nil {

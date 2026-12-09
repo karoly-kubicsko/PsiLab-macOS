@@ -519,6 +519,12 @@ struct SidebarView: View {
                 Text(referenceText)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                // 28.0 (WP6b, D2): RHF for an open shell, before any backend call
+                if let problem = model.referenceProblem {
+                    Label(problem, systemImage: "xmark.octagon.fill")
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
                 basisPicker
                 Text(basisCaption)
                     .font(.caption)
@@ -919,7 +925,8 @@ struct SidebarView: View {
                     .accessibilityLabel("Run")
                     .controlSize(.large)
                     .keyboardShortcut("r", modifiers: [.command])
-                    .disabled(model.isRunning || model.isScanning || model.refusal != nil || model.scanProblem != nil)
+                    .disabled(model.isRunning || model.isScanning || model.refusal != nil || model.scanProblem != nil
+                               || (model.inputProblem != nil && !model.showsExactSolution))
 
                     if model.isRunning {
                         Button("Cancel") {
@@ -948,6 +955,12 @@ struct SidebarView: View {
                         .foregroundStyle(.red)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .lineLimit(4)
+                } else if !model.isRunning && !model.showsExactSolution, model.inputProblem != nil {
+                    // 28.0 (WP6b, D1, D2): the reason is shown at the charge, multiplicity or reference
+                    Label("Not possible with these settings (see Charge, Multiplicity and Reference).", systemImage: "xmark.octagon.fill")
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 } else if model.isGeneral && !model.isRunning, model.refusal != nil {
                     Label("Not possible with these settings (see Size of the calculation).", systemImage: "xmark.octagon.fill")
                         .font(.caption)
