@@ -3,7 +3,8 @@
 
 PySCF (https://pyscf.org) reads the very same Gaussian94 basis files in basis/ with its
 own parser (pyscf.gto.basis.parse_gaussian); the geometries are built exactly as in
-backend/src/molecule.cpp (coordinates in bohr, 1 bohr = 0.529177210544 Å). For H in the
+backend/src/molecule.cpp (coordinates in bohr, 1 bohr = 0.529177210903 Å, CODATA 2018 since
+28.0; 3.0-27.0 and their stored references: 0.529177210544 Å, CODATA 2022). For H in the
 core-valence sets aug-cc-pCVXZ (not defined for H) the aug-cc-pVXZ functions are used,
 as in ΨLab. Spherical harmonics, tight convergence (energy 1e-12), no screening loss, and
 overlap eigenvalues below 1e-7 removed as in ΨLab.
@@ -36,7 +37,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 BASIS_DIR = ROOT / "basis"
 OUT = ROOT / "backend" / "tests" / "data" / "rhf_reference.json"
 
-BOHR_IN_ANGSTROM = 0.529177210544  # CODATA 2022, as in macqc/molecule.h
+BOHR_IN_ANGSTROM = 0.529177210903  # CODATA 2018, as in macqc/constants.h (28.0, R-33; 27.0: CODATA 2022)
 
 BASES = ["aug-cc-pVDZ", "aug-cc-pVTZ", "aug-cc-pVQZ", "aug-cc-pV5Z",
          "aug-cc-pCVDZ", "aug-cc-pCVTZ", "aug-cc-pCVQZ", "aug-cc-pCV5Z"]

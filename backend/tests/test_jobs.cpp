@@ -98,7 +98,7 @@ static const json* find_case(const json& cases, const std::string& mol, const st
     return nullptr;
 }
 
-constexpr double kBohr = macqc::kBohrInAngstrom;  // as in the reference files (CODATA 2022)
+constexpr double kBohr = macqc::kBohrInAngstrom;  // as in the reference files (CODATA 2018 since 28.0)
 
 static double angstrom(const json& g, const char* key) { return g[key].get<double>() * kBohr; }
 
