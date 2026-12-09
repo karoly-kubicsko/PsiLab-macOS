@@ -2,7 +2,7 @@
 """Harmonic frequencies and thermochemistry references for ΨLab 5.0.
 
 At the RHF geometries optimised with PySCF + geomeTRIC (backend/tests/data/optimization_reference.json;
-H2 at the Full CI/aug-cc-pVTZ geometry), PySCF computes the analytic RHF Hessian, its harmonic
+H2 at the Full-CI/aug-cc-pVTZ geometry), PySCF computes the analytic RHF Hessian, its harmonic
 analysis (pyscf.hessian.thermo.harmonic_analysis: mass-weighted Hessian, translations and
 rotations projected out) and its thermochemistry (pyscf.hessian.thermo.thermo) at 298.15 K and
 101325 Pa. PySCF is given the same AME 2020 isotope masses through mol.nucprop (by default its harmonic

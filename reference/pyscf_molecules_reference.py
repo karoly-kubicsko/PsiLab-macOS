@@ -14,7 +14,7 @@ Hessian with the AME 2020 masses.
 
 HeH+ (charge +1, He at the origin, H at z = R = 1.4632 bohr, as in macqc/molecule.cpp; stage 7.4):
 RHF energies and gradients in aug-cc-pVDZ, aug-cc-pVTZ and aug-cc-pCVDZ (aug-cc-pVDZ for He and H,
-which have no core-valence sets), the Full CI energy in aug-cc-pVTZ (PySCF's FCI solver), the
+which have no core-valence sets), the Full-CI energy in aug-cc-pVTZ (PySCF's FCI solver), the
 CCSD/aug-cc-pVTZ minimum (exact for two electrons; analytic CCSD gradients, geomeTRIC) and its
 harmonic wavenumber from a five-point second derivative of CCSD energies (AME 2020 masses).
 

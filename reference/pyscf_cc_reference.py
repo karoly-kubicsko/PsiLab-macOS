@@ -5,7 +5,7 @@ Same molecules, geometries, basis files and linear-dependency threshold as
 reference/pyscf_rhf_reference.py; all electrons are correlated (no frozen core). PySCF's
 closed-shell RCCSD and its (T) correction (ccsd_t.kernel) on the canonical RHF orbitals.
 CCSDT and CCSDTQ are not in PySCF; ΨLab checks them against brute-force coupled cluster
-(backend/tests/gen_cc_reference.py) and against Full CI where they are exact.
+(backend/tests/gen_cc_reference.py) and against Full-CI where they are exact.
 
 Usage:
   python3 reference/pyscf_cc_reference.py          # -> backend/tests/data/cc_molecules_reference.json

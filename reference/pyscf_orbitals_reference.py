@@ -13,7 +13,7 @@ harmonics, or on the arbitrary sign of an orbital:
    orbital energies and the values of all occupied orbitals and the lowest four virtual ones
    at points around the molecule (compared up to the sign; a degenerate set, e.g. the e
    orbitals of NH3, through the sum of the squares of its orbitals).
-3. Full CI natural orbitals of LiH (aug-cc-pVDZ): the natural occupations and the Full CI
+3. Full-CI natural orbitals of LiH (aug-cc-pVDZ): the natural occupations and the Full-CI
    electron density sum_k n_k chi_k(r)^2 at the points (independent of the phases).
 
 Usage:
