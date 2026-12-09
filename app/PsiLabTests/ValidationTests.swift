@@ -7,14 +7,13 @@
 //  is too large. The app flags the first ones itself (spinProblem, shown under the multiplicity);
 //  the others are refused through the backend's estimate (refusal), which keeps Run from starting.
 //
-//  Two tests are expected failures (XCTExpectFailure): they show app defects that this work package
-//  does not fix (listed in the pull request):
-//   - D1: Run (requestRun, and the Run button) does not check spinProblem; a calculation with a
-//     multiplicity that does not fit the electrons starts and is refused by the backend only;
-//   - D2: the app has no check of its own for an RHF reference with an open shell (odd electron
-//     count or multiplicity > 1); until the backend's estimate has arrived, Run starts it and the
-//     backend refuses it.
-//  Neither gives a wrong result: the backend refuses both with a message.
+//  28.0 (WP6b): the two app defects that WP6 recorded as expected failures are fixed, and their
+//  tests are ordinary tests now:
+//   - D1: Run (requestRun, the Run button, run() and the potential curve) did not check
+//     spinProblem; a multiplicity that does not fit the electrons reached the backend;
+//   - D2: the app had no check of its own for an RHF reference with an open shell; until the
+//     backend's estimate had arrived, Run started it. Now referenceProblem flags it.
+//  Both are inputProblem, which keeps Run and the curve from starting before any backend call.
 //
 
 import XCTest
@@ -136,23 +135,24 @@ final class ValidationTests: XCTestCase {
         XCTAssertFalse(started)
     }
 
-    // MARK: Checks the app does not make before a backend call (expected failures)
+    // MARK: Checks before any backend call (28.0, WP6b: D1 and D2 fixed)
 
-    /// D1: requestRun ignores spinProblem. Without an estimate (it has not arrived yet), Run starts a
-    /// calculation for H₂O as a doublet; the backend then refuses it.
+    /// D1: Run does not start a calculation whose multiplicity does not fit the electrons, even
+    /// before the backend's estimate has arrived (no estimate here).
     func testRunDoesNotStartWithASpinProblem() async {
         let m = TestModels.fresh()
         m.molecule = .h2o
         m.multiplicity = 2
         m.basis = "STO-3G"
+        XCTAssertNil(m.estimate)
         XCTAssertNotNil(m.spinProblem)
-        XCTExpectFailure("D1 (app defect, not fixed in WP6): requestRun and the Run button do not check spinProblem; only the backend refuses the calculation.")
+        XCTAssertEqual(m.inputProblem, m.spinProblem)
         let started = await runStarts(m)
         XCTAssertFalse(started, "Run must not start a calculation whose multiplicity does not fit the electrons")
     }
 
-    /// D2: no app-side check of an RHF reference for an open shell. Without an estimate, Run starts
-    /// RHF for the Li atom; the backend then refuses it.
+    /// D2: RHF for the Li atom (a doublet) is flagged by the app and Run starts nothing, without
+    /// an estimate.
     func testRHFWithOddElectronCountIsFlaggedBeforeAnyBackendCall() async {
         let m = TestModels.fresh()
         m.presetKey = "Li"
@@ -160,8 +160,76 @@ final class ValidationTests: XCTestCase {
         m.reference = .rhf
         m.basis = "STO-3G"
         XCTAssertNil(m.spinProblem, "3 electrons as a doublet fit; the problem is the reference")
-        XCTExpectFailure("D2 (app defect, not fixed in WP6): the app does not check an RHF reference against the electron count and multiplicity; only the backend refuses it.")
+        XCTAssertEqual(m.referenceProblem,
+                       "Restricted Hartree–Fock (RHF) needs a closed-shell singlet; multiplicity 2 (doublet) needs UHF or ROHF.")
+        XCTAssertEqual(m.inputProblem, m.referenceProblem)
         let started = await runStarts(m)
         XCTAssertFalse(started, "Run must not start RHF for an open shell")
+    }
+
+    /// D2 with an even electron count: O₂ as a triplet with RHF.
+    func testRHFForATripletIsFlagged() {
+        let m = TestModels.fresh()
+        m.presetKey = "O2"
+        m.molecule = .preset
+        m.multiplicity = 3
+        m.reference = .rhf
+        XCTAssertNil(m.spinProblem)
+        XCTAssertEqual(m.referenceProblem,
+                       "Restricted Hartree–Fock (RHF) needs a closed-shell singlet; multiplicity 3 (triplet) needs UHF or ROHF.")
+    }
+
+    /// Open shells with UHF, ROHF or the automatic reference, and RHF for closed-shell singlets, are
+    /// not flagged.
+    func testValidReferencesAreNotFlagged() {
+        let m = TestModels.fresh()
+        m.presetKey = "Li"
+        m.molecule = .preset
+        for r in [ReferenceChoice.automatic, .uhf, .rohf] {
+            m.reference = r
+            XCTAssertNil(m.referenceProblem, r.title)
+            XCTAssertNil(m.inputProblem, r.title)
+        }
+        m.molecule = .h2o
+        m.multiplicity = 1
+        for r in ReferenceChoice.allCases {
+            m.reference = r
+            XCTAssertNil(m.inputProblem, "H₂O singlet, \(r.title)")
+        }
+    }
+
+    /// The spin problem is reported first; the reference is judged only for a valid spin state.
+    func testSpinProblemComesBeforeTheReference() {
+        let m = TestModels.fresh()
+        m.molecule = .h2o
+        m.multiplicity = 2
+        m.reference = .rhf
+        XCTAssertNotNil(m.spinProblem)
+        XCTAssertNil(m.referenceProblem)
+        XCTAssertEqual(m.inputProblem, m.spinProblem)
+    }
+
+    /// The launch task calls run() directly (not requestRun): the problem becomes the error
+    /// message, and no calculation starts.
+    func testRunItselfRefusesAnInputProblem() async {
+        let m = TestModels.fresh()
+        m.presetKey = "Li"
+        m.molecule = .preset
+        m.reference = .rhf
+        await m.run()
+        XCTAssertFalse(m.isRunning)
+        XCTAssertNil(m.result)
+        XCTAssertEqual(m.errorMessage, m.referenceProblem)
+    }
+
+    /// The potential curve is not started either; the problem is its message.
+    func testPotentialCurveIsNotStartedWithAnInputProblem() {
+        let m = TestModels.fresh()
+        m.molecule = .h2o
+        m.multiplicity = 2
+        XCTAssertNil(m.curveUnavailableReason)
+        m.requestScan()
+        XCTAssertFalse(m.isScanning)
+        XCTAssertEqual(m.scanMessage, m.spinProblem)
     }
 }

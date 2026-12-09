@@ -2965,7 +2965,7 @@ XcodeGen project spec in `xcode/project.yml`. See [`app/SETUP.md`](app/SETUP.md)
   runs it (`test-without-building`) before the Release build and the UI smoke test; a failing test
   fails the job. The tests cover the request that `currentInput` sends for every molecule, job,
   method and reference (presets send no potential-curve R), the checks made before a run (spin,
-  scan, refused Full-CI), the decoding of backend JSON, `MoleculeStore` (a corrupt or foreign
+  RHF for an open shell, scan, refused Full-CI), the decoding of backend JSON, `MoleculeStore` (a corrupt or foreign
   Molecules.json is kept, copied to `Molecules-unreadable-<time>.json` and reported, R-23), the
   formatting of numbers, units and Full-CI labels, and the exact energies (reduced mass, Dirac
   Ar¹⁷⁺). The backend JSON fixtures in `app/PsiLabTests/Fixtures` are made with the CLI:
