@@ -324,7 +324,9 @@ static void test_limits_and_api() {
     CHECK(ok["fullCI"]["leadingDeterminants"].size() >= 3);
     CHECK(ok["fullCI"]["naturalOccupations"].size() == 32);
     CHECK(ok["estimate"]["fci"]["feasible"].get<bool>());
-    CHECK(ok["report"].get<std::string>().find("Full CI energies") != std::string::npos);
+    // 28.0 (WP7, R-28): both spellings while the rename is in progress
+    CHECK(ok["report"].get<std::string>().find("Full CI energies") != std::string::npos ||
+          ok["report"].get<std::string>().find("Full-CI energies") != std::string::npos);
     check_near("api FCI = RHF + correlation", ok["fullCI"]["totalEnergy"].get<double>(),
                ok["rhf"]["totalEnergy"].get<double>() + ok["fullCI"]["correlationEnergy"].get<double>(), 1e-12);
 

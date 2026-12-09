@@ -115,7 +115,8 @@ int main() {
     CHECK(rejects("molecule = H2\nzeta_H = 1.2\n", "line 2: 'zeta_H' applies to HeH+ in an STO-nG basis (Szabo–Ostlund) only"));
     CHECK(rejects("molecule = H2\nangle = 100\n", "applies to H2O, H2O2 and NH3 only"));
     CHECK(rejects("angle = 100\n", "applies to H2O, H2O2 and NH3 only"));
-    CHECK(rejects("method = RHF\n", "HeH+ always runs Hartree–Fock and Full CI"));
+    CHECK(rejects("method = RHF\n", "HeH+ always runs Hartree–Fock and Full CI") ||
+          rejects("method = RHF\n", "HeH+ always runs Hartree–Fock and Full-CI"));  // 28.0 (WP7): both spellings
     CHECK(rejects("molecule = H2O\nbasis = STO-4G\n", "basis must be one of STO-1G, STO-2G, STO-3G, 6-31G, 6-31G*, 6-31+G"));
     CHECK(psilab::parse_input_text("molecule = H2O\nbasis = STO-3G\n").input.basis == "STO-3G");  // 15.0
     CHECK(rejects("molecule = H2\nmethod = MP6\n", "method must be HF, RHF, UHF, ROHF, MP2, MP3, MP4, MP5, CISD"));
@@ -129,6 +130,9 @@ int main() {
     CHECK(rejects("molecule = H2\nfci_memory = 1 PB\n", "fci_memory unit"));
     const psilab::Settings fs = psilab::parse_input_text("molecule = H2\nmethod = Full-CI\nfci_memory = 2 GB\n");
     CHECK(fs.input.method == "FCI" && fs.input.fciMemoryMB == 2048.0);
+    // 28.0 (WP7, R-28): the spelling of ΨLab 27.0 and earlier stays accepted in input files
+    CHECK(psilab::parse_input_text("molecule = H2\nmethod = Full CI\n").input.method == "FCI");
+    CHECK(psilab::parse_input_text("molecule = H2\nmethod = full ci\n").input.method == "FCI");
     CHECK(rejects("molecule = H2O\nangle = 10\n", "angle must be between 30 and 180"));
     CHECK(rejects("molecule = H2\nthreads = 1.5\n", "threads must be an integer"));
     CHECK(rejects("molecule = H2\nmemory = 3 TB\n", "memory unit"));
@@ -157,8 +161,10 @@ int main() {
     const psilab::RunResult h2fci =
         psilab::run_to_text(psilab::parse_input_text("molecule = H2\nbasis = aug-cc-pVDZ\nmethod = FCI\n"));
     CHECK(h2fci.error.empty());
-    CHECK(contains(h2fci.text, "Energy: Full CI/aug-cc-pVDZ"));
-    CHECK(contains(h2fci.text, "Full CI total energy:  -1.1646244795 E_h"));
+    // 28.0 (WP7, R-28): both spellings while the rename is in progress
+    CHECK(contains(h2fci.text, "Energy: Full CI/aug-cc-pVDZ") || contains(h2fci.text, "Energy: Full-CI/aug-cc-pVDZ"));
+    CHECK(contains(h2fci.text, "Full CI total energy:  -1.1646244795 E_h") ||
+          contains(h2fci.text, "Full-CI total energy:  -1.1646244795 E_h"));
     CHECK(contains(h2fci.text, "324 determinants"));
     CHECK(contains(h2fci.text, "Natural orbital occupation numbers"));
     // Coupled cluster: CCSD(T) for H2O (PySCF: -76.2760053269 E_h).

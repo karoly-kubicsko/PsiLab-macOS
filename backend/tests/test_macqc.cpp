@@ -203,7 +203,9 @@ static void test_api() {
     CHECK(ok["fci"]["groundStateVector"].size() == 4);
     CHECK(ok["input"]["nGaussians"].get<int>() == 3);
     CHECK(ok["report"].get<std::string>().find("CALCULATION CONVERGED") != std::string::npos);
-    CHECK(ok["report"].get<std::string>().find("FULL CI") != std::string::npos);
+    // 28.0 (WP7, R-28): both spellings while the rename is in progress
+    CHECK(ok["report"].get<std::string>().find("FULL CI") != std::string::npos ||
+          ok["report"].get<std::string>().find("FULL-CI") != std::string::npos);
 
     // Defaults when the object is empty.
     CHECK(run_json("{}")["error"].is_null());
