@@ -999,7 +999,9 @@ shard_2() {
     echo "== H2O, RHF/aug-cc-pVDZ"
     relaunch -appearanceChoice light -psilabMolecule H2O -psilabBasis aug-cc-pVDZ -psilabMethod RHF
     view_tab "10-h2o-rhf-summary" "Summary"
-    expect_line "10-h2o-rhf-summary" "-76.0414279605" "9.1949648480"   # terminal version: -76.0414279605 E_h
+    # 28.0 (R-33): R(O-H) = 0.9572 A is 6.8e-10 relative shorter in the CODATA 2018 bohr, so E_nn rises
+    # by 6.2e-9 E_h (27.0: 9.1949648480); the total energy is unchanged at the printed digits
+    expect_line "10-h2o-rhf-summary" "-76.0414279605" "9.1949648542"   # terminal version: -76.0414279605 E_h
     layout "h2o-rhf-relaunch"
     view_tab "11-h2o-rhf-hartree-fock" "Hartree–Fock"
     view_tab "12-h2o-rhf-output" "Output"
