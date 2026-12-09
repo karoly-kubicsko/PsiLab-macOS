@@ -40,7 +40,7 @@ enum Fixtures {
     static func output(_ name: String, file: StaticString = #filePath, line: UInt = #line) throws -> MacQCOutput {
         let json = try text(name, file: file, line: line)
         do {
-            return try InterfaceText.decodeOutput(json)
+            return try JSONDecoder().decode(MacQCOutput.self, from: Data(json.utf8))
         } catch {
             XCTFail("fixture \(name) could not be decoded as MacQCOutput: \(error)", file: file, line: line)
             throw error

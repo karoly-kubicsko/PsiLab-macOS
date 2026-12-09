@@ -52,7 +52,7 @@
       "feasible": false,
       "memoryMB": 221410210750.08865,
       "orbitals": 92,
-      "reason": "Full CI is not possible here: 10 electrons (5 alpha, 5 beta) in 92 orbitals give 2.42e+15 determinants (49,177,128 alpha x 49,177,128 beta strings); one CI vector alone would need 17.2 PB. ΨLab's limit is 20,000,000 determinants.",
+      "reason": "Full-CI is not possible here: 10 electrons (5 alpha, 5 beta) in 92 orbitals give 2.42e+15 determinants (49,177,128 alpha x 49,177,128 beta strings); one CI vector alone would need 17.2 PB. ΨLab's limit is 20,000,000 determinants.",
       "seconds": 556309252253889.3
     },
     "integralMemoryMB": 69.8301773071289,
@@ -112,7 +112,7 @@
       "notes": [
         "SCF stability check (scf_stability = check; off skips it): lowest orbital-Hessian eigenvalues after the reported SCF — about 1 s"
       ],
-      "refusal": "Full CI is not possible here: 10 electrons (5 alpha, 5 beta) in 92 orbitals give 2.42e+15 determinants (49,177,128 alpha x 49,177,128 beta strings); one CI vector alone would need 17.2 PB. ΨLab's limit is 20,000,000 determinants. Full CI for H2O is impossible in every basis set offered; use RHF.",
+      "refusal": "Full-CI is not possible here: 10 electrons (5 alpha, 5 beta) in 92 orbitals give 2.42e+15 determinants (49,177,128 alpha x 49,177,128 beta strings); one CI vector alone would need 17.2 PB. ΨLab's limit is 20,000,000 determinants. Full-CI for H2O is impossible in every basis set offered; use RHF.",
       "stabilitySeconds": 1.22058283803,
       "steps": [
         {
@@ -194,7 +194,7 @@
   "orbitals": null,
   "output": null,
   "reference": "RHF",
-  "refusal": "Full CI is not possible here: 10 electrons (5 alpha, 5 beta) in 92 orbitals give 2.42e+15 determinants (49,177,128 alpha x 49,177,128 beta strings); one CI vector alone would need 17.2 PB. ΨLab's limit is 20,000,000 determinants. Full CI for H2O is impossible in every basis set offered; use RHF.",
+  "refusal": "Full-CI is not possible here: 10 electrons (5 alpha, 5 beta) in 92 orbitals give 2.42e+15 determinants (49,177,128 alpha x 49,177,128 beta strings); one CI vector alone would need 17.2 PB. ΨLab's limit is 20,000,000 determinants. Full-CI for H2O is impossible in every basis set offered; use RHF.",
   "report": "",
   "rhf": null,
   "scan": null,

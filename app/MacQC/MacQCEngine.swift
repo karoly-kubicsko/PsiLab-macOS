@@ -1023,7 +1023,7 @@ nonisolated final class MacQCJob: @unchecked Sendable {
     func progressText() -> String {
         guard let raw = macqc_job_progress_text(handle) else { return "" }
         defer { macqc_free(raw) }
-        return InterfaceText.fullCI(String(cString: raw))   // 17.0: shown in the interface
+        return String(cString: raw)   // 28.0: the backend writes Full-CI, as the interface (WP7)
     }
 
     var pointer: OpaquePointer? { handle }   // 20.0: also for the nuclear-motion engine
@@ -1090,7 +1090,7 @@ nonisolated enum MacQCEngine {
         let outputText = String(cString: raw)
 
         do {
-            return try InterfaceText.decodeOutput(outputText)
+            return try JSONDecoder().decode(MacQCOutput.self, from: Data(outputText.utf8))
         } catch {
             throw MacQCEngineError.decodingFailed(String(describing: error))
         }
@@ -1152,36 +1152,31 @@ nonisolated enum MacQCEngine {
     }
 }
 
-// MARK: - The name Full-CI in the interface (17.0)
+// MARK: - Results files of ΨLab 27.0 and earlier: the method name (28.0)
 
-/// 17.0: the app's interface writes the method Full-CI; the backend's texts — the output file,
-/// the report of HeH⁺, the archive and the JSON — keep "Full CI". Results are decoded with every
-/// text in the Full-CI form except the output file and the report, which stay as written; exports
-/// of the results (JSON, archive) are turned back into the backend's form.
-nonisolated enum InterfaceText {
-    /// A text of the backend as the interface shows it.
-    static func fullCI(_ text: String) -> String {
-        text.replacingOccurrences(of: "Full CI", with: "Full-CI")
-    }
+/// 28.0 (review of 27.0, R-28, WP7): the backend writes the method Full-CI, as the interface does,
+/// so results are shown and exported exactly as the backend wrote them. 17.0–27.0 converted the
+/// backend's spelling with a space for the interface and back for files; files written by those
+/// versions (archives of output files, JSON exports) therefore still contain it. When such a file
+/// is opened, its labels, notes, warnings and messages are read in the Full-CI form, as 17.0–27.0
+/// showed them; the output file and the report stay as they were written.
+nonisolated enum OldResultsFile {
+    /// The spelling of the method in files of ΨLab 27.0 and earlier (read only, never written).
+    static let oldFullCI = "Full CI"
 
-    /// A text of the interface in the backend's form (for files written from the results).
-    static func backendForm(_ text: String) -> String {
-        text.replacingOccurrences(of: "Full-CI", with: "Full CI")
-    }
-
-    /// The results of the backend's JSON for the interface (labels, notes, warnings, messages in
-    /// the Full-CI form); `output` and `report` exactly as the backend wrote them.
+    /// The results of a saved JSON (archive or export), of any version.
     static func decodeOutput(_ json: String) throws -> MacQCOutput {
         let decoder = JSONDecoder()
-        guard json.contains("Full CI") else { return try decoder.decode(MacQCOutput.self, from: Data(json.utf8)) }
-        var out = try decoder.decode(MacQCOutput.self, from: Data(fullCI(json).utf8))
+        guard json.contains(oldFullCI) else { return try decoder.decode(MacQCOutput.self, from: Data(json.utf8)) }
+        let converted = json.replacingOccurrences(of: oldFullCI, with: "Full-CI")
+        var out = try decoder.decode(MacQCOutput.self, from: Data(converted.utf8))
         let texts = try decoder.decode(BackendTexts.self, from: Data(json.utf8))
         out.output = texts.output
         out.report = texts.report ?? out.report
         return out
     }
 
-    /// The two texts that stay in the backend's form.
+    /// The two texts that stay as they were written.
     private struct BackendTexts: Decodable {
         var output: String?
         var report: String?

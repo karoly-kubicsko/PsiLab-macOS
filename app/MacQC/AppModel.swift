@@ -1396,7 +1396,7 @@ final class AppModel {
         if !out.report.isEmpty {
             let title = out.isGeneral
                 ? "DETAILED REPORT"
-                : "DETAILED REPORT (Hartree–Fock as in Szabo & Ostlund, Appendix B; then Full CI)"
+                : "DETAILED REPORT (Hartree–Fock as in Szabo & Ostlund, Appendix B; then Full-CI)"
             parts.append(rule + "\n" + title + "\n" + rule + "\n" + out.report)
         }
         if let curve = curveTableText() {
@@ -1474,9 +1474,8 @@ final class AppModel {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         let data: Data
         do {
-            // 17.0: the file in the backend's form ("Full CI"; the interface writes Full-CI)
-            let encoded = try encoder.encode(out)
-            data = Data(InterfaceText.backendForm(String(decoding: encoded, as: UTF8.self)).utf8)
+            // 28.0: the results as the backend wrote them (Full-CI, as in the interface)
+            data = try encoder.encode(out)
         } catch {
             errorMessage = "Could not encode the results: \(error.localizedDescription)"
             return

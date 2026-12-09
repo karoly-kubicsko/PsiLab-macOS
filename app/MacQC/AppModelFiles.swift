@@ -48,7 +48,7 @@ nonisolated enum OutputArchive {
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         guard let data = try? encoder.encode(copy), let encoded = String(data: data, encoding: .utf8),
               encoded.hasPrefix("{") else { return nil }
-        var json = InterfaceText.backendForm(encoded)   // 17.0: the backend's "Full CI" in files
+        var json = encoded   // 28.0: as the backend writes it (Full-CI; 17.0–27.0 converted it back)
         // the "archive" object of the backend's archives: format, program and time
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         let formatter = DateFormatter()
@@ -152,7 +152,7 @@ extension AppModel {
         }
         var out: MacQCOutput
         do {
-            out = try InterfaceText.decodeOutput(json)   // 17.0: Full-CI in the interface
+            out = try OldResultsFile.decodeOutput(json)   // 28.0: files of 27.0 and earlier read in the Full-CI form
         } catch {
             openError("The results in “\(name)” could not be read: \(error.localizedDescription)")
             return
