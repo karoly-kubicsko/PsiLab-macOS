@@ -786,7 +786,6 @@ nonisolated struct MacQCScan: Codable, Sendable, Equatable {
     var seconds: Double
 
     var isAngular: Bool { coordinate.unit == "degrees" }
-    var unitSymbol: String { isAngular ? "°" : "Å" }
 }
 
 // MARK: - Molecular orbitals (ΨLab 8.0)
@@ -1036,6 +1035,10 @@ nonisolated enum MacQCEngineError: LocalizedError {
     case backendReturnedNull
     case decodingFailed(String)
     case orbital(String)
+    /// 28.0 (review of 27.0, R-34): the hydrogen-like atom and H₂⁺ have their own wording (27.0 showed
+    /// every error of these backends as "The orbital could not be drawn: …").
+    case hydrogen(String)
+    case h2plus(String)
     case structure(String)
 
     var errorDescription: String? {
@@ -1048,6 +1051,10 @@ nonisolated enum MacQCEngineError: LocalizedError {
             return "The backend output could not be decoded: \(detail)"
         case .orbital(let message):
             return "The orbital could not be drawn: \(message)"
+        case .hydrogen(let message):
+            return "The hydrogen-like atom could not be computed: \(message)"
+        case .h2plus(let message):
+            return "The H₂⁺ calculation failed: \(message)"
         case .structure(let message):
             return "The structure file could not be read: \(message)"
         }
@@ -1200,7 +1207,7 @@ extension MacQCEngine {
         var out = [Double](repeating: 0, count: r.count)
         if let error = macqc_hydrogenic_radial(Double(Z), Int32(n), Int32(l), r, Int32(r.count), &out) {
             defer { macqc_free(error) }
-            throw MacQCEngineError.orbital(String(cString: error))
+            throw MacQCEngineError.hydrogen(String(cString: error))
         }
         return out
     }
@@ -1211,7 +1218,7 @@ extension MacQCEngine {
         var out = [Double](repeating: 0, count: theta.count)
         if let error = macqc_hydrogen_angular(Int32(l), Int32(m), real ? 1 : 0, theta, phi, Int32(theta.count), &out) {
             defer { macqc_free(error) }
-            throw MacQCEngineError.orbital(String(cString: error))
+            throw MacQCEngineError.hydrogen(String(cString: error))
         }
         return out
     }
@@ -1226,7 +1233,7 @@ extension MacQCEngine {
         if let error = macqc_hydrogenic_surface(Double(Z), Int32(n), Int32(l), Int32(m), real ? 1 : 0, density,
                                                 Int32(maxPoints), &positive, &negative, &half, &maxDensity) {
             defer { macqc_free(error) }
-            throw MacQCEngineError.orbital(String(cString: error))
+            throw MacQCEngineError.hydrogen(String(cString: error))
         }
         defer {
             macqc_mesh_free(&positive)
@@ -1417,7 +1424,7 @@ extension MacQCEngine {
         defer { macqc_free(raw) }
         let reply = Data(String(cString: raw).utf8)
         if let envelope = try? JSONDecoder().decode(H2PlusEnvelope.self, from: reply), let message = envelope.error {
-            throw MacQCEngineError.orbital(message)
+            throw MacQCEngineError.h2plus(message)
         }
         do {
             return try JSONDecoder().decode(T.self, from: reply)
@@ -1460,7 +1467,7 @@ extension MacQCEngine {
         if let error = macqc_h2plus_surface(R, Int32(state.m), Int32(state.q), Int32(state.k), phi.code, density,
                                             Int32(maxPoints), &positive, &negative, &half, &maxDensity) {
             defer { macqc_free(error) }
-            throw MacQCEngineError.orbital(String(cString: error))
+            throw MacQCEngineError.h2plus(String(cString: error))
         }
         defer {
             macqc_mesh_free(&positive)

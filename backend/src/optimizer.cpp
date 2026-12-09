@@ -585,7 +585,8 @@ OptimizationResult optimize_geometry(const Molecule& start, const BasisSet& basi
                 res.initial_hessian = oo.initial_hessian_label;
             } else if (kind == "analytic") {
                 Matrix Hc;
-                std::string label = "analytic RHF Hessian";
+                // 28.0 (R-34): the SCF reference of the job (27.0 printed "RHF" for UHF and ROHF too)
+                std::string label = "analytic " + g.point.rhf.reference + " Hessian";
                 if (method == "RHF") {
                     Hc = scf_hessian(x, bx, g.point.rhf, eo.threads, eo.memory_mb, 1e-8).hessian;
                 } else {

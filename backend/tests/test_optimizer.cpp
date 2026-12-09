@@ -192,6 +192,29 @@ static void test_numerical_and_limits() {
     std::printf("     step limit: %s\n", l.message.c_str());
 }
 
+// 28.0 (R-34): the initial analytic SCF Hessian is labelled with the job's reference (27.0 printed
+// "analytic RHF Hessian" for UHF and ROHF too)
+static void test_initial_hessian_label() {
+    std::printf("\n== Initial Hessian label of open-shell SCF optimisations (OH, STO-3G)\n");
+    Molecule oh;
+    oh.name = "custom";
+    oh.custom = true;
+    oh.atoms = {{8, "O", {0.0, 0.0, 0.0}, nullptr}, {1, "H", {0.0, 0.0, 1.0 / kBohrInAngstrom}, nullptr}};
+    const BasisSet b = build_basis(oh, "STO-3G", default_basis_directory());
+    for (const char* ref : {"UHF", "ROHF"}) {
+        ElectronicOptions eo;
+        eo.reference = ref;
+        eo.multiplicity = 2;
+        OptimizationOptions oo;
+        oo.initial_hessian = "analytic";
+        oo.max_steps = 1;
+        const OptimizationResult r = optimize_geometry(oh, b, "RHF", eo, oo);
+        std::printf("     %s: initial Hessian \"%s\"\n", ref, r.initial_hessian.c_str());
+        CHECK(r.initial_hessian.find("RHF") == std::string::npos);
+        CHECK(r.initial_hessian == std::string("analytic ") + ref + " Hessian");
+    }
+}
+
 int main() {
     try {
         const auto t0 = Clock::now();
@@ -199,6 +222,7 @@ int main() {
         test_reference();
         test_difficult_starts();
         test_numerical_and_limits();
+        test_initial_hessian_label();
         std::printf("\n%d checks, %d failures (%.1f s)\n", g_checks, g_failures, since(t0));
     } catch (const std::exception& e) {
         std::printf("exception: %s\n", e.what());

@@ -378,10 +378,6 @@ final class AppModel {
         estimate?.job?.estimate.totalSeconds ?? estimate?.estimate?.totalSeconds
     }
 
-    /// The single-point method and basis set of jobs 5 and 9 (the job's own when not chosen).
-    var effectiveSPMethod: MethodChoice { spMethod ?? method }
-    var effectiveSPBasis: String { spBasis ?? currentBasis }
-
     /// Problem of the scan settings that the app reports before asking the backend (atoms), or nil.
     var scanProblem: String? {
         guard job == .scan else { return nil }
