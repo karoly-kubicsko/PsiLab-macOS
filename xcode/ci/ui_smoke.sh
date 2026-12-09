@@ -1449,7 +1449,10 @@ shard_4() {
     sleep 5
     dump_tab "b4-heh-sto3g-szabo-ostlund-off" ""
     expect "b4-heh-sto3g-szabo-ostlund-off" "Szabo–Ostlund calculation"
-    expect_line "b4-heh-sto3g-szabo-ostlund-off" "-2.8418364791"
+    # 28.0 (R-33): the app passes the preset as Cartesian coordinates in Å (H at 0.774292 Å); with the
+    # CODATA 2018 bohr R = 1.4631998205 bohr, E_nn = 1.3668673082 E_h and the RHF energy changes in its
+    # last printed digit (27.0: -2.8418364791 E_h; terminal version with H at 0.774292 Å: -2.8418364790)
+    expect_line "b4-heh-sto3g-szabo-ostlund-off" "-2.8418364790"
 
     # --- ΨLab 18.0: the complete starting geometry of the molecules of the menu ---
     # (the derived rows are static text: they are in the text dump, not in the accessibility tree)
