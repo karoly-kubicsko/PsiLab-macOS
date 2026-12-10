@@ -8,10 +8,10 @@
 #include <cstdio>
 #include <string>
 
-#include "macqc/output.h"
-#include "macqc/cc.h"
+#include "psilab/output.h"
+#include "psilab/cc.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -92,4 +92,4 @@ CCSize estimate_cc(CCMethod method, int nocc, int nmo, int nbasis, double unique
     return c;
 }
 
-}  // namespace macqc
+}  // namespace psilab

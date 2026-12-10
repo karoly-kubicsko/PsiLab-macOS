@@ -1,5 +1,5 @@
 // ΨLab 15.0: the correlated methods of the spin-orbital engine (see so_methods.h).
-#include "macqc/so_methods.h"
+#include "psilab/so_methods.h"
 
 #include <algorithm>
 #include <chrono>
@@ -10,10 +10,10 @@
 #include <sstream>
 #include <stdexcept>
 
-#include "macqc/gto_integrals.h"
-#include "macqc/job.h"
+#include "psilab/gto_integrals.h"
+#include "psilab/job.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -35,7 +35,7 @@ struct TermSpec {
 };
 
 const TermSpec kTerms[] = {
-#include "macqc/so_diagrams.inc"
+#include "psilab/so_diagrams.inc"
 };
 
 const char* kPart = "ABCD";
@@ -1063,4 +1063,4 @@ SOSecondOrder so_second_order(SOResult& result, const std::vector<HamiltonianDer
     return out;
 }
 
-}  // namespace macqc
+}  // namespace psilab

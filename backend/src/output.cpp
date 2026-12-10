@@ -1,15 +1,15 @@
-#include "macqc/output.h"
+#include "psilab/output.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <ctime>
 
-#include "macqc/constants.h"
-#include "macqc/gto_integrals.h"
-#include "macqc/rhf_derivatives.h"
+#include "psilab/constants.h"
+#include "psilab/gto_integrals.h"
+#include "psilab/rhf_derivatives.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -553,4 +553,4 @@ std::string thermochemistry_block(const ThermoResult& t) {
     return s;
 }
 
-}  // namespace macqc
+}  // namespace psilab

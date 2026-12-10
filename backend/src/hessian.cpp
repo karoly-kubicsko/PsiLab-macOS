@@ -1,26 +1,26 @@
-#include "macqc/hessian.h"
-#include "macqc/helpers.h"
-#include "macqc/open_shell_correlated.h"
+#include "psilab/hessian.h"
+#include "psilab/helpers.h"
+#include "psilab/open_shell_correlated.h"
 
-#include "macqc/scf_derivatives.h"
-#include "macqc/so_derivatives.h"
+#include "psilab/scf_derivatives.h"
+#include "psilab/so_derivatives.h"
 
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <stdexcept>
 
-#include "macqc/cc.h"
-#include "macqc/cc_gradient.h"
-#include "macqc/ci.h"
-#include "macqc/constants.h"
-#include "macqc/correlated_hessian.h"
-#include "macqc/gto_derivatives.h"
-#include "macqc/internal_coordinates.h"
-#include "macqc/job.h"
-#include "macqc/rhf_derivatives.h"
+#include "psilab/cc.h"
+#include "psilab/cc_gradient.h"
+#include "psilab/ci.h"
+#include "psilab/constants.h"
+#include "psilab/correlated_hessian.h"
+#include "psilab/gto_derivatives.h"
+#include "psilab/internal_coordinates.h"
+#include "psilab/job.h"
+#include "psilab/rhf_derivatives.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -874,4 +874,4 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
     return r;
 }
 
-}  // namespace macqc
+}  // namespace psilab

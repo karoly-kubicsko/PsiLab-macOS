@@ -1,7 +1,7 @@
 // ΨLab 27.0: the exact (Born–Oppenheimer) solution of the hydrogen molecule ion H₂⁺ in prolate
 // spheroidal coordinates; see h2plus.h for the equations and the method.
-#include "macqc/h2plus.h"
-#include "macqc/constants.h"
+#include "psilab/h2plus.h"
+#include "psilab/constants.h"
 
 #include <algorithm>
 #include <array>
@@ -14,13 +14,13 @@
 #include <utility>
 #include <vector>
 
-#include "macqc/gto_integrals.h"
-#include "macqc/hydrogen.h"
-#include "macqc/linalg.h"
-#include "macqc/parallel.h"
+#include "psilab/gto_integrals.h"
+#include "psilab/hydrogen.h"
+#include "psilab/linalg.h"
+#include "psilab/parallel.h"
 #include "nlohmann/json.hpp"
 
-namespace macqc {
+namespace psilab {
 namespace h2plus {
 
 namespace {
@@ -1067,4 +1067,4 @@ std::string run_json(const std::string& input) {
 }
 
 }  // namespace h2plus
-}  // namespace macqc
+}  // namespace psilab

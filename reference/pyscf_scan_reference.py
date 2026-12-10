@@ -46,7 +46,7 @@ OUT = rr.ROOT / "backend" / "tests" / "data" / "scan_reference.json"
 B = rr.BOHR_IN_ANGSTROM
 H2O2 = dict(ROO=1.4556 / B, R=0.9670 / B, angle=102.32, dihedral=113.70)
 NH3 = dict(R=1.012 / B, angle=106.7)
-MASSES = {"H": 1.007825031898, "N": 14.003074004251, "O": 15.994914619257}  # AME 2020, as in macqc/constants.cpp
+MASSES = {"H": 1.007825031898, "N": 14.003074004251, "O": 15.994914619257}  # AME 2020, as in psilab/constants.cpp
 
 # (molecule, basis, method, coordinate as in ΨLab, values in angstrom or degrees)
 CASES = [

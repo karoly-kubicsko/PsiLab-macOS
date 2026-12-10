@@ -1,5 +1,5 @@
 // ΨLab 14.0: integrals of semi-local effective core potentials (see ecp.h).
-#include "macqc/ecp.h"
+#include "psilab/ecp.h"
 
 #include <algorithm>
 #include <array>
@@ -9,7 +9,7 @@
 #include <stdexcept>
 #include <unordered_map>
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -444,4 +444,4 @@ void add_ecp_cartesian(const Shell& A, const Shell& B, const Atom& center, std::
                           cart);
 }
 
-}  // namespace macqc
+}  // namespace psilab

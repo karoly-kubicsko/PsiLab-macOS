@@ -1,5 +1,5 @@
 // 28.0: stability analysis of converged SCF solutions (review of 27.0, R-16); see scf_stability.h.
-#include "macqc/scf_stability.h"
+#include "psilab/scf_stability.h"
 
 #include <algorithm>
 #include <array>
@@ -11,10 +11,10 @@
 #include <limits>
 #include <stdexcept>
 
-#include "macqc/helpers.h"
-#include "macqc/linalg.h"
+#include "psilab/helpers.h"
+#include "psilab/linalg.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -700,4 +700,4 @@ SCFStability scf_stability(const Molecule& mol, const BasisSet& basis, RHFResult
     return st;
 }
 
-}  // namespace macqc
+}  // namespace psilab

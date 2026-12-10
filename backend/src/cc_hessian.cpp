@@ -22,17 +22,17 @@
 #include <stdexcept>
 #include <string>
 
-#include "macqc/cc.h"
-#include "macqc/cc_gradient.h"
-#include "macqc/correlated_hessian.h"
-#include "macqc/gradient.h"
-#include "macqc/gto_integrals.h"
-#include "macqc/helpers.h"
-#include "macqc/job.h"
-#include "macqc/linalg.h"
-#include "macqc/parallel.h"
+#include "psilab/cc.h"
+#include "psilab/cc_gradient.h"
+#include "psilab/correlated_hessian.h"
+#include "psilab/gradient.h"
+#include "psilab/gto_integrals.h"
+#include "psilab/helpers.h"
+#include "psilab/job.h"
+#include "psilab/linalg.h"
+#include "psilab/parallel.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -588,4 +588,4 @@ CorrelatedHessianResult ccsd_hessian(const Molecule& mol, const BasisSet& basis,
     return r;
 }
 
-}  // namespace macqc
+}  // namespace psilab

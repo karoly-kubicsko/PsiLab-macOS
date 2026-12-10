@@ -1,23 +1,23 @@
-#include "macqc/gradient.h"
-#include "macqc/helpers.h"
-#include "macqc/open_shell_correlated.h"
+#include "psilab/gradient.h"
+#include "psilab/helpers.h"
+#include "psilab/open_shell_correlated.h"
 
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <stdexcept>
 
-#include "macqc/gto_derivatives.h"
-#include "macqc/gto_integrals.h"
-#include "macqc/internal_coordinates.h"
-#include "macqc/job.h"
-#include "macqc/mo_integrals.h"
-#include "macqc/rhf_derivatives.h"
-#include "macqc/scf_derivatives.h"
-#include "macqc/so_derivatives.h"
-#include "macqc/uhf_correlated.h"
+#include "psilab/gto_derivatives.h"
+#include "psilab/gto_integrals.h"
+#include "psilab/internal_coordinates.h"
+#include "psilab/job.h"
+#include "psilab/mo_integrals.h"
+#include "psilab/rhf_derivatives.h"
+#include "psilab/scf_derivatives.h"
+#include "psilab/so_derivatives.h"
+#include "psilab/uhf_correlated.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -871,4 +871,4 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
     return g;
 }
 
-}  // namespace macqc
+}  // namespace psilab

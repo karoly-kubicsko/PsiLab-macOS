@@ -1,5 +1,5 @@
-#include "macqc/output.h"
-#include "macqc/ci.h"
+#include "psilab/output.h"
+#include "psilab/ci.h"
 
 #include <algorithm>
 #include <atomic>
@@ -10,13 +10,13 @@
 #include <limits>
 #include <stdexcept>
 
-#include "macqc/gto_integrals.h"
-#include "macqc/helpers.h"
-#include "macqc/job.h"
-#include "macqc/linalg.h"
-#include "macqc/parallel.h"
+#include "psilab/gto_integrals.h"
+#include "psilab/helpers.h"
+#include "psilab/job.h"
+#include "psilab/linalg.h"
+#include "psilab/parallel.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -1160,4 +1160,4 @@ FCIResponse fci_vector_responses(const MOIntegrals& mo, int na, int nb, const st
     return out;
 }
 
-}  // namespace macqc
+}  // namespace psilab

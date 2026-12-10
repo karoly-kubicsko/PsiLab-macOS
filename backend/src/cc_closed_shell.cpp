@@ -17,15 +17,15 @@
 #include <stdexcept>
 #include <vector>
 
-#include "macqc/cc.h"
-#include "macqc/gto_integrals.h"
-#include "macqc/helpers.h"
-#include "macqc/job.h"
-#include "macqc/linalg.h"
-#include "macqc/parallel.h"
-#include "macqc/rhf.h"
+#include "psilab/cc.h"
+#include "psilab/gto_integrals.h"
+#include "psilab/helpers.h"
+#include "psilab/job.h"
+#include "psilab/linalg.h"
+#include "psilab/parallel.h"
+#include "psilab/rhf.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -1319,4 +1319,4 @@ CCResult run_ccsd_closed_shell(const CCIntegrals& ints, LadderOperator& ladder, 
     return res;
 }
 
-}  // namespace macqc
+}  // namespace psilab

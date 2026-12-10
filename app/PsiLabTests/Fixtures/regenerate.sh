@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # 28.0 (review of 27.0, R-14, WP6): regenerates the JSON fixtures of the Swift unit tests
 # (app/PsiLabTests) with the backend's command-line programs:
-#   - build/macqc --input <file> --json        electronic-structure results, errors and estimates
-#                                              (the JSON of macqc_run_job, which the app decodes);
+#   - build/psilab-json --input <file> --json   electronic-structure results, errors and estimates
+#                                              (the JSON of psilab_run_job, which the app decodes);
 #   - build/psilab <nuclear input> <out>       a nuclear-motion run; its archive (the JSON between
 #                                              @@PSILAB-ARCHIVE-BEGIN and -END) is the fixture;
-#   - a small helper linked against build/libmacqc.a, written and compiled below, for the H2+
-#     results of macqc_h2plus and the internal-error fallback of macqc_run_job (R-25), which no
+#   - a small helper linked against build/libpsilab_core.a, written and compiled below, for the H2+
+#     results of psilab_h2plus and the internal-error fallback of psilab_run_job (R-25), which no
 #     command-line program prints.
 #
 # Run from anywhere:   bash app/PsiLabTests/Fixtures/regenerate.sh
@@ -20,24 +20,24 @@ FIXTURES="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$FIXTURES/../../.." && pwd)"
 cd "$ROOT"
 
-if [[ ! -x build/macqc || ! -x build/psilab || ! -f build/libmacqc.a ]]; then
+if [[ ! -x build/psilab-json || ! -x build/psilab || ! -f build/libpsilab_core.a ]]; then
   cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-  cmake --build build --parallel --target macqc_cli psilab
+  cmake --build build --parallel --target psilab_json_cli psilab
 fi
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-# macqc_json NAME: runs $WORK/NAME.in.json and writes NAME.json (an error exits with status 1,
+# psilab_json NAME: runs $WORK/NAME.in.json and writes NAME.json (an error exits with status 1,
 # which is expected for the error fixtures; the JSON is written either way).
-macqc_json() {
+psilab_json() {
   local name="$1"
   set +e
-  ./build/macqc --input "$WORK/$name.in.json" --json > "$FIXTURES/$name.json"
+  ./build/psilab-json --input "$WORK/$name.in.json" --json > "$FIXTURES/$name.json"
   local status=$?
   set -e
   if [[ $status -gt 1 ]]; then
-    echo "macqc failed for $name (exit status $status)" >&2
+    echo "psilab-json failed for $name (exit status $status)" >&2
     exit 1
   fi
   echo "$name.json (exit status $status)"
@@ -47,42 +47,42 @@ macqc_json() {
 cat > "$WORK/heh-szabo-ostlund-sto3g.in.json" <<'EOF'
 {"molecule":"HeH+","basis":"STO-3G","R":1.4632,"zeta1":2.0925,"zeta2":1.24,"nGaussians":3,"printLevel":2}
 EOF
-macqc_json heh-szabo-ostlund-sto3g
+psilab_json heh-szabo-ostlund-sto3g
 
 # 2. H2O RHF/cc-pVDZ single point at the default geometry (the CI anchor -76.02679 E_h)
 cat > "$WORK/h2o-rhf-ccpvdz.in.json" <<'EOF'
 {"molecule":"H2O","R":1.8088,"angle":104.52,"basis":"cc-pVDZ","method":"HF","basisDirectory":"basis",
  "job":"energy","printLevel":2,"threads":1}
 EOF
-macqc_json h2o-rhf-ccpvdz
+psilab_json h2o-rhf-ccpvdz
 
 # 3. H2O HF/STO-3G opt+freq, then an MP2/cc-pVDZ single point
 cat > "$WORK/h2o-optfreqsp-mp2-ccpvdz-hf-sto3g.in.json" <<'EOF'
 {"molecule":"H2O","R":1.8088,"angle":104.52,"basis":"STO-3G","method":"HF","basisDirectory":"basis",
  "job":"opt+freq+sp","spMethod":"MP2","spBasis":"cc-pVDZ","printLevel":2,"threads":1}
 EOF
-macqc_json h2o-optfreqsp-mp2-ccpvdz-hf-sto3g
+psilab_json h2o-optfreqsp-mp2-ccpvdz-hf-sto3g
 
 # 4. O2 (triplet, a molecule of the menu) UMP2/STO-3G on a UHF reference
 cat > "$WORK/o2-ump2-sto3g.in.json" <<'EOF'
 {"molecule":"O2","R":0,"basis":"STO-3G","method":"MP2","reference":"UHF","basisDirectory":"basis",
  "job":"energy","printLevel":2,"threads":1}
 EOF
-macqc_json o2-ump2-sto3g
+psilab_json o2-ump2-sto3g
 
 # 5. H2O2 HF/STO-3G relaxed scan of the dihedral angle, 60 ... 180 degrees in steps of 30
 cat > "$WORK/h2o2-scan-dihedral-hf-sto3g.in.json" <<'EOF'
 {"molecule":"H2O2","R":1.8274,"angle":102.32,"ROO":2.7507,"dihedral":113.7,"basis":"STO-3G","method":"HF",
  "basisDirectory":"basis","job":"scan","scan":"D 3 1 2 4 S 4 30.0","scanStart":60.0,"printLevel":2,"threads":1}
 EOF
-macqc_json h2o2-scan-dihedral-hf-sto3g
+psilab_json h2o2-scan-dihedral-hf-sto3g
 
 # 6. NH3 HF/STO-3G transition state of the inversion (planar, D3h) and its frequencies
 cat > "$WORK/nh3-tsfreq-hf-sto3g.in.json" <<'EOF'
 {"molecule":"NH3","R":1.9124,"angle":119.0,"basis":"STO-3G","method":"HF","basisDirectory":"basis",
  "job":"ts+freq","tsHessian":"calcfc","eigenTest":true,"printLevel":2,"threads":1}
 EOF
-macqc_json nh3-tsfreq-hf-sto3g
+psilab_json nh3-tsfreq-hf-sto3g
 
 # 7. HI (a custom molecule) HF/def2-SVP: iodine with the effective core potential ECP28
 cat > "$WORK/hi-hf-def2svp-ecp.in.json" <<'EOF'
@@ -90,14 +90,14 @@ cat > "$WORK/hi-hf-def2svp-ecp.in.json" <<'EOF'
  "charge":0,"multiplicity":1,"title":"HI","basis":"def2-SVP","method":"HF","basisDirectory":"basis",
  "job":"energy","printLevel":2,"threads":1}
 EOF
-macqc_json hi-hf-def2svp-ecp
+psilab_json hi-hf-def2svp-ecp
 
 # 8. The backend's error JSON: RHF for the triplet O2
 cat > "$WORK/error-o2-rhf.in.json" <<'EOF'
 {"molecule":"O2","R":0,"basis":"STO-3G","method":"HF","reference":"RHF","basisDirectory":"basis",
  "job":"energy","printLevel":2,"threads":1}
 EOF
-macqc_json error-o2-rhf
+psilab_json error-o2-rhf
 
 # 9. Estimates (estimateOnly) that the app turns into refusals: Full-CI of H2O in aug-cc-pVTZ (too
 #    large), RHF for the Li atom (three electrons), H2O as a doublet (ten electrons)
@@ -105,34 +105,34 @@ cat > "$WORK/estimate-h2o-fci-augccpvtz.in.json" <<'EOF'
 {"molecule":"H2O","R":1.8088,"angle":104.52,"basis":"aug-cc-pVTZ","method":"FCI","basisDirectory":"basis",
  "job":"energy","estimateOnly":true,"printLevel":0,"threads":1}
 EOF
-macqc_json estimate-h2o-fci-augccpvtz
+psilab_json estimate-h2o-fci-augccpvtz
 cat > "$WORK/estimate-li-rhf.in.json" <<'EOF'
 {"molecule":"Li","R":0,"basis":"STO-3G","method":"HF","reference":"RHF","basisDirectory":"basis",
  "job":"energy","estimateOnly":true,"printLevel":0,"threads":1}
 EOF
-macqc_json estimate-li-rhf
+psilab_json estimate-li-rhf
 cat > "$WORK/estimate-h2o-doublet.in.json" <<'EOF'
 {"molecule":"H2O","R":1.8088,"angle":104.52,"multiplicity":2,"basis":"STO-3G","method":"HF","basisDirectory":"basis",
  "job":"energy","estimateOnly":true,"printLevel":0,"threads":1}
 EOF
-macqc_json estimate-h2o-doublet
+psilab_json estimate-h2o-doublet
 
-# 10. The helper for macqc_h2plus and the internal-error fallback
+# 10. The helper for psilab_h2plus and the internal-error fallback
 cat > "$WORK/fixture_tool.cpp" <<'EOF'
 #include <cstdio>
 #include <cstring>
-#include "macqc/calculation.h"
-#include "macqc/macqc_api.h"
+#include "psilab/calculation.h"
+#include "psilab/psilab_api.h"
 int main(int argc, char** argv) {
     if (argc >= 2 && !std::strcmp(argv[1], "internal-error")) {
-        std::puts(macqc::internal_error_output_json());
+        std::puts(psilab::internal_error_output_json());
         return 0;
     }
     if (argc >= 3 && !std::strcmp(argv[1], "h2plus")) {
-        char* r = macqc_h2plus(argv[2]);
+        char* r = psilab_h2plus(argv[2]);
         if (!r) return 1;
         std::puts(r);
-        macqc_free(r);
+        psilab_free(r);
         return 0;
     }
     std::fprintf(stderr, "usage: %s internal-error | h2plus <json>\n", argv[0]);
@@ -142,7 +142,7 @@ EOF
 LIBS="-lpthread"
 if [[ "$(uname)" == "Darwin" ]]; then LIBS="$LIBS -framework Accelerate"; else LIBS="$LIBS -ldl"; fi
 # shellcheck disable=SC2086
-c++ -std=c++17 -O2 -Ibackend/include -Ithird_party "$WORK/fixture_tool.cpp" build/libmacqc.a $LIBS -o "$WORK/fixture_tool"
+c++ -std=c++17 -O2 -Ibackend/include -Ithird_party "$WORK/fixture_tool.cpp" build/libpsilab_core.a $LIBS -o "$WORK/fixture_tool"
 
 "$WORK/fixture_tool" internal-error > "$FIXTURES/internal-error.json"
 echo "internal-error.json"

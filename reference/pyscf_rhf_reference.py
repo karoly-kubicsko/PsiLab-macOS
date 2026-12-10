@@ -37,7 +37,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 BASIS_DIR = ROOT / "basis"
 OUT = ROOT / "backend" / "tests" / "data" / "rhf_reference.json"
 
-BOHR_IN_ANGSTROM = 0.529177210903  # CODATA 2018, as in macqc/constants.h (28.0, R-33; 27.0: CODATA 2022)
+BOHR_IN_ANGSTROM = 0.529177210903  # CODATA 2018, as in psilab/constants.h (28.0, R-33; 27.0: CODATA 2022)
 
 BASES = ["aug-cc-pVDZ", "aug-cc-pVTZ", "aug-cc-pVQZ", "aug-cc-pV5Z",
          "aug-cc-pCVDZ", "aug-cc-pCVTZ", "aug-cc-pCVQZ", "aug-cc-pCV5Z"]

@@ -735,7 +735,7 @@ shard_1() {
     sleep 10
     print_shot "x6-h2plus-summary"
     # 28.0 (R-09): was a soft grep that could not miss. The minima of the exact curve: Rₑ = 1.997193 bohr,
-    # Dₑ = 0.1026346 E_h (macqc::h2plus::minimum; E(Rₑ) = -0.6026346191 E_h)
+    # Dₑ = 0.1026346 E_h (psilab::h2plus::minimum; E(Rₑ) = -0.6026346191 E_h)
     expect "x6-h2plus-summary" "Hydrogen molecule ion H₂⁺ · exact solution of the Schrödinger equation" "1sσg: total energy E(R)"
     expect_line "x6-h2plus-summary" "1.997193" "0.1026346"
     scroll_shot "x7-h2plus-summary-curves" "Potential-energy curves"
@@ -756,7 +756,7 @@ shard_1() {
     view_tab "x13-h2-charge1-exact-dark" "Summary"
     print_shot "x13-h2-charge1-exact-dark"
     expect "x13-h2-charge1-exact-dark" "1sσg: total energy E(R)"
-    expect_line "x13-h2-charge1-exact-dark" "-0.59504411"   # E(R = 1.3 Å) of the exact 1sσg (macqc::h2plus::solve)
+    expect_line "x13-h2-charge1-exact-dark" "-0.59504411"   # E(R = 1.3 Å) of the exact 1sσg (psilab::h2plus::solve)
 
     # --- ΨLab 25.0: the opening window (the H atom chosen in the sidebar and computed; Summary on the
     # analytic solution, Methods ▸ Analytic) and the eigenvector maps of the nuclear-motion example

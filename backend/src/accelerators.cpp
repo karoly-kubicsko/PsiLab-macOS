@@ -1,6 +1,6 @@
 // ΨLab 15.0: run-time loaded GPU (cuBLAS, hipBLAS) and CPU BLAS paths of gemm(); see
-// macqc/accelerators.h.
-#include "macqc/accelerators.h"
+// psilab/accelerators.h.
+#include "psilab/accelerators.h"
 
 #include <atomic>
 #include <cstdint>
@@ -14,7 +14,7 @@
 #include <dlfcn.h>
 #endif
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -69,7 +69,7 @@ struct CpuBlas {
 
 CpuBlas load_cpu_blas() {
     CpuBlas b;
-#if defined(MACQC_USE_ACCELERATE)
+#if defined(PSILAB_USE_ACCELERATE)
     return b;  // Accelerate is compiled in
 #else
     const std::string mode = env("PSILAB_BLAS");
@@ -297,4 +297,4 @@ AcceleratorCounters accelerator_counters() {
     return c;
 }
 
-}  // namespace macqc
+}  // namespace psilab

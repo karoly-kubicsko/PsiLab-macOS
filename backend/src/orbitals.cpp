@@ -1,5 +1,5 @@
 // Molecular orbitals for display (ΨLab 8.0): orbital sets, values on grids, isosurfaces.
-#include "macqc/orbitals.h"
+#include "psilab/orbitals.h"
 
 #include <algorithm>
 #include <atomic>
@@ -9,12 +9,12 @@
 #include <stdexcept>
 #include <unordered_map>
 
-#include "macqc/ci.h"
-#include "macqc/gto_integrals.h"
-#include "macqc/parallel.h"
-#include "macqc/rhf.h"
+#include "psilab/ci.h"
+#include "psilab/gto_integrals.h"
+#include "psilab/parallel.h"
+#include "psilab/rhf.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -486,4 +486,4 @@ OrbitalSurfaces orbital_surfaces(const OrbitalData& d, const std::vector<double>
     return s;
 }
 
-}  // namespace macqc
+}  // namespace psilab

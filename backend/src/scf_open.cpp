@@ -18,12 +18,12 @@
 #include <stdexcept>
 #include <string>
 
-#include "macqc/gto_integrals.h"
-#include "macqc/helpers.h"
-#include "macqc/job.h"
-#include "macqc/rhf.h"
+#include "psilab/gto_integrals.h"
+#include "psilab/helpers.h"
+#include "psilab/job.h"
+#include "psilab/rhf.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -605,4 +605,4 @@ RHFResult run_scf(const Molecule& mol, const BasisSet& basis, const RHFOptions& 
     return run_rhf(mol, basis, opt, progress);
 }
 
-}  // namespace macqc
+}  // namespace psilab

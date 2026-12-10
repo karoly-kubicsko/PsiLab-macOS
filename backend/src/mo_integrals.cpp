@@ -1,14 +1,14 @@
-#include "macqc/mo_integrals.h"
+#include "psilab/mo_integrals.h"
 
 #include <algorithm>
 #include <atomic>
 #include <stdexcept>
 
-#include "macqc/gto_integrals.h"
-#include "macqc/job.h"
-#include "macqc/parallel.h"
+#include "psilab/gto_integrals.h"
+#include "psilab/job.h"
+#include "psilab/parallel.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -169,4 +169,4 @@ MOIntegrals transform_to_mo_mixed(const BasisSet& basis, const Matrix& Cbra, con
     return mo;
 }
 
-}  // namespace macqc
+}  // namespace psilab

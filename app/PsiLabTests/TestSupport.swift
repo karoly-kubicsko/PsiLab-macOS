@@ -36,13 +36,13 @@ enum Fixtures {
         }
     }
 
-    /// An electronic-structure result as the app decodes the backend's JSON (MacQCEngine.runSync).
-    static func output(_ name: String, file: StaticString = #filePath, line: UInt = #line) throws -> MacQCOutput {
+    /// An electronic-structure result as the app decodes the backend's JSON (PsiLabEngine.runSync).
+    static func output(_ name: String, file: StaticString = #filePath, line: UInt = #line) throws -> PsiLabOutput {
         let json = try text(name, file: file, line: line)
         do {
-            return try JSONDecoder().decode(MacQCOutput.self, from: Data(json.utf8))
+            return try JSONDecoder().decode(PsiLabOutput.self, from: Data(json.utf8))
         } catch {
-            XCTFail("fixture \(name) could not be decoded as MacQCOutput: \(error)", file: file, line: line)
+            XCTFail("fixture \(name) could not be decoded as PsiLabOutput: \(error)", file: file, line: line)
             throw error
         }
     }
@@ -90,7 +90,7 @@ enum TestModels {
     }
 }
 
-/// The JSON request that the app sends to macqc_run_job for the current inputs (as MacQCEngine.runSync
+/// The JSON request that the app sends to psilab_run_job for the current inputs (as PsiLabEngine.runSync
 /// encodes it), as a dictionary.
 @MainActor
 func requestJSON(_ model: AppModel, printLevel: Int = 2, file: StaticString = #filePath,

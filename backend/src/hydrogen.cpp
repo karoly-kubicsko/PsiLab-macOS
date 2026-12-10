@@ -1,6 +1,6 @@
 // ΨLab 25.0: the analytic hydrogen-atom eigenfunctions and their isosurfaces (see hydrogen.h);
 // 27.0: the hydrogen-like ions of nuclear charge Z.
-#include "macqc/hydrogen.h"
+#include "psilab/hydrogen.h"
 
 #include <algorithm>
 #include <atomic>
@@ -8,10 +8,10 @@
 #include <stdexcept>
 #include <string>
 
-#include "macqc/gto_integrals.h"
-#include "macqc/parallel.h"
+#include "psilab/gto_integrals.h"
+#include "psilab/parallel.h"
 
-namespace macqc {
+namespace psilab {
 namespace hydrogen {
 
 namespace {
@@ -167,4 +167,4 @@ Surfaces surfaces(int n, int l, int m, bool real, double density, int max_points
 }
 
 }  // namespace hydrogen
-}  // namespace macqc
+}  // namespace psilab

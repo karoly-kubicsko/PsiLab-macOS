@@ -1,7 +1,7 @@
-#include "macqc/rhf.h"
+#include "psilab/rhf.h"
 
-#include "macqc/helpers.h"
-#include "macqc/job.h"
+#include "psilab/helpers.h"
+#include "psilab/job.h"
 
 #include <algorithm>
 #include <atomic>
@@ -13,7 +13,7 @@
 #include <stdexcept>
 #include <thread>
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -809,4 +809,4 @@ RHFResult run_rhf(const Molecule& mol, const BasisSet& basis, const RHFOptions& 
     return r;
 }
 
-}  // namespace macqc
+}  // namespace psilab

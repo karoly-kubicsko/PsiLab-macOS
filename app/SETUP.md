@@ -1,6 +1,6 @@
 # ΨLab app – Xcode setup
 
-The SwiftUI sources live in `app/MacQC/`. No `.xcodeproj` is committed; you create it once with
+The SwiftUI sources live in `app/PsiLab/`. No `.xcodeproj` is committed; you create it once with
 the steps below (Xcode 26, macOS 14 or later as deployment target). The app is a universal binary:
 it runs natively on Apple Silicon and on Intel Macs.
 
@@ -43,12 +43,12 @@ Use *File ▸ Add Files to "PsiLab"…* (or drag from Finder). Always: **"Copy i
 
 | What | Files | Target membership |
 | --- | --- | --- |
-| App | everything in `app/MacQC/` (18 `.swift` files, `MacQC-Bridging-Header.h` and `Assets.xcassets`) | `.swift`: PsiLab; header: none needed |
+| App | everything in `app/PsiLab/` (18 `.swift` files, `PsiLab-Bridging-Header.h` and `Assets.xcassets`) | `.swift`: PsiLab; header: none needed |
 | Backend sources | `backend/src/linalg.cpp`, `integrals.cpp`, `report.cpp`, `scf.cpp`, `fci.cpp`, `molecule.cpp`, `structure_file.cpp`, `basis.cpp`, `gto_integrals.cpp`, `ecp.cpp`, `rhf.cpp`, `molecular.cpp`, `gemm.cpp`, `mo_integrals.cpp`, `ci.cpp`, `cc_general.cpp`, `cc_closed_shell.cpp`, `cc_estimate.cpp`, `gto_derivatives.cpp`, `rhf_derivatives.cpp`, `tensor.cpp`, `correlated_gradient.cpp`, `cc_gradient.cpp`, `gradient.cpp`, `internal_coordinates.cpp`, `optimizer.cpp`, `constants.cpp`, `frequencies.cpp`, `hessian.cpp`, `job.cpp`, `output.cpp`, `jobs.cpp`, `calculation.cpp`, `api.cpp` | PsiLab |
 | Basis sets | the folder `basis/` — add it as a **folder reference** ("Create folder references"), so it is copied as `Contents/Resources/basis` | PsiLab (Copy Bundle Resources) |
 | Startup example (17.0) | `examples/outputs/h2-fullci-aug-cc-pcv5z-opt-aug-cc-pcvqz-optfreqsp.out` — the results the app opens with (H₂, Full-CI/aug-cc-pCV5Z//Full-CI/aug-cc-pCVQZ) | PsiLab (Copy Bundle Resources) |
 | Startup example of the nuclear-motion interface (23.0) | `examples/outputs/h216o-j10-radau-ns1-50-np-50.out` — the results that interface opens with (H₂¹⁶O, J = 10, ns1 = np = 50, 100 levels) | PsiLab (Copy Bundle Resources) |
-| Backend headers | `backend/include/macqc/*.h` and `cc_diagrams.inc` (the generated diagram table) | (headers only) |
+| Backend headers | `backend/include/psilab/*.h` and `cc_diagrams.inc` (the generated diagram table) | (headers only) |
 | Framework | `Accelerate.framework` (*General ▸ Frameworks and Libraries*, "Do Not Embed") | PsiLab |
 | JSON library | `third_party/nlohmann/json.hpp` | (header only) |
 
@@ -65,7 +65,7 @@ dependency analysis"; Build Settings ▸ *User Script Sandboxing* = No) that reb
 asset catalog, with every size up to 1024 × 1024 px:
 
 ```bash
-SRC="$SRCROOT/../app/MacQC/Assets.xcassets/AppIcon.appiconset"
+SRC="$SRCROOT/../app/PsiLab/Assets.xcassets/AppIcon.appiconset"
 SET="$DERIVED_FILE_DIR/AppIcon.iconset"
 rm -rf "$SET" && mkdir -p "$SET"
 for s in 16 32 128 256 512; do cp "$SRC/icon_${s}x${s}.png" "$SRC/icon_${s}x${s}@2x.png" "$SET/"; done
@@ -83,12 +83,12 @@ Select the project ▸ target **PsiLab** ▸ *Build Settings* ▸ "All" and "Com
 | macOS Deployment Target (`MACOSX_DEPLOYMENT_TARGET`) | **14.0** |
 | Product Name (`PRODUCT_NAME`) | `ΨLab` (the visible app name) |
 | Product Module Name (`PRODUCT_MODULE_NAME`) | `PsiLab` (keeps the Swift module name ASCII) |
-| Objective-C Bridging Header (`SWIFT_OBJC_BRIDGING_HEADER`) | `$(SRCROOT)/../app/MacQC/MacQC-Bridging-Header.h` |
+| Objective-C Bridging Header (`SWIFT_OBJC_BRIDGING_HEADER`) | `$(SRCROOT)/../app/PsiLab/PsiLab-Bridging-Header.h` |
 | Header Search Paths (`HEADER_SEARCH_PATHS`) | `$(SRCROOT)/../backend/include` and `$(SRCROOT)/../third_party` |
 | C++ Language Dialect (`CLANG_CXX_LANGUAGE_STANDARD`) | **C++17** (`c++17`; GNU++17 also works) |
 | C++ Standard Library (`CLANG_CXX_LIBRARY`) | libc++ (default) |
 | Other C++ Flags (`OTHER_CPLUSPLUSFLAGS`) | `-ffp-contract=off` (keeps results bit-identical to the reference; see backend README) |
-| Preprocessor Macros (`GCC_PREPROCESSOR_DEFINITIONS`) | add `MACQC_USE_ACCELERATE=1` (matrix products with Apple's BLAS) |
+| Preprocessor Macros (`GCC_PREPROCESSOR_DEFINITIONS`) | add `PSILAB_USE_ACCELERATE=1` (matrix products with Apple's BLAS) |
 | Architectures (`ARCHS`) | Standard Architectures (Apple Silicon, Intel) – the default |
 | Build Active Architecture Only, Release | No (for a universal release build) |
 
@@ -125,8 +125,8 @@ when running on macOS 26 (`if #available(macOS 26, *)`); on macOS 14–15 the ap
 
 | Symptom | Fix |
 | --- | --- |
-| `'macqc/macqc_api.h' file not found` | Header Search Paths missing/wrong (`$(SRCROOT)` is the folder with `PsiLab.xcodeproj`). |
-| `Cannot find 'macqc_run' in scope` | Bridging header path not set, or the path does not point to `app/MacQC/MacQC-Bridging-Header.h`. |
+| `'psilab/psilab_api.h' file not found` | Header Search Paths missing/wrong (`$(SRCROOT)` is the folder with `PsiLab.xcodeproj`). |
+| `Cannot find 'psilab_run' in scope` | Bridging header path not set, or the path does not point to `app/PsiLab/PsiLab-Bridging-Header.h`. |
 | `'nlohmann/json.hpp' file not found` | Add `$(SRCROOT)/../third_party` to Header Search Paths. |
 | `duplicate symbol '_main'` | `backend/cli/main.cpp` or the test program was added to the target; remove it. |
 | `Cannot find 'glassEffect' / 'glassProminent'` | Xcode/SDK older than 26. |

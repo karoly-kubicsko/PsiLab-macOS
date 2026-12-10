@@ -1,4 +1,4 @@
-// MacQC command-line tool.
+// psilab-json: the ΨLab developer command-line tool (flags / JSON).
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -9,8 +9,8 @@
 
 #include <sys/stat.h>
 
-#include "macqc/calculation.h"
-#include "macqc/macqc_api.h"
+#include "psilab/calculation.h"
+#include "psilab/psilab_api.h"
 
 namespace {
 
@@ -36,7 +36,7 @@ void usage(const char* prog) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    macqc::Input in;
+    psilab::Input in;
     bool json = false;
     std::string input_file;
 
@@ -68,7 +68,7 @@ int main(int argc, char** argv) {
             }
         }
         try {
-            in = macqc::parse_input_json(text);
+            in = psilab::parse_input_json(text);
         } catch (const std::exception& e) {
             std::fprintf(stderr, "error: %s\n", e.what());
             return 2;
@@ -104,9 +104,9 @@ int main(int argc, char** argv) {
         }
     }
 
-    const macqc::Output out = macqc::run_calculation(in);
+    const psilab::Output out = psilab::run_calculation(in);
     if (json) {
-        std::cout << macqc::output_to_json(out, 2) << "\n";
+        std::cout << psilab::output_to_json(out, 2) << "\n";
     } else {
         std::cout << out.report;
         if (!out.error.empty()) std::fprintf(stderr, "error: %s\n", out.error.c_str());

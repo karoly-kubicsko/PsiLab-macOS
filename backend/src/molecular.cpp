@@ -1,8 +1,8 @@
-#include "macqc/output.h"
-#include "macqc/molecular.h"
+#include "psilab/output.h"
+#include "psilab/molecular.h"
 
-#include "macqc/gradient.h"
-#include "macqc/helpers.h"
+#include "psilab/gradient.h"
+#include "psilab/helpers.h"
 
 #include <algorithm>
 #include <cctype>
@@ -11,11 +11,11 @@
 #include <cstdio>
 #include <stdexcept>
 
-#include "macqc/cc.h"
-#include "macqc/gto_integrals.h"
-#include "macqc/mo_integrals.h"
+#include "psilab/cc.h"
+#include "psilab/gto_integrals.h"
+#include "psilab/mo_integrals.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -851,4 +851,4 @@ std::string molecular_report(const MolecularResult& r) {
     return s;
 }
 
-}  // namespace macqc
+}  // namespace psilab

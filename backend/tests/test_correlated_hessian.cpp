@@ -18,22 +18,22 @@
 #include <string>
 #include <vector>
 
-#include "macqc/basis.h"
-#include "macqc/cc.h"
-#include "macqc/cc_gradient.h"
-#include "macqc/ci.h"
-#include "macqc/correlated_hessian.h"
-#include "macqc/gradient.h"
-#include "macqc/gto_derivatives.h"
-#include "macqc/helpers.h"
-#include "macqc/molecular.h"
-#include "macqc/molecule.h"
-#include "macqc/mo_integrals.h"
-#include "macqc/rhf.h"
-#include "macqc/rhf_derivatives.h"
-#include "macqc/structure_file.h"
+#include "psilab/basis.h"
+#include "psilab/cc.h"
+#include "psilab/cc_gradient.h"
+#include "psilab/ci.h"
+#include "psilab/correlated_hessian.h"
+#include "psilab/gradient.h"
+#include "psilab/gto_derivatives.h"
+#include "psilab/helpers.h"
+#include "psilab/molecular.h"
+#include "psilab/molecule.h"
+#include "psilab/mo_integrals.h"
+#include "psilab/rhf.h"
+#include "psilab/rhf_derivatives.h"
+#include "psilab/structure_file.h"
 
-using namespace macqc;
+using namespace psilab;
 
 static int g_checks = 0, g_failures = 0;
 
@@ -80,14 +80,14 @@ static void test_rhf_through_general(const char* xyz, const std::string& basis_n
     const RHFResult r = run_rhf(m, b, tight());
     const auto t0 = Clock::now();
     const RHFHessianResult ref = rhf_hessian(m, b, r, 0, 1024.0, 1.0e-11);
-    const double tref = macqc::seconds_since(t0);
+    const double tref = psilab::seconds_since(t0);
     Matrix h_ao = r.H;
     const MOIntegrals mo = transform_to_mo(b, h_ao, r.C, 0);
     const auto t1 = Clock::now();
     const OrbitalResponse resp = rhf_orbital_response(m, b, r, 0, 1024.0, 1.0e-11);
     const CorrelatedDensity d = rhf_density(static_cast<int>(r.C.cols()), r.n_occupied);
     const CorrelatedHessianResult h = correlated_hessian(m, b, r, mo, d, resp, DensityResponse(), 0, 1024.0);
-    const double tgen = macqc::seconds_since(t1);
+    const double tgen = psilab::seconds_since(t1);
     double worst = 0.0, big = 0.0;
     for (std::size_t x = 0; x < h.hessian.rows(); ++x)
         for (std::size_t y = 0; y < h.hessian.cols(); ++y) {
@@ -169,11 +169,11 @@ static void test_fci(const char* xyz, int charge, const std::string& basis_name,
     const FCIResultGeneral f = run_fci_determinants(mo, na, na, r.nuclear_repulsion, r.total_energy, fo);
     const auto t0 = Clock::now();
     const CorrelatedHessianResult h = fci_hessian(m, b, r, mo, f.vector, f.electronic_energy, 0, 1024.0, 4096.0);
-    const double ta = macqc::seconds_since(t0);
+    const double ta = psilab::seconds_since(t0);
     const auto t1 = Clock::now();
     const FDReference fr = fd_hessian(m, b, "FCI", 0.005);
     const Matrix& ref = fr.H;
-    const double tf = macqc::seconds_since(t1);
+    const double tf = psilab::seconds_since(t1);
     double worst = 0.0, big = 0.0;
     for (std::size_t x = 0; x < ref.rows(); ++x)
         for (std::size_t y = 0; y < ref.cols(); ++y) {
@@ -207,11 +207,11 @@ static void test_ccsd(const char* xyz, int charge, const std::string& basis_name
     const CCDensityResult dl = ccsd_densities(ints, *ladder, cc.t1, cc.t2, triples, co);
     const auto t0 = Clock::now();
     const CorrelatedHessianResult h = ccsd_hessian(m, b, r, mo, cc.t1, cc.t2, dl.l1, dl.l2, triples, 0, 1024.0, 1.0e-10);
-    const double ta = macqc::seconds_since(t0);
+    const double ta = psilab::seconds_since(t0);
     const auto t1 = Clock::now();
     const FDReference fr = fd_hessian(m, b, method, 0.005);
     const Matrix& ref = fr.H;
-    const double tf = macqc::seconds_since(t1);
+    const double tf = psilab::seconds_since(t1);
     double worst = 0.0, big = 0.0;
     for (std::size_t x = 0; x < ref.rows(); ++x)
         for (std::size_t y = 0; y < ref.cols(); ++y) {

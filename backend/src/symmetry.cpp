@@ -1,13 +1,13 @@
-#include "macqc/symmetry.h"
+#include "psilab/symmetry.h"
 
 #include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <map>
 
-#include "macqc/constants.h"
+#include "psilab/constants.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -617,4 +617,4 @@ std::string mode_species(const PointGroup& g, const std::vector<std::vector<doub
     return label;
 }
 
-}  // namespace macqc
+}  // namespace psilab

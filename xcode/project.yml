@@ -28,7 +28,7 @@ targets:
         - PsiLabTests
 
     sources:
-      - path: ../app/MacQC
+      - path: ../app/PsiLab
         name: App
       - path: ../backend/src
         name: Backend
@@ -66,7 +66,7 @@ targets:
         shell: /bin/bash
         script: |
           set -euo pipefail
-          SRC="$SRCROOT/../app/MacQC/Assets.xcassets/AppIcon.appiconset"
+          SRC="$SRCROOT/../app/PsiLab/Assets.xcassets/AppIcon.appiconset"
           SET="$DERIVED_FILE_DIR/AppIcon.iconset"
           OUT="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/AppIcon.icns"
           rm -rf "$SET"
@@ -102,14 +102,14 @@ targets:
         SWIFT_VERSION: "6.0"
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
         SWIFT_APPROACHABLE_CONCURRENCY: YES
-        SWIFT_OBJC_BRIDGING_HEADER: "$(SRCROOT)/../app/MacQC/MacQC-Bridging-Header.h"
+        SWIFT_OBJC_BRIDGING_HEADER: "$(SRCROOT)/../app/PsiLab/PsiLab-Bridging-Header.h"
         # C++ backend.
         HEADER_SEARCH_PATHS: "$(SRCROOT)/../backend/include $(SRCROOT)/../third_party"
         CLANG_CXX_LANGUAGE_STANDARD: c++17
         CLANG_CXX_LIBRARY: libc++
         OTHER_CPLUSPLUSFLAGS: "$(inherited) -ffp-contract=off"
         # Matrix products (coupled cluster, Full-CI, integral transformation) with Apple's BLAS.
-        GCC_PREPROCESSOR_DEFINITIONS: "$(inherited) MACQC_USE_ACCELERATE=1"
+        GCC_PREPROCESSOR_DEFINITIONS: "$(inherited) PSILAB_USE_ACCELERATE=1"
         # Ad-hoc signing: runs locally (Apple Silicon requires some signature).
         CODE_SIGN_STYLE: Manual
         CODE_SIGN_IDENTITY: "-"
@@ -161,7 +161,7 @@ targets:
         SWIFT_APPROACHABLE_CONCURRENCY: YES
         # The app module imports the backend's C API through its bridging header; the tests import
         # the module (@testable), so they need the same header and its search paths.
-        SWIFT_OBJC_BRIDGING_HEADER: "$(SRCROOT)/../app/MacQC/MacQC-Bridging-Header.h"
+        SWIFT_OBJC_BRIDGING_HEADER: "$(SRCROOT)/../app/PsiLab/PsiLab-Bridging-Header.h"
         HEADER_SEARCH_PATHS: "$(SRCROOT)/../backend/include $(SRCROOT)/../third_party"
         CODE_SIGN_STYLE: Manual
         CODE_SIGN_IDENTITY: "-"

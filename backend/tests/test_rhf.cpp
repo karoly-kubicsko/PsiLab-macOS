@@ -18,17 +18,17 @@
 #include <thread>
 #include <vector>
 
-#include "macqc/basis.h"
-#include "macqc/calculation.h"
-#include "macqc/gto_integrals.h"
-#include "macqc/macqc_api.h"
-#include "macqc/molecular.h"
-#include "macqc/rhf.h"
+#include "psilab/basis.h"
+#include "psilab/calculation.h"
+#include "psilab/gto_integrals.h"
+#include "psilab/psilab_api.h"
+#include "psilab/molecular.h"
+#include "psilab/rhf.h"
 #include "nlohmann/json.hpp"
 #include "test_limits.h"
 
 using nlohmann::json;
-using namespace macqc;
+using namespace psilab;
 
 static int g_checks = 0, g_failures = 0;
 
@@ -279,7 +279,7 @@ static BasisSet custom_basis(const json& c, Molecule& mol) {
 }
 
 static void test_integrals() {
-    const json ref = json::parse(read_file(std::string(MACQC_TEST_DATA_DIR) + "/integral_reference.json"));
+    const json ref = json::parse(read_file(std::string(PSILAB_TEST_DATA_DIR) + "/integral_reference.json"));
     for (const auto& c : ref["cases"]) {
         const std::string name = c["name"].get<std::string>();
         Molecule mol;
@@ -361,7 +361,7 @@ static RHFResult rhf(const std::string& molecule, const std::string& basis, doub
 }
 
 static void test_rhf_reference() {
-    const json ref = json::parse(read_file(std::string(MACQC_TEST_DATA_DIR) + "/rhf_reference.json"));
+    const json ref = json::parse(read_file(std::string(PSILAB_TEST_DATA_DIR) + "/rhf_reference.json"));
     const int limit = max_nbf();
     psilab_test::CaseCount cases("RHF energies against PySCF", "PSILAB_TEST_MAX_NBF", true);
     int run = 0, skipped = 0, kinetic = 0;
@@ -467,11 +467,11 @@ static void test_hf_limits() {
 // ---------------------------------------------------------------- API
 
 static json run_json(const std::string& text) {
-    char* p = macqc_run(text.c_str());
+    char* p = psilab_run(text.c_str());
     CHECK(p != nullptr);
     if (!p) return json();
     json j = json::parse(p);
-    macqc_free(p);
+    psilab_free(p);
     return j;
 }
 
@@ -530,51 +530,51 @@ static void test_api() {
 // Job handles: progress while running, cancellation from another thread.
 static void test_jobs() {
     // Cancel an integral-direct RHF once its SCF iterations have started.
-    macqc_job* job = macqc_job_create();
+    psilab_job* job = psilab_job_create();
     CHECK(job != nullptr);
     char* raw = nullptr;
     std::thread worker([&] {
-        raw = macqc_run_job(R"({"molecule":"H2O","basis":"aug-cc-pVTZ","memoryMB":0,"printLevel":0})", job);
+        raw = psilab_run_job(R"({"molecule":"H2O","basis":"aug-cc-pVTZ","memoryMB":0,"printLevel":0})", job);
     });
     int stage = 0, iteration = 0;
     double energy = 0.0, residual = 0.0;
     for (int k = 0; k < 20000 && stage != 2; ++k) {
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
-        macqc_job_progress(job, &stage, &iteration, &energy, &residual);
+        psilab_job_progress(job, &stage, &iteration, &energy, &residual);
     }
     CHECK(stage == 2);  // SCF iterations running
-    macqc_job_cancel(job);
+    psilab_job_cancel(job);
     worker.join();
     const json cancelled = json::parse(raw);
-    macqc_free(raw);
+    psilab_free(raw);
     CHECK(cancelled["error"].is_string() && cancelled["error"].get<std::string>() == "calculation cancelled");
     CHECK(cancelled["rhf"].is_null());
-    macqc_job_free(job);
+    psilab_job_free(job);
 
     // A Full-CI job reports its stages and ends in stage 5 (done).
-    job = macqc_job_create();
+    job = psilab_job_create();
     int seen = 0;
     raw = nullptr;
     std::thread fci([&] {
-        raw = macqc_run_job(R"({"molecule":"LiH","basis":"aug-cc-pVDZ","method":"FCI","printLevel":0})", job);
+        raw = psilab_run_job(R"({"molecule":"LiH","basis":"aug-cc-pVDZ","method":"FCI","printLevel":0})", job);
     });
     for (int k = 0; k < 60000; ++k) {
-        macqc_job_progress(job, &stage, &iteration, &energy, &residual);
+        psilab_job_progress(job, &stage, &iteration, &energy, &residual);
         if (stage == 4 && iteration > 0) seen = 1;
         if (stage == 5) break;
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
     fci.join();
     const json done = json::parse(raw);
-    macqc_free(raw);
-    macqc_job_progress(job, &stage, &iteration, &energy, &residual);
+    psilab_free(raw);
+    psilab_job_progress(job, &stage, &iteration, &energy, &residual);
     CHECK(done["error"].is_null() && stage == 5);
     CHECK(seen == 1);
-    macqc_job_free(job);
-    // macqc_run without a job and NULL handles stay safe.
-    macqc_job_cancel(nullptr);
-    macqc_job_progress(nullptr, &stage, nullptr, nullptr, nullptr);
-    macqc_job_free(nullptr);
+    psilab_job_free(job);
+    // psilab_run without a job and NULL handles stay safe.
+    psilab_job_cancel(nullptr);
+    psilab_job_progress(nullptr, &stage, nullptr, nullptr, nullptr);
+    psilab_job_free(nullptr);
 }
 
 int main() {

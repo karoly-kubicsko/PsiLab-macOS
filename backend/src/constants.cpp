@@ -1,8 +1,8 @@
-#include "macqc/constants.h"
+#include "psilab/constants.h"
 
 #include <stdexcept>
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 // Atomic masses (u) of the most abundant (for radioactive elements: a long-lived) isotope:
@@ -51,4 +51,4 @@ const char* isotope_label(int Z) {
     return kLabel[Z - 1];
 }
 
-}  // namespace macqc
+}  // namespace psilab

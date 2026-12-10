@@ -3,7 +3,7 @@
 //  - structure files: XYZ (title line, element symbols or atomic numbers, labels such as C1,
 //    several frames) and Gaussian input (Link 0, route, title, charge and multiplicity, freeze
 //    codes, Units=AU), the errors (Z-matrix, wrong atom count, ghost and dummy atoms, unknown
-//    elements) and the C API macqc_parse_structure;
+//    elements) and the C API psilab_parse_structure;
 //  - the molecular formula (Hill order) and the input checks (odd electron count, multiplicity,
 //    elements without basis functions);
 //  - point groups and rotational symmetry numbers of molecules of many groups (C1 ... Oh, C∞v, D∞h),
@@ -24,19 +24,19 @@
 #include <string>
 #include <vector>
 
-#include "macqc/basis.h"
-#include "macqc/frequencies.h"
-#include "macqc/gradient.h"
-#include "macqc/helpers.h"
-#include "macqc/hessian.h"
-#include "macqc/macqc_api.h"
-#include "macqc/molecule.h"
-#include "macqc/structure_file.h"
-#include "macqc/symmetry.h"
+#include "psilab/basis.h"
+#include "psilab/frequencies.h"
+#include "psilab/gradient.h"
+#include "psilab/helpers.h"
+#include "psilab/hessian.h"
+#include "psilab/psilab_api.h"
+#include "psilab/molecule.h"
+#include "psilab/structure_file.h"
+#include "psilab/symmetry.h"
 #include "nlohmann/json.hpp"
 
 using nlohmann::json;
-using namespace macqc;
+using namespace psilab;
 
 static int g_checks = 0, g_failures = 0;
 
@@ -66,16 +66,16 @@ static std::string read_file(const std::string& path) {
 }
 
 static json run(const json& input) {
-    char* r = macqc_run(input.dump().c_str());
+    char* r = psilab_run(input.dump().c_str());
     const json j = json::parse(r);
-    macqc_free(r);
+    psilab_free(r);
     return j;
 }
 
 static json parse_c_api(const std::string& text, const char* hint) {
-    char* r = macqc_parse_structure(text.c_str(), hint);
+    char* r = psilab_parse_structure(text.c_str(), hint);
     const json j = json::parse(r);
-    macqc_free(r);
+    psilab_free(r);
     return j;
 }
 
@@ -328,7 +328,7 @@ static void test_energies_against_pyscf(const json& ref) {
         const double e = method == "RHF" ? out["rhf"]["totalEnergy"].get<double>() : out["coupledCluster"]["totalEnergy"].get<double>();
         const double d = std::fabs(e - r["energy"].get<double>());
         CHECK(out["basis"]["functions"] == r["basisFunctions"]);
-        std::printf("     %-6s %-13s %-8s %18.10f  diff %.1e  %5.1f s\n", name.c_str(), basis.c_str(), method.c_str(), e, d, macqc::seconds_since(t0));
+        std::printf("     %-6s %-13s %-8s %18.10f  diff %.1e  %5.1f s\n", name.c_str(), basis.c_str(), method.c_str(), e, d, psilab::seconds_since(t0));
         (method == "RHF" ? worst_rhf : worst_cc) = std::max(method == "RHF" ? worst_rhf : worst_cc, d);
     }
     check_max("RHF energies of custom molecules (H–Kr, ions, one atom) vs PySCF", worst_rhf, 1e-8);
@@ -447,7 +447,7 @@ static void test_job() {
     in["printLevel"] = 2;
     const auto t0 = Clock::now();
     const json j = run(in);
-    std::printf("     H2S RHF/aug-cc-pVDZ opt+freq: %.1f s\n", macqc::seconds_since(t0));
+    std::printf("     H2S RHF/aug-cc-pVDZ opt+freq: %.1f s\n", psilab::seconds_since(t0));
     CHECK(j["error"].is_null());
     CHECK(j["molecule"]["formula"] == "H2S" && j["molecule"]["title"] == "H$_2$S");
     CHECK(j["optimization"]["converged"] == true);
@@ -471,7 +471,7 @@ static void test_job() {
 }
 
 int main() {
-    const std::string data = MACQC_TEST_DATA_DIR;
+    const std::string data = PSILAB_TEST_DATA_DIR;
     try {
         test_structure_files();
         test_formula_and_checks();

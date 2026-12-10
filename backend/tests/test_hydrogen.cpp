@@ -14,10 +14,10 @@
 #include <string>
 #include <vector>
 
-#include "macqc/hydrogen.h"
-#include "macqc/macqc_api.h"
+#include "psilab/hydrogen.h"
+#include "psilab/psilab_api.h"
 
-using namespace macqc;
+using namespace psilab;
 
 namespace {
 
@@ -207,26 +207,26 @@ int main() {
     {
         const double r[3] = {0.0, 1.0, 2.0};
         double out[3];
-        CHECK(macqc_hydrogen_radial(1, 0, r, 3, out) == nullptr);
+        CHECK(psilab_hydrogen_radial(1, 0, r, 3, out) == nullptr);
         CHECK_NEAR(out[1], 2 * std::exp(-1.0), 1e-14);
-        char* e = macqc_hydrogen_radial(2, 2, r, 3, out);
+        char* e = psilab_hydrogen_radial(2, 2, r, 3, out);
         CHECK(e != nullptr && std::string(e).find("l must be") != std::string::npos);
-        macqc_free(e);
+        psilab_free(e);
         const double t[1] = {0.0}, p[1] = {0.0};
-        CHECK(macqc_hydrogen_angular(1, 0, 1, t, p, 1, out) == nullptr);
+        CHECK(psilab_hydrogen_angular(1, 0, 1, t, p, 1, out) == nullptr);
         CHECK_NEAR(out[0], std::sqrt(3 / (4 * kPi)), 1e-14);
-        e = macqc_hydrogen_angular(1, 2, 0, t, p, 1, out);
+        e = psilab_hydrogen_angular(1, 2, 0, t, p, 1, out);
         CHECK(e != nullptr);
-        macqc_free(e);
-        macqc_mesh pos, neg;
+        psilab_free(e);
+        psilab_mesh pos, neg;
         double half = 0, mx = 0;
-        CHECK(macqc_hydrogen_surface(3, 2, -2, 1, 0.05 / 729, 64000, &pos, &neg, &half, &mx) == nullptr);
+        CHECK(psilab_hydrogen_surface(3, 2, -2, 1, 0.05 / 729, 64000, &pos, &neg, &half, &mx) == nullptr);
         CHECK(pos.triangle_count > 0 && neg.triangle_count > 0 && half > 0 && mx > 0.05 / 729);
-        macqc_mesh_free(&pos);
-        macqc_mesh_free(&neg);
-        e = macqc_hydrogen_surface(11 + hydrogen::kMaxN, 0, 0, 1, 0.01, 0, &pos, &neg, nullptr, nullptr);
+        psilab_mesh_free(&pos);
+        psilab_mesh_free(&neg);
+        e = psilab_hydrogen_surface(11 + hydrogen::kMaxN, 0, 0, 1, 0.01, 0, &pos, &neg, nullptr, nullptr);
         CHECK(e != nullptr && pos.triangle_count == 0);
-        macqc_free(e);
+        psilab_free(e);
     }
 
     std::printf("%d checks, %d failures\n", checks, failures);

@@ -18,12 +18,12 @@
 #include <string>
 #include <vector>
 
-#include "macqc/h2plus.h"
-#include "macqc/hydrogen.h"
-#include "macqc/macqc_api.h"
+#include "psilab/h2plus.h"
+#include "psilab/hydrogen.h"
+#include "psilab/psilab_api.h"
 #include "nlohmann/json.hpp"
 
-using namespace macqc;
+using namespace psilab;
 
 namespace {
 
@@ -240,9 +240,9 @@ int main() {
 
     // --- C API
     {
-        char* text = macqc_h2plus(R"({"task":"states","R":2.0,"maxN":3})");
+        char* text = psilab_h2plus(R"({"task":"states","R":2.0,"maxN":3})");
         const nlohmann::json j = nlohmann::json::parse(text);
-        macqc_free(text);
+        psilab_free(text);
         CHECK(j["error"].is_null());
         CHECK(j["states"].size() == 10);
         CHECK_NEAR(j["states"][0]["total"].get<double>(), -0.6026342144949, 1e-12);
@@ -250,9 +250,9 @@ int main() {
         CHECK(j.contains("lcao"));
         CHECK_NEAR(j["lcao"]["zeta"].get<double>(), 1.238, 2e-3);
 
-        char* t2 = macqc_h2plus(R"({"task":"curves","states":[{"m":0,"q":0,"k":0},{"m":0,"q":1,"k":0}],"Rmin":0.5,"Rmax":10,"points":40})");
+        char* t2 = psilab_h2plus(R"({"task":"curves","states":[{"m":0,"q":0,"k":0},{"m":0,"q":1,"k":0}],"Rmin":0.5,"Rmax":10,"points":40})");
         const nlohmann::json c = nlohmann::json::parse(t2);
-        macqc_free(t2);
+        psilab_free(t2);
         CHECK(c["error"].is_null());
         CHECK(c["R"].size() == 40);
         CHECK_NEAR(c["curves"][0]["Re"].get<double>(), 1.997193319969992, 2e-7);
@@ -261,33 +261,33 @@ int main() {
         CHECK_NEAR(c["lcaoMinimum"]["De"].get<double>() * 27.211386245988, 1.7647, 2e-3);
         CHECK_NEAR(c["lcaoMinimum"]["ReOptimised"].get<double>(), 2.003, 5e-3);
 
-        char* t3 = macqc_h2plus(R"({"task":"functions","R":2.0,"m":0,"q":2,"k":1})");
+        char* t3 = psilab_h2plus(R"({"task":"functions","R":2.0,"m":0,"q":2,"k":1})");
         const nlohmann::json f = nlohmann::json::parse(t3);
-        macqc_free(t3);
+        psilab_free(t3);
         CHECK(f["error"].is_null());
         CHECK(f["xiNodes"].size() == 1);
         CHECK(f["etaNodes"].size() == 2);
 
-        char* t4 = macqc_h2plus(R"({"task":"plane","R":2.0,"m":1,"q":0,"k":0,"phi":"sin","nu":61,"nz":81})");
+        char* t4 = psilab_h2plus(R"({"task":"plane","R":2.0,"m":1,"q":0,"k":0,"phi":"sin","nu":61,"nz":81})");
         const nlohmann::json pl = nlohmann::json::parse(t4);
-        macqc_free(t4);
+        psilab_free(t4);
         CHECK(pl["error"].is_null());
         CHECK(pl["values"].size() == 61 * 81);
         CHECK(pl["maxAbs"].get<double>() > 0.05);
 
-        char* t5 = macqc_h2plus(R"({"task":"states","R":-1})");
+        char* t5 = psilab_h2plus(R"({"task":"states","R":-1})");
         const nlohmann::json e = nlohmann::json::parse(t5);
-        macqc_free(t5);
+        psilab_free(t5);
         CHECK(!e["error"].is_null());
 
-        macqc_mesh pos{}, neg{};
+        psilab_mesh pos{}, neg{};
         double half = 0, mx = 0;
-        char* err = macqc_h2plus_surface(2.0, 0, 1, 0, 0, 0.02, 100000, &pos, &neg, &half, &mx);
+        char* err = psilab_h2plus_surface(2.0, 0, 1, 0, 0, 0.02, 100000, &pos, &neg, &half, &mx);
         CHECK(err == nullptr);
         CHECK(pos.triangle_count > 0 && neg.triangle_count > 0);
         CHECK(half > 1.0);
-        macqc_mesh_free(&pos);
-        macqc_mesh_free(&neg);
+        psilab_mesh_free(&pos);
+        psilab_mesh_free(&neg);
     }
 
     // --- hydrogen-like ions
@@ -322,11 +322,11 @@ int main() {
         CHECK_NEAR(hydrogen::extent(2, 1, 0.4, 2.0), hydrogen::extent(2, 1, 0.05, 1.0) / 2, 1e-12);
         double out[2];
         const double r[2] = {0.0, 0.5};
-        CHECK(macqc_hydrogenic_radial(3.0, 1, 0, r, 2, out) == nullptr);
+        CHECK(psilab_hydrogenic_radial(3.0, 1, 0, r, 2, out) == nullptr);
         CHECK_NEAR(out[0], 2.0 * std::pow(3.0, 1.5), 1e-12);
-        char* bad = macqc_hydrogenic_radial(0.5, 1, 0, r, 2, out);
+        char* bad = psilab_hydrogenic_radial(0.5, 1, 0, r, 2, out);
         CHECK(bad != nullptr);
-        macqc_free(bad);
+        psilab_free(bad);
     }
 
     std::printf("%d checks, %d failures\n", checks, failures);

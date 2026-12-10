@@ -1,11 +1,11 @@
-#include "macqc/internal_coordinates.h"
+#include "psilab/internal_coordinates.h"
 
 #include <algorithm>
 #include <cmath>
 #include <numeric>
 #include <stdexcept>
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -491,4 +491,4 @@ BackTransform back_transform(const InternalCoordinates& ic, const Molecule& mol,
     return r;
 }
 
-}  // namespace macqc
+}  // namespace psilab

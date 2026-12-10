@@ -1,4 +1,4 @@
-#include "macqc/basis.h"
+#include "psilab/basis.h"
 
 #include <algorithm>
 #include <cctype>
@@ -10,7 +10,7 @@
 #include <sstream>
 #include <stdexcept>
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -375,8 +375,8 @@ std::string basis_function_types(const std::string& name) {
 std::string default_basis_directory() {
     if (const char* env = std::getenv("PSILAB_BASIS_DIR"))
         if (*env) return env;
-#ifdef MACQC_BASIS_DIR
-    return MACQC_BASIS_DIR;
+#ifdef PSILAB_DEFAULT_BASIS_DIR
+    return PSILAB_DEFAULT_BASIS_DIR;
 #else
     return "basis";
 #endif
@@ -570,4 +570,4 @@ BasisSet build_basis(const Molecule& mol, const std::string& basis_name, const s
     return build_basis(mol, name, files);
 }
 
-}  // namespace macqc
+}  // namespace psilab

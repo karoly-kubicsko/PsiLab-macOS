@@ -1,18 +1,18 @@
-#include "macqc/correlated_hessian.h"
+#include "psilab/correlated_hessian.h"
 
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <stdexcept>
 
-#include "macqc/ci.h"
-#include "macqc/gradient.h"
-#include "macqc/gto_derivatives.h"
-#include "macqc/helpers.h"
-#include "macqc/job.h"
-#include "macqc/parallel.h"
+#include "psilab/ci.h"
+#include "psilab/gradient.h"
+#include "psilab/gto_derivatives.h"
+#include "psilab/helpers.h"
+#include "psilab/job.h"
+#include "psilab/parallel.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -754,4 +754,4 @@ CorrelatedHessianResult fci_hessian(const Molecule& mol, const BasisSet& basis, 
     return r;
 }
 
-}  // namespace macqc
+}  // namespace psilab

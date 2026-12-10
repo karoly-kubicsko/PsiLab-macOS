@@ -1,7 +1,7 @@
 // ΨLab 20.0/21.0: nuclear motion (see nuclear_motion.h). The Hamiltonian, its DVR and the solvers
 // follow the program cpp_DOPI_expval_array.cpp (reference/nuclear_motion); the line references
 // "(original: ...)" name its functions.
-#include "macqc/nuclear_motion.h"
+#include "psilab/nuclear_motion.h"
 
 #include <algorithm>
 #include <atomic>
@@ -18,15 +18,15 @@
 #include <stdexcept>
 #include <thread>
 
-#include "macqc/constants.h"
-#include "macqc/helpers.h"
-#include "macqc/job.h"
-#include "macqc/jobs.h"
-#include "macqc/output.h"
-#include "macqc/linalg.h"
-#include "macqc/parallel.h"
+#include "psilab/constants.h"
+#include "psilab/helpers.h"
+#include "psilab/job.h"
+#include "psilab/jobs.h"
+#include "psilab/output.h"
+#include "psilab/linalg.h"
+#include "psilab/parallel.h"
 
-namespace macqc {
+namespace psilab {
 namespace {
 
 // Conversion factors, CODATA 2018 (constants.h). 28.0 (R-33): m_u/m_e is CODATA 2018 too; 20.0-27.0
@@ -3119,4 +3119,4 @@ std::string nuclear_example_input() {
            "# davidson_inner_iterations = 0   subspace_size = 0 (automatic)   threads = 0 (all cores)\n";
 }
 
-}  // namespace macqc
+}  // namespace psilab

@@ -3,7 +3,7 @@
 //  PsiLabTests
 //
 //  28.0 (review of 27.0, R-14, WP6, test 2c): real backend JSON decoded into the app's result types
-//  (MacQCOutput, NuclearResult, H2PlusStates, H2PlusCurves). The fixtures in Fixtures/ are written by
+//  (PsiLabOutput, NuclearResult, H2PlusStates, H2PlusCurves). The fixtures in Fixtures/ are written by
 //  the backend's command-line programs (Fixtures/regenerate.sh). The tests assert key fields —
 //  energies, labels, units — not only that decoding succeeds. Reference values: the fixtures (to
 //  1e-8 E_h, the backend's own output), and where one exists an independent value (Szabo & Ostlund,
@@ -255,11 +255,11 @@ final class DecodingTests: XCTestCase {
         XCTAssertTrue(out.isGeneral)
     }
 
-    /// R-25 (fixed in WP2): the fallback JSON of macqc_run_job for an internal error decodes, and the
+    /// R-25 (fixed in WP2): the fallback JSON of psilab_run_job for an internal error decodes, and the
     /// app shows "internal error" (27.0: "could not be decoded: keyNotFound").
     func testInternalErrorFallbackJSON() throws {
         let json = try Fixtures.text("internal-error.json")
-        let out = try JSONDecoder().decode(MacQCOutput.self, from: Data(json.utf8))
+        let out = try JSONDecoder().decode(PsiLabOutput.self, from: Data(json.utf8))
         XCTAssertEqual(out.error, "internal error")
         XCTAssertNil(out.hf)
         XCTAssertNil(out.rhf)
@@ -305,13 +305,13 @@ final class DecodingTests: XCTestCase {
         let out = try OldResultsFile.decodeOutput(old)
         XCTAssertTrue(try XCTUnwrap(out.refusal).hasPrefix("Full-CI is not possible here"))
         XCTAssertEqual(out.report, oldReport, "the report stays as it was written")
-        let plain = try JSONDecoder().decode(MacQCOutput.self, from: Data(old.utf8))
+        let plain = try JSONDecoder().decode(PsiLabOutput.self, from: Data(old.utf8))
         XCTAssertEqual(out.output, plain.output, "the output file stays as it was written")
         let current = try OldResultsFile.decodeOutput(raw)
         XCTAssertEqual(current.refusal, out.refusal, "a file of 28.0 is read unchanged")
     }
 
-    // MARK: H₂⁺ (macqc_h2plus)
+    // MARK: H₂⁺ (psilab_h2plus)
 
     func testH2PlusStatesAtTwoBohr() throws {
         let r = try Fixtures.decode(H2PlusStates.self, "h2plus-states-r2.json")

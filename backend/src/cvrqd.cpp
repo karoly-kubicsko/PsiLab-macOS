@@ -16,11 +16,11 @@
 //
 // GENERATED FILE (backend/tools/cvrqd/gen.py): do not edit by hand.
 
-#include "macqc/cvrqd.h"
+#include "psilab/cvrqd.h"
 
 #include <cmath>
 
-namespace macqc {
+namespace psilab {
 namespace {
 
 // A default-REAL (single-precision) Fortran constant.
@@ -715,4 +715,4 @@ double cvrqd_potential(CvrqdIsotopologue iso, double r1, double r2, double cos_t
     return vp / 219474.624 + vcvps + vr + vbr + vd + vq + vad;
 }
 
-}  // namespace macqc
+}  // namespace psilab

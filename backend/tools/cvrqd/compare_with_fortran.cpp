@@ -8,7 +8,7 @@
 #include <cmath>
 #include <cstdio>
 #include <random>
-#include "macqc/cvrqd.h"
+#include "psilab/cvrqd.h"
 extern "C" void FN(double*, double*, double*, double*);
 int main() {
     std::mt19937_64 rng(7);
@@ -19,7 +19,7 @@ int main() {
         if (n == 0) { r1 = 1.81; r2 = 1.81; x = std::cos(104.5 * M_PI / 180); }
         double a1 = r1, a2 = r2, ax = x, vf;
         FN(&vf, &a1, &a2, &ax);
-        double vc = macqc::cvrqd_potential(macqc::CvrqdIsotopologue::ISO, r1, r2, x);
+        double vc = psilab::cvrqd_potential(psilab::CvrqdIsotopologue::ISO, r1, r2, x);
         double d = std::fabs(vf - vc);
         if (d > maxabs) maxabs = d;
         double rel = d / std::fmax(std::fabs(vf), 1e-3);

@@ -1,13 +1,13 @@
 #include <algorithm>
-#include "macqc/calculation.h"
+#include "psilab/calculation.h"
 
 #include <cmath>
 #include <exception>
 #include <stdexcept>
 
-#include "macqc/output.h"
+#include "psilab/output.h"
 
-namespace macqc {
+namespace psilab {
 
 bool is_heh_input(const Input& in) { return canonical_molecule_name(in.molecule) == "HeH+" && !in.hehGeneral; }
 
@@ -414,4 +414,4 @@ Output run_calculation(const Input& in, const OutputSink& sink) {
     return out;
 }
 
-}  // namespace macqc
+}  // namespace psilab

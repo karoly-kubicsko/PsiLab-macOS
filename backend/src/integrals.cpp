@@ -1,10 +1,10 @@
-#include "macqc/integrals.h"
+#include "psilab/integrals.h"
 
 #include <cmath>
 #include <stdexcept>
 #include <vector>
 
-namespace macqc {
+namespace psilab {
 
 const double kPi = 3.1415926535898;
 
@@ -125,4 +125,4 @@ Integrals calculate_integrals(const DiatomicBasis& basis, bool exact_erf) {
     return v;
 }
 
-}  // namespace macqc
+}  // namespace psilab

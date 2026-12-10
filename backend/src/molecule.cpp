@@ -1,11 +1,11 @@
-#include "macqc/molecule.h"
+#include "psilab/molecule.h"
 
 #include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <stdexcept>
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -115,7 +115,7 @@ std::vector<MoleculePreset> build_presets() {
         p.charge = 1;
         p.multiplicity = 1;
         p.state = "X 1A1 (C2v)";
-#include "macqc/h5plus_geometry.inc"
+#include "psilab/h5plus_geometry.inc"
         p.source = "C2v minimum optimised at MP2/aug-cc-pVTZ";
         v.push_back(p);
     }
@@ -374,4 +374,4 @@ Molecule make_molecule(const std::string& name, double R, double angle_degrees, 
     return mol;
 }
 
-}  // namespace macqc
+}  // namespace psilab

@@ -22,17 +22,17 @@
 #include <string>
 #include <vector>
 
-#include "macqc/basis.h"
-#include "macqc/gradient.h"
-#include "macqc/gto_derivatives.h"
-#include "macqc/helpers.h"
-#include "macqc/mo_integrals.h"
-#include "macqc/molecule.h"
+#include "psilab/basis.h"
+#include "psilab/gradient.h"
+#include "psilab/gto_derivatives.h"
+#include "psilab/helpers.h"
+#include "psilab/mo_integrals.h"
+#include "psilab/molecule.h"
 #include "nlohmann/json.hpp"
 #include "test_limits.h"
 
 using nlohmann::json;
-using namespace macqc;
+using namespace psilab;
 
 static int g_checks = 0, g_failures = 0;
 
@@ -103,7 +103,7 @@ static void fd_case(const std::string& geom, const std::string& basis_name, cons
     const ElectronicOptions o = tight();
     const auto t0 = Clock::now();
     const GradientResult g = run_gradient(mol, b, method, o);
-    const double ta = macqc::seconds_since(t0);
+    const double ta = psilab::seconds_since(t0);
     CHECK(g.analytic);
     CHECK(g.point.converged);
     if (g.correlated) {
@@ -150,7 +150,7 @@ static void test_fd() {
 
 static void test_pyscf() {
     std::printf("\n== Correlated analytic gradients against PySCF\n");
-    const json ref = json::parse(read_file(std::string(MACQC_TEST_DATA_DIR) + "/correlated_gradient_reference.json"));
+    const json ref = json::parse(read_file(std::string(PSILAB_TEST_DATA_DIR) + "/correlated_gradient_reference.json"));
     std::printf("     reference: %s\n", ref["program"].get<std::string>().c_str());
     for (const auto& c : ref["cases"]) {
         const std::string label = c["geometry"].get<std::string>() + " " + c["basis"].get<std::string>() + " " +
@@ -178,7 +178,7 @@ static void test_pyscf() {
                     for (std::size_t x = 0; x < og.size(); ++x) wc = std::max(wc, std::fabs(g.gradient[x] - og[x]));
                     check_max(label + ": gradient (PySCF CCSD, exact for 2 electrons)", wc, 5e-8);
                 }
-        std::printf("     %s: %.2f s\n", label.c_str(), macqc::seconds_since(t0));
+        std::printf("     %s: %.2f s\n", label.c_str(), psilab::seconds_since(t0));
     }
 }
 
@@ -305,12 +305,12 @@ int main() {
     psilab_test::print_limits();
     try {
         const auto t0 = Clock::now();
-        g_ref = json::parse(read_file(std::string(MACQC_TEST_DATA_DIR) + "/gradient_reference.json"));
+        g_ref = json::parse(read_file(std::string(PSILAB_TEST_DATA_DIR) + "/gradient_reference.json"));
         test_fd();
         test_pyscf();
         test_triples_blocks();
         test_numerical();
-        std::printf("\n%d checks, %d failures (%.1f s)\n", g_checks, g_failures, macqc::seconds_since(t0));
+        std::printf("\n%d checks, %d failures (%.1f s)\n", g_checks, g_failures, psilab::seconds_since(t0));
     } catch (const std::exception& e) {
         std::printf("exception: %s\n", e.what());
         return 1;
