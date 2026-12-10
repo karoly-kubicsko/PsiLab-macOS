@@ -419,6 +419,48 @@ calculations and optimisation or frequency jobs it is a few per cent (H₂O CCSD
   concurrency group and cancels it when a third push arrives. The comment is corrected; the
   configuration is unchanged.
 
+**Work package WP6: Swift unit tests (R-14, R-23).**
+
+- Unit tests of the app (R-14). In 27.0 the Swift code of the app (about 21,000 lines) was tested
+  only through the screenshots of the UI smoke test. The XCTest bundle `app/PsiLabTests` (101
+  tests, hosted by the app) now covers:
+  - the request that `currentInput` sends for every molecule, job, method and reference;
+  - the checks made before a run;
+  - the decoding of backend JSON fixtures written by the command-line program;
+  - `MoleculeStore`;
+  - the formatting of numbers, units and labels;
+  - the exact energies.
+
+  `app.yml` runs the tests before the Release build and the UI smoke test, and a failing test fails
+  the job (see *Continuous integration*, **Unit tests**).
+- Saved molecules (R-23). 27.0 read a `Molecules.json` that did not decode (damaged, or written in
+  another format) as an empty list. The next time a molecule was kept or removed, the file was
+  overwritten and every kept molecule was lost. Now:
+  - The file is left as it is and copied next to it as `Molecules-unreadable-<yyyyMMdd-HHmmss>.json`.
+    If an earlier launch already made a copy with the same bytes, that copy is reused.
+  - The alert "Saved molecules" names the file, the reason (e.g. `missing "title" at [0]`) and the
+    copy. It appears once per problem, not once per window.
+  - The molecule menu starts empty. `Molecules.json` is replaced only when a molecule is kept,
+    changed or removed.
+  - A missing or empty file is still read as an empty list.
+
+  The four R-23 tests were run once in CI without the fix, and exactly these four failed; with the
+  fix they pass.
+- Checks before a run (WP6b; defects D1 and D2, found by the new tests). In 27.0 two invalid inputs
+  reached the backend, which refused them only when its estimate or the calculation reached it:
+  - D1: Run and the potential curve did not check a multiplicity that does not fit the electron
+    count (e.g. H₂O as a doublet).
+  - D2: the app had no check of its own for RHF with an open shell (the Li atom, or O₂ as a
+    triplet).
+
+  Now the app reports both before any backend call:
+  - in red under Multiplicity or under Reference, e.g. "Restricted Hartree–Fock (RHF) needs a
+    closed-shell singlet; multiplicity 3 (triplet) needs UHF or ROHF.";
+  - in the Run bar: "Not possible with these settings (see Charge, Multiplicity and Reference).".
+
+  Run is disabled, and neither a calculation nor a potential curve is started. The checks of the
+  charge and multiplicity come first; the reference is checked only when those fit.
+
 **Work package WP7: terminology (R-28).**
 
 - The method is written Full-CI (in capitals FULL-CI) everywhere: the output files of the app and
