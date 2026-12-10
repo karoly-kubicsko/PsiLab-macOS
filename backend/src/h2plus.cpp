@@ -1,6 +1,7 @@
 // ΨLab 27.0: the exact (Born–Oppenheimer) solution of the hydrogen molecule ion H₂⁺ in prolate
 // spheroidal coordinates; see h2plus.h for the equations and the method.
 #include "macqc/h2plus.h"
+#include "macqc/constants.h"
 
 #include <algorithm>
 #include <array>
@@ -25,7 +26,7 @@ namespace h2plus {
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
-constexpr double kHartreeToEV = 27.211386245988;
+constexpr double kHartreeToEV = codata2018::kHartreeInElectronvolts;
 
 // ---------------------------------------------------------------------------------------------
 // Generalised Gauss–Laguerre quadrature ∫_0^∞ t^α e^{-t} f(t) dt ≈ Σ w_i f(t_i), exact for

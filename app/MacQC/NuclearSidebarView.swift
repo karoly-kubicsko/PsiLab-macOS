@@ -81,7 +81,8 @@ struct NuclearSidebarView: View {
                     }
                     .pickerStyle(.segmented)
                     .accessibilityLabel("K block")
-                    Text("Parity-adapted (Wang) functions of K, the body-fixed z axis along R₁: the two parity blocks of J (npar = \(model.input.parityBlock) of the original program).")
+                    // 28.0 (R-20): the block is named by its K range only
+                    Text("Parity-adapted (Wang) functions of K, the body-fixed z axis along R₁: the block K = \(model.input.parityBlock) … \(model.input.J); the two blocks together hold all levels of J.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else {

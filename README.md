@@ -355,6 +355,64 @@ calculations and optimisation or frequency jobs it is a few per cent (H₂O CCSD
   (written by 13.0) were edited, not recomputed: only the name changed, in the text and in the
   archive section.
 
+**Work package WP7: constants, masses and nuclear-motion assignments (R-18, R-20, R-29, R-33, R-34).**
+
+- **One edition of the physical constants (R-33): CODATA 2018**, defined once per language
+  (`backend/include/macqc/constants.h`; the app's `Units` in `app/MacQC/Formatting.swift`), each with
+  its CODATA value in a comment: a₀ = 0.529177210903 Å, E_h = 219474.6313632 cm⁻¹ = 27.211386245988 eV,
+  m_u/m_e = 1822.888486209, m_p/m_e = 1836.15267343, α = 7.2973525693·10⁻³. 27.0 converted geometries
+  with the CODATA 2022 bohr (0.529177210544 Å, 6.8·10⁻¹⁰ relative smaller) and the nuclear-motion
+  module used m_u/m_e = 1822.8883 of the original program (1.0·10⁻⁷ relative smaller). Effects: the
+  built-in and Å-given geometries are 6.8·10⁻¹⁰ relative shorter in bohr, which moves the total
+  energies of the reference cases by ≤ 5·10⁻¹¹ E_h (their nuclear repulsion by up to 6·10⁻⁹ E_h);
+  the vibration–rotation levels fall by 2–6·10⁻⁴ cm⁻¹ (H₂¹⁶O zero-point level
+  4638.305505 → 4638.305272 cm⁻¹; ν₂, ν₁, ν₃ 1595.075112, 3657.048242, 3755.727332 cm⁻¹). The PySCF
+  reference data in `backend/tests/data` were recomputed with the CODATA 2018 bohr (all but the Full-CI
+  case LiH aug-cc-pVTZ, which no test or CI run reaches; its change would be about 10⁻¹¹ E_h), and the
+  nuclear-motion test references with the original program's amtoau set to 1822.888486209.
+- **¹⁸O (R-18)**: the H₂¹⁸O kinetic energy uses the nuclear mass of ¹⁸O, 17.9947710 u (the AME 2020
+  atomic mass 17.999159612 u less 8 mₑ), like ¹⁶O and ¹⁷O; 27.0 used the atomic mass 17.999161 u. The
+  levels rise by 0.029 (zero-point level) to 0.075 cm⁻¹ ((0 4 0)); band origins by 0.013 ((0 1 0)) to
+  0.046 cm⁻¹ (converged grid, Radau ns1 = 20, np = 24).
+- **Isotopes (R-29)**: every isotope label is the mass number of its tabulated mass (27.0: "144Nd" for
+  the mass of ¹⁴²Nd, "162Dy", "162Ho", "168Er", "98Tc" for 98.907 u, "261Rf" … "266Mt" for 267–278 u,
+  "0Ds" … "0Og"); the app's ion masses (H … Ar) are the backend's AME 2020 values (27.0: AME 2012,
+  up to 1.9·10⁻⁷ u different); the table covers Z = 1–118, as its comment now says.
+- **Assignments of the nuclear-motion levels (R-20)**: with the eigenvectors and expectation values,
+  every level gets normal-mode quanta (v₁ v₂ v₃), the label J_KaKc and ortho/para: in the level
+  table of the output file and the export, in `psilab`'s summary, in the JSON (`assignment` of each
+  level) and in the app's level table. (v₁ v₂ v₃) come from the spreads of the wavefunction along the
+  symmetric stretch, the bend and the antisymmetric stretch relative to the lowest level; for J = 0
+  they are refined by the energy order of the stretching polyads and bending ladders and, in Radau
+  coordinates, by the exchange symmetry of the two hydrogens (A₁: v₃ even, B₂: v₃ odd). Kc follows
+  from the K block (the block K = 0 … J holds the levels with Kc ≡ J mod 2, the block K = 1 … J
+  those with Kc ≡ J + 1), Ka from the energy order of the levels of one vibrational state
+  (τ = Ka − Kc increasing); ortho: Ka + Kc + v₃ odd for H₂O, even for D₂O. The labels are
+  approximate. Checked for H₂¹⁶O on the converged grid (Radau, ns1 = 20, np = 24): the 40 lowest J = 0
+  levels (to (1 6 0), 12381 cm⁻¹ above the zero-point level) carry their known band labels,
+  including the local-mode pairs of the polyad v₁ + v₃ = 3; J = 1: 1₀₁ 23.7953, 1₁₁ 37.1377,
+  1₁₀ 42.3723 cm⁻¹ above the zero-point level; J = 3: 3₀₃ 3₁₃ 3₂₁ 3₃₁ and 3₁₂ 3₂₂ 3₃₀. Limits: in
+  Jacobi coordinates the exchange symmetry is not available, and v₁ and v₃ of the local-mode pairs
+  from v₁ + v₃ = 3 on can be interchanged; for J > 0 the quanta are the rounded spreads, reliable for
+  the lower bands. Without eigenvectors (or expectation values) no assignment is made.
+- **J = 1 test (Appendix A.2 of the review)**: the original program runs J = 1 as one block
+  K = −1, 0, 1. Built from `reference/nuclear_motion` and run on the test grid, its levels are those of
+  ΨLab's block K = 1 … J alone (24 of 24 to 1.1·10⁻⁵ cm⁻¹); the levels of the block K = 0 … J (1₀₁,
+  1₁₁, …) are missing from it, so the union of ΨLab's blocks cannot equal its block. The test compares
+  the block K = 1 … J with the original and the union of both blocks with the known levels.
+- **Smaller items (R-34)**: the optimiser names the SCF reference of its initial analytic Hessian
+  ("analytic UHF Hessian"; 27.0: "RHF" for UHF and ROHF jobs); the single point's coupled-cluster
+  threshold max |Δt| < 10⁻⁸ (10⁻⁹ in derivative jobs) is documented where it is set; the comment on
+  the Cartesian d shells of the 6-31G family names Gaussian's convention (not the Basis Set
+  Exchange's markings); the app says "The H₂⁺ calculation failed: …" and "The hydrogen-like atom
+  could not be computed: …" instead of "The orbital could not be drawn: …" for those errors; unused
+  Swift code removed; the nuclear-motion input refuses integers beyond the range of `int`
+  (`ns1 = 4294967316` became 20) and length units on tolerances; the README section "Version 5.0
+  (next version)" is now "Version 5.0 in detail".
+- `examples/outputs/water-radau-small.out` was recomputed (levels −2 to −6·10⁻⁴ cm⁻¹, assignments
+  added); `h216o-j10-radau-ns1-50-np-50.out` (10 h on 12 threads) was not and remains the output of
+  27.0.
+
 ### 27.0
 **Exact solutions for every one-electron system of the menus: the hydrogen-like ions He⁺ … Ar¹⁷⁺ (an atom with the charge that leaves one electron) and the hydrogen molecule ion H₂⁺ in prolate spheroidal (elliptic) coordinates (lecture notes, pp. 60–67), with the job "Exact solution of the Schrödinger equation" and the method "Analytical solution".**
 
@@ -1436,7 +1494,7 @@ amplitude, arrows). The calculations and their results are those of 5.0; the out
 Geometry optimisation, harmonic frequencies, IR intensities and thermochemistry, five job types,
 analytic gradients (RHF, CCSD, CCSD(T), Full-CI) and the analytic RHF Hessian, and a complete
 output file written while the job runs — see
-[Version 5.0 (next version)](#version-50-next-version) at the end of this file.
+[Version 5.0 in detail](#version-50-in-detail) at the end of this file.
 
 ### 4.0
 - **Coupled cluster**: CCSD, CCSD(T), CCSDT and CCSDTQ for H₂, LiH and H₂O, all electrons
@@ -3052,9 +3110,9 @@ XcodeGen project spec in `xcode/project.yml`. See [`app/SETUP.md`](app/SETUP.md)
   scans, transition states, H₂O₂, NH₃ and HeH⁺ of stages 7.1–7.4 (commit `c11b1d7`), without
   the orbital viewer.
 
-## Version 5.0 (next version)
+## Version 5.0 in detail
 
-ΨLab 5.0 is the next version of the application, after 4.0. It adds geometry optimisation,
+ΨLab 5.0, the version after 4.0, added geometry optimisation,
 harmonic frequencies, IR intensities and thermochemistry for H₂, LiH and H₂O, five job types and a
 complete output file; HeH⁺ (Szabo–Ostlund) is unchanged (its Hartree–Fock text output is still
 identical to `reference/hartree_fock_sto3g.py`).

@@ -620,6 +620,12 @@ void run_molecular(MolecularResult& r, const RHFProgress& progress, const FCIPro
         eo.scf_max_iter = r.input.max_iter;
         eo.scf_energy_tol = r.input.energy_tol;
         eo.scf_gradient_tol = r.input.gradient_tol;
+        // 28.0 (review of 27.0, R-34): the single point (text version and app) converges coupled
+        // cluster to max |t_new - t| < 1e-8, on every reference: the closed-shell path below takes
+        // the CCOptions default 1e-8 (cc.h), this one sets the same. Derivative jobs (gradients,
+        // optimisations, Hessians) use ElectronicOptions' 1e-9 (gradient.h), since the amplitudes
+        // enter the response equations there. Both stop only when |dE| < energy_tol as well, and
+        // the output prints the thresholds used ("max |t_new - t| < ...").
         eo.cc_amplitude_tol = 1.0e-8;
         eo.reference = r.reference;
         eo.multiplicity = r.input.multiplicity;

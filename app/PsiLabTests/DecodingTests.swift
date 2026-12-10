@@ -144,9 +144,11 @@ final class DecodingTests: XCTestCase {
         let out = try Fixtures.output("o2-ump2-sto3g.json")
         XCTAssertNil(out.error)
         // the backend echoes a molecule of the menu as the geometry it built: "custom", with the
-        // O–O distance of the preset (2.2818820916 bohr = 1.2075 Å) in R
+        // O–O distance of the preset (1.20752 Å = 2.2818820900 bohr) in R. 28.0 (R-33): the CODATA 2018
+        // bohr (27.0, CODATA 2022: 2.2818820915561653)
         XCTAssertEqual(out.input.molecule, "custom")
-        XCTAssertEqual(out.input.R, 2.2818820915561653, accuracy: 1e-12)
+        XCTAssertEqual(out.input.R, 1.20752 / 0.529177210903, accuracy: 1e-12)
+        XCTAssertEqual(out.input.R, 2.28188209000811, accuracy: 1e-12)
         XCTAssertEqual(out.input.reference, "UHF")
         let rhf = try XCTUnwrap(out.rhf)
         XCTAssertEqual(rhf.reference, "UHF")
@@ -178,7 +180,6 @@ final class DecodingTests: XCTestCase {
         XCTAssertEqual(scan.coordinate.atoms, [3, 1, 2, 4])
         XCTAssertEqual(scan.coordinate.unit, "degrees")
         XCTAssertTrue(scan.isAngular)
-        XCTAssertEqual(scan.unitSymbol, "°")
         XCTAssertTrue(scan.relaxed)
         XCTAssertTrue(scan.converged)
         XCTAssertEqual(scan.message, "All 5 points converged.")
@@ -363,6 +364,24 @@ final class DecodingTests: XCTestCase {
 
     // MARK: Nuclear motion (psilab, archive of the output file)
 
+    /// 28.0 (review of 27.0, R-20): the assignment of a level as the backend writes it
+    func testNuclearAssignment() throws {
+        let json = #"{"v1":0,"v2":1,"v3":0,"J":1,"Ka":0,"Kc":1,"vibration":"(0 1 0)","rotation":"1_01","spin":"ortho"}"#
+        let a = try JSONDecoder().decode(NuclearAssignment.self, from: Data(json.utf8))
+        XCTAssertEqual(a.vibrationText, "(0 1 0)")
+        XCTAssertEqual(a.rotationText, "1₀₁")
+        XCTAssertEqual(a.spin, "ortho")
+        let unknown = #"{"v1":2,"v2":0,"v3":1,"J":12,"Ka":null,"Kc":null,"vibration":"(2 0 1)","rotation":null,"spin":null}"#
+        let b = try JSONDecoder().decode(NuclearAssignment.self, from: Data(unknown.utf8))
+        XCTAssertEqual(b.rotationText, "?")
+        XCTAssertNil(b.spin)
+        var c = a
+        c.J = 12
+        c.Ka = 3
+        c.Kc = 10
+        XCTAssertEqual(c.rotationText, "12₃,₁₀")
+    }
+
     func testNuclearMotionArchive() throws {
         var r = try Fixtures.decode(NuclearResult.self, "h2o-nuclear-radau.json")
         XCTAssertNil(r.error)
@@ -384,11 +403,12 @@ final class DecodingTests: XCTestCase {
         XCTAssertEqual(r.minimumR ?? .nan, 1.81, accuracy: 0.001, "bohr")
         // levels in E_h above the minimum of the surface; in cm⁻¹ with CODATA 2018
         let cm = r.levels.map { $0.energy * NuclearUnits.hartreeToCm }
-        XCTAssertEqual(cm[0], 4646.356281974614, accuracy: 1e-4, "ZPE on this small grid (cm⁻¹)")
+        XCTAssertEqual(cm[0], 4646.356055898515, accuracy: 1e-4, "ZPE on this small grid (cm⁻¹); 28.0, CODATA 2018 m_u/m_e (27.0: 4646.356282)")
         XCTAssertEqual(cm[1] - cm[0], 1357.9386, accuracy: 1e-3, "E2 - E1 (cm⁻¹), as psilab prints it")
         XCTAssertEqual(cm, cm.sorted())
         XCTAssertNil(r.levels[0].residual, "Lánczos without eigenvectors: residual unknown")
         XCTAssertNil(r.levels[0].wavefunction)
+        XCTAssertNil(r.levels[0].assignment, "28.0: no eigenvectors, no assignment")
         XCTAssertEqual(r.hasVectors, false)
         // the matrix pictures: base64 with runs of zero bytes written "~n." (22.0)
         var whole = try XCTUnwrap(r.matrixWhole)

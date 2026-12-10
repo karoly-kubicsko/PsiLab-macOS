@@ -32,7 +32,7 @@ nonisolated struct PresetParameter: Sendable, Hashable {
 nonisolated enum PresetGeometry {
     /// The backend's coordinates (Å) of the molecules with parameters (atoms in the backend's order).
     private static let reference: [String: [[Double]]] = {
-        let b: Double = 0.529177210544  // Å per bohr (molecule.h)
+        let b: Double = Units.bohrToAngstrom  // Å per bohr (molecule.h)
         func pair(_ d: Double) -> [[Double]] { [[0.0, 0.0, -0.5 * d], [0.0, 0.0, 0.5 * d]] }
         var r: [String: [[Double]]] = [:]
         r["H2+"] = pair(1.9972 * b)

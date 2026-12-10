@@ -133,18 +133,19 @@ extension AppModel {
 nonisolated enum IonData {
     static let maxZ = 18
 
-    /// The mass of the most abundant isotope (u, AME 2020): ¹H, ⁴He, ⁷Li, ⁹Be, ¹¹B, ¹²C, ¹⁴N, ¹⁶O, ¹⁹F,
-    /// ²⁰Ne, ²³Na, ²⁴Mg, ²⁷Al, ²⁸Si, ³¹P, ³²S, ³⁵Cl, ⁴⁰Ar.
+    /// The mass of the most abundant isotope (u): ¹H, ⁴He, ⁷Li, ⁹Be, ¹¹B, ¹²C, ¹⁴N, ¹⁶O, ¹⁹F,
+    /// ²⁰Ne, ²³Na, ²⁴Mg, ²⁷Al, ²⁸Si, ³¹P, ³²S, ³⁵Cl, ⁴⁰Ar. 28.0 (R-29): the backend's AME 2020 values
+    /// (backend/src/constants.cpp); 27.0 had the AME 2012 values (largest change: ¹¹B, −1.9e-7 u).
     static let isotopeMass: [Double] = [
-        1.007_825_032_07, 4.002_603_254_13, 7.016_003_436_6, 9.012_183_065, 11.009_305_36, 12.0,
-        14.003_074_004_43, 15.994_914_619_57, 18.998_403_162_73, 19.992_440_176_2, 22.989_769_282,
-        23.985_041_697, 26.981_538_53, 27.976_926_534_65, 30.973_761_998_42, 31.972_071_174_4,
-        34.968_852_682, 39.962_383_123_7,
+        1.007_825_031_898, 4.002_603_254_130, 7.016_003_434, 9.012_183_062, 11.009_305_167, 12.0,
+        14.003_074_004_251, 15.994_914_619_257, 18.998_403_162_067, 19.992_440_176, 22.989_769_282,
+        23.985_041_697, 26.981_538_408, 27.976_926_534, 30.973_761_998, 31.972_071_174,
+        34.968_852_694, 39.962_383_122,
     ]
     static let isotopeNames = ["¹H", "⁴He", "⁷Li", "⁹Be", "¹¹B", "¹²C", "¹⁴N", "¹⁶O", "¹⁹F", "²⁰Ne", "²³Na", "²⁴Mg",
                                "²⁷Al", "²⁸Si", "³¹P", "³²S", "³⁵Cl", "⁴⁰Ar"]
-    /// m_u/m_e (CODATA 2018)
-    static let atomicMassUnitInElectronMasses = 1822.888_486_209
+    /// m_u/m_e (Units)
+    static let atomicMassUnitInElectronMasses = Units.atomicMassUnitInElectronMasses
 
     /// The nuclear mass in electron masses (the atom's mass less Z electrons; the electrons' binding
     /// energy, at most 1.4·10⁻⁵ mₑ here, neglected). Z = 1: m_p/m_e (CODATA 2018).
@@ -168,14 +169,6 @@ nonisolated enum IonData {
         return symbol + superscript(Z - 1) + "⁺"
     }
 
-    /// The same in LaTeX ("He^+", "Li^{2+}")
-    static func latexTitle(Z: Int) -> String {
-        let symbol = Elements.symbol(Z)
-        if Z <= 1 { return "\\mathrm{\(symbol)}" }
-        if Z == 2 { return "\\mathrm{\(symbol)}^+" }
-        return "\\mathrm{\(symbol)}^{\(Z - 1)+}"
-    }
-
     /// a number with the typographic minus sign ("−0.5")
     static func minus(_ text: String) -> String { text.replacingOccurrences(of: "-", with: "−") }
 
@@ -191,8 +184,8 @@ nonisolated enum IonData {
         return Z >= 1 && Z <= names.count ? names[Z - 1] : Elements.symbol(Z)
     }
 
-    /// The fine-structure constant α (CODATA 2018): c = 1/α in atomic units.
-    static let fineStructure = 7.297_352_5693e-3
+    /// The fine-structure constant α (Units): c = 1/α in atomic units.
+    static let fineStructure = Units.fineStructure
 
     /// The Dirac energy of the level n, j of a point nucleus (atomic units, rest energy subtracted):
     /// E = c²[(1 + (Zα/(n − δ))²)^{−1/2} − 1], δ = j + ½ − √((j + ½)² − (Zα)²).

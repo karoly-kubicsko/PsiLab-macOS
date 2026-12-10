@@ -387,10 +387,21 @@ int run_nuclear(const std::string& inputPath, const std::string& text, std::size
                  r.levels.size(), r.converged ? "converged" : "NOT converged", r.dimension);
     if (!r.levels.empty()) {
         const double e1 = r.levels.front().energy;
-        std::fprintf(summary, "  E1 = %.10f E_h (%.4f cm^-1 above the minimum); E - E1 (cm^-1):", e1, e1 * 219474.6313632);
+        std::fprintf(summary, "  E1 = %.10f E_h (%.4f cm^-1 above the minimum); E - E1 (cm^-1):", e1, e1 * macqc::codata2018::kHartreeInWavenumbers);
         for (std::size_t k = 1; k < r.levels.size() && k < 8; ++k)
-            std::fprintf(summary, " %.4f", (r.levels[k].energy - e1) * 219474.6313632);
+            std::fprintf(summary, " %.4f", (r.levels[k].energy - e1) * macqc::codata2018::kHartreeInWavenumbers);
         std::fprintf(summary, r.levels.size() > 8 ? " ...\n" : "\n");
+        // 28.0 (review of 27.0, R-20): the assignments of the same levels
+        if (r.levels.front().assignment.known) {
+            std::fprintf(summary, "  Assignment (v1 v2 v3) J_KaKc:");
+            for (std::size_t k = 0; k < r.levels.size() && k < 8; ++k) {
+                const macqc::NuclearAssignment& a = r.levels[k].assignment;
+                const std::string rot = macqc::nuclear_rotational_label(a);
+                std::fprintf(summary, "%s %s %s%s%s", k == 0 ? "" : ",", macqc::nuclear_vibrational_label(a).c_str(),
+                             rot.empty() ? "?" : rot.c_str(), a.spin.empty() ? "" : " ", a.spin.c_str());
+            }
+            std::fprintf(summary, r.levels.size() > 8 ? " ...\n" : "\n");
+        }
     }
     return r.converged ? 0 : 1;
 }
@@ -467,7 +478,7 @@ int run_one(const std::string& inputPath, const std::vector<std::string>& option
                 std::fprintf(summary, "  lowest point %d (%.6f %s): E = %.10f E_h; highest point %d (%.6f %s): %.4f kcal/mol above\n",
                             lo.index + 1, ang ? lo.value : lo.value * psilab::kBohrToAngstrom, ang ? "deg" : "angstrom",
                             lo.energy, hi.index + 1, ang ? hi.value : hi.value * psilab::kBohrToAngstrom,
-                            ang ? "deg" : "angstrom", (hi.energy - lo.energy) * 627.5094740631);
+                            ang ? "deg" : "angstrom", (hi.energy - lo.energy) * macqc::codata2018::kHartreeKcalPerMol);
             }
         }
         if (j.harmonic) {

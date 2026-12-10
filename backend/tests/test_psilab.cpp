@@ -162,7 +162,10 @@ int main() {
         psilab::run_to_text(psilab::parse_input_text("molecule = H2\nbasis = aug-cc-pVDZ\nmethod = FCI\n"));
     CHECK(h2fci.error.empty());
     CHECK(contains(h2fci.text, "Energy: Full-CI/aug-cc-pVDZ"));
-    CHECK(contains(h2fci.text, "Full-CI total energy:  -1.1646244795 E_h"));
+    // 28.0 (R-33): R = 0.74144 angstrom is 1.4011185378 bohr with the CODATA 2018 bohr (27.0, CODATA
+    // 2022: 1.4011185388); the printed Full-CI energy changes in its last digit (27.0: -1.1646244795)
+    CHECK(contains(h2fci.text, "Full-CI total energy:  -1.1646244794 E_h"));
+    CHECK(contains(h2fci.text, "R                = 1.4011185378 bohr (0.74144000 angstrom)"));
     // 28.0 (WP7, R-28): the output file has no occurrence of the spelling of 27.0
     CHECK(!contains(h2fci.text, old_spelling));
     CHECK(contains(h2fci.text, "324 determinants"));

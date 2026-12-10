@@ -78,9 +78,11 @@ double double_factorial(int n) {  // n!! for n >= -1
 }
 
 // The basis-set library (14.0: 33 sets in five families; 15.0: 36 in six, with STO-nG), in display order. `cartesian_d`:
-// the d shells are six Cartesian functions (6D), as Gaussian uses the 6-31G family by default
-// and as the Basis Set Exchange marks these shells; every other shell of every set is
-// spherical (5D, 7F), Gaussian's default for all other sets.
+// the d shells are six Cartesian functions (6D), Gaussian's default for the 6-31G family; every
+// other shell of every set is spherical (5D, 7F), Gaussian's default for all other sets.
+// 28.0 (review of 27.0, R-34): the convention is Gaussian's, not the Basis Set Exchange's
+// function-type markings: BSE 0.12 marks, e.g., the d shells of 6-311G* for Na-Ar as Cartesian,
+// which ΨLab, like Gaussian, treats as spherical (27.0 said here that it followed the BSE).
 const BasisSetInfo kBases[] = {
     // 15.0: the minimal sets (STO-2G and STO-3G from the BSE, STO-1G fitted by backend/tools/sto_ng.py)
     {"STO-1G", "sto-1g.gbs", "Pople STO-nG", false},

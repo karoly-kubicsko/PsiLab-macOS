@@ -4,12 +4,16 @@
 //  - the minima used as the zero of the energies;
 //  - J = 0 and J = 2 levels and expectation values against the original program
 //    cpp_DOPI_expval_array.cpp (10 Hermite points in R1 and R2, 12 Legendre points; its energies
-//    are shifted by the difference of its potential constant and the minimum);
+//    are shifted by the difference of its potential constant and the minimum). 28.0 (R-33): the
+//    module uses the CODATA 2018 m_u/m_e, so the stored levels are those of the original program
+//    with its amtoau = 1.8228883e3 replaced by 1822.888486209 (one line; the levels are about
+//    2e-4 cm-1 below those of 20.0-27.0, e.g. J = 0: 4639.62403 instead of 4639.62426 cm-1);
 //  - every eigensolver and linear solver gives the same levels; J = 1 in both parity blocks;
 //  - the C API (JSON) and refusals;
 //  - 21.0: Radau coordinates (the same levels as Jacobi), inverse power and Rayleigh-quotient
 //    iteration, Chebyshev and BiCG, the linear solvers in Davidson and Jacobi-Davidson, the
 //    eigenvalues only, the Gaussian start vector of Algorithm 5, the eigenvector pictures.
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -128,8 +132,8 @@ int main() {
         const NuclearMotionResult r = run_nuclear_motion(base);
         check(r.converged, "J=0 Lanczos converged");
         check(r.dimension == 1200, "J=0 dimension 10*10*12");
-        const double ref[8] = {4639.62426, 6211.51736, 7726.42692, 8297.79594,
-                               8397.37576, 9441.46382, 9845.55659, 9931.52455};
+        const double ref[8] = {4639.62403, 6211.51705, 7726.42652, 8297.79553,
+                               8397.37535, 9441.46340, 9845.55609, 9931.52405};
         for (int k = 0; k < 8; ++k)
             check_near("J=0 level " + std::to_string(k + 1) + " vs original (cm-1)",
                        (r.levels[static_cast<std::size_t>(k)].energy + r.potential_minimum - c_original_h216o) * kCmOriginal, ref[k],
@@ -175,14 +179,14 @@ int main() {
         in.isotopologue = CvrqdIsotopologue::D2_16O;
         NuclearMotionResult r = run_nuclear_motion(in);
         const double cd = 0.00337543999746865977740843511867;
-        const double refd[3] = {3369.64229, 4678.99994, 5362.74861};
+        const double refd[3] = {3369.64211, 4678.99972, 5362.74833};
         for (int k = 0; k < 3; ++k)
             check_near("D2(16)O level " + std::to_string(k + 1), (r.levels[static_cast<std::size_t>(k)].energy + r.potential_minimum - cd) * kCmOriginal,
                        refd[k], 2e-5);
         in.isotopologue = CvrqdIsotopologue::H2_17O;
         r = run_nuclear_motion(in);
         const double c17 = 0.00343991010054164597375307543814;
-        const double ref17[3] = {4631.96363, 6196.71260, 7727.00398};
+        const double ref17[3] = {4631.96340, 6196.71229, 7727.00359};
         for (int k = 0; k < 3; ++k)
             check_near("H2(17)O level " + std::to_string(k + 1), (r.levels[static_cast<std::size_t>(k)].energy + r.potential_minimum - c17) * kCmOriginal,
                        ref17[k], 2e-5);
@@ -191,6 +195,14 @@ int main() {
         // the heavier oxygen lowers the zero-point energy (no reference: the original program did not
         // evaluate the H2(18)O surface)
         check(r.levels[0].energy * kCm > 4600.0 && r.levels[0].energy * kCm < 4639.6, "H2(18)O zero-point energy below H2(16)O");
+        // 28.0 (review of 27.0, R-18): the nuclear mass of 18O, 17.9947710 u (20.0-27.0: the atomic mass
+        // 17.999161 u). ΨLab's own values on this grid (cm-1 from the minimum); with the atomic mass
+        // they were 4625.11815, 6183.60034 and 7727.73298 (converged grid: the levels rise by 0.029
+        // (zero-point level) to 0.075 cm-1 ((0 4 0)), the band origins by 0.013 ((0 1 0)) to 0.046 cm-1)
+        const double ref18[3] = {4625.14613, 6183.65391, 7727.72905};
+        for (int k = 0; k < 3; ++k)
+            check_near("H2(18)O level " + std::to_string(k + 1) + " (nuclear mass of 18O)", r.levels[static_cast<std::size_t>(k)].energy * kCm,
+                       ref18[k], 2e-5);
     }
 
     // ---- 5. J = 2 in both parity blocks against the original program; K weights
@@ -202,7 +214,7 @@ int main() {
         NuclearMotionResult r = run_nuclear_motion(in);
         check(r.dimension == 3600, "J=2 K=0..2 dimension");
         check_near("J=2 K=0..2 lowest vs original", (r.levels[0].energy + r.potential_minimum - c_original_h216o) * kCmOriginal,
-                   4706.99801, 2e-5);
+                   4706.99777, 2e-5);
         double wsum = 0.0;
         for (double w : r.levels[0].k_weights) wsum += w;
         check_near("K weights sum to 1", wsum, 1.0, 1e-12);
@@ -216,27 +228,135 @@ int main() {
         r = run_nuclear_motion(in);
         check(r.dimension == 2400, "J=2 K=1..2 dimension");
         check_near("J=2 K=1..2 lowest vs original", (r.levels[0].energy + r.potential_minimum - c_original_h216o) * kCmOriginal,
-                   4732.63910, 2e-5);
+                   4732.63886, 2e-5);
     }
 
-    // ---- 6. J = 1: the rotational levels 1_01, 1_11 (K = 0..1) and 1_10 (K = 1) above the
-    //         zero-point level, in order (this small basis: 22.4, 36.8 and 40.6 cm-1)
+    // ---- 6. J = 1 (28.0, review of 27.0, R-20 and Appendix A.2): the two K blocks against the
+    //         original program and, on a converged grid, against the known levels of H2(16)O.
+    //  The original program runs J = 1 as one block, K = -1, 0, 1 (jmax = 1 overrides npar). Built
+    //  and run on this grid (its amtoau set to the CODATA 2018 value), its 24 lowest levels are those
+    //  of ΨLab's block K = 1 ... J alone (all agree to 1.1e-5 cm-1); none of the block K = 0 ... J is
+    //  among them: its lowest level is 1_10 (40.6 cm-1 above the zero-point level), while 1_01 (22.4)
+    //  and 1_11 (36.8) are missing. The union of ΨLab's two blocks therefore cannot equal the
+    //  original's block: block K = 1 ... J is compared with the original, the union of the blocks with
+    //  the known levels (converged grid, Radau ns1 = 20, np = 24).
     {
         NuclearMotionInput in = base;
         in.levels = 1;
         const double zpe = run_nuclear_motion(in).levels[0].energy;
         in.J = 1;
-        in.levels = 2;
-        in.parity_block = 0;
-        const NuclearMotionResult a = run_nuclear_motion(in);
+        in.levels = 9;
         in.parity_block = 1;
-        in.levels = 1;
         const NuclearMotionResult b = run_nuclear_motion(in);
+        check(b.dimension == 1200, "J=1 K=1 dimension");
+        // the original program, J = 1 (nmax = 9; 9 significant digits)
+        const double ref[9] = {4680.23579, 6280.59861, 7759.42664, 8337.18846, 8436.05049,
+                               9587.75235, 9918.79759, 10006.9721, 10361.1624};
+        for (int k = 0; k < 9; ++k)
+            check_near("J=1 K=1 level " + std::to_string(k + 1) + " vs the original's J = 1 block",
+                       (b.levels[static_cast<std::size_t>(k)].energy + b.potential_minimum - c_original_h216o) * kCmOriginal, ref[k],
+                       ref[k] < 1e4 ? 2e-5 : 1.5e-4);
+        in.parity_block = 0;
+        in.levels = 2;
+        const NuclearMotionResult a = run_nuclear_motion(in);
+        check(a.dimension == 2400, "J=1 K=0..1 dimension");
         const double e101 = (a.levels[0].energy - zpe) * kCm, e111 = (a.levels[1].energy - zpe) * kCm,
                      e110 = (b.levels[0].energy - zpe) * kCm;
-        check(e101 > 20 && e101 < 25, "J=1 1_01 above the zero-point level");
-        check(e111 > e101 && e111 < e110, "J=1 1_11 between 1_01 and 1_10");
-        check(e110 > 38 && e110 < 44, "J=1 1_10 above the zero-point level");
+        check(e101 > 20 && e101 < 25 && e111 > e101 && e111 < e110 && e110 > 38 && e110 < 44,
+              "J=1 this grid: 1_01 < 1_11 < 1_10 (22.4, 36.8, 40.6 cm-1)");
+        check((a.levels[1].energy + a.potential_minimum - c_original_h216o) * kCmOriginal < ref[0] - 3.0,
+              "J=1: 1_01 and 1_11 (block K = 0, 1) lie below the original's lowest J = 1 level");
+
+        NuclearMotionInput c;
+        c.coordinates = "radau";
+        c.levels = 1;
+        const NuclearMotionResult g = run_nuclear_motion(c);
+        c.J = 1;
+        c.levels = 2;
+        c.parity_block = 0;
+        const NuclearMotionResult c0 = run_nuclear_motion(c);
+        c.levels = 1;
+        c.parity_block = 1;
+        const NuclearMotionResult c1 = run_nuclear_motion(c);
+        std::vector<const NuclearLevel*> both = {&c0.levels[0], &c0.levels[1], &c1.levels[0]};
+        std::sort(both.begin(), both.end(), [](const NuclearLevel* x, const NuclearLevel* y) { return x->energy < y->energy; });
+        const double known[3] = {23.795, 37.137, 42.372};
+        const char* labels[3] = {"1_01", "1_11", "1_10"};
+        const char* spins[3] = {"ortho", "para", "ortho"};
+        for (int k = 0; k < 3; ++k) {
+            const NuclearLevel& l = *both[static_cast<std::size_t>(k)];
+            check_near(std::string("J=1 union of the blocks, converged grid: ") + labels[k] + " (cm-1)",
+                       (l.energy - g.levels[0].energy) * kCm, known[k], 1e-3);
+            check(nuclear_rotational_label(l.assignment) == labels[k] && nuclear_vibrational_label(l.assignment) == "(0 0 0)" &&
+                      l.assignment.spin == spins[k],
+                  std::string("J=1 union: assigned (0 0 0) ") + labels[k] + " " + spins[k]);
+        }
+    }
+
+    // ---- 6c. (28.0, R-20) the assignments of the J = 0 levels of H2(16)O on the converged grid
+    //          (Radau, ns1 = 20, np = 24): the 31 lowest levels, up to the stretching polyad
+    //          v1 + v3 = 3 (local-mode pairs), against the known band assignments
+    {
+        NuclearMotionInput c;
+        c.coordinates = "radau";
+        c.levels = 31;
+        const NuclearMotionResult r = run_nuclear_motion(c);
+        const char* expected[31] = {"(0 0 0)", "(0 1 0)", "(0 2 0)", "(1 0 0)", "(0 0 1)", "(0 3 0)", "(1 1 0)", "(0 1 1)",
+                                    "(0 4 0)", "(1 2 0)", "(0 2 1)", "(2 0 0)", "(1 0 1)", "(0 0 2)", "(0 5 0)", "(1 3 0)",
+                                    "(0 3 1)", "(2 1 0)", "(1 1 1)", "(0 6 0)", "(0 1 2)", "(1 4 0)", "(0 4 1)", "(0 7 0)",
+                                    "(2 2 0)", "(1 2 1)", "(0 2 2)", "(3 0 0)", "(2 0 1)", "(1 0 2)", "(0 0 3)"};
+        int wrong = 0;
+        for (int k = 0; k < 31; ++k) {
+            const NuclearAssignment& a = r.levels[static_cast<std::size_t>(k)].assignment;
+            if (nuclear_vibrational_label(a) != expected[k]) {
+                std::printf("  level %d: %s, expected %s\n", k + 1, nuclear_vibrational_label(a).c_str(), expected[k]);
+                ++wrong;
+            }
+            const bool odd = a.v3 % 2 == 1;
+            if (nuclear_rotational_label(a) != "0_00" || a.spin != (odd ? "ortho" : "para")) ++wrong;
+        }
+        check(wrong == 0, "J=0 converged grid: the 31 lowest levels have their known assignments");
+        check_near("J=0 converged grid: nu2 = (0 1 0) (cm-1)", (r.levels[1].energy - r.levels[0].energy) * kCm, 1595.0751, 2e-4);
+        check_near("J=0 converged grid: nu1 = (1 0 0) (cm-1)", (r.levels[3].energy - r.levels[0].energy) * kCm, 3657.0482, 2e-4);
+        check_near("J=0 converged grid: nu3 = (0 0 1) (cm-1)", (r.levels[4].energy - r.levels[0].energy) * kCm, 3755.7273, 2e-4);
+        check_near("J=0 converged grid: zero-point level (cm-1)", r.levels[0].energy * kCm, 4638.3053, 2e-4);
+        // the same in Jacobi coordinates (no exchange symmetry on the grid) on the test grid: the
+        // lowest five
+        NuclearMotionInput j = base;
+        j.levels = 5;
+        const NuclearMotionResult q = run_nuclear_motion(j);
+        bool ok = true;
+        for (int k = 0; k < 5; ++k) ok = ok && nuclear_vibrational_label(q.levels[static_cast<std::size_t>(k)].assignment) == expected[k];
+        check(ok, "J=0 Jacobi, test grid: (0 0 0), (0 1 0), (0 2 0), (1 0 0), (0 0 1)");
+        // D2(16)O: ortho/para reversed (bosons)
+        j.isotopologue = CvrqdIsotopologue::D2_16O;
+        const NuclearMotionResult d = run_nuclear_motion(j);
+        check(d.levels[0].assignment.spin == "ortho" && d.levels[4].assignment.spin == "para" &&
+                  nuclear_vibrational_label(d.levels[4].assignment) == "(0 0 1)",
+              "D2(16)O: (0 0 0) 0_00 ortho, (0 0 1) 0_00 para");
+        // no eigenvectors: no assignment
+        j.eigenvectors = false;
+        check(!run_nuclear_motion(j).levels[0].assignment.known, "eigenvalues only: no assignment");
+    }
+
+    // ---- 6d. (28.0, R-20) J = 3: the rotational labels of the ground vibrational state (converged grid)
+    {
+        NuclearMotionInput c;
+        c.coordinates = "radau";
+        c.J = 3;
+        c.levels = 4;
+        c.parity_block = 0;
+        const NuclearMotionResult r0 = run_nuclear_motion(c);
+        c.levels = 3;
+        c.parity_block = 1;
+        const NuclearMotionResult r1 = run_nuclear_motion(c);
+        const std::string got = nuclear_rotational_label(r0.levels[0].assignment) + " " + nuclear_rotational_label(r0.levels[1].assignment) +
+                                " " + nuclear_rotational_label(r0.levels[2].assignment) + " " + nuclear_rotational_label(r0.levels[3].assignment) +
+                                " | " + nuclear_rotational_label(r1.levels[0].assignment) + " " +
+                                nuclear_rotational_label(r1.levels[1].assignment) + " " + nuclear_rotational_label(r1.levels[2].assignment);
+        std::printf("  J = 3: %s\n", got.c_str());
+        check(got == "3_03 3_13 3_21 3_31 | 3_12 3_22 3_30", "J=3 (0 0 0): K = 0..3 holds 3_03 3_13 3_21 3_31, K = 1..3 3_12 3_22 3_30");
+        check(r0.levels[0].assignment.spin == "ortho" && r0.levels[1].assignment.spin == "para", "J=3: 3_03 ortho, 3_13 para");
     }
 
     // ---- 6a. (21.0) J = 0 with the parity block of an earlier J > 0 (K = 1 ... J): the block K = 0,
@@ -311,8 +431,8 @@ int main() {
         in.coordinates = "radau";
         const NuclearMotionResult r = run_nuclear_motion(in);
         check(r.converged, "Radau converged");
-        check_near("Radau mu1 = m(H)", r.mu1, 1.00727647 * 1.8228883e3, 1e-9);
-        check_near("Radau mu2 = m(H)", r.mu2, 1.00727647 * 1.8228883e3, 1e-9);
+        check_near("Radau mu1 = m(H)", r.mu1, 1.00727647 * 1822.888486209, 1e-9);
+        check_near("Radau mu2 = m(H)", r.mu2, 1.00727647 * 1822.888486209, 1e-9);
         check(r.g1 > 0.0 && r.g1 < 0.05 && std::fabs(r.g1 - r.g2) < 1e-15, "Radau g1 = g2 small for H2O");
         for (int k = 0; k < 5; ++k)
             check_near("Radau = Jacobi level " + std::to_string(k + 1) + " (cm-1)", r.levels[static_cast<std::size_t>(k)].energy * kCm,
@@ -642,6 +762,24 @@ int main() {
             threw = std::string(e.what()).find("given twice") != std::string::npos;
         }
         check(threw, "22.0 input: a key given twice");
+        // 28.0 (review of 27.0, R-34): integers beyond int and length units on tolerances are refused
+        auto refusal = [](const std::string& text) {
+            try {
+                parse_nuclear_input_text(text);
+            } catch (const std::runtime_error& e) {
+                return std::string(e.what());
+            }
+            return std::string();
+        };
+        check(refusal("ns1 = 4294967316\n").find("out of range") != std::string::npos, "28.0 input: ns1 = 2^32 + 20 is refused (27.0: 20)");
+        check(refusal("levels = -99999999999\n").find("out of range") != std::string::npos, "28.0 input: a large negative integer is refused");
+        check(refusal("residual_tolerance = 1e-8 angstrom\n").find("takes no unit") != std::string::npos,
+              "28.0 input: a tolerance with a length unit is refused");
+        check(refusal("linear_tolerance = 1e-12 bohr\n").find("takes no unit") != std::string::npos,
+              "28.0 input: a tolerance in bohr is refused");
+        check(parse_nuclear_input_text("eigenvalue_tolerance = 1e-9 E_h\n").eigenvalue_tolerance == 1e-9 &&
+                  parse_nuclear_input_text("ns1 = 2147483647\n").radial_points == 2147483647,
+              "28.0 input: E_h on a tolerance and the largest int are accepted");
         check(parse_nuclear_input_text(nuclear_example_input()).coordinates == "radau", "22.0 input: the example reads");
 
         // 70 levels: pictures of all of them (21.0: the first 60), the level numbers right-aligned

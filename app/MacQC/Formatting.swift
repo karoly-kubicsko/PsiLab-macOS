@@ -221,13 +221,25 @@ nonisolated enum Fmt {
     }
 }
 
+/// 28.0 (review of 27.0, R-33): every physical constant of the app, CODATA 2018 as the backend
+/// (backend/include/macqc/constants.h), in this one place; the CODATA 2022 value in parentheses where it differs.
 nonisolated enum Units {
-    /// 1 bohr in angstrom (CODATA 2022).
-    static let bohrToAngstrom = 0.529177210544
-    /// J/mol per hartree (CODATA 2018, as the backend's thermochemistry).
+    /// 1 bohr in angstrom: a₀ = 0.529177210903 Å (2022: 0.529177210544; the app used it in 19.0–27.0).
+    static let bohrToAngstrom = 0.529_177_210_903
+    /// 1 E_h in cm⁻¹: E_h/(hc) = 219474.6313632 cm⁻¹.
+    static let hartreeToCm = 219_474.631_363_2
+    /// 1 E_h in eV: 27.211386245988 eV (2022: 27.211386245981).
+    static let hartreeToEV = 27.211_386_245_988
+    /// J/mol per hartree: E_h N_A = 4.3597447222071e-18 J × 6.02214076e23 /mol.
     static let joulePerMolPerHartree = 2_625_499.639_479_9
-    /// J per thermochemical calorie.
+    /// J per thermochemical calorie (exact).
     static let joulePerCalorie = 4.184
-    /// kcal/mol per hartree.
+    /// kcal/mol per hartree: 627.5094740631.
     static let kcalPerMolPerHartree = joulePerMolPerHartree / 4184
+    /// m_u/m_e = 1/(5.48579909065e-4) = 1822.888486209.
+    static let atomicMassUnitInElectronMasses = 1822.888_486_209
+    /// m_p/m_e = 1836.15267343 (2022: 1836.152673426).
+    static let protonElectronMassRatio = 1836.152_673_43
+    /// The fine-structure constant α = 7.2973525693e-3 (2022: 7.2973525643e-3).
+    static let fineStructure = 7.297_352_5693e-3
 }

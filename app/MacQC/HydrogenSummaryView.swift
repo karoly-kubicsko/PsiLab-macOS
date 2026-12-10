@@ -172,7 +172,7 @@ struct HydrogenSummaryView: View {
             Label {
                 LaTeX.text(String(format: "Numerical %@/%@ (the last numerical calculation of %@): E = %.10f E_h; exact E_1 = %@ E_h; basis-set error %+.3e E_h (%.4f kcal/mol).",
                                   out.referenceLabel, out.input.basis, Z == 1 ? "the H atom" : ion, hf.totalEnergy,
-                                  IonData.minus(String(format: "%.1f", exact)), error, error * 627.5094740631), size: 12)
+                                  IonData.minus(String(format: "%.1f", exact)), error, error * Units.kcalPerMolPerHartree), size: 12)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             } icon: {

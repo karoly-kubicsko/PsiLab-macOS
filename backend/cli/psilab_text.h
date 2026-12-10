@@ -52,8 +52,8 @@ namespace psilab {
 // printed 15.0 since 15.0).
 constexpr const char* kVersion = macqc::kProgramVersion;
 
-// 1 bohr in angstrom (CODATA 2022).
-constexpr double kBohrToAngstrom = 0.529177210544;
+// 1 bohr in angstrom (28.0: CODATA 2018, the backend's kBohrInAngstrom; 19.0-27.0: CODATA 2022).
+constexpr double kBohrToAngstrom = macqc::kBohrInAngstrom;
 
 constexpr double kScanStart = 0.8;  // bohr
 constexpr double kScanEnd = 5.0;    // bohr

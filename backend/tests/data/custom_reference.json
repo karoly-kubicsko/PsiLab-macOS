@@ -106,91 +106,91 @@
    "molecule": "CO2",
    "basis": "aug-cc-pVDZ",
    "method": "RHF",
-   "energy": -187.66282366020843,
+   "energy": -187.66282366033852,
    "basisFunctions": 69
   },
   {
    "molecule": "CH4",
    "basis": "aug-cc-pVDZ",
    "method": "RHF",
-   "energy": -40.19963296850203,
+   "energy": -40.19963296850378,
    "basisFunctions": 59
   },
   {
    "molecule": "C2H4",
    "basis": "aug-cc-pVDZ",
    "method": "RHF",
-   "energy": -78.04334803123635,
+   "energy": -78.04334803128819,
    "basisFunctions": 82
   },
   {
    "molecule": "HCN",
    "basis": "aug-cc-pVDZ",
    "method": "RHF",
-   "energy": -92.88747326124282,
+   "energy": -92.88747326132034,
    "basisFunctions": 55
   },
   {
    "molecule": "BeH2",
    "basis": "aug-cc-pVDZ",
    "method": "RHF",
-   "energy": -15.76846764251448,
+   "energy": -15.768467642504596,
    "basisFunctions": 41
   },
   {
    "molecule": "BH3",
    "basis": "aug-cc-pVDZ",
    "method": "RHF",
-   "energy": -26.3912544893693,
+   "energy": -26.391254489353265,
    "basisFunctions": 50
   },
   {
    "molecule": "LiF",
    "basis": "aug-cc-pVDZ",
    "method": "RHF",
-   "energy": -106.9571122582935,
+   "energy": -106.95711225828624,
    "basisFunctions": 46
   },
   {
    "molecule": "NaH",
    "basis": "aug-cc-pVDZ",
    "method": "RHF",
-   "energy": -162.38454489112667,
+   "energy": -162.38454489111922,
    "basisFunctions": 36
   },
   {
    "molecule": "SiH4",
    "basis": "aug-cc-pVDZ",
    "method": "RHF",
-   "energy": -291.24317984665504,
+   "energy": -291.24317984663793,
    "basisFunctions": 63
   },
   {
    "molecule": "PH3",
    "basis": "aug-cc-pVDZ",
    "method": "RHF",
-   "energy": -342.4716314356459,
+   "energy": -342.471631435585,
    "basisFunctions": 54
   },
   {
    "molecule": "H2S",
    "basis": "aug-cc-pVDZ",
    "method": "RHF",
-   "energy": -398.69803532550367,
+   "energy": -398.69803532549366,
    "basisFunctions": 45
   },
   {
    "molecule": "HCl",
    "basis": "aug-cc-pVDZ",
    "method": "RHF",
-   "energy": -460.09261549477014,
+   "energy": -460.0926154947673,
    "basisFunctions": 36
   },
   {
    "molecule": "HBr",
    "basis": "aug-cc-pVDZ",
    "method": "RHF",
-   "energy": -2572.9738028036645,
+   "energy": -2572.9738028037905,
    "basisFunctions": 45
   },
   {
@@ -204,70 +204,70 @@
    "molecule": "Zn",
    "basis": "aug-cc-pVDZ",
    "method": "RHF",
-   "energy": -1777.8467465469935,
+   "energy": -1777.8467465469967,
    "basisFunctions": 59
   },
   {
    "molecule": "ZnH2",
    "basis": "aug-cc-pVDZ",
    "method": "RHF",
-   "energy": -1778.9684545519403,
+   "energy": -1778.9684545519,
    "basisFunctions": 77
   },
   {
    "molecule": "CuH",
    "basis": "aug-cc-pVDZ",
    "method": "RHF",
-   "energy": -1639.5109113078565,
+   "energy": -1639.510911307806,
    "basisFunctions": 68
   },
   {
    "molecule": "NH4+",
    "basis": "aug-cc-pVDZ",
    "method": "RHF",
-   "energy": -56.54771550491323,
+   "energy": -56.54771550495511,
    "basisFunctions": 59
   },
   {
    "molecule": "OH-",
    "basis": "aug-cc-pVDZ",
    "method": "RHF",
-   "energy": -75.3956669168126,
+   "energy": -75.39566691684159,
    "basisFunctions": 32
   },
   {
    "molecule": "HOCl",
    "basis": "aug-cc-pVDZ",
    "method": "RHF",
-   "energy": -534.8874421867857,
+   "energy": -534.8874421867795,
    "basisFunctions": 59
   },
   {
    "molecule": "HCl",
    "basis": "aug-cc-pCVDZ",
    "method": "RHF",
-   "energy": -460.0930587563781,
+   "energy": -460.0930587563786,
    "basisFunctions": 45
   },
   {
    "molecule": "SiH4",
    "basis": "aug-cc-pCVDZ",
    "method": "RHF",
-   "energy": -291.24411222515465,
+   "energy": -291.2441122251377,
    "basisFunctions": 72
   },
   {
    "molecule": "HCl",
    "basis": "aug-cc-pVDZ",
    "method": "CCSD(T)",
-   "energy": -460.2787177575137,
+   "energy": -460.2787177575039,
    "basisFunctions": 36
   },
   {
    "molecule": "CH4",
    "basis": "aug-cc-pVDZ",
    "method": "CCSD(T)",
-   "energy": -40.39839100262932,
+   "energy": -40.39839100258332,
    "basisFunctions": 59
   }
  ],
@@ -277,15 +277,15 @@
    "basis": "aug-cc-pVDZ",
    "method": "RHF",
    "gradient": [
-    -0.007175617688804703,
-    1.5322503336153633e-16,
-    0.0019579861847169866,
-    0.0043891092776267016,
-    -1.2778990693273098e-16,
-    0.004013738211669171,
-    0.002786508411233901,
-    -2.5435126429525972e-17,
-    -0.005971724396390599
+    -0.007175617062221029,
+    -3.001043047880791e-16,
+    0.0019579866486143516,
+    0.00438910860181263,
+    -2.3083529171258752e-17,
+    0.004013738456453808,
+    0.002786508460436543,
+    3.2318783395830447e-16,
+    -0.0059717251050770415
    ]
   }
  ]
