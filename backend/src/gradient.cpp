@@ -1,9 +1,9 @@
 #include "macqc/gradient.h"
+#include "macqc/helpers.h"
 #include "macqc/open_shell_correlated.h"
 
 #include <chrono>
 #include <cmath>
-#include <cstdarg>
 #include <cstdio>
 #include <stdexcept>
 
@@ -22,16 +22,6 @@ namespace macqc {
 namespace {
 
 using Clock = std::chrono::steady_clock;
-double seconds_since(Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); }
-
-std::string format(const char* fmt, ...) {
-    char buf[1024];
-    va_list args;
-    va_start(args, fmt);
-    std::vsnprintf(buf, sizeof buf, fmt, args);
-    va_end(args);
-    return buf;
-}
 
 // 28.0: `guess_b`, the beta orbitals of a UHF restart (review of 27.0, R-01); an empty matrix is none,
 // so that the alpha orbitals (RHF, ROHF) or the SAD guess are used as before.
@@ -125,7 +115,7 @@ double norm3(const double* a) { return std::sqrt(a[0] * a[0] + a[1] * a[1] + a[2
 
 void check_rhf(SinglePoint& sp) {
     if (!sp.rhf.converged)
-        sp.warnings.push_back(format("The SCF did not converge in %d iterations.", sp.rhf.iterations));
+        sp.warnings.push_back(strprintf_cut(1024, "The SCF did not converge in %d iterations.", sp.rhf.iterations));
 }
 
 // Correlated energy after RHF (MO integrals given when available).
@@ -161,7 +151,7 @@ void correlated_energy(SinglePoint& sp, const BasisSet& basis, const ElectronicO
         sp.energy = sp.so->total_energy;
         sp.converged = sp.so->converged;
         if (!sp.so->converged)
-            sp.warnings.push_back(format("The %s amplitude equations did not converge in %d iterations.",
+            sp.warnings.push_back(strprintf_cut(1024, "The %s amplitude equations did not converge in %d iterations.",
                                          labelled(m, sp.rhf.reference).c_str(), sp.so->iterations));
         return;
     }
@@ -175,7 +165,7 @@ void correlated_energy(SinglePoint& sp, const BasisSet& basis, const ElectronicO
         sp.energy = sp.fci->total_energy;
         sp.converged = sp.fci->converged;
         if (!sp.fci->converged)  // 28.0 (R-22): as the closed-shell branch below
-            sp.warnings.push_back(format("The Full-CI (Davidson) did not converge in %d iterations.", sp.fci->iterations));
+            sp.warnings.push_back(strprintf_cut(1024, "The Full-CI (Davidson) did not converge in %d iterations.", sp.fci->iterations));
         return;
     }
     if (m != "FCI" && sp.rhf.open_shell())
@@ -189,7 +179,7 @@ void correlated_energy(SinglePoint& sp, const BasisSet& basis, const ElectronicO
         sp.energy = sp.fci->total_energy;
         sp.converged = sp.fci->converged;
         if (!sp.fci->converged)
-            sp.warnings.push_back(format("The Full-CI (Davidson) did not converge in %d iterations.", sp.fci->iterations));
+            sp.warnings.push_back(strprintf_cut(1024, "The Full-CI (Davidson) did not converge in %d iterations.", sp.fci->iterations));
         return;
     }
     CCMethod ccm = CCMethod::CCSD;
@@ -215,7 +205,7 @@ void correlated_energy(SinglePoint& sp, const BasisSet& basis, const ElectronicO
     sp.energy = sp.cc->total_energy;
     sp.converged = sp.cc->converged;
     if (!sp.cc->converged)
-        sp.warnings.push_back(format("The %s iterations did not converge in %d iterations.", sp.cc->method.c_str(),
+        sp.warnings.push_back(strprintf_cut(1024, "The %s iterations did not converge in %d iterations.", sp.cc->method.c_str(),
                                      sp.cc->iterations));
 }
 
@@ -550,13 +540,13 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
     else if (!analytic_gradient_method(method, ref))
         reason = "no analytic gradient for " + labelled(method, ref) + " in this version";
     else if (method != "RHF" && sp.rhf.removed_functions > 0)
-        reason = format("%d near-linear dependencies were removed; the analytic %s gradient does not contain the "
+        reason = strprintf_cut(1024, "%d near-linear dependencies were removed; the analytic %s gradient does not contain the "
                         "rotation of the kept orbital space",
                         sp.rhf.removed_functions, method.c_str());
     else if (method == "FCI" && sp.rhf.open_shell()) {
         const double need = open_shell_fci_gradient_bytes(sp.rhf.n_alpha, sp.rhf.n_beta, nmo, nbf) / (1024.0 * 1024.0);
         if (need > o.fci_memory_mb)
-            reason = format("the analytic gradient would need about %.1f GB (limit %.1f GB)", need / 1024.0,
+            reason = strprintf_cut(1024, "the analytic gradient would need about %.1f GB (limit %.1f GB)", need / 1024.0,
                             o.fci_memory_mb / 1024.0);
     } else if (method != "RHF" && so) {
         const int on[2] = {sp.rhf.n_alpha, sp.rhf.n_beta};
@@ -565,12 +555,12 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
                              correlated_gradient_bytes(static_cast<std::size_t>(nmo), static_cast<std::size_t>(nbf)) * (ref == "UHF" ? 3.0 : 1.0)) /
                             (1024.0 * 1024.0);
         if (need > o.fci_memory_mb)
-            reason = format("the analytic gradient would need about %.1f GB (limit %.1f GB)", need / 1024.0,
+            reason = strprintf_cut(1024, "the analytic gradient would need about %.1f GB (limit %.1f GB)", need / 1024.0,
                             o.fci_memory_mb / 1024.0);
     } else if (method != "RHF") {
         const double need = analytic_gradient_bytes(method, nocc, nmo, nbf) / (1024.0 * 1024.0);
         if (need > o.fci_memory_mb)
-            reason = format("the analytic gradient would need about %.1f GB (limit %.1f GB)", need / 1024.0,
+            reason = strprintf_cut(1024, "the analytic gradient would need about %.1f GB (limit %.1f GB)", need / 1024.0,
                             o.fci_memory_mb / 1024.0);
     }
 
@@ -597,7 +587,7 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
             sp.energy = sp.fci->total_energy;
             sp.converged = sp.fci->converged;
             if (!sp.fci->converged)
-                sp.warnings.push_back(format("The Full-CI (Davidson) did not converge in %d iterations.", sp.fci->iterations));
+                sp.warnings.push_back(strprintf_cut(1024, "The Full-CI (Davidson) did not converge in %d iterations.", sp.fci->iterations));
             if (sp.converged) {
                 if (cb.note) cb.note("Full-CI spin densities from the CI vector");
                 const OpenShellGradient og = open_shell_fci_gradient(mol, basis, sp.rhf, mo, sp.fci->vector, o.threads, o.memory_mb);
@@ -707,7 +697,7 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
                     g.lambda_residual = d.lambda_residual;
                 }
                 if (!g.lambda_converged)
-                    sp.warnings.push_back(format("The %s Lambda equations did not converge in %d iterations.",
+                    sp.warnings.push_back(strprintf_cut(1024, "The %s Lambda equations did not converge in %d iterations.",
                                                  labelled(method, ref).c_str(), g.lambda_iterations));
                 g.gradient = g.correlated->gradient;
                 g.dipole = g.correlated->relaxed_dipole;
@@ -750,7 +740,7 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
                     g.l1 = std::move(d.l1);
                     g.l2 = std::move(d.l2);
                     if (!d.lambda_converged)
-                        sp.warnings.push_back(format("The %s Lambda equations did not converge in %d iterations.",
+                        sp.warnings.push_back(strprintf_cut(1024, "The %s Lambda equations did not converge in %d iterations.",
                                                      method.c_str(), d.lambda_iterations));
                     dens = std::move(d.density);
                 }
@@ -803,9 +793,9 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
             const double ep = energy_at(mp), em = energy_at(mm);
             const double dEds = (ep - em) / (2.0 * h);
             for (std::size_t x = 0; x < n3; ++x) g.gradient[x] += dEds * dirs[k][x];
-            if (cb.note) cb.note(format("  numerical gradient: direction %zu of %zu, dE/ds = %+.8f", k + 1, dirs.size(), dEds));
+            if (cb.note) cb.note(strprintf_cut(1024, "  numerical gradient: direction %zu of %zu, dE/ds = %+.8f", k + 1, dirs.size(), dEds));
         }
-        g.description = format("numerical (central differences of %s energies along %zu Cartesian directions orthogonal "
+        g.description = strprintf_cut(1024, "numerical (central differences of %s energies along %zu Cartesian directions orthogonal "
                                "to the translations and rotations, %d energies, step %.4f bohr)",
                                method.c_str(), dirs.size(), g.energy_evaluations, h);
         g.seconds = seconds_since(t0);
@@ -819,9 +809,9 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
             mm.atoms[x / 3].position[x % 3] -= h;
             const double ep = energy_at(mp), em = energy_at(mm);
             g.gradient[x] = (ep - em) / (2.0 * h);
-            if (cb.note) cb.note(format("  numerical gradient: Cartesian coordinate %zu of %zu", x + 1, n3));
+            if (cb.note) cb.note(strprintf_cut(1024, "  numerical gradient: Cartesian coordinate %zu of %zu", x + 1, n3));
         }
-        g.description = format("numerical (central differences of %s energies, %d Cartesian displacements of %.4f bohr)",
+        g.description = strprintf_cut(1024, "numerical (central differences of %s energies, %d Cartesian displacements of %.4f bohr)",
                                method.c_str(), g.energy_evaluations, h);
         g.seconds = seconds_since(t0);
         return g;
@@ -869,11 +859,11 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
         // dE/dq_j = sum_k dE/dS_k dS_k/dq_j with orthonormal directions: dS_k/dq = dir_k
         for (std::size_t j = 0; j < nq; ++j) gq[j] += dEdS * disps[k].dir[j];
         g.internal_coordinates.push_back(disps[k].name);
-        if (cb.note) cb.note(format("  numerical gradient: %s, dE/dq = %+.8f", disps[k].name.c_str(), dEdS));
+        if (cb.note) cb.note(strprintf_cut(1024, "  numerical gradient: %s, dE/dq = %+.8f", disps[k].name.c_str(), dEdS));
     }
     for (std::size_t x = 0; x < n3; ++x)
         for (std::size_t j = 0; j < nq; ++j) g.gradient[x] += si.B[j][x] * gq[j];
-    g.description = format("numerical (central differences of %s energies along %zu %sinternal coordinate%s, %d "
+    g.description = strprintf_cut(1024, "numerical (central differences of %s energies along %zu %sinternal coordinate%s, %d "
                            "energies, step %.4f bohr / rad)",
                            method.c_str(), disps.size(), symmetric ? "symmetry-adapted " : "",
                            disps.size() == 1 ? "" : "s", g.energy_evaluations, h);

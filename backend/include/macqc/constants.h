@@ -47,4 +47,24 @@ double isotope_mass(int Z);
 // Its label, the mass number of that mass and the symbol, e.g. "1H", "7Li", "16O".
 const char* isotope_label(int Z);
 
+// Nuclear masses (u), not atomic masses: the masses of the nuclei of the water isotopologues in the
+// kinetic energy of the nuclear-motion module (nuclear_motion.cpp). 28.0 (review of 27.0, R-30): moved
+// here from nuclear_motion.cpp, every value unchanged. They are stored as given, not derived from the
+// atomic masses above (atomic mass - Z m_e differs in the last digits and would change the levels).
+// Provenance: kH, kD, k16O and k17O are the values of the original nuclear-motion program
+// (reference/nuclear_motion/cpp_DOPI_expval_array.cpp, the masses xmass); kH is the CODATA 2018
+// proton mass 1.007276466621 u to 8 decimals; kD is the deuteron mass 2.013553214 u (CODATA 2018:
+// 2.013553212745 u); k16O is the AME atomic mass 15.99491462 u less 8 m_e (15.990526 u). k18O
+// (28.0, R-18) is the AME 2020 atomic mass of 18O, 17.999159612 u, less 8 m_e (8 x 0.000548579909 u),
+// 17.9947710 u, the electron binding energy (about 2e-6 u) neglected as for 16O and 17O; 20.0-27.0 used
+// the atomic mass 17.999161 u of the original program. The CVRQD surfaces' own adiabatic correction
+// keeps its own masses (cvrqd.cpp, 17.9947714 u for 18O), part of the published surface code.
+namespace nuclear_mass {
+constexpr double kH = 1.00727647;     // proton
+constexpr double kD = 2.013553214;    // deuteron
+constexpr double k16O = 15.990526;    // 16O nucleus
+constexpr double k17O = 16.9947425;   // 17O nucleus
+constexpr double k18O = 17.9947710;   // 18O nucleus
+}  // namespace nuclear_mass
+
 }  // namespace macqc

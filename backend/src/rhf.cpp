@@ -1,5 +1,6 @@
 #include "macqc/rhf.h"
 
+#include "macqc/helpers.h"
 #include "macqc/job.h"
 
 #include <algorithm>
@@ -17,10 +18,6 @@ namespace macqc {
 namespace {
 
 using Clock = std::chrono::steady_clock;
-
-double seconds_since(Clock::time_point t0) {
-    return std::chrono::duration<double>(Clock::now() - t0).count();
-}
 
 // Runs body(thread_index) on `threads` threads and rethrows the first exception.
 template <class Body>

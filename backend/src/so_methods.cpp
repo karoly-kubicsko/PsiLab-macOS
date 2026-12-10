@@ -649,11 +649,10 @@ SOResult run_so_method(const std::string& method, const SpatialHamiltonian& H, c
         s.sp.v[k] = H.n[k] - H.nocc[k];
     }
     if (s.sp.o[0] + s.sp.o[1] == 0) throw std::runtime_error(method + " needs electrons");
-    set_tensor_threads(opt.threads);
     build_hamiltonian_nodes(s);
     if (s.info.family == "MP") build_mp(s);
     else build_cluster_method(s);
-    s.eng = std::make_unique<so::Engine>(s.g, s.sp);
+    s.eng = std::make_unique<so::Engine>(s.g, s.sp, resolve_threads(opt.threads));
     report_progress(JobStage::Transformation);
     set_hamiltonian(s, H.h, [&H](int a, int b, std::size_t p, std::size_t q, std::size_t r, std::size_t x) {
         return H.g(a, b, p, q, r, x);

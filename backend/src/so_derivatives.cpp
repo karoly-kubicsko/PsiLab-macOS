@@ -16,13 +16,13 @@
 
 #include "macqc/gradient.h"
 #include "macqc/gto_integrals.h"
+#include "macqc/helpers.h"
 #include "macqc/job.h"
 
 namespace macqc {
 
 namespace {
 using Clock = std::chrono::steady_clock;
-double seconds_since(Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); }
 }  // namespace
 
 SpatialHamiltonian closed_shell_hamiltonian(const MOIntegrals& mo, int nocc, double nuclear_repulsion) {

@@ -25,6 +25,7 @@
 #include "macqc/basis.h"
 #include "macqc/gradient.h"
 #include "macqc/gto_derivatives.h"
+#include "macqc/helpers.h"
 #include "macqc/mo_integrals.h"
 #include "macqc/molecule.h"
 #include "nlohmann/json.hpp"
@@ -52,7 +53,6 @@ static void check_max(const std::string& name, double worst, double tol) {
     } while (0)
 
 using Clock = std::chrono::steady_clock;
-static double since(Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); }
 
 static std::string read_file(const std::string& path) {
     std::ifstream f(path, std::ios::binary);
@@ -103,7 +103,7 @@ static void fd_case(const std::string& geom, const std::string& basis_name, cons
     const ElectronicOptions o = tight();
     const auto t0 = Clock::now();
     const GradientResult g = run_gradient(mol, b, method, o);
-    const double ta = since(t0);
+    const double ta = macqc::seconds_since(t0);
     CHECK(g.analytic);
     CHECK(g.point.converged);
     if (g.correlated) {
@@ -178,7 +178,7 @@ static void test_pyscf() {
                     for (std::size_t x = 0; x < og.size(); ++x) wc = std::max(wc, std::fabs(g.gradient[x] - og[x]));
                     check_max(label + ": gradient (PySCF CCSD, exact for 2 electrons)", wc, 5e-8);
                 }
-        std::printf("     %s: %.2f s\n", label.c_str(), since(t0));
+        std::printf("     %s: %.2f s\n", label.c_str(), macqc::seconds_since(t0));
     }
 }
 
@@ -310,7 +310,7 @@ int main() {
         test_pyscf();
         test_triples_blocks();
         test_numerical();
-        std::printf("\n%d checks, %d failures (%.1f s)\n", g_checks, g_failures, since(t0));
+        std::printf("\n%d checks, %d failures (%.1f s)\n", g_checks, g_failures, macqc::seconds_since(t0));
     } catch (const std::exception& e) {
         std::printf("exception: %s\n", e.what());
         return 1;

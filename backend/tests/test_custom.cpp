@@ -27,6 +27,7 @@
 #include "macqc/basis.h"
 #include "macqc/frequencies.h"
 #include "macqc/gradient.h"
+#include "macqc/helpers.h"
 #include "macqc/hessian.h"
 #include "macqc/macqc_api.h"
 #include "macqc/molecule.h"
@@ -56,7 +57,6 @@ static void check_max(const std::string& name, double worst, double tol) {
     } while (0)
 
 using Clock = std::chrono::steady_clock;
-static double since(Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); }
 static bool contains(const std::string& s, const std::string& part) { return s.find(part) != std::string::npos; }
 
 static std::string read_file(const std::string& path) {
@@ -328,7 +328,7 @@ static void test_energies_against_pyscf(const json& ref) {
         const double e = method == "RHF" ? out["rhf"]["totalEnergy"].get<double>() : out["coupledCluster"]["totalEnergy"].get<double>();
         const double d = std::fabs(e - r["energy"].get<double>());
         CHECK(out["basis"]["functions"] == r["basisFunctions"]);
-        std::printf("     %-6s %-13s %-8s %18.10f  diff %.1e  %5.1f s\n", name.c_str(), basis.c_str(), method.c_str(), e, d, since(t0));
+        std::printf("     %-6s %-13s %-8s %18.10f  diff %.1e  %5.1f s\n", name.c_str(), basis.c_str(), method.c_str(), e, d, macqc::seconds_since(t0));
         (method == "RHF" ? worst_rhf : worst_cc) = std::max(method == "RHF" ? worst_rhf : worst_cc, d);
     }
     check_max("RHF energies of custom molecules (H–Kr, ions, one atom) vs PySCF", worst_rhf, 1e-8);
@@ -447,7 +447,7 @@ static void test_job() {
     in["printLevel"] = 2;
     const auto t0 = Clock::now();
     const json j = run(in);
-    std::printf("     H2S RHF/aug-cc-pVDZ opt+freq: %.1f s\n", since(t0));
+    std::printf("     H2S RHF/aug-cc-pVDZ opt+freq: %.1f s\n", macqc::seconds_since(t0));
     CHECK(j["error"].is_null());
     CHECK(j["molecule"]["formula"] == "H2S" && j["molecule"]["title"] == "H$_2$S");
     CHECK(j["optimization"]["converged"] == true);

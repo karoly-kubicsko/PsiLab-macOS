@@ -1,11 +1,11 @@
 #include "macqc/optimizer.h"
 
+#include "macqc/helpers.h"
 #include "macqc/scf_derivatives.h"
 
 #include <algorithm>
 #include <chrono>
 #include <cmath>
-#include <cstdarg>
 #include <cstdio>
 #include <stdexcept>
 
@@ -19,17 +19,7 @@ namespace macqc {
 namespace {
 
 using Clock = std::chrono::steady_clock;
-double seconds_since(Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); }
 constexpr double kPi = 3.14159265358979323846;
-
-std::string format(const char* fmt, ...) {
-    char buf[1024];
-    va_list args;
-    va_start(args, fmt);
-    std::vsnprintf(buf, sizeof buf, fmt, args);
-    va_end(args);
-    return buf;
-}
 
 int period_row(int Z) { return Z <= 2 ? 0 : (Z <= 10 ? 1 : 2); }
 
@@ -362,7 +352,7 @@ OptimizationResult optimize_geometry(const Molecule& start, const BasisSet& basi
     res.algorithm = ts ? "p-rfo" : (use_gediis ? "gediis" : "rfo");
     auto hmode_label = [&]() -> std::string {
         if (hmode == "calcall") return "CalcAll";
-        if (hmode == "recalcfc") return format("RecalcFC=%d", oo.recalc_every);
+        if (hmode == "recalcfc") return strprintf_cut(1024, "RecalcFC=%d", oo.recalc_every);
         return "CalcFC";
     };
     // GEDIIS history (minimisations): internal coordinates, projected gradients, energies, steps
@@ -401,7 +391,7 @@ OptimizationResult optimize_geometry(const Molecule& start, const BasisSet& basi
         GradientResult g = run_gradient(x, bx, method, eo, guess, cb, false, guess_b);
         rec.warnings = g.point.warnings;
         if (!g.point.converged) {
-            res.message = format("The optimisation stopped at step %d: the %s calculation did not converge.", step,
+            res.message = strprintf_cut(1024, "The optimisation stopped at step %d: the %s calculation did not converge.", step,
                                  method.c_str());
             res.final_point = g;
             res.final_geometry = x;
@@ -413,7 +403,7 @@ OptimizationResult optimize_geometry(const Molecule& start, const BasisSet& basi
             removed0 = g.point.rhf.removed_functions;
         } else if (g.point.rhf.removed_functions != removed0) {
             res.removed_functions_changed = true;
-            rec.warnings.push_back(format(
+            rec.warnings.push_back(strprintf_cut(1024, 
                 "The number of removed near-linear dependencies changed from %d to %d: the potential energy surface is "
                 "not continuous here.",
                 removed0, g.point.rhf.removed_functions));
@@ -491,7 +481,7 @@ OptimizationResult optimize_geometry(const Molecule& start, const BasisSet& basi
             }
             Hm = Hn;
             if (negative)
-                note += format("; %d negative eigenvalue%s (lowest %.4f) replaced by %s magnitude for the minimisation",
+                note += strprintf_cut(1024, "; %d negative eigenvalue%s (lowest %.4f) replaced by %s magnitude for the minimisation",
                                negative, negative == 1 ? "" : "s", lowest, negative == 1 ? "its" : "their");
         };
 
@@ -506,10 +496,10 @@ OptimizationResult optimize_geometry(const Molecule& start, const BasisSet& basi
             ho.reference = &g;
             ho.dipoles = false;
             ho.force_numerical = oo.numerical_hessian;
-            const std::string ctx = format("Step %d · Hessian (%s)", step, hmode_label().c_str());
+            const std::string ctx = strprintf_cut(1024, "Step %d · Hessian (%s)", step, hmode_label().c_str());
             report_progress_text(ctx);
             const HessianResult hr = run_hessian(x, bx, method, eo, ho, cb, &orbitals, [&](int i, int n, const std::string& what) {
-                report_progress_text(ctx + format(": displacement %d of %d (%s)", i, n, what.c_str()));
+                report_progress_text(ctx + strprintf_cut(1024, ": displacement %d of %d (%s)", i, n, what.c_str()));
             }, &orbitals_b);
             H = internal_hessian(ic, x, hr.hessian, B, Gi, gq0);
             ++res.hessian_evaluations;
@@ -521,7 +511,7 @@ OptimizationResult optimize_geometry(const Molecule& start, const BasisSet& basi
             if (res.initial_hessian.empty())
                 res.initial_hessian = "computed (" +
                                       (hmode == "calcall" ? std::string("CalcAll, every step")
-                                       : hmode == "recalcfc" ? format("RecalcFC=%d: at step 1 and every %d steps", oo.recalc_every, oo.recalc_every)
+                                       : hmode == "recalcfc" ? strprintf_cut(1024, "RecalcFC=%d: at step 1 and every %d steps", oo.recalc_every, oo.recalc_every)
                                                              : std::string("CalcFC")) +
                                       "): " + hr.description;
             if (have_previous && std::fabs(predicted_prev) > 1.0e-14) {
@@ -560,14 +550,14 @@ OptimizationResult optimize_geometry(const Molecule& start, const BasisSet& basi
                                     1048576.0;
                 if (!g.analytic) model_reason = "the gradient is numerical";
                 else if (need > eo.fci_memory_mb)
-                    model_reason = format("the analytic %s Hessian would need about %.1f GB (limit %.1f GB)", method.c_str(),
+                    model_reason = strprintf_cut(1024, "the analytic %s Hessian would need about %.1f GB (limit %.1f GB)", method.c_str(),
                                           need / 1024.0, eo.fci_memory_mb / 1024.0);
                 if (model_reason.empty()) {
                     HessianOptions ho;
                     ho.reference = &g;
                     ho.dipoles = false;
                     ho.analytic_only = true;
-                    report_progress_text(format("Step %d · initial Hessian (analytic %s)", step, method.c_str()));
+                    report_progress_text(strprintf_cut(1024, "Step %d · initial Hessian (analytic %s)", step, method.c_str()));
                     const HessianResult hr = run_hessian(x, bx, method, eo, ho, cb, &orbitals, DisplacementProgress(), &orbitals_b);
                     if (hr.analytic && hr.hessian.rows() == n3) {
                         Hcorr = hr.hessian;
@@ -650,16 +640,16 @@ OptimizationResult optimize_geometry(const Molecule& start, const BasisSet& basi
                             const double psb = (xi[i] * s[j] + s[i] * xi[j]) / ss - xs * s[i] * s[j] / (ss * ss);
                             H(i, j) += (sr1 ? phi : 0.0) * ms + (1.0 - (sr1 ? phi : 0.0)) * psb;
                         }
-                    rec.hessian_update = format("Bofill update (phi = %.4f: Murtagh-Sargent weight)", sr1 ? phi : 0.0);
+                    rec.hessian_update = strprintf_cut(1024, "Bofill update (phi = %.4f: Murtagh-Sargent weight)", sr1 ? phi : 0.0);
                 } else {
                     rec.hessian_update = "Bofill update skipped (no change of the gradient)";
                 }
             } else if (sy > 1.0e-12 * norm(s) * norm(y) && sy > 0.0 && sHs > 1.0e-14) {
                 for (std::size_t i = 0; i < nq; ++i)
                     for (std::size_t j = 0; j < nq; ++j) H(i, j) += y[i] * y[j] / sy - Hs[i] * Hs[j] / sHs;
-                rec.hessian_update = format("BFGS update (s.y = %.3e)", sy);
+                rec.hessian_update = strprintf_cut(1024, "BFGS update (s.y = %.3e)", sy);
             } else {
-                rec.hessian_update = format("BFGS update skipped (curvature condition s.y = %.3e not positive)", sy);
+                rec.hessian_update = strprintf_cut(1024, "BFGS update skipped (curvature condition s.y = %.3e not positive)", sy);
             }
             // trust radius from the quality of the previous step (minimisations only; fixed for
             // transition states, as in Gaussian)
@@ -672,7 +662,7 @@ OptimizationResult optimize_geometry(const Molecule& start, const BasisSet& basi
                 }
             }
             if (rec.delta_e > 1.0e-6 && !ts)
-                rec.warnings.push_back(format("The energy rose by %.2e E_h; the trust radius is reduced.", rec.delta_e));
+                rec.warnings.push_back(strprintf_cut(1024, "The energy rose by %.2e E_h; the trust radius is reduced.", rec.delta_e));
         }
         first_build = false;
 
@@ -754,7 +744,7 @@ OptimizationResult optimize_geometry(const Molecule& start, const BasisSet& basi
             followed_prev = vk;
             if (oo.eigen_test && negative != 1) {
                 eigen_test_failed = true;
-                rec.warnings.push_back(format(
+                rec.warnings.push_back(strprintf_cut(1024, 
                     "Eigenvalue test: the Hessian has %d negative eigenvalue%s; a transition state (first-order saddle point) "
                     "needs exactly one.",
                     negative, negative == 1 ? "" : "s"));
@@ -806,7 +796,7 @@ OptimizationResult optimize_geometry(const Molecule& start, const BasisSet& basi
             if (m < 2) {
                 rec.gediis_note = "GEDIIS needs a previous point";
             } else if (rms_force > 1.0e-2) {
-                rec.gediis_note = format("RMS force %.2e above 1e-2: RFO step", rms_force);
+                rec.gediis_note = strprintf_cut(1024, "RMS force %.2e above 1e-2: RFO step", rms_force);
             } else if (std::sqrt([&] { double v = 0.0; for (double d : dq) v += d * d; return v; }() /
                                  static_cast<double>(std::max<std::size_t>(1, nq))) < 2.5e-3) {
                 // near convergence the quasi-Newton (RFO) step is kept (Li and Frisch: GDIIS region)
@@ -911,9 +901,9 @@ OptimizationResult optimize_geometry(const Molecule& start, const BasisSet& basi
                     if (degenerate) {
                         rec.gediis_note = "the RFO step from the GEDIIS point was degenerate: RFO step";
                     } else if (norm(total) > trust) {
-                        rec.gediis_note = format("GEDIIS step %.3f longer than the trust radius %.3f: RFO step", norm(total), trust);
+                        rec.gediis_note = strprintf_cut(1024, "GEDIIS step %.3f longer than the trust radius %.3f: RFO step", norm(total), trust);
                     } else if (downhill >= 0.0 || model >= 0.0) {
-                        rec.gediis_note = format("GEDIIS step not downhill (predicted energy change %.2e E_h): RFO step", model);
+                        rec.gediis_note = strprintf_cut(1024, "GEDIIS step not downhill (predicted energy change %.2e E_h): RFO step", model);
                     } else {
                         dq = total;
                         rec.rfo_lambda = lam;
@@ -937,7 +927,7 @@ OptimizationResult optimize_geometry(const Molecule& start, const BasisSet& basi
                 // Saddle point along the negative-curvature direction with no gradient there
                 // (e.g. a linear H2O started at 180 degrees): leave it along that direction.
                 for (std::size_t i = 0; i < nq; ++i) dq[i] += 0.1 * nd[i];
-                rec.warnings.push_back(format(
+                rec.warnings.push_back(strprintf_cut(1024, 
                     "The starting geometry is a saddle point along a direction with negative curvature (%.4f E_h/unit^2) "
                     "and no gradient; the first step follows that direction.",
                     negative_curvature));
@@ -1007,7 +997,7 @@ OptimizationResult optimize_geometry(const Molecule& start, const BasisSet& basi
             res.final_energy = rec.energy;
             res.final_coordinates = ic.coordinates();
             res.final_hessian = H;
-            res.message = format(
+            res.message = strprintf_cut(1024, 
                 "The transition-state search stopped at step %d: the eigenvalue test failed (%d negative eigenvalues of "
                 "the Hessian, one needed). Start nearer to the transition state (e.g. from the highest point of a relaxed "
                 "scan), compute the Hessian at every step (CalcAll), or switch the test off (Gaussian: NoEigenTest).",
@@ -1026,10 +1016,10 @@ OptimizationResult optimize_geometry(const Molecule& start, const BasisSet& basi
             res.final_geometry = x;
             res.final_energy = rec.energy;
             res.final_constraint_deviation = cp.deviation;
-            res.message = constrained ? format("Constrained stationary point found after %d step%s.", step, step == 1 ? "" : "s")
-                          : ts ? format("Transition state found after %d step%s (%d negative eigenvalue of the Hessian, %.6f).",
+            res.message = constrained ? strprintf_cut(1024, "Constrained stationary point found after %d step%s.", step, step == 1 ? "" : "s")
+                          : ts ? strprintf_cut(1024, "Transition state found after %d step%s (%d negative eigenvalue of the Hessian, %.6f).",
                                         step, step == 1 ? "" : "s", rec.negative_eigenvalues, rec.followed_eigenvalue)
-                               : format("Stationary point found after %d step%s.", step, step == 1 ? "" : "s");
+                               : strprintf_cut(1024, "Stationary point found after %d step%s.", step, step == 1 ? "" : "s");
             res.final_coordinates = ic.coordinates();
             res.final_hessian = H;
             break;
@@ -1039,7 +1029,7 @@ OptimizationResult optimize_geometry(const Molecule& start, const BasisSet& basi
         rec.backtransform_iterations = bt.iterations;
         rec.backtransform_residual = bt.residual;
         if (!bt.converged)
-            rec.warnings.push_back(format("The back-transformation to Cartesian coordinates stopped after %d iterations "
+            rec.warnings.push_back(strprintf_cut(1024, "The back-transformation to Cartesian coordinates stopped after %d iterations "
                                           "(residual %.1e).",
                                           bt.iterations, bt.residual));
         rec.seconds = seconds_since(ts_start);
@@ -1058,7 +1048,7 @@ OptimizationResult optimize_geometry(const Molecule& start, const BasisSet& basi
         res.final_hessian = H;
         res.steps = step;
         if (step == oo.max_steps) {
-            res.message = format("The optimisation did not converge within %d steps.", oo.max_steps);
+            res.message = strprintf_cut(1024, "The optimisation did not converge within %d steps.", oo.max_steps);
             break;
         }
         x = bt.molecule;

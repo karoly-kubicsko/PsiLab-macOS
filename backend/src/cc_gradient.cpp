@@ -15,6 +15,7 @@
 #include <stdexcept>
 
 #include "macqc/gto_integrals.h"
+#include "macqc/helpers.h"
 #include "macqc/job.h"
 #include "macqc/parallel.h"
 #include "macqc/tensor.h"
@@ -24,7 +25,6 @@ namespace macqc {
 namespace {
 
 using Clock = std::chrono::steady_clock;
-double seconds_since(Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); }
 
 using D = std::vector<std::size_t>;
 
@@ -92,12 +92,16 @@ private:
 
 struct Ints {
     std::size_t o = 0, v = 0;
+    // threads of the tensor products, at least 1 (28.0, R-26: the job's own count, passed to every
+    // contraction; 5.0-27.0 a global of tensor.cpp, set by set_tensor_threads)
+    int threads = 1;
     Tensor foo, fov, fvo, fvv, eo, ev;
     Tensor ovoo, ovov, oovv, ovvv, oooo, voov, vvov;
 };
 
-Ints make_ints(const CCIntegrals& I) {
+Ints make_ints(const CCIntegrals& I, int threads) {
     Ints e;
+    e.threads = threads;
     const std::size_t o = static_cast<std::size_t>(I.o), v = static_cast<std::size_t>(I.v);
     e.o = o;
     e.v = v;
@@ -129,7 +133,7 @@ Ints make_ints(const CCIntegrals& I) {
     return e;
 }
 
-Tensor outer(const Tensor& a, const Tensor& b) { return einsum("ia,jb->ijab", a, b); }
+Tensor outer(int threads, const Tensor& a, const Tensor& b) { return einsum(threads, "ia,jb->ijab", a, b); }
 
 // ---------------------------------------------------------------------------------------
 // Lambda intermediates (PySCF ccsd_lambda.make_intermediates)
@@ -142,91 +146,91 @@ struct Imds {
 Imds make_intermediates(const Ints& e, const Tensor& t1, const Tensor& t2) {
     Imds m;
     const Tensor& fov = e.fov;
-    m.w1 = e.fvv - einsum("ja,jb->ba", fov, t1);
-    m.w2 = e.foo + einsum("ib,jb->ij", fov, t1);
-    m.w3 = einsum("kc,jkbc->bj", fov, t2, 2.0) + fov.transpose({1, 0});
-    m.w3 -= einsum("kc,kjbc->bj", fov, t2);
-    m.w3 += einsum3("kc,kb,jc->bj", fov, t1, t1);
+    m.w1 = e.fvv - einsum(e.threads, "ja,jb->ba", fov, t1);
+    m.w2 = e.foo + einsum(e.threads, "ib,jb->ij", fov, t1);
+    m.w3 = einsum(e.threads, "kc,jkbc->bj", fov, t2, 2.0) + fov.transpose({1, 0});
+    m.w3 -= einsum(e.threads, "kc,kjbc->bj", fov, t2);
+    m.w3 += einsum3(e.threads, "kc,kb,jc->bj", fov, t1, t1);
     m.w4 = fov;
-    const Tensor tau = t2 + outer(t1, t1);
+    const Tensor tau = t2 + outer(e.threads, t1, t1);
 
-    m.w1 += einsum("jcba,jc->ba", e.ovvv, t1, 2.0);
-    m.w1 -= einsum("jabc,jc->ba", e.ovvv, t1);
+    m.w1 += einsum(e.threads, "jcba,jc->ba", e.ovvv, t1, 2.0);
+    m.w1 -= einsum(e.threads, "jabc,jc->ba", e.ovvv, t1);
     {
         const Tensor theta = t2 * 2.0 - t2.transpose({1, 0, 2, 3});
-        m.w3 += einsum("jkcd,kdcb->bj", theta, e.ovvv);
+        m.w3 += einsum(e.threads, "jkcd,kdcb->bj", theta, e.ovvv);
     }
-    m.wVOov = einsum("jbcd,kd->bjkc", e.ovvv, t1);
-    m.wvOOv = einsum("cbjd,kd->cjkb", e.vvov, t1, -1.0);
+    m.wVOov = einsum(e.threads, "jbcd,kd->bjkc", e.ovvv, t1);
+    m.wvOOv = einsum(e.threads, "cbjd,kd->cjkb", e.vvov, t1, -1.0);
     {
         const Tensor g2vovv = e.vvov.transpose({0, 2, 1, 3}) * 2.0 - e.vvov.transpose({0, 2, 3, 1});
-        m.wvooo = einsum("cibd,jkbd->ckij", g2vovv, tau);
+        m.wvooo = einsum(e.threads, "cibd,jkbd->ckij", g2vovv, tau);
     }
-    m.wvvov = einsum("jabd,jkcd->abkc", e.ovvv, t2, -1.5);
+    m.wvvov = einsum(e.threads, "jabd,jkcd->abkc", e.ovvv, t2, -1.5);
     m.wvvov += e.vvov.transpose({0, 3, 2, 1}) * 2.0;
     m.wvvov -= e.vvov;
     {
         const Tensor g2vvov = e.vvov * 2.0 - e.ovvv.transpose({1, 2, 0, 3});
         const Tensor theta = t2 * 2.0 - t2.transpose({0, 1, 3, 2});
-        const Tensor vackb = einsum("acjd,kjbd->ackb", g2vvov, theta);
+        const Tensor vackb = einsum(e.threads, "acjd,kjbd->ackb", g2vvov, theta);
         m.wvvov += vackb.transpose({0, 3, 2, 1});
         m.wvvov.axpy(-0.5, vackb);
     }
-    m.w2 += einsum("kbij,kb->ij", e.ovoo, t1, 2.0);
-    m.w2 -= einsum("ibkj,kb->ij", e.ovoo, t1);
+    m.w2 += einsum(e.threads, "kbij,kb->ij", e.ovoo, t1, 2.0);
+    m.w2 -= einsum(e.threads, "ibkj,kb->ij", e.ovoo, t1);
     {
         const Tensor theta = t2.transpose({1, 0, 2, 3}) * 2.0 - t2;
-        m.w3 -= einsum("lckj,klcb->bj", e.ovoo, theta);
+        m.w3 -= einsum(e.threads, "lckj,klcb->bj", e.ovoo, theta);
     }
     {
-        const Tensor tmp = einsum("lc,jcik->ijkl", t1, e.ovoo);
+        const Tensor tmp = einsum(e.threads, "lc,jcik->ijkl", t1, e.ovoo);
         m.woooo = tmp + tmp.transpose({1, 0, 3, 2});
     }
-    m.wvOOv += einsum("lbjk,lc->bjkc", e.ovoo, t1);
-    m.wVOov -= einsum("jbkl,lc->bjkc", e.ovoo, t1);
+    m.wvOOv += einsum(e.threads, "lbjk,lc->bjkc", e.ovoo, t1);
+    m.wVOov -= einsum(e.threads, "jbkl,lc->bjkc", e.ovoo, t1);
     m.wvooo += e.ovoo.transpose({1, 3, 2, 0}) * 2.0;
     m.wvooo -= e.ovoo.transpose({1, 0, 2, 3});
-    m.wvooo -= einsum("klbc,iblj->ckij", t2, e.ovoo, 1.5);
+    m.wvooo -= einsum(e.threads, "klbc,iblj->ckij", t2, e.ovoo, 1.5);
     {
         const Tensor g2ovoo = e.ovoo * 2.0 - e.ovoo.transpose({2, 1, 0, 3});
         const Tensor theta = t2 * 2.0 - t2.transpose({1, 0, 2, 3});
-        const Tensor vcjik = einsum("jlcb,lbki->cjki", theta, g2ovoo);
+        const Tensor vcjik = einsum(e.threads, "jlcb,lbki->cjki", theta, g2ovoo);
         m.wvooo += vcjik.transpose({0, 3, 2, 1});
         m.wvooo.axpy(-0.5, vcjik);
     }
     const Tensor& voov = e.voov;
-    m.woooo += einsum("cijd,klcd->ijkl", voov, tau);
+    m.woooo += einsum(e.threads, "cijd,klcd->ijkl", voov, tau);
     const Tensor g2voov = voov * 2.0 - voov.transpose({0, 2, 1, 3});
-    const Tensor tmpw4 = einsum("ckld,ld->kc", g2voov, t1);
-    m.w1 -= einsum("ckja,kjcb->ba", g2voov, t2);
-    m.w1 -= einsum("ja,jb->ba", tmpw4, t1);
-    m.w2 += einsum("jkbc,bikc->ij", t2, g2voov);
-    m.w2 += einsum("ib,jb->ij", tmpw4, t1);
-    m.w3 += einsum3("kb,kc,jc->bj", t1, tmpw4, t1);
+    const Tensor tmpw4 = einsum(e.threads, "ckld,ld->kc", g2voov, t1);
+    m.w1 -= einsum(e.threads, "ckja,kjcb->ba", g2voov, t2);
+    m.w1 -= einsum(e.threads, "ja,jb->ba", tmpw4, t1);
+    m.w2 += einsum(e.threads, "jkbc,bikc->ij", t2, g2voov);
+    m.w2 += einsum(e.threads, "ib,jb->ij", tmpw4, t1);
+    m.w3 += einsum3(e.threads, "kb,kc,jc->bj", t1, tmpw4, t1);
     m.w4 += tmpw4;
-    m.wvOOv += einsum3("bljd,kd,lc->bjkc", voov, t1, t1);
-    m.wVOov -= einsum3("bjld,kd,lc->bjkc", voov, t1, t1);
-    Tensor VOov = einsum("bjld,klcd->bjkc", g2voov, t2);
-    VOov -= einsum("bjld,kldc->bjkc", voov, t2);
+    m.wvOOv += einsum3(e.threads, "bljd,kd,lc->bjkc", voov, t1, t1);
+    m.wVOov -= einsum3(e.threads, "bjld,kd,lc->bjkc", voov, t1, t1);
+    Tensor VOov = einsum(e.threads, "bjld,klcd->bjkc", g2voov, t2);
+    VOov -= einsum(e.threads, "bjld,kldc->bjkc", voov, t2);
     VOov += voov;
-    Tensor vOOv = einsum("bljd,kldc->bjkc", voov, t2);
+    Tensor vOOv = einsum(e.threads, "bljd,kldc->bjkc", voov, t2);
     vOOv -= e.oovv.transpose({2, 1, 0, 3});
     m.wVOov += VOov;
     m.wvOOv += vOOv;
     const Tensor ov1 = vOOv * 2.0 + VOov;
     const Tensor ov2 = VOov * 2.0 + vOOv;
-    m.wvooo -= einsum("jb,bikc->ckij", t1, ov1);
-    m.wvooo += einsum("kb,bijc->ckij", t1, ov2);
-    m.w3 += einsum("ckjb,kc->bj", ov2, t1);
-    m.wvvov += einsum("ajkc,jb->abkc", ov1, t1);
-    m.wvvov -= einsum("ajkb,jc->abkc", ov2, t1);
+    m.wvooo -= einsum(e.threads, "jb,bikc->ckij", t1, ov1);
+    m.wvooo += einsum(e.threads, "kb,bijc->ckij", t1, ov2);
+    m.w3 += einsum(e.threads, "ckjb,kc->bj", ov2, t1);
+    m.wvvov += einsum(e.threads, "ajkc,jb->abkc", ov1, t1);
+    m.wvvov -= einsum(e.threads, "ajkb,jc->abkc", ov2, t1);
     {
         const Tensor g2ovoo = e.ovoo * 2.0 - e.ovoo.transpose({2, 1, 0, 3});
-        m.wvvov += einsum("laki,klbc->abic", g2ovoo, tau);
+        m.wvvov += einsum(e.threads, "laki,klbc->abic", g2ovoo, tau);
     }
     m.woooo += e.oooo.transpose({0, 2, 1, 3});
-    m.w3 += einsum("bc,jc->bj", m.w1, t1);
-    m.w3 -= einsum("kj,kb->bj", m.w2, t1);
+    m.w3 += einsum(e.threads, "bc,jc->bj", m.w1, t1);
+    m.w3 -= einsum(e.threads, "kj,kb->bj", m.w2, t1);
     return m;
 }
 
@@ -263,10 +267,10 @@ struct TriplesWV {
 TriplesWV triples_wv(const Ints& e, const Tensor& t1, const Tensor& t2) {
     const std::size_t o = e.o, v = e.v;
     TriplesWV r;
-    Tensor w = einsum("iafb,kjcf->ijkabc", e.ovvv, t2);
-    w -= einsum("iajm,mkbc->ijkabc", e.ovoo, t2);
-    Tensor vv = einsum("iajb,kc->ijkabc", e.ovov, t1);
-    vv += einsum("ck,ijab->ijkabc", e.fvo, t2);
+    Tensor w = einsum(e.threads, "iafb,kjcf->ijkabc", e.ovvv, t2);
+    w -= einsum(e.threads, "iajm,mkbc->ijkabc", e.ovoo, t2);
+    Tensor vv = einsum(e.threads, "iajb,kc->ijkabc", e.ovov, t1);
+    vv += einsum(e.threads, "ck,ijab->ijkabc", e.fvo, t2);
     std::size_t x = 0;
     for (std::size_t i = 0; i < o; ++i)
         for (std::size_t j = 0; j < o; ++j)
@@ -307,20 +311,20 @@ TriplesTerms triples_terms_full(const Ints& e, const Tensor& t1, const Tensor& t
     TriplesTerms T;
     const TriplesWV wv = triples_wv(e, t1, t2);
     const Tensor rw = r6(wv.w);
-    T.l1_t = einsum("jbkc,ijkabc->ia", e.ovov, rw, 0.5);
+    T.l1_t = einsum(e.threads, "jbkc,ijkabc->ia", e.ovov, rw, 0.5);
     const Tensor mm = as_r6(wv.w * 2.0 + wv.v * 0.5);
-    Tensor J1 = einsum("kfbe,ijkaef->ijab", e.ovvv, mm);
-    J1 -= einsum("ncmj,imnabc->ijab", e.ovoo, mm);
-    const Tensor J2 = einsum("kc,ijkabc->ijab", e.fov, as_r6(wv.w));
+    Tensor J1 = einsum(e.threads, "kfbe,ijkaef->ijab", e.ovvv, mm);
+    J1 -= einsum(e.threads, "ncmj,imnabc->ijab", e.ovoo, mm);
+    const Tensor J2 = einsum(e.threads, "kc,ijkabc->ijab", e.fov, as_r6(wv.w));
     finish_lambda_sources(e, T, J1, J2);
     const Tensor wvh = wv.w + wv.v * 0.5;
-    T.doo = einsum("iklabc,jklabc->ij", wvh, rw, -0.5);
-    T.dvv = einsum("ijkacd,ijkbcd->ab", wvh, rw, 0.5);
-    T.dvo = einsum("ijab,ijkabc->ck", t2, rw, 0.5);
+    T.doo = einsum(e.threads, "iklabc,jklabc->ij", wvh, rw, -0.5);
+    T.dvv = einsum(e.threads, "ijkacd,ijkbcd->ab", wvh, rw, 0.5);
+    T.dvo = einsum(e.threads, "ijab,ijkabc->ck", t2, rw, 0.5);
     const Tensor rwv = r6(wv.w * 2.0 + wv.v * 0.5);
-    T.dovov = einsum("kc,ijkabc->iajb", t1, rw, 0.5);
-    T.dooov = einsum("mkbc,ijkabc->jmia", t2, rwv, -1.0);
-    T.dovvv = einsum("kjcf,ijkabc->iafb", t2, rwv);
+    T.dovov = einsum(e.threads, "kc,ijkabc->iajb", t1, rw, 0.5);
+    T.dooov = einsum(e.threads, "mkbc,ijkabc->jmia", t2, rwv, -1.0);
+    T.dovvv = einsum(e.threads, "kjcf,ijkabc->iafb", t2, rwv);
     return T;
 }
 
@@ -494,23 +498,23 @@ void update_lambda(const Ints& e, LadderOperator& ladder, const Tensor& t1, cons
                    bool divide = true) {
     const std::size_t o = e.o, v = e.v;
     const Tensor theta = t2 * 2.0 - t2.transpose({0, 1, 3, 2});
-    const Tensor mba = einsum("klca,klcb->ba", l2, theta);
-    const Tensor mij = einsum("ikcd,jkcd->ij", l2, theta);
-    const Tensor mba1 = einsum("jc,jb->bc", l1, t1) + mba;
-    const Tensor mij1 = einsum("kb,jb->kj", l1, t1) + mij;
-    Tensor mia1 = t1 + einsum("kc,jkbc->jb", l1, t2, 2.0);
-    mia1 -= einsum("kc,jkcb->jb", l1, t2);
-    mia1 -= einsum3("ia,ja,jb->ib", t1, l1, t1);
-    mia1 -= einsum("bd,jd->jb", mba, t1);
-    mia1 -= einsum("lj,lb->jb", mij, t1);
+    const Tensor mba = einsum(e.threads, "klca,klcb->ba", l2, theta);
+    const Tensor mij = einsum(e.threads, "ikcd,jkcd->ij", l2, theta);
+    const Tensor mba1 = einsum(e.threads, "jc,jb->bc", l1, t1) + mba;
+    const Tensor mij1 = einsum(e.threads, "kb,jb->kj", l1, t1) + mij;
+    Tensor mia1 = t1 + einsum(e.threads, "kc,jkbc->jb", l1, t2, 2.0);
+    mia1 -= einsum(e.threads, "kc,jkcb->jb", l1, t2);
+    mia1 -= einsum3(e.threads, "ia,ja,jb->ib", t1, l1, t1);
+    mia1 -= einsum(e.threads, "bd,jd->jb", mba, t1);
+    mia1 -= einsum(e.threads, "lj,lb->jb", mij, t1);
 
     {
         std::vector<double> z;
         ladder.apply(l2.vec(), z);
         l2new = from(z, {o, o, v, v});
     }
-    l1new = einsum("ijab,jb->ia", l2new, t1, 2.0);
-    l1new -= einsum("jiab,jb->ia", l2new, t1);
+    l1new = einsum(e.threads, "ijab,jb->ia", l2new, t1, 2.0);
+    l1new -= einsum(e.threads, "jiab,jb->ia", l2new, t1);
     l2new *= 0.5;
 
     Tensor w1 = m.w1, w2 = m.w2;
@@ -518,67 +522,67 @@ void update_lambda(const Ints& e, LadderOperator& ladder, const Tensor& t1, cons
     for (std::size_t i = 0; i < o; ++i) w2(i, i) -= e.eo[i];
 
     l1new += e.fov;
-    l1new += einsum("ib,ba->ia", l1, w1);
-    l1new -= einsum("ja,ij->ia", l1, w2);
-    l1new -= einsum("ik,ka->ia", mij, m.w4);
-    l1new -= einsum("ca,ic->ia", mba, m.w4);
-    l1new += einsum("ijab,bj->ia", l2, m.w3, 2.0);
-    l1new -= einsum("ijba,bj->ia", l2, m.w3);
+    l1new += einsum(e.threads, "ib,ba->ia", l1, w1);
+    l1new -= einsum(e.threads, "ja,ij->ia", l1, w2);
+    l1new -= einsum(e.threads, "ik,ka->ia", mij, m.w4);
+    l1new -= einsum(e.threads, "ca,ic->ia", mba, m.w4);
+    l1new += einsum(e.threads, "ijab,bj->ia", l2, m.w3, 2.0);
+    l1new -= einsum(e.threads, "ijba,bj->ia", l2, m.w3);
 
-    l2new += einsum("ia,jb->ijab", l1, m.w4);
-    l2new += einsum("jibc,ca->jiba", l2, w1);
-    l2new -= einsum("jk,kiba->jiba", w2, l2);
+    l2new += einsum(e.threads, "ia,jb->ijab", l1, m.w4);
+    l2new += einsum(e.threads, "jibc,ca->jiba", l2, w1);
+    l2new -= einsum(e.threads, "jk,kiba->jiba", w2, l2);
 
-    l1new -= einsum("iajk,kj->ia", e.ovoo, mij1, 2.0);
-    l1new += einsum("jaik,kj->ia", e.ovoo, mij1);
-    l2new -= einsum("jbki,ka->jiba", e.ovoo, l1);
+    l1new -= einsum(e.threads, "iajk,kj->ia", e.ovoo, mij1, 2.0);
+    l1new += einsum(e.threads, "jaik,kj->ia", e.ovoo, mij1);
+    l2new -= einsum(e.threads, "jbki,ka->jiba", e.ovoo, l1);
 
-    const Tensor tau = t2 + outer(t1, t1);
-    const Tensor l2tau = einsum("ijcd,klcd->ijkl", l2, tau);
-    const Tensor l2t1 = einsum("jidc,kc->ijkd", l2, t1);
+    const Tensor tau = t2 + outer(e.threads, t1, t1);
+    const Tensor l2tau = einsum(e.threads, "ijcd,klcd->ijkl", l2, tau);
+    const Tensor l2t1 = einsum(e.threads, "jidc,kc->ijkd", l2, t1);
 
-    l1new -= einsum("jb,jiab->ia", l1, e.oovv);
-    l1new += einsum("iabc,bc->ia", e.ovvv, mba1, 2.0);
-    l1new -= einsum("ibca,bc->ia", e.ovvv, mba1);
-    l2new += einsum("jbac,ic->jiba", e.ovvv, l1);
+    l1new -= einsum(e.threads, "jb,jiab->ia", l1, e.oovv);
+    l1new += einsum(e.threads, "iabc,bc->ia", e.ovvv, mba1, 2.0);
+    l1new -= einsum(e.threads, "ibca,bc->ia", e.ovvv, mba1);
+    l2new += einsum(e.threads, "jbac,ic->jiba", e.ovvv, l1);
     {
-        const Tensor m4 = einsum("ijkd,kadb->ijab", l2t1, e.ovvv);
+        const Tensor m4 = einsum(e.threads, "ijkd,kadb->ijab", l2t1, e.ovvv);
         l2new -= m4;
-        l1new -= einsum("ijab,jb->ia", m4, t1, 2.0);
-        l1new -= einsum("ijab,ia->jb", m4, t1, 2.0);
-        l1new += einsum("jiab,jb->ia", m4, t1);
-        l1new += einsum("jiab,ia->jb", m4, t1);
+        l1new -= einsum(e.threads, "ijab,jb->ia", m4, t1, 2.0);
+        l1new -= einsum(e.threads, "ijab,ia->jb", m4, t1, 2.0);
+        l1new += einsum(e.threads, "jiab,jb->ia", m4, t1);
+        l1new += einsum(e.threads, "jiab,ia->jb", m4, t1);
     }
     const Tensor& voov = e.voov;
-    l1new += einsum("jb,aijb->ia", l1, voov, 2.0);
+    l1new += einsum(e.threads, "jb,aijb->ia", l1, voov, 2.0);
     l2new += voov.transpose({1, 2, 0, 3}) * 0.5;
-    l2new -= einsum("bjic,ca->jiba", voov, mba1);
-    l2new -= einsum("bjka,ik->jiba", voov, mij1);
-    l1new += einsum("aijb,jb->ia", voov, mia1, 2.0);
-    l1new -= einsum("bija,jb->ia", voov, mia1);
+    l2new -= einsum(e.threads, "bjic,ca->jiba", voov, mba1);
+    l2new -= einsum(e.threads, "bjka,ik->jiba", voov, mij1);
+    l1new += einsum(e.threads, "aijb,jb->ia", voov, mia1, 2.0);
+    l1new -= einsum(e.threads, "bija,jb->ia", voov, mia1);
     {
-        const Tensor m4 = einsum("ijkl,aklb->ijab", l2tau, voov);
+        const Tensor m4 = einsum(e.threads, "ijkl,aklb->ijab", l2tau, voov);
         l2new.axpy(0.5, m4);
-        l1new += einsum("ijab,jb->ia", m4, t1, 2.0);
-        l1new -= einsum("ijba,jb->ia", m4, t1);
+        l1new += einsum(e.threads, "ijab,jb->ia", m4, t1, 2.0);
+        l1new -= einsum(e.threads, "ijba,jb->ia", m4, t1);
     }
-    l1new -= einsum("ckij,jkca->ia", m.wvooo, l2);
-    l1new += einsum("abkc,kibc->ia", m.wvvov, l2);
+    l1new -= einsum(e.threads, "ckij,jkca->ia", m.wvooo, l2);
+    l1new += einsum(e.threads, "abkc,kibc->ia", m.wvvov, l2);
     {
         const Tensor tmp_voov = m.wVOov * 2.0 + m.wvOOv;
         const Tensor tmp = l2.transpose({0, 2, 1, 3}) - l2.transpose({0, 3, 1, 2}) * 0.5;
-        l2new += einsum("iakc,bjkc->jiba", tmp, tmp_voov);
+        l2new += einsum(e.threads, "iakc,bjkc->jiba", tmp, tmp_voov);
     }
     {
-        const Tensor tmp = einsum("jkca,bikc->jiba", l2, m.wvOOv);
+        const Tensor tmp = einsum(e.threads, "jkca,bikc->jiba", l2, m.wvOOv);
         l2new += tmp;
         l2new.axpy(0.5, tmp.transpose({1, 0, 2, 3}));
     }
     {
-        const Tensor m3 = einsum("ijkl,klab->ijab", m.woooo, l2);
+        const Tensor m3 = einsum(e.threads, "ijkl,klab->ijab", m.woooo, l2);
         l2new.axpy(0.5, m3);
-        l1new += einsum("ijab,jb->ia", m3, t1, 2.0);
-        l1new -= einsum("ijba,jb->ia", m3, t1);
+        l1new += einsum(e.threads, "ijab,jb->ia", m3, t1, 2.0);
+        l1new -= einsum(e.threads, "ijba,jb->ia", m3, t1);
     }
     if (!divide) {
         l2new = l2new + l2new.transpose({1, 0, 3, 2});
@@ -619,77 +623,77 @@ void build_densities(const Ints& e, const Tensor& t1, const Tensor& t2, const Te
                      const TriplesTerms* triples, CorrelatedDensity& out) {
     const std::size_t o = e.o, v = e.v, n = o + v;
     // ---- gamma1
-    Tensor doo = einsum("ja,ia->ij", t1, l1, -1.0);
-    Tensor dvv = einsum("ia,ib->ab", t1, l1);
-    const Tensor xtv = einsum("ie,me->im", t1, l1);
-    Tensor dvo = t1.transpose({1, 0}) - einsum("im,ma->ai", xtv, t1);
+    Tensor doo = einsum(e.threads, "ja,ia->ij", t1, l1, -1.0);
+    Tensor dvv = einsum(e.threads, "ia,ib->ab", t1, l1);
+    const Tensor xtv = einsum(e.threads, "ie,me->im", t1, l1);
+    Tensor dvo = t1.transpose({1, 0}) - einsum(e.threads, "im,ma->ai", xtv, t1);
     {
         const Tensor theta = t2 * 2.0 - t2.transpose({0, 1, 3, 2});
-        doo -= einsum("jkab,ikab->ij", theta, l2);
-        dvv += einsum("jica,jicb->ab", theta, l2);
-        const Tensor xt1 = einsum("mnef,inef->mi", l2, theta);
-        const Tensor xt2 = einsum("mnaf,mnef->ea", l2, theta);
-        dvo += einsum("imae,me->ai", theta, l1);
-        dvo -= einsum("mi,ma->ai", xt1, t1);
-        dvo -= einsum("ie,ae->ai", t1, xt2);
+        doo -= einsum(e.threads, "jkab,ikab->ij", theta, l2);
+        dvv += einsum(e.threads, "jica,jicb->ab", theta, l2);
+        const Tensor xt1 = einsum(e.threads, "mnef,inef->mi", l2, theta);
+        const Tensor xt2 = einsum(e.threads, "mnaf,mnef->ea", l2, theta);
+        dvo += einsum(e.threads, "imae,me->ai", theta, l1);
+        dvo -= einsum(e.threads, "mi,ma->ai", xt1, t1);
+        dvo -= einsum(e.threads, "ie,ae->ai", t1, xt2);
     }
     const Tensor& dov = l1;
 
     // ---- gamma2 (single block)
-    const Tensor pvOOv = einsum("ikca,jkcb->aijb", l2, t2);
+    const Tensor pvOOv = einsum(e.threads, "ikca,jkcb->aijb", l2, t2);
     Tensor moo = einsum("dljd->jl", pvOOv, 2.0);
     Tensor mvv = einsum("blld->db", pvOOv, 2.0);
-    Tensor gooov = einsum("kc,cija->jkia", t1, pvOOv);
-    Tensor pvoOV = einsum("ikca,jkbc->aijb", l2, t2, -1.0);
+    Tensor gooov = einsum(e.threads, "kc,cija->jkia", t1, pvOOv);
+    Tensor pvoOV = einsum(e.threads, "ikca,jkbc->aijb", l2, t2, -1.0);
     {
         const Tensor theta = t2 * 2.0 - t2.transpose({0, 1, 3, 2});
-        pvoOV += einsum("ikac,jkbc->aijb", l2, theta);
+        pvoOV += einsum(e.threads, "ikac,jkbc->aijb", l2, theta);
     }
     moo += einsum("dljd->jl", pvoOV);
     mvv += einsum("blld->db", pvoOV);
-    gooov -= einsum("jc,cika->jkia", t1, pvoOV);
-    const Tensor mia = einsum("kc,ikac->ia", l1, t2, 2.0) - einsum("kc,ikca->ia", l1, t2);
-    const Tensor mab = einsum("kc,kb->cb", l1, t1);
-    const Tensor mij = einsum("kc,jc->jk", l1, t1) + moo * 0.5;
-    Tensor tau = outer(t1, t1) + t2;
-    const Tensor goooo = einsum("ijab,klab->ijkl", tau, l2, 0.5);
+    gooov -= einsum(e.threads, "jc,cika->jkia", t1, pvoOV);
+    const Tensor mia = einsum(e.threads, "kc,ikac->ia", l1, t2, 2.0) - einsum(e.threads, "kc,ikca->ia", l1, t2);
+    const Tensor mab = einsum(e.threads, "kc,kb->cb", l1, t1);
+    const Tensor mij = einsum(e.threads, "kc,jc->jk", l1, t1) + moo * 0.5;
+    Tensor tau = outer(e.threads, t1, t1) + t2;
+    const Tensor goooo = einsum(e.threads, "ijab,klab->ijkl", tau, l2, 0.5);
     const Tensor doooo = goooo.transpose({0, 2, 1, 3}) * 2.0 - goooo.transpose({0, 3, 1, 2});
-    gooov += einsum("ji,ka->jkia", moo, t1, -0.5);
-    gooov += einsum("la,jkil->jkia", t1, goooo, 2.0);
-    gooov -= einsum("ib,jkba->jkia", l1, tau);
-    gooov -= einsum("jkba,ib->jkia", l2, t1);
+    gooov += einsum(e.threads, "ji,ka->jkia", moo, t1, -0.5);
+    gooov += einsum(e.threads, "la,jkil->jkia", t1, goooo, 2.0);
+    gooov -= einsum(e.threads, "ib,jkba->jkia", l1, tau);
+    gooov -= einsum(e.threads, "jkba,ib->jkia", l2, t1);
     Tensor dooov = gooov.transpose({0, 2, 1, 3}) * 2.0 - gooov.transpose({1, 2, 0, 3});
 
-    Tensor goovv = einsum("ia,jb->ijab", mia, t1);
+    Tensor goovv = einsum(e.threads, "ia,jb->ijab", mia, t1);
     {
-        Tensor tmp = einsum("ijkl,klab->ijab", goooo, tau);
-        tmp -= einsum("jk,ikab->ijab", mij, tau);
-        tmp -= einsum("cb,ijac->ijab", mab, t2);
-        tmp -= einsum("bd,ijad->ijab", mvv * 0.5, tau);
+        Tensor tmp = einsum(e.threads, "ijkl,klab->ijab", goooo, tau);
+        tmp -= einsum(e.threads, "jk,ikab->ijab", mij, tau);
+        tmp -= einsum(e.threads, "cb,ijac->ijab", mab, t2);
+        tmp -= einsum(e.threads, "bd,ijad->ijab", mvv * 0.5, tau);
         tmp.axpy(0.5, tau);
         tmp.axpy(0.5, l2);
         goovv += tmp;
     }
-    Tensor gOvvO = einsum3("kiac,jc,kb->iabj", l2, t1, t1);
+    Tensor gOvvO = einsum3(e.threads, "kiac,jc,kb->iabj", l2, t1, t1);
     gOvvO += einsum("aijb->iabj", pvOOv);
-    Tensor govVO = einsum("ia,jb->iabj", l1, t1);
-    govVO -= einsum3("ikac,jc,kb->iabj", l2, t1, t1);
+    Tensor govVO = einsum(e.threads, "ia,jb->iabj", l1, t1);
+    govVO -= einsum3(e.threads, "ikac,jc,kb->iabj", l2, t1, t1);
     govVO += einsum("aijb->iabj", pvoOV);
     Tensor dovvo = govVO * 2.0 + gOvvO;
     Tensor doovv = (gOvvO * -2.0 - govVO).transpose({3, 0, 1, 2});
     {
         Tensor tau2 = tau - t2 * 0.5;
-        goovv += einsum("dlib,jlda->ijab", pvOOv, tau2);
-        goovv -= einsum("dlia,jldb->ijab", pvoOV, tau2);
+        goovv += einsum(e.threads, "dlib,jlda->ijab", pvOOv, tau2);
+        goovv -= einsum(e.threads, "dlia,jldb->ijab", pvoOV, tau2);
         const Tensor tmp = pvoOV + pvOOv * 0.5;
-        goovv += einsum("dlia,jlbd->ijab", tmp, t2);
+        goovv += einsum(e.threads, "dlia,jlbd->ijab", tmp, t2);
     }
     Tensor dovov = goovv.transpose({0, 2, 1, 3}) * 2.0 - goovv.transpose({1, 2, 0, 3});
 
     // ovvv and vvvv: gvvvv[a] slices; gvovv accumulated in full (o v^3)
     Tensor gvovv({v, o, v, v});
     {
-        const Tensor jabc = einsum("ijab,ic->jabc", l2, t1);  // [j][a][b][c]
+        const Tensor jabc = einsum(e.threads, "ijab,ic->jabc", l2, t1);  // [j][a][b][c]
         // t2 as a (ij) x (cd) matrix, l2 slice for a fixed a as (ij) x b
         Tensor l2a({o * o, v}), gv({v, v, v}), dv({v, v, v});
         Tensor t2m = t2;  // (ij)(cd) row-major already
@@ -725,12 +729,12 @@ void build_densities(const Ints& e, const Tensor& t1, const Tensor& t2, const Te
                  gvovv.data() + a * o * v * v, v * v);
         }
     }
-    gvovv += einsum("akic,kb->aibc", pvoOV, t1);
-    gvovv -= einsum("akib,kc->aibc", pvOOv, t1);
-    gvovv += einsum("ja,jibc->aibc", l1, t2);
-    gvovv += einsum3("ja,jb,ic->aibc", l1, t1, t1);
-    gvovv += einsum("ba,ic->aibc", mvv * 0.5, t1);
-    gvovv += einsum("ja,jibc->aibc", t1, l2);
+    gvovv += einsum(e.threads, "akic,kb->aibc", pvoOV, t1);
+    gvovv -= einsum(e.threads, "akib,kc->aibc", pvOOv, t1);
+    gvovv += einsum(e.threads, "ja,jibc->aibc", l1, t2);
+    gvovv += einsum3(e.threads, "ja,jb,ic->aibc", l1, t1, t1);
+    gvovv += einsum(e.threads, "ba,ic->aibc", mvv * 0.5, t1);
+    gvovv += einsum(e.threads, "ja,jibc->aibc", t1, l2);
     Tensor dovvv = gvovv.transpose({1, 3, 0, 2}) * 2.0 - gvovv.transpose({1, 2, 0, 3});
 
     // ---- (T) contributions
@@ -789,7 +793,7 @@ void build_densities(const Ints& e, const Tensor& t1, const Tensor& t2, const Te
 
 double compare_triples_implementations(const CCIntegrals& ints, const std::vector<double>& t1v,
                                        const std::vector<double>& t2v, int threads) {
-    const Ints e = make_ints(ints);
+    const Ints e = make_ints(ints, resolve_threads(threads));
     const Tensor t1 = from(t1v, {e.o, e.v}), t2 = from(t2v, {e.o, e.o, e.v, e.v});
     const TriplesTerms a = triples_terms_full(e, t1, t2), b = triples_terms_blocked(e, t1, t2, resolve_threads(threads));
     double w = 0.0;
@@ -820,8 +824,7 @@ CCDensityResult ccsd_densities(const CCIntegrals& ints, LadderOperator& ladder, 
                                const std::vector<double>& t2v, bool triples, const CCOptions& opt,
                                const LambdaProgress& progress) {
     const auto t0 = Clock::now();
-    set_tensor_threads(opt.threads);
-    const Ints e = make_ints(ints);
+    const Ints e = make_ints(ints, resolve_threads(opt.threads));
     const std::size_t o = e.o, v = e.v;
     const Tensor t1 = from(t1v, {o, v}), t2 = from(t2v, {o, o, v, v});
     CCDensityResult res;
@@ -880,8 +883,7 @@ void ccsd_lambda_residual(const CCIntegrals& ints, LadderOperator& ladder, const
                           const std::vector<double>& t2v, const std::vector<double>& l1v,
                           const std::vector<double>& l2v, std::vector<double>& r1, std::vector<double>& r2,
                           int threads) {
-    set_tensor_threads(threads);
-    const Ints e = make_ints(ints);
+    const Ints e = make_ints(ints, resolve_threads(threads));
     const std::size_t o = e.o, v = e.v;
     const Tensor t1 = from(t1v, {o, v}), t2 = from(t2v, {o, o, v, v});
     const Tensor l1 = from(l1v, {o, v}), l2 = from(l2v, {o, o, v, v});
@@ -904,13 +906,13 @@ void ccsd_lambda_residual(const CCIntegrals& ints, LadderOperator& ladder, const
 CorrelatedDensity ccsd_lagrangian_densities(int oi, int vi, const std::vector<double>& t1v,
                                             const std::vector<double>& t2v, const std::vector<double>& l1v,
                                             const std::vector<double>& l2v, int threads, const CCIntegrals* triples_ints) {
-    set_tensor_threads(threads);
     Ints e;
     if (triples_ints) {
-        e = make_ints(*triples_ints);
+        e = make_ints(*triples_ints, resolve_threads(threads));
     } else {
         e.o = static_cast<std::size_t>(oi);
         e.v = static_cast<std::size_t>(vi);
+        e.threads = resolve_threads(threads);
     }
     const std::size_t o = e.o, v = e.v;
     if (o != static_cast<std::size_t>(oi) || v != static_cast<std::size_t>(vi))

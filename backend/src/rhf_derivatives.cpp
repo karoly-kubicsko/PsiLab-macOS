@@ -7,6 +7,7 @@
 
 #include "macqc/gto_derivatives.h"
 #include "macqc/gto_integrals.h"
+#include "macqc/helpers.h"
 #include "macqc/job.h"
 
 namespace macqc {
@@ -15,7 +16,6 @@ namespace {
 
 using Clock = std::chrono::steady_clock;
 
-double seconds_since(Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); }
 
 // op(A) op(B) with the blocked gemm.
 Matrix mul(const Matrix& A, bool ta, const Matrix& B, bool tb, int threads = 1) {

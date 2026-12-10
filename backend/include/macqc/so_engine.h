@@ -74,9 +74,10 @@ private:
 std::vector<std::size_t> block_dims(const std::string& modes, unsigned key, const Spaces& sp);
 
 // c += alpha * einsum(spec, a, b) over the spin blocks ("ijab,abcd->ijcd"; every letter of an
-// operand must occur in the other operand or in the result; no repeated letters).
-void einsum_acc(const Spaces& sp, const std::string& spec, const BlockTensor& a, const BlockTensor& b, BlockTensor& c,
-                double alpha = 1.0);
+// operand must occur in the other operand or in the result; no repeated letters); the matrix
+// products on `threads` threads (28.0, R-26; tensor.h).
+void einsum_acc(int threads, const Spaces& sp, const std::string& spec, const BlockTensor& a, const BlockTensor& b,
+                BlockTensor& c, double alpha = 1.0);
 // c += alpha * a relabelled: the index with letter from[k] of a becomes the index with the same
 // letter in `to` (a transposition).
 void transpose_acc(const BlockTensor& a, const std::string& from, const std::string& to, BlockTensor& c,
@@ -128,7 +129,9 @@ private:
 // adjoint of a sum is not copied to all its terms at once.
 class Engine {
 public:
-    Engine(const Graph& g, const Spaces& sp);
+    // `threads`: the threads of the tensor products of this engine, at least 1 (28.0, R-26: the job's
+    // own count; 15.0-27.0 a global of tensor.cpp)
+    Engine(const Graph& g, const Spaces& sp, int threads);
 
     void set_input(int id, const BlockTensor& v);
     const BlockTensor& value(int id) const { return val_[static_cast<std::size_t>(id)]; }
@@ -157,6 +160,7 @@ private:
     void settle(int a, bool wt);
     const Graph& g_;
     Spaces sp_;
+    int threads_;
     std::vector<BlockTensor> val_, tan_, adj_, adt_;
     std::vector<std::vector<int>> consumers_;
     std::vector<char> operand_;             // operand of an einsum or scale node

@@ -7,7 +7,6 @@
 #include <atomic>
 #include <cctype>
 #include <cerrno>
-#include <cstdarg>
 #include <cstdlib>
 #include <chrono>
 #include <cmath>
@@ -20,6 +19,7 @@
 #include <thread>
 
 #include "macqc/constants.h"
+#include "macqc/helpers.h"
 #include "macqc/job.h"
 #include "macqc/jobs.h"
 #include "macqc/output.h"
@@ -38,17 +38,7 @@ constexpr double kHartreeToCm = codata2018::kHartreeInWavenumbers;
 constexpr double kBohrToAngstrom = codata2018::kBohrRadiusInAngstrom;
 constexpr double kPi = 3.14159265358979323846;
 
-// Nuclear masses (u): those of the original program (CODATA 2018 m_p and m_d; the atomic masses of
-// 16O and 17O less 8 m_e), except 18O. 28.0 (R-18): the nuclear mass of 18O, the AME 2020 atomic mass
-// 17.999159612 u less 8 m_e (8 x 0.000548579909 u), 17.9947710 u, the electron binding energy
-// (about 2e-6 u) neglected as for 16O and 17O; 20.0-27.0 used the atomic mass 17.999161 u of the
-// original program. (The surface's own adiabatic term keeps its 17.9947714 u, cvrqd.cpp.)
-constexpr double kMassH = 1.00727647;
-constexpr double kMassD = 2.013553214;
-constexpr double kMass16O = 15.990526;
-constexpr double kMass17O = 16.9947425;
-constexpr double kMass18O = 17.9947710;
-
+// The nuclear masses are nuclear_mass in constants.h (28.0, R-30: before, a table in this file).
 struct IsotopologueData {
     const char* name;
     double hydrogen;  // u
@@ -65,29 +55,15 @@ struct IsotopologueData {
 IsotopologueData isotopologue_data(CvrqdIsotopologue iso) {
     switch (iso) {
     case CvrqdIsotopologue::H2_16O:
-        return {"H2(16)O", kMassH, kMass16O, 0.00358030713628730351, 1.81008106, 104.499962};
+        return {"H2(16)O", nuclear_mass::kH, nuclear_mass::k16O, 0.00358030713628730351, 1.81008106, 104.499962};
     case CvrqdIsotopologue::H2_17O:
-        return {"H2(17)O", kMassH, kMass17O, 0.00343994205004556847, 1.81008133, 104.500211};
+        return {"H2(17)O", nuclear_mass::kH, nuclear_mass::k17O, 0.00343994205004556847, 1.81008133, 104.500211};
     case CvrqdIsotopologue::D2_16O:
-        return {"D2(16)O", kMassD, kMass16O, 0.00337544075604669785, 1.81004459, 104.490277};
+        return {"D2(16)O", nuclear_mass::kD, nuclear_mass::k16O, 0.00337544075604669785, 1.81004459, 104.490277};
     case CvrqdIsotopologue::H2_18O:
-        return {"H2(18)O", kMassH, kMass18O, 0.00331573097906425179, 1.81008158, 104.500431};
+        return {"H2(18)O", nuclear_mass::kH, nuclear_mass::k18O, 0.00331573097906425179, 1.81008158, 104.500431};
     }
     throw std::invalid_argument("unknown isotopologue");
-}
-
-double seconds_since(std::chrono::steady_clock::time_point t0) {
-    return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-}
-
-std::string fmt(const char* f, ...) __attribute__((format(printf, 1, 2)));
-std::string fmt(const char* f, ...) {
-    char buf[1024];
-    va_list ap;
-    va_start(ap, f);
-    std::vsnprintf(buf, sizeof buf, f, ap);
-    va_end(ap);
-    return buf;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -967,17 +943,17 @@ void validate(const NuclearMotionInput& in) {
     // vectors at a restart and needs room for a correction vector (27.0: subspace_size <= levels
     // did not converge)
     if (s == "lanczos" && in.max_iterations < in.levels)
-        throw std::invalid_argument(fmt("Lanczos finds at most one level per step: max_iterations (%d) must be at least the "
+        throw std::invalid_argument(strprintf_cut(1024, "Lanczos finds at most one level per step: max_iterations (%d) must be at least the "
                                         "number of levels (%d)",
                                         in.max_iterations, in.levels));
     if ((s == "davidson" || s == "jacobi-davidson") && (in.subspace_size < 0 || (in.subspace_size > 0 && in.subspace_size < in.levels + 1)))
-        throw std::invalid_argument(fmt("the (Jacobi-)Davidson subspace holds the %d wanted levels and a correction vector: "
+        throw std::invalid_argument(strprintf_cut(1024, "the (Jacobi-)Davidson subspace holds the %d wanted levels and a correction vector: "
                                         "subspace_size must be 0 (automatic) or at least levels + 1 = %d (here %d)",
                                         in.levels, in.levels + 1, in.subspace_size));
     // 28.0 (R-04): the grid must stay inside the range of the surface
     const double reach = grid_max_oh(in);
     if (reach > kCvrqdMaxOH)
-        throw std::invalid_argument(fmt("the grid reaches r(O-H) = %.4f bohr, beyond the range of the CVRQD surface, r(O-H) <= "
+        throw std::invalid_argument(strprintf_cut(1024, "the grid reaches r(O-H) = %.4f bohr, beyond the range of the CVRQD surface, r(O-H) <= "
                                         "3.5 bohr: there the surface evaluates part of its terms at 3.5 bohr and decreases with "
                                         "r(O-H) (below its minimum beyond 7.1 bohr), which gives spurious levels localised at large "
                                         "r(O-H); lower Re + Rmax (here %.4f + %.4f bohr)",
@@ -1090,7 +1066,7 @@ Csr build_hamiltonian(const Problem& p, const NuclearMotionInput& in, const Isot
                     V[p.index(b, i, j, l)] = cvrqd_potential(in.isotopologue, r1, r2, cb) - iso.vmin;
                 }
             const long long d = ++done;
-            if (t == 0) report_progress_text(fmt("Potential energy at the DVR points: %lld of %lld", d, blocks));
+            if (t == 0) report_progress_text(strprintf_cut(1024, "Potential energy at the DVR points: %lld of %lld", d, blocks));
         }
     });
 
@@ -1360,7 +1336,7 @@ struct Solver {
     }
 
     void step_line(const NuclearSolverStep& s, int third) {
-        emit(sink, os, fmt("  %5d  %18.10f  %12.3e  %8d  %5d\n", s.iteration, s.lowest * kHartreeToCm, s.change, third, s.converged));
+        emit(sink, os, strprintf_cut(1024, "  %5d  %18.10f  %12.3e  %8d  %5d\n", s.iteration, s.lowest * kHartreeToCm, s.change, third, s.converged));
     }
 };
 
@@ -1406,7 +1382,7 @@ Eigenpairs lanczos(Solver& sv) {
         check_cancelled();
         const LinearStats ls = sv.solve_h(V[static_cast<std::size_t>(j)], w, j + 1);
         if (!ls.converged)
-            res.notes.push_back(fmt("Lanczos step %d: the linear solve stopped after %d iterations (residual %.2e)", j + 1,
+            res.notes.push_back(strprintf_cut(1024, "Lanczos step %d: the linear solve stopped after %d iterations (residual %.2e)", j + 1,
                                     ls.iterations, ls.residual));
         const double al = dot(w, V[static_cast<std::size_t>(j)]);
         alpha.push_back(al);
@@ -1474,11 +1450,11 @@ Eigenpairs lanczos(Solver& sv) {
                 res.converged = conv == want && static_cast<int>(out.values.size()) == want;
             }
             report_progress(JobStage::NuclearEigen, m, E.front(), std::isfinite(change) ? change : 0.0);
-            report_progress_text(fmt("Lanczos step %d · E1 = %.6f cm-1 · change %.1e E_h · %d linear-solver iterations", m,
+            report_progress_text(strprintf_cut(1024, "Lanczos step %d · E1 = %.6f cm-1 · change %.1e E_h · %d linear-solver iterations", m,
                                      E.front() * kHartreeToCm, std::isfinite(change) ? change : 0.0, ls.iterations));
         } else {
             report_progress(JobStage::NuclearEigen, m, 0.0, 0.0);
-            report_progress_text(fmt("Lanczos step %d of at least %d · %d linear-solver iterations", m, want, ls.iterations));
+            report_progress_text(strprintf_cut(1024, "Lanczos step %d of at least %d · %d linear-solver iterations", m, want, ls.iterations));
         }
         step.seconds = sv.elapsed();
         res.history.push_back(step);
@@ -1586,7 +1562,7 @@ Eigenpairs davidson(Solver& sv, bool jacobi_davidson) {
         step.change = conv < want ? rnorm : 0.0;
         step.converged = conv;
         report_progress(JobStage::NuclearEigen, it, ev.values.front(), step.change);
-        report_progress_text(fmt("%s iteration %d · %d of %d levels converged · residual %.1e E_h",
+        report_progress_text(strprintf_cut(1024, "%s iteration %d · %d of %d levels converged · residual %.1e E_h",
                                  jacobi_davidson ? "Jacobi-Davidson" : "Davidson", it, conv, want, step.change));
         auto finish_step = [&](const LinearStats* ls) {
             if (ls) {
@@ -1809,7 +1785,7 @@ Eigenpairs inverse_power(Solver& sv) {
         res.history.push_back(step);
         sv.step_line(step, lin_its);
         report_progress(JobStage::NuclearEigen, it, theta[0], step.change);
-        report_progress_text(fmt("Inverse iteration %d · %d of %d levels converged · residual %.1e E_h · %d linear-solver iterations",
+        report_progress_text(strprintf_cut(1024, "Inverse iteration %d · %d of %d levels converged · residual %.1e E_h · %d linear-solver iterations",
                                  it, nl, want, step.change, lin_its));
         if (nl >= want) {
             res.converged = true;
@@ -1907,7 +1883,7 @@ Eigenpairs rayleigh_quotient(Solver& sv) {
                 axpy(-theta_n, xn, rn);
                 rho_n = norm(rn);
                 if (rejected == 2)
-                    res.notes.push_back(fmt("Rayleigh-quotient iteration, level %d: the shifted solves stopped lowering the residual; "
+                    res.notes.push_back(strprintf_cut(1024, "Rayleigh-quotient iteration, level %d: the shifted solves stopped lowering the residual; "
                                             "finished by inverse iteration",
                                             lev + 1));
             }
@@ -1930,7 +1906,7 @@ Eigenpairs rayleigh_quotient(Solver& sv) {
             res.history.push_back(step);
             sv.step_line(step, ls.iterations);
             report_progress(JobStage::NuclearEigen, it_total, theta, rho);
-            report_progress_text(fmt("Rayleigh-quotient iteration %d · level %d of %d · %s · E = %.6f cm-1 · residual %.1e E_h",
+            report_progress_text(strprintf_cut(1024, "Rayleigh-quotient iteration %d · level %d of %d · %s · E = %.6f cm-1 · residual %.1e E_h",
                                      it_total, lev + 1, want, shifted ? "shifted" : "inverse step", theta * kHartreeToCm, rho));
         }
         if (!converged) all_converged = false;
@@ -2003,11 +1979,11 @@ Eigenpairs dense(Solver& sv) {
     const NuclearMotionInput& in = sv.in;
     NuclearMotionResult& res = sv.res;
     const std::size_t n = a.n;
-    if (n > 4000) throw std::invalid_argument(fmt("dense diagonalisation is limited to 4000 basis functions (here %zu)", n));
+    if (n > 4000) throw std::invalid_argument(strprintf_cut(1024, "dense diagonalisation is limited to 4000 basis functions (here %zu)", n));
     Matrix h(n, n, 0.0);
     for (std::size_t i = 0; i < n; ++i)
         for (std::size_t p = a.row[i]; p < a.row[i + 1]; ++p) h(i, static_cast<std::size_t>(a.col[p])) = a.val[p];
-    report_progress_text(fmt("Dense diagonalisation of the %zu x %zu Hamiltonian", n, n));
+    report_progress_text(strprintf_cut(1024, "Dense diagonalisation of the %zu x %zu Hamiltonian", n, n));
     // 28.0 (R-19): cancellable (27.0: 117 s for 2304 functions on one thread without a way out)
     const EigenResult e = symmetric_eigen_cancellable(h);
     Eigenpairs out;
@@ -2266,11 +2242,11 @@ std::string solver_description(const NuclearMotionInput& in) {
     if (in.eigensolver == "lanczos")
         return "shift-invert Lanczos with full reorthogonalisation; H x = q by " + lin + ", preconditioner " + pc;
     if (in.eigensolver == "jacobi-davidson")
-        return fmt("Jacobi-Davidson; correction equation: the preconditioner (%s), then %d steps of %s on the projected equation",
+        return strprintf_cut(1024, "Jacobi-Davidson; correction equation: the preconditioner (%s), then %d steps of %s on the projected equation",
                    pc.c_str(), in.jd_inner_iterations, lin.c_str());
     if (in.eigensolver == "davidson") {
         if (in.davidson_inner_iterations > 0)
-            return fmt("Davidson; correction: %d steps of %s on (H - theta) t = -r, preconditioner %s", in.davidson_inner_iterations,
+            return strprintf_cut(1024, "Davidson; correction: %d steps of %s on (H - theta) t = -r, preconditioner %s", in.davidson_inner_iterations,
                        lin.c_str(), pc.c_str());
         return "Davidson; correction: the preconditioner " + pc + " of H - theta";
     }
@@ -2359,13 +2335,13 @@ CvrqdIsotopologue isotopologue_from_name(const std::string& s) {
 }
 
 std::string nuclear_vibrational_label(const NuclearAssignment& a) {
-    return a.known ? fmt("(%d %d %d)", a.v1, a.v2, a.v3) : std::string();
+    return a.known ? strprintf_cut(1024, "(%d %d %d)", a.v1, a.v2, a.v3) : std::string();
 }
 
 std::string nuclear_rotational_label(const NuclearAssignment& a) {
     if (!a.known || a.Ka < 0 || a.Kc < 0) return "";
-    if (a.Ka > 9 || a.Kc > 9) return fmt("%d_%d,%d", a.J, a.Ka, a.Kc);
-    return fmt("%d_%d%d", a.J, a.Ka, a.Kc);
+    if (a.Ka > 9 || a.Kc > 9) return strprintf_cut(1024, "%d_%d,%d", a.J, a.Ka, a.Kc);
+    return strprintf_cut(1024, "%d_%d%d", a.J, a.Ka, a.Kc);
 }
 
 // 28.0 (review of 27.0, R-20): the assignment of the levels (see NuclearAssignment in the header).
@@ -2516,12 +2492,12 @@ std::string nuclear_level_table(const NuclearMotionResult& res) {
     const double e1 = res.levels.empty() ? 0.0 : res.levels.front().energy;
     for (std::size_t k = 0; k < res.levels.size(); ++k) {
         const NuclearLevel& lv = res.levels[k];
-        out += fmt("  %4zu  %16.12f  %18.6f  %16.6f   %12s", k + 1, lv.energy, lv.energy * kHartreeToCm,
-                   (lv.energy - e1) * kHartreeToCm, std::isfinite(lv.residual) ? fmt("%.2e", lv.residual).c_str() : "-");
+        out += strprintf_cut(1024, "  %4zu  %16.12f  %18.6f  %16.6f   %12s", k + 1, lv.energy, lv.energy * kHartreeToCm,
+                   (lv.energy - e1) * kHartreeToCm, std::isfinite(lv.residual) ? strprintf_cut(1024, "%.2e", lv.residual).c_str() : "-");
         if (assigned) {
             const NuclearAssignment& a = lv.assignment;
             const std::string rot = nuclear_rotational_label(a);
-            out += fmt("    %-10s  %-7s  %s", nuclear_vibrational_label(a).c_str(), rot.empty() ? "?" : rot.c_str(),
+            out += strprintf_cut(1024, "    %-10s  %-7s  %s", nuclear_vibrational_label(a).c_str(), rot.empty() ? "?" : rot.c_str(),
                        a.spin.c_str());
             while (!out.empty() && out.back() == ' ') out.pop_back();
         }
@@ -2558,32 +2534,32 @@ void write_nuclear_export(const NuclearMotionResult& res, const std::string& pat
     if (eigenvectors) parts += std::string(parts.empty() ? "" : ", ") + "eigenvectors";
     if (start) parts += std::string(parts.empty() ? "" : ", ") + "Gaussian start vector";
     put(parts + "\n");
-    put(fmt("# %s on the CVRQD surface; %s coordinates; J = %d, K = %s; ns1 = %d, np = %d; %zu basis functions\n",
+    put(strprintf_cut(1024, "# %s on the CVRQD surface; %s coordinates; J = %d, K = %s; ns1 = %d, np = %d; %zu basis functions\n",
             res.isotopologue_name.c_str(), radau ? "Radau" : "Jacobi", in.J,
-            in.J == 0 ? "0" : (in.parity_block == 0 ? fmt("0 ... %d", in.J).c_str() : fmt("1 ... %d", in.J).c_str()), ns, np, n));
+            in.J == 0 ? "0" : (in.parity_block == 0 ? strprintf_cut(1024, "0 ... %d", in.J).c_str() : strprintf_cut(1024, "1 ... %d", in.J).c_str()), ns, np, n));
     put("# Eigensolver: " + res.solver_description + (res.converged ? "" : " (NOT CONVERGED)") + "\n\n");
     if (eigenvalues) put(nuclear_level_table(res));
     if (eigenvectors || start) {
         if (eigenvalues) put("\n");
         put(std::string("# ") + (eigenvectors ? "Eigenvectors" : "Gaussian start vector") +
             ": the coefficients c of the DVR functions (normalised: sum of c^2 = 1).\n");
-        put(fmt("# Row = basis function n = ((b ns1 + i) ns1 + j) np + l + 1, b the K block, i the R1 point, j the R2 point,\n"
+        put(strprintf_cut(1024, "# Row = basis function n = ((b ns1 + i) ns1 + j) np + l + 1, b the K block, i the R1 point, j the R2 point,\n"
                 "# l the angular point (i, j, l from 1). R1, R2 (bohr): %s; theta (deg): its angular DVR point in block b.\n",
                 radau ? "distances of H1, H2 from the canonical point K" : "R1 = r(O-H1), R2 = H2 to the centre of mass of O-H1"));
         put("# s, w: the sign and the quadrature weight (bohr^2, of R1 R2 and cos theta) of the DVR function; the wavefunction\n"
             "# at the grid point is psi = c / (s w^1/2).\n");
         if (start)
-            put(fmt("# q1: the Gaussian start vector of Algorithm 5 (Rayleigh quotient %.6f cm-1%s).\n", res.start_rayleigh * kHartreeToCm,
-                    res.start_overlap >= 0.0 ? fmt(", overlap |<q1|x1>| = %.6f with the lowest eigenvector", res.start_overlap).c_str() : ""));
+            put(strprintf_cut(1024, "# q1: the Gaussian start vector of Algorithm 5 (Rayleigh quotient %.6f cm-1%s).\n", res.start_rayleigh * kHartreeToCm,
+                    res.start_overlap >= 0.0 ? strprintf_cut(1024, ", overlap |<q1|x1>| = %.6f with the lowest eigenvector", res.start_overlap).c_str() : ""));
         if (eigenvectors) {
             put("# c_k: the eigenvector of level k:\n");
             for (std::size_t k = 0; k < res.vectors.size() && k < res.levels.size(); ++k)
-                put(fmt("#   c_%zu: E = %.12f E_h = %.6f cm-1\n", k + 1, res.levels[k].energy, res.levels[k].energy * kHartreeToCm));
+                put(strprintf_cut(1024, "#   c_%zu: E = %.12f E_h = %.6f cm-1\n", k + 1, res.levels[k].energy, res.levels[k].energy * kHartreeToCm));
         }
         put("#        n   K    i    j    l      R1 (bohr)     R2 (bohr)  theta (deg)   s             w");
         if (start) put("                     q1");
         if (eigenvectors)
-            for (std::size_t k = 0; k < res.vectors.size(); ++k) put(fmt("  %21s", fmt("c_%zu", k + 1).c_str()));
+            for (std::size_t k = 0; k < res.vectors.size(); ++k) put(strprintf_cut(1024, "  %21s", strprintf_cut(1024, "c_%zu", k + 1).c_str()));
         put("\n");
         std::string line;
         std::size_t row = 0;
@@ -2597,11 +2573,11 @@ void write_nuclear_export(const NuclearMotionResult& res, const std::string& pat
                         const double theta = std::acos(std::max(-1.0, std::min(1.0, q))) * 180.0 / kPi;
                         const int sign = ((i + j) % 2 == 0 ? 1 : -1) * (res.cos_signs[bl][ll] < 0.0 ? -1 : 1);
                         const double w = res.r_weights[static_cast<std::size_t>(i)] * res.r_weights[static_cast<std::size_t>(j)] * res.cos_weights[bl][ll];
-                        line = fmt("  %8zu %3d %4d %4d %4d %13.8f %13.8f %12.6f %3d %13.6e", row + 1, res.k_values[bl], i + 1, j + 1, l + 1,
+                        line = strprintf_cut(1024, "  %8zu %3d %4d %4d %4d %13.8f %13.8f %12.6f %3d %13.6e", row + 1, res.k_values[bl], i + 1, j + 1, l + 1,
                                    res.r_grid[static_cast<std::size_t>(i)], res.r_grid[static_cast<std::size_t>(j)], theta, sign, w);
-                        if (start) line += fmt("  %21.14e", res.start_vector[row]);
+                        if (start) line += strprintf_cut(1024, "  %21.14e", res.start_vector[row]);
                         if (eigenvectors)
-                            for (const std::vector<double>& v : res.vectors) line += fmt("  %21.14e", v[row]);
+                            for (const std::vector<double>& v : res.vectors) line += strprintf_cut(1024, "  %21.14e", v[row]);
                         line += '\n';
                         std::fputs(line.c_str(), f);
                     }
@@ -2654,9 +2630,9 @@ NuclearMotionEstimate estimate_nuclear_motion(const NuclearMotionInput& in) {
     // (2304 functions: 41.6 MB estimated, 168.0 MB measured)
     if (in.eigensolver == "dense") e.memory_mb += 4.0 * 8.0 * n * n / 1048576.0;
     if (in.eigensolver == "dense" && e.dimension > 4000)
-        e.refusal = fmt("dense diagonalisation is limited to 4000 basis functions (here %lld); choose Lanczos or (Jacobi-)Davidson",
+        e.refusal = strprintf_cut(1024, "dense diagonalisation is limited to 4000 basis functions (here %lld); choose Lanczos or (Jacobi-)Davidson",
                         e.dimension);
-    if (e.dimension > 20000000) e.refusal = fmt("the basis has %lld functions; the limit is 20 million", e.dimension);
+    if (e.dimension > 20000000) e.refusal = strprintf_cut(1024, "the basis has %lld functions; the limit is 20 million", e.dimension);
     return e;
 }
 
@@ -2695,36 +2671,36 @@ NuclearMotionResult run_nuclear_motion(const NuclearMotionInput& in, const Nucle
         for (std::string l; std::getline(lines, l);) emit(sink, os, "  " + l + "\n");
     }
     emit(sink, os, "\n---- Calculation -----------------------------------------------------------------------\n");
-    emit(sink, os, fmt("Molecule          %s on the CVRQD potential energy surface\n", iso.name));
+    emit(sink, os, strprintf_cut(1024, "Molecule          %s on the CVRQD potential energy surface\n", iso.name));
     emit(sink, os, "                  (Barletta, Shirin, Zobov, Polyansky, Tennyson, Valeev and Csaszar,\n"
                    "                  J. Chem. Phys. 125, 204307 (2006)); energies from its minimum\n");
-    emit(sink, os, fmt("Minimum           V = %.12f E_h at r(OH) = %.6f bohr (%.6f A), angle HOH = %.4f deg\n", iso.vmin,
+    emit(sink, os, strprintf_cut(1024, "Minimum           V = %.12f E_h at r(OH) = %.6f bohr (%.6f A), angle HOH = %.4f deg\n", iso.vmin,
                        iso.rmin, iso.rmin * kBohrToAngstrom, iso.amin));
     report_progress(JobStage::NuclearHamiltonian);
     report_progress_text("Discrete variable representation");
     Problem p = build_problem(in, iso, res);
     const char* hname = iso.hydrogen > 1.5 ? "D" : "H";
-    emit(sink, os, fmt("Nuclear masses    %.9f u (%s), %.9f u (%s), %.7f u (O)\n", res.masses[0], hname, res.masses[1], hname,
+    emit(sink, os, strprintf_cut(1024, "Nuclear masses    %.9f u (%s), %.9f u (%s), %.7f u (O)\n", res.masses[0], hname, res.masses[1], hname,
                        res.masses[2]));
     if (!radau) {
-        emit(sink, os, fmt("Coordinates       Jacobi: R1 = r(O-H1), R2 = H2 to the centre of mass of O-H1, theta;\n"
+        emit(sink, os, strprintf_cut(1024, "Coordinates       Jacobi: R1 = r(O-H1), R2 = H2 to the centre of mass of O-H1, theta;\n"
                            "                  g1 = %.8f, g2 = 0 (Sutcliffe-Tennyson);\n"
                            "                  reduced masses mu1 = %.6f, mu2 = %.6f m_e (1 u = %.4f m_e)\n",
                            res.g1, res.mu1, res.mu2, kAmuToMe));
     } else {
         const double alpha = std::sqrt(res.masses[2] / (res.masses[0] + res.masses[1] + res.masses[2]));
-        emit(sink, os, fmt("Coordinates       Radau: R1 = r(K-H1), R2 = r(K-H2), theta = angle H1-K-H2, K the canonical point\n"
+        emit(sink, os, strprintf_cut(1024, "Coordinates       Radau: R1 = r(K-H1), R2 = r(K-H2), theta = angle H1-K-H2, K the canonical point\n"
                            "                  K = alpha O + (1 - alpha) (centre of mass of H1, H2), alpha = (m(O)/M)^1/2 = %.8f;\n"
                            "                  g1 = %.8f, g2 = %.8f (Sutcliffe-Tennyson, thesis Table 3.1);\n"
                            "                  reduced masses mu1 = m(H1) = %.6f, mu2 = m(H2) = %.6f m_e (1 u = %.4f m_e)\n",
                            alpha, res.g1, res.g2, res.mu1, res.mu2, kAmuToMe));
     }
-    emit(sink, os, fmt("Rotation          J = %d, K = %s (%s)\n", in.J,
-                       in.J == 0 ? "0" : (in.parity_block == 0 ? fmt("0 ... %d", in.J).c_str() : fmt("1 ... %d", in.J).c_str()),
+    emit(sink, os, strprintf_cut(1024, "Rotation          J = %d, K = %s (%s)\n", in.J,
+                       in.J == 0 ? "0" : (in.parity_block == 0 ? strprintf_cut(1024, "0 ... %d", in.J).c_str() : strprintf_cut(1024, "1 ... %d", in.J).c_str()),
                        in.J == 0 ? "no rotation" : "parity-adapted Wang functions; body-fixed z axis along R1"));
-    emit(sink, os, fmt("Radial DVR        %d Hermite points in R1 and in R2, %.4f ... %.4f bohr (Re = %.4f, Rmax = %.4f bohr)\n",
+    emit(sink, os, strprintf_cut(1024, "Radial DVR        %d Hermite points in R1 and in R2, %.4f ... %.4f bohr (Re = %.4f, Rmax = %.4f bohr)\n",
                        in.radial_points, p.R.front(), p.R.back(), in.r_centre, in.r_half_width));
-    emit(sink, os, fmt("Angular DVR       %d (associated) Legendre points in cos(theta)\n", in.angular_points));
+    emit(sink, os, strprintf_cut(1024, "Angular DVR       %d (associated) Legendre points in cos(theta)\n", in.angular_points));
     res.dimension = static_cast<long long>(p.n);
     const auto th0 = std::chrono::steady_clock::now();
     Csr a = build_hamiltonian(p, in, iso, threads);
@@ -2732,25 +2708,25 @@ NuclearMotionResult run_nuclear_motion(const NuclearMotionInput& in, const Nucle
     res.nonzeros = static_cast<long long>(a.val.size());
     res.matrix_whole = matrix_picture(a, 0, p.n, 1024);
     res.matrix_detail = matrix_picture(a, 0, std::min<std::size_t>(p.n, 1024), 1024);
-    emit(sink, os, fmt("Hamiltonian       %lld x %lld, %lld non-zero elements (%.2f per row), built in %.2f s\n",
+    emit(sink, os, strprintf_cut(1024, "Hamiltonian       %lld x %lld, %lld non-zero elements (%.2f per row), built in %.2f s\n",
                        res.dimension, res.dimension, res.nonzeros, static_cast<double>(res.nonzeros) / static_cast<double>(res.dimension),
                        res.hamiltonian_seconds));
-    emit(sink, os, fmt("Eigensolver       %s\n", res.solver_description.c_str()));
-    emit(sink, os, fmt("Eigenvectors      %s\n", in.eigenvectors ? "computed (expectation values, Eigenvectors tab)"
+    emit(sink, os, strprintf_cut(1024, "Eigensolver       %s\n", res.solver_description.c_str()));
+    emit(sink, os, strprintf_cut(1024, "Eigenvectors      %s\n", in.eigenvectors ? "computed (expectation values, Eigenvectors tab)"
                                                   : (in.eigensolver == "lanczos"
                                                          ? "not computed: the eigenvalues only (no Ritz vectors; no residual check)"
                                                          : (in.eigensolver == "dense" ? "not kept: the eigenvalues only"
                                                                                        : "not kept: the eigenvalues only (the method needs them internally)"))));
-    emit(sink, os, fmt("Convergence       eigenvalues %.1e E_h, eigenvector residual ||Hx - Ex|| %.1e E_h", in.eigenvalue_tolerance,
+    emit(sink, os, strprintf_cut(1024, "Convergence       eigenvalues %.1e E_h, eigenvector residual ||Hx - Ex|| %.1e E_h", in.eigenvalue_tolerance,
                        in.residual_tolerance));
-    if (in.eigensolver != "dense") emit(sink, os, fmt(", linear solves %.1e", in.linear_tolerance));
-    emit(sink, os, fmt("\nThreads           %d\n", threads));
+    if (in.eigensolver != "dense") emit(sink, os, strprintf_cut(1024, ", linear solves %.1e", in.linear_tolerance));
+    emit(sink, os, strprintf_cut(1024, "\nThreads           %d\n", threads));
 
     Solver sv(a, in, res, sink, os);
     if (in.gaussian_start && in.eigensolver != "dense") {
         report_progress_text("Gaussian start vector (Algorithm 5)");
         sv.guess = gaussian_start_vector(p, iso, in, sv, res);
-        emit(sink, os, fmt("Start vector      Gaussian of Algorithm 5 (psikiind): mu = %.5f bohr, %.5f bohr, %.3f deg (averaged:\n"
+        emit(sink, os, strprintf_cut(1024, "Start vector      Gaussian of Algorithm 5 (psikiind): mu = %.5f bohr, %.5f bohr, %.3f deg (averaged:\n"
                            "                  minimum + cubic anharmonic shift); sigma = %.5f bohr, %.5f bohr, %.3f deg (harmonic\n"
                            "                  ground state; amplitude exp(-(x - mu)^2/(4 sigma^2))); Rayleigh quotient %.4f cm-1\n",
                            res.start_mu[0], res.start_mu[1], res.start_mu[2] * 180.0 / kPi, res.start_sigma[0], res.start_sigma[1],
@@ -2769,7 +2745,7 @@ NuclearMotionResult run_nuclear_motion(const NuclearMotionInput& in, const Nucle
         if (in.eigensolver == "lanczos")
             emit(sink, os, "  Lanczos  lowest level (cm-1)   change (E_h)  lin.it.  conv.\n");
         else if (in.eigensolver == "inverse-power" || in.eigensolver == "rayleigh-quotient")
-            emit(sink, os, fmt("     Iter  %s (cm-1)  residual (E_h)  lin.it.  conv.\n",
+            emit(sink, os, strprintf_cut(1024, "     Iter  %s (cm-1)  residual (E_h)  lin.it.  conv.\n",
                                in.eigensolver == "inverse-power" ? "lowest level" : " this level "));
         else
             emit(sink, os, "     Iter  lowest level (cm-1)  residual (E_h)  subspace  conv.\n");
@@ -2800,14 +2776,14 @@ NuclearMotionResult run_nuclear_motion(const NuclearMotionInput& in, const Nucle
 
     const bool lanczos_like = in.eigensolver == "lanczos";
     const bool linear = in.eigensolver != "dense";
-    emit(sink, os, fmt("%s after %d %s, %lld products H x%s, %.2f s\n", res.converged ? "Converged" : "NOT CONVERGED",
+    emit(sink, os, strprintf_cut(1024, "%s after %d %s, %lld products H x%s, %.2f s\n", res.converged ? "Converged" : "NOT CONVERGED",
                        res.iterations, lanczos_like ? "Lanczos steps" : "iterations", res.matrix_vector_products,
-                       linear ? fmt(" (%lld linear-solver iterations)", res.linear_iterations).c_str() : "",
+                       linear ? strprintf_cut(1024, " (%lld linear-solver iterations)", res.linear_iterations).c_str() : "",
                        res.solver_seconds));
     if (in.linear_solver == "chebyshev" && res.chebyshev_max > 0.0)
-        emit(sink, os, fmt("Chebyshev         eigenvalues of M^-1 A estimated in [%.4e, %.4e]\n", res.chebyshev_min, res.chebyshev_max));
+        emit(sink, os, strprintf_cut(1024, "Chebyshev         eigenvalues of M^-1 A estimated in [%.4e, %.4e]\n", res.chebyshev_min, res.chebyshev_max));
     if (res.start_overlap >= 0.0)
-        emit(sink, os, fmt("Start vector      overlap with the lowest eigenvector |<q1|x1>| = %.6f\n", res.start_overlap));
+        emit(sink, os, strprintf_cut(1024, "Start vector      overlap with the lowest eigenvector |<q1|x1>| = %.6f\n", res.start_overlap));
     emit(sink, os, "\n");
     // levels
     emit(sink, os, nuclear_level_table(res));
@@ -2823,22 +2799,22 @@ NuclearMotionResult run_nuclear_motion(const NuclearMotionInput& in, const Nucle
         for (std::size_t k = 0; k < res.levels.size(); ++k) {
             const NuclearLevel& lv = res.levels[k];
             auto row = [&](const char* label, const DistanceMoments& m, bool angle) {
-                emit(sink, os, fmt("%s  %8.5f  %10.5f  %10.5f  %10.5f  %12.5f  %12.5f", label, m.mean * kBohrToAngstrom,
+                emit(sink, os, strprintf_cut(1024, "%s  %8.5f  %10.5f  %10.5f  %10.5f  %12.5f  %12.5f", label, m.mean * kBohrToAngstrom,
                                    m.rms * kBohrToAngstrom, m.cubic * kBohrToAngstrom, m.inverse * kBohrToAngstrom,
                                    m.inverse2 * kBohrToAngstrom, m.inverse3 * kBohrToAngstrom));
-                emit(sink, os, angle ? fmt("  %8.3f\n", lv.theta * 180.0 / kPi) : std::string("\n"));
+                emit(sink, os, angle ? strprintf_cut(1024, "  %8.3f\n", lv.theta * 180.0 / kPi) : std::string("\n"));
             };
-            row(fmt("%*zu r1", width, k + 1).c_str(), lv.r1, true);
+            row(strprintf_cut(1024, "%*zu r1", width, k + 1).c_str(), lv.r1, true);
             row(r2_label.c_str(), lv.r2, false);
         }
     }
     if (res.has_vectors && in.J > 0 && !res.levels.empty()) {
         emit(sink, os, "\nWeights of the K blocks\n\n     n");
-        for (int K : p.K) emit(sink, os, fmt("     K=%-3d", K));
+        for (int K : p.K) emit(sink, os, strprintf_cut(1024, "     K=%-3d", K));
         emit(sink, os, "\n");
         for (std::size_t k = 0; k < res.levels.size(); ++k) {
-            emit(sink, os, fmt("  %4zu", k + 1));
-            for (double w : res.levels[k].k_weights) emit(sink, os, fmt("  %8.5f", w));
+            emit(sink, os, strprintf_cut(1024, "  %4zu", k + 1));
+            for (double w : res.levels[k].k_weights) emit(sink, os, strprintf_cut(1024, "  %8.5f", w));
             emit(sink, os, "\n");
         }
     }
@@ -3089,15 +3065,15 @@ NuclearMotionInput parse_nuclear_input_text(const std::string& text) {
 
 std::string nuclear_input_text(const NuclearMotionInput& in) {
     std::string t;
-    auto line = [&](const char* key, const std::string& value) { t += fmt("%-26s= %s\n", key, value.c_str()); };
+    auto line = [&](const char* key, const std::string& value) { t += strprintf_cut(1024, "%-26s= %s\n", key, value.c_str()); };
     auto yes = [](bool b) { return std::string(b ? "yes" : "no"); };
     line("calculation", "nuclear");
     line("molecule", isotopologue_name(in.isotopologue));
     line("coordinates", in.coordinates);
     line("ns1", std::to_string(in.radial_points));
     line("np", std::to_string(in.angular_points));
-    line("re", fmt("%.10g", in.r_centre) + " bohr");
-    line("rmax", fmt("%.10g", in.r_half_width) + " bohr");
+    line("re", strprintf_cut(1024, "%.10g", in.r_centre) + " bohr");
+    line("rmax", strprintf_cut(1024, "%.10g", in.r_half_width) + " bohr");
     line("jmax", std::to_string(in.J));
     if (in.J > 0) line("parity", std::to_string(in.parity_block));
     line("levels", std::to_string(in.levels));
@@ -3107,9 +3083,9 @@ std::string nuclear_input_text(const NuclearMotionInput& in) {
     line("linear_solver", in.linear_solver == "pcg" ? "cg" : in.linear_solver);
     line("preconditioner", in.preconditioner);
     line("gaussian_start", yes(in.gaussian_start));
-    line("eigenvalue_tolerance", fmt("%.3g", in.eigenvalue_tolerance));
-    line("residual_tolerance", fmt("%.3g", in.residual_tolerance));
-    line("linear_tolerance", fmt("%.3g", in.linear_tolerance));
+    line("eigenvalue_tolerance", strprintf_cut(1024, "%.3g", in.eigenvalue_tolerance));
+    line("residual_tolerance", strprintf_cut(1024, "%.3g", in.residual_tolerance));
+    line("linear_tolerance", strprintf_cut(1024, "%.3g", in.linear_tolerance));
     line("max_iterations", std::to_string(in.max_iterations));
     line("max_linear_iterations", std::to_string(in.max_linear_iterations));
     if (in.eigensolver == "jacobi-davidson") line("jd_inner_iterations", std::to_string(in.jd_inner_iterations));

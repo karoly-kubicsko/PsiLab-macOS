@@ -13,15 +13,13 @@
 #include "macqc/ci.h"
 #include "macqc/frequencies.h"
 #include "macqc/gradient.h"
+#include "macqc/helpers.h"
 #include "macqc/hessian.h"
 #include "macqc/molecule.h"
 #include "macqc/optimizer.h"
 #include "macqc/rhf.h"
 
 namespace macqc {
-
-// printf into a std::string.
-std::string strprintf(const char* fmt, ...);
 
 // Collects the text and passes every piece to an optional sink (streaming).
 class OutputWriter {

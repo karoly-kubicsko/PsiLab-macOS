@@ -27,6 +27,7 @@
 #include "macqc/gradient.h"
 #include "macqc/gto_derivatives.h"
 #include "macqc/gto_integrals.h"
+#include "macqc/helpers.h"
 #include "macqc/hessian.h"
 #include "macqc/macqc_api.h"
 #include "macqc/molecule.h"
@@ -57,7 +58,6 @@ static void check_max(const std::string& name, double worst, double tol) {
     } while (0)
 
 using Clock = std::chrono::steady_clock;
-static double since(Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); }
 static bool contains(const std::string& s, const std::string& part) { return s.find(part) != std::string::npos; }
 
 static std::string read_file(const std::string& path) {
@@ -227,7 +227,7 @@ static void test_energies(const json& ref) {
         const double diff = std::fabs(e - r["energy"].get<double>());
         CHECK(out["basis"]["functions"] == r["basisFunctions"]);
         std::printf("     %-8s %-18s %-8s %3d functions %20.10f  diff %.1e  %5.1f s\n", name.c_str(), basis.c_str(),
-                    method.c_str(), out["basis"]["functions"].get<int>(), e, diff, since(t0));
+                    method.c_str(), out["basis"]["functions"].get<int>(), e, diff, macqc::seconds_since(t0));
         double& w = method == "RHF" ? worst_rhf : worst_cc;
         w = std::max(w, diff);
     }
@@ -268,7 +268,7 @@ static void test_gradients(const json& ref) {
                   method == "RHF" ? 1e-9 : 1e-8);
         // PySCF's CCSD gradient solves its response equations to about 1e-8
         check_max(name + " " + method + "/" + basis + " analytic gradient vs PySCF (" +
-                      std::to_string(static_cast<int>(since(t0) * 10) / 10.0).substr(0, 4) + " s)",
+                      std::to_string(static_cast<int>(macqc::seconds_since(t0) * 10) / 10.0).substr(0, 4) + " s)",
                   worst, method == "RHF" ? 2e-8 : 2e-7);
     }
 }
@@ -398,7 +398,7 @@ static void test_correlated_hessians() {
         for (std::size_t x = 0; x < n && x < ha.dipole_derivatives.size(); ++x)
             for (std::size_t k = 0; k < 3; ++k) wa = std::max(wa, std::fabs(ha.dipole_derivatives[x][k] - fr.apt[x][k]));
         const std::string name = std::string(c.method) + "/" + c.basis + " (" + std::to_string(m.atoms.size()) + " atoms, " +
-                                 std::to_string(static_cast<int>(since(t0))) + " s)";
+                                 std::to_string(static_cast<int>(macqc::seconds_since(t0))) + " s)";
         check_max(name + ": analytic Hessian vs 4-point differences (E_h/bohr^2)", worst, 1e-8);
         check_max(name + ": dipole derivatives vs 4-point differences (e)", wa, 1e-7);
     }
@@ -517,7 +517,7 @@ static void test_ecp(const json& ref) {
         CHECK(out["molecule"]["coreElectrons"] == r["coreElectrons"]);
         std::printf("     %-13s %-12s %-8s %3d functions %3d+%2d electrons %20.10f  diff %.1e  %5.1f s\n", name.c_str(),
                     basis.c_str(), method.c_str(), out["basis"]["functions"].get<int>(), out["molecule"]["electrons"].get<int>(),
-                    out["molecule"]["coreElectrons"].get<int>(), e, diff, since(t0));
+                    out["molecule"]["coreElectrons"].get<int>(), e, diff, macqc::seconds_since(t0));
         double& w = method == "RHF" ? worst_rhf : worst_cc;
         w = std::max(w, diff);
     }
@@ -538,7 +538,7 @@ static void test_ecp(const json& ref) {
             worst = std::max(worst, std::fabs(g.gradient[x] - r["gradient"][x].get<double>()));
         // PySCF's CCSD gradient solves its response equations to about 1e-8
         check_max(name + " " + method + "/" + basis + " analytic gradient vs PySCF (" +
-                      std::to_string(static_cast<int>(since(t0))) + " s)",
+                      std::to_string(static_cast<int>(macqc::seconds_since(t0))) + " s)",
                   worst, method == "RHF" ? 2e-8 : 2e-7);
     }
     for (const auto& r : ref["hessians"]) {
@@ -572,7 +572,7 @@ static void test_ecp(const json& ref) {
         for (std::size_t x = 0; x < ha.dipole_derivatives.size(); ++x)
             for (std::size_t k = 0; k < 3; ++k) wa = std::max(wa, std::fabs(ha.dipole_derivatives[x][k] - fr.apt[x][k]));
         check_max("CCSD(T)/def2-SVP HI (ECP28), analytic Hessian vs 4-point differences, " +
-                      std::to_string(static_cast<int>(since(t0))) + " s (E_h/bohr^2)",
+                      std::to_string(static_cast<int>(macqc::seconds_since(t0))) + " s (E_h/bohr^2)",
                   worst, 1e-8);
         check_max("CCSD(T)/def2-SVP HI (ECP28), dipole derivatives vs 4-point differences (e)", wa, 1e-7);
     }

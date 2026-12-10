@@ -16,6 +16,7 @@
 
 #include "macqc/gto_derivatives.h"
 #include "macqc/gto_integrals.h"
+#include "macqc/helpers.h"
 #include "macqc/job.h"
 #include "macqc/rhf_derivatives.h"
 #include "macqc/scf_derivatives.h"
@@ -25,7 +26,6 @@ namespace macqc {
 namespace {
 
 using Clock = std::chrono::steady_clock;
-double seconds_since(Clock::time_point t0) { return std::chrono::duration<double>(Clock::now() - t0).count(); }
 
 Matrix mm(const Matrix& a, const Matrix& b) {
     const std::size_t n = a.rows(), m = b.cols(), kk = a.cols();

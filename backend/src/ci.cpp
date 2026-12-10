@@ -11,6 +11,7 @@
 #include <stdexcept>
 
 #include "macqc/gto_integrals.h"
+#include "macqc/helpers.h"
 #include "macqc/job.h"
 #include "macqc/linalg.h"
 #include "macqc/parallel.h"
@@ -21,7 +22,6 @@ namespace {
 
 using Clock = std::chrono::steady_clock;
 
-double seconds_since(Clock::time_point t0) { return std::chrono::duration<double>(Clock::now() - t0).count(); }
 
 std::string human_count(double v) {
     char buf[64];

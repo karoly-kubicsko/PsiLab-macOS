@@ -19,6 +19,7 @@
 
 #include "macqc/cc.h"
 #include "macqc/gto_integrals.h"
+#include "macqc/helpers.h"
 #include "macqc/job.h"
 #include "macqc/linalg.h"
 #include "macqc/parallel.h"
@@ -30,7 +31,6 @@ namespace {
 
 using Clock = std::chrono::steady_clock;
 
-double seconds_since(Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); }
 
 // Row-major copy of a Matrix (rows x cols).
 std::vector<double> to_vec(const Matrix& m) {

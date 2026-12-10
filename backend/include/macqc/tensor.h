@@ -63,16 +63,20 @@ private:
     std::vector<double> data_;
 };
 
+// The contractions of two or three operands are matrix products on `threads` threads (at least 1;
+// resolve_threads gives the count of an input value, 0 meaning all cores). 28.0 (review of 27.0,
+// R-26): the caller passes the count of its own job; 5.0-27.0 took it from a global set by
+// set_tensor_threads at the start of every coupled-cluster or spin-orbital job, a data race between
+// jobs that run at the same time (the app's single job and potential-curve scan).
+
 // Two-operand contraction "AB,CD->EF" (single letters as indices).
-Tensor einsum(const std::string& spec, const Tensor& a, const Tensor& b, double alpha = 1.0);
+Tensor einsum(int threads, const std::string& spec, const Tensor& a, const Tensor& b, double alpha = 1.0);
 // c += alpha * einsum(spec, a, b) (c must have the result shape, or be empty).
-void einsum_acc(const std::string& spec, const Tensor& a, const Tensor& b, Tensor& c, double alpha = 1.0);
-// Single-operand transpose / partial trace / sum.
+void einsum_acc(int threads, const std::string& spec, const Tensor& a, const Tensor& b, Tensor& c, double alpha = 1.0);
+// Single-operand transpose / partial trace / sum (no matrix product, no threads).
 Tensor einsum(const std::string& spec, const Tensor& a, double alpha = 1.0);
 // Three operands: contracted left to right through the intermediate of the first two.
-Tensor einsum3(const std::string& spec, const Tensor& a, const Tensor& b, const Tensor& c, double alpha = 1.0);
-
-// Number of threads used by the tensor products (0: all cores).
-void set_tensor_threads(int threads);
+Tensor einsum3(int threads, const std::string& spec, const Tensor& a, const Tensor& b, const Tensor& c,
+               double alpha = 1.0);
 
 }  // namespace macqc

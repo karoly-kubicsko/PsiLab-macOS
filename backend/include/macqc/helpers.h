@@ -1,0 +1,37 @@
+// Small helpers shared by the backend, the terminal version and the tests: elapsed time and
+// printf-style formatting into a std::string.
+//
+// 28.0 (review of 27.0, R-30): each helper is defined once, here and in helpers.cpp. Before, there
+// was a file-local copy of seconds_since in 20 source files (and seconds_since_start in api.cpp,
+// since in 13 test programs), and a file-local printf helper (format, fmt) in 7 files besides
+// strprintf (then in output.cpp).
+#pragma once
+
+#include <chrono>
+#include <cstddef>
+#include <string>
+
+#if defined(__GNUC__) || defined(__clang__)
+#define MACQC_PRINTF_FORMAT(fmt_index, first_arg) __attribute__((format(printf, fmt_index, first_arg)))
+#else
+#define MACQC_PRINTF_FORMAT(fmt_index, first_arg)
+#endif
+
+namespace macqc {
+
+// Seconds of the steady clock elapsed since t0.
+inline double seconds_since(std::chrono::steady_clock::time_point t0) {
+    return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+}
+
+// printf into a std::string of any length.
+std::string strprintf(const char* fmt, ...) MACQC_PRINTF_FORMAT(1, 2);
+
+// printf into a buffer of `buffer_size` bytes, returned as a std::string: a longer text is cut to
+// buffer_size - 1 characters, as std::vsnprintf cuts it (and the text ends at an embedded NUL). This
+// is the behaviour of the former file-local helpers, kept unchanged: buffer_size 1024 for gradient.cpp,
+// hessian.cpp, molecular.cpp, nuclear_motion.cpp, optimizer.cpp and psilab_text.cpp, 2048 for
+// scf_stability.cpp. buffer_size must be at least 1.
+std::string strprintf_cut(std::size_t buffer_size, const char* fmt, ...) MACQC_PRINTF_FORMAT(2, 3);
+
+}  // namespace macqc
