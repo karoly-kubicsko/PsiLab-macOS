@@ -413,6 +413,25 @@ calculations and optimisation or frequency jobs it is a few per cent (H₂O CCSD
   added); `h216o-j10-radau-ns1-50-np-50.out` (10 h on 12 threads) was not and remains the output of
   27.0.
 
+**Work package WP8: duplicated helpers and the thread count of the tensor products (R-26, R-30).**
+No number changes.
+
+- Jobs at the same time (R-26): the number of threads of the tensor products (coupled-cluster
+  Lambda equations and densities, the spin-orbital engine) is passed with each job. 27.0 kept it in
+  a global that every such job set at its start and read during its products, so a single job and a
+  potential-curve scan running at the same time in the app raced on it (ThreadSanitizer reports
+  the race) and could run with each other's thread count. A new test runs coupled-cluster jobs at
+  the same time through the C API and compares their results with those of the same jobs run one
+  after the other.
+- One copy of each helper (R-30): the elapsed time (`seconds_since`: 20 copies in the backend, one
+  in `api.cpp` under another name, 13 in the tests) and the printf-style formatting (7 file-local
+  copies besides `strprintf`) are defined once, in `backend/include/macqc/helpers.h` and
+  `backend/src/helpers.cpp`; each former copy's behaviour is kept, including the length at which
+  it cut a text (1023 or 2047 characters). The nuclear masses of the nuclear-motion module are
+  `nuclear_mass` in `backend/include/macqc/constants.h`, beside the atomic masses, with their
+  provenance; the values are unchanged. As decided by the maintainer, the large files are not
+  split.
+
 ### 27.0
 **Exact solutions for every one-electron system of the menus: the hydrogen-like ions He⁺ … Ar¹⁷⁺ (an atom with the charge that leaves one electron) and the hydrogen molecule ion H₂⁺ in prolate spheroidal (elliptic) coordinates (lecture notes, pp. 60–67), with the job "Exact solution of the Schrödinger equation" and the method "Analytical solution".**
 
