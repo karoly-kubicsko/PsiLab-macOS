@@ -38,17 +38,7 @@ constexpr double kHartreeToCm = codata2018::kHartreeInWavenumbers;
 constexpr double kBohrToAngstrom = codata2018::kBohrRadiusInAngstrom;
 constexpr double kPi = 3.14159265358979323846;
 
-// Nuclear masses (u): those of the original program (CODATA 2018 m_p and m_d; the atomic masses of
-// 16O and 17O less 8 m_e), except 18O. 28.0 (R-18): the nuclear mass of 18O, the AME 2020 atomic mass
-// 17.999159612 u less 8 m_e (8 x 0.000548579909 u), 17.9947710 u, the electron binding energy
-// (about 2e-6 u) neglected as for 16O and 17O; 20.0-27.0 used the atomic mass 17.999161 u of the
-// original program. (The surface's own adiabatic term keeps its 17.9947714 u, cvrqd.cpp.)
-constexpr double kMassH = 1.00727647;
-constexpr double kMassD = 2.013553214;
-constexpr double kMass16O = 15.990526;
-constexpr double kMass17O = 16.9947425;
-constexpr double kMass18O = 17.9947710;
-
+// The nuclear masses are nuclear_mass in constants.h (28.0, R-30: before, a table in this file).
 struct IsotopologueData {
     const char* name;
     double hydrogen;  // u
@@ -65,13 +55,13 @@ struct IsotopologueData {
 IsotopologueData isotopologue_data(CvrqdIsotopologue iso) {
     switch (iso) {
     case CvrqdIsotopologue::H2_16O:
-        return {"H2(16)O", kMassH, kMass16O, 0.00358030713628730351, 1.81008106, 104.499962};
+        return {"H2(16)O", nuclear_mass::kH, nuclear_mass::k16O, 0.00358030713628730351, 1.81008106, 104.499962};
     case CvrqdIsotopologue::H2_17O:
-        return {"H2(17)O", kMassH, kMass17O, 0.00343994205004556847, 1.81008133, 104.500211};
+        return {"H2(17)O", nuclear_mass::kH, nuclear_mass::k17O, 0.00343994205004556847, 1.81008133, 104.500211};
     case CvrqdIsotopologue::D2_16O:
-        return {"D2(16)O", kMassD, kMass16O, 0.00337544075604669785, 1.81004459, 104.490277};
+        return {"D2(16)O", nuclear_mass::kD, nuclear_mass::k16O, 0.00337544075604669785, 1.81004459, 104.490277};
     case CvrqdIsotopologue::H2_18O:
-        return {"H2(18)O", kMassH, kMass18O, 0.00331573097906425179, 1.81008158, 104.500431};
+        return {"H2(18)O", nuclear_mass::kH, nuclear_mass::k18O, 0.00331573097906425179, 1.81008158, 104.500431};
     }
     throw std::invalid_argument("unknown isotopologue");
 }
