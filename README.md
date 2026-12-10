@@ -340,6 +340,85 @@ calculations and optimisation or frequency jobs it is a few per cent (H₂O CCSD
   output files with stored values (`backend/tests/data/example_values.txt`) instead of the exit
   status alone.
 
+**Work package WP4: CI that fails when it should (R-08, R-09, R-10, R-11, R-31).**
+
+- UI smoke test, time limit (R-08): 27.0 ran the smoke test as one step with `continue-on-error`, so
+  a test cut off by its 170-min limit reported success (runs 46890091549 and 46947613832), and the
+  crash reports, collected at the end of the script, were never read. The test now runs in four
+  shards (`xcode/ci/ui_smoke.sh APP OUT N`), each a step with a 60-min limit and without
+  `continue-on-error`; a later shard still runs after a failed one. Each shard writes a sentinel
+  file at its last line, and a check step (`xcode/ci/ui_smoke_check.sh`) fails the job if a sentinel
+  is missing or an assertion failed, with a table of the shards in the job summary. Crash reports
+  are collected in their own step, which runs in every case (`xcode/ci/ui_smoke_crashes.sh`); any
+  report fails the job. A failing smoke test therefore fails the app run, and `releases.yml`
+  publishes a tag only when the latest app run of its commit passed.
+- UI smoke test, assertions (R-09): 27.0 made 144 text dumps of tabs without checking them (26 were
+  killed at 90 s and left empty), several checks only printed "NOT found" to the log, and
+  scroll_shot timed out in 12–13 of its 14 calls. The helper `xcode/ci/axtool.swift` now reads the
+  window and presses, selects and scrolls in-process through the Accessibility API, instead of one
+  System Events request per element; a control without a title or description is found by its label
+  (the text in the same row or the section header above it). Every dump fails, naming its tab, when
+  it is killed, empty or its tab is missing; the Summary and main result tabs are checked against
+  expected strings (in WP4: 64 `expect`, 42 `expect_line`, 7 `expect_re`, 1 `expect_absent` and 8
+  `frames` calls; 327 assertions in a run). A text that cannot be scrolled into view fails; each
+  fallback (the pane's scroll bar, scroll-wheel events, partly in view as far as the pane scrolls)
+  is named in the log. The NO₂ ROMP2 energy is compared to 10⁻⁸ E_h, as its last digit differs
+  between runners. Screenshot names and the UI strings the script matches are unchanged; the 17.0
+  checks follow the H-atom start-up window, and the 20.0 section launches the H₃⁺ Full-CI
+  opt+freq+sp job. Duration: 176.4 min in one step (run 47749305845) → 59.8 min in four shards of
+  10.8, 18.5, 17.7 and 12.9 min (run 48074625021). A wrong expected He⁺ energy (−2.00000001 E_h)
+  failed exactly that assertion and the run (run 48087840279).
+- Manual full run of the backend tests (R-10): the job *rhf-full* (`backend.yml`, run by hand with
+  *full*) built four test programs but also ran `macqc_job_tests`, which it did not build; it had
+  never been run (0 manual runs among 485). It now builds `macqc_job_tests`; run 47799354329 passed
+  in 102 min (RHF against PySCF 23 + 8 cases, gradients 10 + 1, correlated gradients 2, full-mode
+  jobs 3: LiH CCSDT and CCSDTQ opt+freq, H₂O CCSDT freq).
+- Size limits of the tests (R-11): `PSILAB_TEST_MAX_NBF` and `PSILAB_TEST_MAX_DET` must be finite
+  non-negative numbers (an integer for NBF), otherwise the test exits with status 2; 27.0 read `0`
+  or `abc` as a limit that skipped every case (`macqc_gradient_tests`: 31 checks instead of 81, exit
+  status 0). Every limited group prints `cases: <group>: N run, M skipped (<limit>)`, and a group
+  checked against an external reference (PySCF, published values) fails if the limit
+  skips all of its cases. Full mode is `PSILAB_TEST_MAX_NBF > 200` in every test (`test_jobs.cpp`
+  had ≥ 100); the limits are read in `backend/tests/test_limits.h`.
+- Workflows (R-31): `permissions: contents: read` in `backend.yml` and `app.yml`; Python 3.12 with
+  the package versions pinned in `reference/requirements-ci.txt` (NumPy 2.5.5, SciPy 1.18.1, h5py
+  3.16.0, PySCF 2.15.1, geomeTRIC 1.1.1); time limits for every job (build-and-test 90 min,
+  pyscf-reference 60 min, the app job 280 min, 325 min since the unit tests of WP6); `.gitignore`
+  covers `Testing/`, `build-*/`, `ui-smoke/`, `.venv/`, `.vscode/` and `.idea/`.
+
+**Work package WP5: the release pipeline (R-12, R-13).**
+
+- **Releases from a tag** (R-12; maintainer decision of 6 December 2026): a release is published
+  only from a tag `v<version>` that the maintainer pushes on a commit of `main`, and only when the
+  latest backend run and the latest app run of that commit have both passed; the release holds the
+  build of that app run. A push to `main` alone publishes nothing. The tag must equal
+  `MARKETING_VERSION` of its commit; a tag with a suffix (`v28.0-rc1`) is published as a prerelease
+  and never marked as the latest. A tag pushed before the builds of its commit have finished waits
+  for them: the workflow runs again whenever a backend or app run completes. A run that did not
+  pass, another version, a commit outside `main` or an expired build stops it with a message naming
+  the cause, and nothing is published; one release run at a time. The procedure is described under
+  "How a release is made". 23.0–27.0 published the first successful app build of `main` with a new
+  `MARKETING_VERSION`, without the backend tests. On 2 December 2026 (times in GMT+1) app run 378
+  lost its macOS job after 15.0 min without a runner (20:22); the two re-runs of its releases run
+  were skipped, because a re-run replays the cancelled event, and v27.0 was published only at 23:32
+  by a later run.
+- **One version** (R-12): `MARKETING_VERSION` in `xcode/project.yml` is the version. The backend
+  workflow fails when `kProgramVersion` (`backend/include/macqc/jobs.h`) differs from it, and
+  compares the whole line of `psilab --version` with it (27.0: a third copy, `grep -q "27.0"` in
+  `backend.yml`, which also matched 127.0).
+- **Runner retry** (R-13): GitHub cancels a macOS job that finds no runner ("The job was not
+  acquired by Runner of type hosted even after multiple attempts"; 35 jobs between 13 November and 2
+  December 2026, after 15.0–194.6 min in the queue). A backend or app run of `main` that ends so is
+  re-run once, 30 min later, by `.github/workflows/runner-retry.yml`; only the cancelled jobs run
+  again. The cause is read from the check-run annotations of the jobs; a run cancelled by a person
+  or by a newer run, or with any other failure, is not re-run. First uses (GMT+1): app run 413 (the
+  merge of WP5) found no runner at 23:43 on 8 December, was re-run at 00:13 and passed at 01:21 on
+  9 December; app run 425, which failed a UI smoke assertion, was not re-run.
+- **CI** (R-12): a tag push no longer starts a second backend and app run of the tagged commit. The
+  workflow comment that every run of `main` is kept was wrong: GitHub keeps one waiting run per
+  concurrency group and cancels it when a third push arrives. The comment is corrected; the
+  configuration is unchanged.
+
 **Work package WP6: Swift unit tests (R-14, R-23).**
 
 - Unit tests of the app (R-14). In 27.0 the Swift code of the app (about 21,000 lines) was tested
