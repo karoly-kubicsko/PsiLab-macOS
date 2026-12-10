@@ -24,6 +24,7 @@
 
 #include "macqc/basis.h"
 #include "macqc/gradient.h"
+#include "macqc/helpers.h"
 #include "macqc/macqc_api.h"
 #include "macqc/molecule.h"
 #include "macqc/optimizer.h"
@@ -53,7 +54,6 @@ static void check_max(const std::string& name, double worst, double tol) {
     } while (0)
 
 using Clock = std::chrono::steady_clock;
-static double since(Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); }
 static bool contains(const std::string& s, const std::string& part) { return s.find(part) != std::string::npos; }
 
 static std::string read_file(const std::string& path) {
@@ -72,7 +72,7 @@ static json run(const json& input) {
 static json run_logged(const std::string& label, const json& input) {
     const auto t0 = Clock::now();
     const json j = run(input);
-    std::printf("     %-66s %6.1f s%s\n", label.c_str(), since(t0),
+    std::printf("     %-66s %6.1f s%s\n", label.c_str(), macqc::seconds_since(t0),
                 j["error"].is_null() ? "" : (" error: " + j["error"].get<std::string>()).c_str());
     return j;
 }
@@ -179,7 +179,7 @@ int main() {
         const auto t0 = Clock::now();
         const OptimizationResult r = optimize_geometry(m, build_basis(m, "aug-cc-pVDZ", default_basis_directory()), "RHF", eo, oo);
         std::printf("     start R(O1–H3) - R(O2–H4) = %.3f bohr, dihedral 155 degrees: %d steps, %.1f s\n",
-                    simple_internals(m).values[1] - simple_internals(m).values[2], r.steps, since(t0));
+                    simple_internals(m).values[1] - simple_internals(m).values[2], r.steps, macqc::seconds_since(t0));
         CHECK(r.converged && r.final_negative_eigenvalues == 1);
         const SimpleInternals si = simple_internals(r.final_geometry);
         const json rc = ref_case(ref, "H2O2 trans", "RHF");
@@ -287,6 +287,6 @@ int main() {
         CHECK(ea["job"]["estimate"]["totalSeconds"].get<double>() > e["job"]["estimate"]["steps"][0]["seconds"].get<double>());
     }
 
-    std::printf("\n%d checks, %d failures (%.1f s)\n", g_checks, g_failures, since(t_all));
+    std::printf("\n%d checks, %d failures (%.1f s)\n", g_checks, g_failures, macqc::seconds_since(t_all));
     return g_failures == 0 ? 0 : 1;
 }

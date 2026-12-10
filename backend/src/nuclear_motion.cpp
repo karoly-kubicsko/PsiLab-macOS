@@ -20,6 +20,7 @@
 #include <thread>
 
 #include "macqc/constants.h"
+#include "macqc/helpers.h"
 #include "macqc/job.h"
 #include "macqc/jobs.h"
 #include "macqc/output.h"
@@ -74,10 +75,6 @@ IsotopologueData isotopologue_data(CvrqdIsotopologue iso) {
         return {"H2(18)O", kMassH, kMass18O, 0.00331573097906425179, 1.81008158, 104.500431};
     }
     throw std::invalid_argument("unknown isotopologue");
-}
-
-double seconds_since(std::chrono::steady_clock::time_point t0) {
-    return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
 }
 
 std::string fmt(const char* f, ...) __attribute__((format(printf, 1, 2)));

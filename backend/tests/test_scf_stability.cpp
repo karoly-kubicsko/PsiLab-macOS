@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "macqc/calculation.h"
+#include "macqc/helpers.h"
 #include "macqc/macqc_api.h"
 #include "nlohmann/json.hpp"
 #include "psilab_text.h"
@@ -47,7 +48,6 @@ static void check_max(const std::string& name, double worst, double tol) {
     } while (0)
 
 using Clock = std::chrono::steady_clock;
-static double since(Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); }
 static bool contains(const std::string& s, const std::string& part) { return s.find(part) != std::string::npos; }
 // occurrences in the output file before its archive (which repeats the report)
 static int count(const std::string& text, const std::string& part) {
@@ -104,7 +104,7 @@ int main() {
         // check (default)
         const auto t0 = Clock::now();
         const Run r = run_text(input);
-        const double seconds = since(t0);
+        const double seconds = macqc::seconds_since(t0);
         CHECK(r.error.empty());
         if (!r.output.molecular || !r.output.molecular->rhf || !r.output.molecular->stability) {
             CHECK(false);

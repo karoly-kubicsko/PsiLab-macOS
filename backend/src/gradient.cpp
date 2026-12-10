@@ -1,4 +1,5 @@
 #include "macqc/gradient.h"
+#include "macqc/helpers.h"
 #include "macqc/open_shell_correlated.h"
 
 #include <chrono>
@@ -22,7 +23,6 @@ namespace macqc {
 namespace {
 
 using Clock = std::chrono::steady_clock;
-double seconds_since(Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); }
 
 std::string format(const char* fmt, ...) {
     char buf[1024];

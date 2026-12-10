@@ -27,6 +27,7 @@
 #include "macqc/frequencies.h"
 #include "macqc/gradient.h"
 #include "macqc/gto_derivatives.h"
+#include "macqc/helpers.h"
 #include "macqc/hessian.h"
 #include "macqc/optimizer.h"
 #include "macqc/symmetry.h"
@@ -54,7 +55,6 @@ static void check_max(const std::string& name, double worst, double tol) {
     } while (0)
 
 using Clock = std::chrono::steady_clock;
-static double since(Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); }
 
 static std::string read_file(const std::string& path) {
     std::ifstream f(path, std::ios::binary);
@@ -181,7 +181,7 @@ static void test_pyscf() {
         check_max(label + ": S and Cv vs PySCF (older constants, masses) / J mol-1 K-1",
                   std::max(std::fabs(t.total.entropy - p["S_tot"].get<double>() * jk), std::fabs(t.total.cv - p["Cv_tot"].get<double>() * jk)),
                   2e-2);
-        std::printf("     %s: %.1f s; S = %.4f J/(mol K)\n", label.c_str(), since(t0), t.total.entropy);
+        std::printf("     %s: %.1f s; S = %.4f J/(mol K)\n", label.c_str(), macqc::seconds_since(t0), t.total.entropy);
     }
 }
 
@@ -252,7 +252,7 @@ static void test_numerical() {
         }
         check_max(std::string(c.name) + ": relaxed dipole vs -dE/dF / e bohr", wd, 2e-7);
         std::printf("     %s: %d gradients vs %d energies; %.1f s; %s\n", c.name, hg.gradient_evaluations,
-                    hE.energy_evaluations, since(t0), G.modes.back().symmetry.c_str());
+                    hE.energy_evaluations, macqc::seconds_since(t0), G.modes.back().symmetry.c_str());
     }
 }
 
@@ -340,7 +340,7 @@ int main() {
         test_numerical();
         test_imaginary();
         test_nearly_linear();
-        std::printf("\n%d checks, %d failures (%.1f s)\n", g_checks, g_failures, since(t0));
+        std::printf("\n%d checks, %d failures (%.1f s)\n", g_checks, g_failures, macqc::seconds_since(t0));
     } catch (const std::exception& e) {
         std::printf("exception: %s\n", e.what());
         return 1;

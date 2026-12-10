@@ -15,6 +15,7 @@
 
 #include "macqc/calculation.h"
 #include "macqc/h2plus.h"
+#include "macqc/helpers.h"
 #include "macqc/hydrogen.h"
 #include "macqc/job.h"
 #include "macqc/jobs.h"
@@ -1803,10 +1804,6 @@ std::string nuclear_archive_text(const NuclearMotionResult& r) {
     return archive_text(std::move(j), "nuclear-motion");
 }
 
-double seconds_since_start(std::chrono::steady_clock::time_point t0) {
-    return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-}
-
 }  // namespace macqc
 
 namespace {
@@ -1859,7 +1856,7 @@ char* macqc_nuclear_run_job(const char* input_json, macqc_job* job) {
                 std::size_t total = 0;
                 if (!job->job.output_since(0, &total).empty())
                     job->job.append_output(macqc::nuclear_termination_text(cancelled ? "cancelled" : "error",
-                                                                           macqc::seconds_since_start(start), e.what()));
+                                                                           macqc::seconds_since(start), e.what()));
                 j["output"] = job->job.output_since(0, &total);
             }
         }

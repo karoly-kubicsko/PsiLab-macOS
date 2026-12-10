@@ -19,6 +19,7 @@
 
 #include "macqc/basis.h"
 #include "macqc/gradient.h"
+#include "macqc/helpers.h"
 #include "macqc/internal_coordinates.h"
 #include "macqc/molecule.h"
 #include "macqc/optimizer.h"
@@ -47,7 +48,6 @@ static void check_max(const std::string& name, double worst, double tol) {
     } while (0)
 
 using Clock = std::chrono::steady_clock;
-static double since(Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); }
 
 static std::string read_file(const std::string& path) {
     std::ifstream f(path, std::ios::binary);
@@ -143,7 +143,7 @@ static void test_reference() {
             check_max(label + ": R / angstrom", std::fabs(g.r1 - c["R"].get<double>()), 2e-5);
         }
         check_max(label + ": energy / E_h", std::fabs(r.final_energy - c["energy"].get<double>()), 1e-8);
-        std::printf("     %s: %d steps (%s), %.1f s\n", label.c_str(), r.steps, r.initial_hessian.c_str(), since(t0));
+        std::printf("     %s: %d steps (%s), %.1f s\n", label.c_str(), r.steps, r.initial_hessian.c_str(), macqc::seconds_since(t0));
     }
 }
 
@@ -223,7 +223,7 @@ int main() {
         test_difficult_starts();
         test_numerical_and_limits();
         test_initial_hessian_label();
-        std::printf("\n%d checks, %d failures (%.1f s)\n", g_checks, g_failures, since(t0));
+        std::printf("\n%d checks, %d failures (%.1f s)\n", g_checks, g_failures, macqc::seconds_since(t0));
     } catch (const std::exception& e) {
         std::printf("exception: %s\n", e.what());
         return 1;

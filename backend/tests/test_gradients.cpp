@@ -26,6 +26,7 @@
 #include "macqc/basis.h"
 #include "macqc/gto_derivatives.h"
 #include "macqc/gto_integrals.h"
+#include "macqc/helpers.h"
 #include "macqc/rhf.h"
 #include "macqc/rhf_derivatives.h"
 #include "nlohmann/json.hpp"
@@ -72,7 +73,6 @@ using psilab_test::full_mode;
 using psilab_test::max_nbf;
 
 using Clock = std::chrono::steady_clock;
-static double since(Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); }
 
 template <class F>
 static double fd4(F f, double h) {
@@ -157,7 +157,7 @@ static void test_derivative_integrals() {
     const std::vector<double> gS = overlap_gradient(b, nat, D);
     const std::vector<double> gH = core_hamiltonian_gradient(b, mol, D);
     const std::vector<double> gE = eri_gradient(b, nat, gamma);
-    std::printf("     analytic first derivatives: %.2f s\n", since(t0));
+    std::printf("     analytic first derivatives: %.2f s\n", macqc::seconds_since(t0));
     double wS = 0, wH = 0, wE = 0;
     for (int x = 0; x < 3 * nat; ++x) {
         const double fS = fd4([&](double d) { auto g = at(x, d); return dotm(D, overlap_matrix(g.second)); }, h);
@@ -225,7 +225,7 @@ static void test_derivative_integrals() {
     const Matrix hS = overlap_hessian(b, nat, D);
     const Matrix hH = core_hamiltonian_hessian(b, mol, D);
     const Matrix hE = eri_hessian(b, nat, gamma);
-    std::printf("     analytic second derivatives: %.2f s\n", since(t0));
+    std::printf("     analytic second derivatives: %.2f s\n", macqc::seconds_since(t0));
     double ws = 0, wh = 0, we = 0, asym = 0;
     for (int x = 0; x < 3 * nat; ++x) {
         const bool eri_row = full_mode() || x % 4 == 0;  // rows 0, 4, 8 (one per atom) by default
@@ -387,7 +387,7 @@ static void test_pyscf() {
         if (c.contains("hessian")) {
             const auto t1 = Clock::now();
             const RHFHessianResult H = rhf_hessian(mol, b, r, 0, 1024.0, 1e-10);
-            th = since(t1);
+            th = macqc::seconds_since(t1);
             CHECK(H.cphf_converged);
             double wh = 0.0;
             for (std::size_t i = 0; i < H.hessian.rows(); ++i)
@@ -396,7 +396,7 @@ static void test_pyscf() {
             check_max(label + ": Hessian", wh, 2e-8);
         }
         std::printf("     %s: %d functions, RHF + gradient%s %.2f s (Hessian %.2f s)\n", label.c_str(), b.n_functions,
-                    c.contains("hessian") ? " + Hessian" : "", since(t0), th);
+                    c.contains("hessian") ? " + Hessian" : "", macqc::seconds_since(t0), th);
     }
     CHECK(cases.report());
 }
@@ -464,7 +464,7 @@ int main() {
         test_rhf_gradient_fd();
         test_pyscf();
         test_rhf_hessian_fd();
-        std::printf("\n%d checks, %d failures (%.1f s)\n", g_checks, g_failures, since(t0));
+        std::printf("\n%d checks, %d failures (%.1f s)\n", g_checks, g_failures, macqc::seconds_since(t0));
     } catch (const std::exception& e) {
         std::printf("exception: %s\n", e.what());
         return 1;

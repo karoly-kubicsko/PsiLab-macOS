@@ -1,5 +1,6 @@
 #include "macqc/optimizer.h"
 
+#include "macqc/helpers.h"
 #include "macqc/scf_derivatives.h"
 
 #include <algorithm>
@@ -19,7 +20,6 @@ namespace macqc {
 namespace {
 
 using Clock = std::chrono::steady_clock;
-double seconds_since(Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); }
 constexpr double kPi = 3.14159265358979323846;
 
 std::string format(const char* fmt, ...) {

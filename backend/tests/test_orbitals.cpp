@@ -30,6 +30,7 @@
 
 #include "macqc/basis.h"
 #include "macqc/gto_integrals.h"
+#include "macqc/helpers.h"
 #include "macqc/macqc_api.h"
 #include "macqc/molecular.h"
 #include "macqc/molecule.h"
@@ -58,7 +59,6 @@ static void check_max(const std::string& name, double worst, double tol) {
     } while (0)
 
 using Clock = std::chrono::steady_clock;
-static double since(Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); }
 
 static std::string read_file(const std::string& path) {
     std::ifstream f(path, std::ios::binary);
@@ -223,7 +223,7 @@ static void test_canonical(const json& ref) {
             check_max(name + ": degenerate orbitals, sum of squares vs PySCF (relative)", worst_group, 2e-5);
         check_max(name + ": electron density 2 sum_occ psi^2 vs PySCF (relative)", worst_density / rho_scale, 1e-6);
         CHECK(name != "NH3" || degenerate_groups >= 2);
-        std::printf("     %s: %.1f s\n", name.c_str(), since(t0));
+        std::printf("     %s: %.1f s\n", name.c_str(), macqc::seconds_since(t0));
     }
 }
 
@@ -409,7 +409,7 @@ static void test_water_homo() {
     const auto t0 = Clock::now();
     const OrbitalSurfaces s = orbital_surfaces(d, c, iso, 200000);
     std::printf("     H2O HOMO surfaces: %zu + %zu triangles, grid %d x %d x %d, %.2f s\n", s.positive.triangle_count(),
-                s.negative.triangle_count(), s.grid.n[0], s.grid.n[1], s.grid.n[2], since(t0));
+                s.negative.triangle_count(), s.grid.n[0], s.grid.n[1], s.grid.n[2], macqc::seconds_since(t0));
     CHECK(s.positive.triangle_count() > 500 && s.negative.triangle_count() > 500);
     CHECK(s.grid.size() <= 200000);
     CHECK(s.max_abs > iso);
@@ -521,6 +521,6 @@ int main() {
         std::printf("FAIL exception: %s\n", e.what());
         ++g_failures;
     }
-    std::printf("\n%d checks, %d failures (%.1f s)\n", g_checks, g_failures, since(t0));
+    std::printf("\n%d checks, %d failures (%.1f s)\n", g_checks, g_failures, macqc::seconds_since(t0));
     return g_failures == 0 ? 0 : 1;
 }

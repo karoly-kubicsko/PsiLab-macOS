@@ -15,6 +15,7 @@
 #include <stdexcept>
 
 #include "macqc/gto_integrals.h"
+#include "macqc/helpers.h"
 #include "macqc/job.h"
 #include "macqc/parallel.h"
 #include "macqc/tensor.h"
@@ -24,7 +25,6 @@ namespace macqc {
 namespace {
 
 using Clock = std::chrono::steady_clock;
-double seconds_since(Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); }
 
 using D = std::vector<std::size_t>;
 

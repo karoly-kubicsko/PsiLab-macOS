@@ -41,6 +41,7 @@
 
 #include "macqc/calculation.h"
 #include "macqc/constants.h"
+#include "macqc/helpers.h"
 #include "macqc/jobs.h"
 #include "macqc/macqc_api.h"
 #include "nlohmann/json.hpp"
@@ -67,7 +68,6 @@ static void check_max(const std::string& name, double worst, double tol) {
     } while (0)
 
 using Clock = std::chrono::steady_clock;
-static double since(Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); }
 
 static bool contains(const std::string& s, const std::string& part) { return s.find(part) != std::string::npos; }
 
@@ -87,7 +87,7 @@ static json run(const json& input, macqc_job* job = nullptr) {
 static json run_logged(const std::string& label, const json& input) {
     const auto t0 = Clock::now();
     const json j = run(input);
-    std::printf("     %-60s %6.1f s%s\n", label.c_str(), since(t0),
+    std::printf("     %-60s %6.1f s%s\n", label.c_str(), macqc::seconds_since(t0),
                 j["error"].is_null() ? "" : (" error: " + j["error"].get<std::string>()).c_str());
     return j;
 }
@@ -799,7 +799,7 @@ int main() {
             macqc_free(r);
         });
         const auto t0 = Clock::now();
-        while (since(t0) < 120.0) {
+        while (macqc::seconds_since(t0) < 120.0) {
             char* t = macqc_job_output(job, 0, nullptr);
             const bool step2 = t && contains(t, "Optimisation step 2");
             macqc_free(t);
@@ -809,7 +809,7 @@ int main() {
         const auto tc = Clock::now();
         macqc_job_cancel(job);
         worker.join();
-        const double latency = since(tc);
+        const double latency = macqc::seconds_since(tc);
         const json r = json::parse(result);
         CHECK(r["error"] == "calculation cancelled");
         char* t = macqc_job_output(job, 0, nullptr);

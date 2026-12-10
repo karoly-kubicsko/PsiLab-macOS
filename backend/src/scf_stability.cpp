@@ -12,6 +12,7 @@
 #include <limits>
 #include <stdexcept>
 
+#include "macqc/helpers.h"
 #include "macqc/linalg.h"
 
 namespace macqc {
@@ -19,7 +20,6 @@ namespace macqc {
 namespace {
 
 using Clock = std::chrono::steady_clock;
-double seconds_since(Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); }
 
 std::string format(const char* fmt, ...) {
     char buf[2048];

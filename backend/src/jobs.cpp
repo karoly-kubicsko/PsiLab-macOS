@@ -10,6 +10,7 @@
 #include "macqc/cc.h"
 #include "macqc/constants.h"
 #include "macqc/gto_derivatives.h"
+#include "macqc/helpers.h"
 #include "macqc/job.h"
 #include "macqc/output.h"
 
@@ -18,7 +19,6 @@ namespace macqc {
 namespace {
 
 using Clock = std::chrono::steady_clock;
-double seconds_since(Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); }
 
 std::string human_time(double s) { return estimate_duration(s); }
 

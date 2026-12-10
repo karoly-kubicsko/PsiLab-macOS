@@ -24,6 +24,7 @@
 #include <vector>
 
 #include "macqc/internal_coordinates.h"
+#include "macqc/helpers.h"
 #include "macqc/jobs.h"
 #include "macqc/macqc_api.h"
 #include "macqc/molecule.h"
@@ -54,7 +55,6 @@ static void check_max(const std::string& name, double worst, double tol) {
     } while (0)
 
 using Clock = std::chrono::steady_clock;
-static double since(Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); }
 static bool contains(const std::string& s, const std::string& part) { return s.find(part) != std::string::npos; }
 
 static std::string read_file(const std::string& path) {
@@ -73,7 +73,7 @@ static json run(const json& input, macqc_job* job = nullptr) {
 static json run_logged(const std::string& label, const json& input) {
     const auto t0 = Clock::now();
     const json j = run(input);
-    std::printf("     %-60s %6.1f s%s\n", label.c_str(), since(t0),
+    std::printf("     %-60s %6.1f s%s\n", label.c_str(), macqc::seconds_since(t0),
                 j["error"].is_null() ? "" : (" error: " + j["error"].get<std::string>()).c_str());
     return j;
 }
@@ -401,10 +401,10 @@ int main() {
         CHECK(t && contains(t, "Calculation cancelled"));
         CHECK(t && !contains(t, "Scan point 4 of 21"));
         macqc_free(t);
-        std::printf("     cancelled during scan point 2 after %.3f s\n", since(tc));
+        std::printf("     cancelled during scan point 2 after %.3f s\n", macqc::seconds_since(tc));
         macqc_job_free(job);
     }
 
-    std::printf("\n%d checks, %d failures (%.1f s)\n", g_checks, g_failures, since(t_all));
+    std::printf("\n%d checks, %d failures (%.1f s)\n", g_checks, g_failures, macqc::seconds_since(t_all));
     return g_failures == 0 ? 0 : 1;
 }

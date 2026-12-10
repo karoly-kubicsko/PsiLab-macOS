@@ -25,6 +25,7 @@
 #include "macqc/basis.h"
 #include "macqc/frequencies.h"
 #include "macqc/gradient.h"
+#include "macqc/helpers.h"
 #include "macqc/hessian.h"
 #include "macqc/internal_coordinates.h"
 #include "macqc/macqc_api.h"
@@ -57,7 +58,6 @@ static void check_max(const std::string& name, double worst, double tol) {
     } while (0)
 
 using Clock = std::chrono::steady_clock;
-static double since(Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); }
 static bool contains(const std::string& s, const std::string& part) { return s.find(part) != std::string::npos; }
 
 static std::string read_file(const std::string& path) {
@@ -76,7 +76,7 @@ static json run(const json& input) {
 static json run_logged(const std::string& label, const json& input) {
     const auto t0 = Clock::now();
     const json j = run(input);
-    std::printf("     %-62s %6.1f s%s\n", label.c_str(), since(t0),
+    std::printf("     %-62s %6.1f s%s\n", label.c_str(), macqc::seconds_since(t0),
                 j["error"].is_null() ? "" : (" error: " + j["error"].get<std::string>()).c_str());
     return j;
 }
@@ -210,7 +210,7 @@ int main() {
             const SinglePoint sp = run_single_point(m, b, method, tight());
             check_max(name + " " + method + "/" + basis + ": energy (E_h)", std::fabs(sp.energy - p["energy"].get<double>()), 1e-9);
         }
-        std::printf("     (%.1f s)\n", since(t0));
+        std::printf("     (%.1f s)\n", macqc::seconds_since(t0));
     }
 
     // ---- optimisations and frequencies at the minima
@@ -389,7 +389,7 @@ int main() {
             con.target = kPi;
             oo.constraints = {con};
             const OptimizationResult r = optimize_geometry(m, build_basis(m, "aug-cc-pVDZ", dir), "CCSD(T)", tight(), oo);
-            std::printf("     H2O2 CCSD(T)/aug-cc-pVDZ, D(H3–O1–O2–H4) frozen at 180 degrees: %d steps, %.1f s\n", r.steps, since(t0));
+            std::printf("     H2O2 CCSD(T)/aug-cc-pVDZ, D(H3–O1–O2–H4) frozen at 180 degrees: %d steps, %.1f s\n", r.steps, macqc::seconds_since(t0));
             CHECK(r.converged);
             const SimpleInternals si = simple_internals(r.final_geometry);
             check_max("  H2O2 CCSD(T) D = 180: energy (E_h)", std::fabs(r.final_energy - (*rp)["energy"].get<double>()), 2e-9);
@@ -483,6 +483,6 @@ int main() {
         CHECK(contains(en["output"].get<std::string>(), "NH3, 10 electrons"));
     }
 
-    std::printf("\n%d checks, %d failures (%.1f s)\n", g_checks, g_failures, since(t_all));
+    std::printf("\n%d checks, %d failures (%.1f s)\n", g_checks, g_failures, macqc::seconds_since(t_all));
     return g_failures == 0 ? 0 : 1;
 }
