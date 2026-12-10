@@ -3,7 +3,7 @@
 #include <cmath>
 #include <cstdio>
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 std::string pad_left(const std::string& s, int width) {
@@ -66,4 +66,4 @@ void matout(std::string& out, const Matrix& a, const std::string& label_in) {
     }
 }
 
-}  // namespace macqc
+}  // namespace psilab

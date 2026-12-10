@@ -22,7 +22,7 @@
 #include "psilab/gradient.h"
 #include "psilab/linalg.h"
 
-namespace macqc {
+namespace psilab {
 
 struct HessianOptions {
     double step = 0.005;        // bohr / rad
@@ -89,4 +89,4 @@ NumericalHessianCost numerical_hessian_cost(const Molecule& mol, bool analytic_g
 // quaternion method): the Eckart frame to first order.
 Molecule align_to(const Molecule& reference, const Molecule& moved);
 
-}  // namespace macqc
+}  // namespace psilab

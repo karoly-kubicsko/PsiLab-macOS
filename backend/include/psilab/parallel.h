@@ -27,7 +27,7 @@
 
 #include "psilab/job.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace detail {
 
@@ -223,4 +223,4 @@ private:
     std::atomic<unsigned> phase_;
 };
 
-}  // namespace macqc
+}  // namespace psilab

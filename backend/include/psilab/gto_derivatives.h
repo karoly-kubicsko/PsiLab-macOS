@@ -27,7 +27,7 @@
 #include "psilab/linalg.h"
 #include "psilab/molecule.h"
 
-namespace macqc {
+namespace psilab {
 
 struct DerivativeComponent {
     Shell shell;               // angular momentum l + 2, l + 1, l, l - 1 or l - 2; modified coefficients
@@ -125,4 +125,4 @@ BasisSet basis_at_geometry(const BasisSet& basis, const Molecule& mol);
 std::vector<double> nuclear_repulsion_gradient(const Molecule& mol);
 Matrix nuclear_repulsion_hessian(const Molecule& mol);
 
-}  // namespace macqc
+}  // namespace psilab

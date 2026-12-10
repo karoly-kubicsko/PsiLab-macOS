@@ -10,7 +10,7 @@
 #include "psilab/parallel.h"
 #include "psilab/rhf.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -1081,4 +1081,4 @@ Matrix nuclear_repulsion_hessian(const Molecule& mol) {
     return H;
 }
 
-}  // namespace macqc
+}  // namespace psilab

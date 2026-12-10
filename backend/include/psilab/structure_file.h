@@ -19,7 +19,7 @@
 
 #include "psilab/molecule.h"
 
-namespace macqc {
+namespace psilab {
 
 struct StructureFile {
     std::string format;           // "xyz" or "gaussian"
@@ -40,4 +40,4 @@ struct StructureFile {
 // valid structure.
 StructureFile parse_structure_file(const std::string& text, const std::string& format_hint = "");
 
-}  // namespace macqc
+}  // namespace psilab

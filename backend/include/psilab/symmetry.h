@@ -18,7 +18,7 @@
 
 #include "psilab/molecule.h"
 
-namespace macqc {
+namespace psilab {
 
 struct SymmetryOperation {
     std::string kind;                                  // "E", "C2", "C3", "sigma", "i", "S3"
@@ -51,4 +51,4 @@ bool has_degenerate_species(const PointGroup& group);
 // (sqrt(m) times the Cartesian displacement); "" if the group has no table here.
 std::string mode_species(const PointGroup& group, const std::vector<std::vector<double>>& modes);
 
-}  // namespace macqc
+}  // namespace psilab

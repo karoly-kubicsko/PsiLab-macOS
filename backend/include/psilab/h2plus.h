@@ -35,7 +35,7 @@
 
 #include "psilab/orbitals.h"
 
-namespace macqc {
+namespace psilab {
 namespace h2plus {
 
 struct StateId {
@@ -129,8 +129,8 @@ Surfaces surfaces(const Solution& s, Phi phi, double density, int max_points = 1
 // m = 1): u from -u_max to u_max (nu points, perpendicular to the axis), z from -z_max to z_max (nz).
 std::vector<double> plane(const Solution& s, Phi phi, double u_max, double z_max, int nu, int nz, int threads = 0);
 
-// The JSON interface of the C API (macqc_h2plus): tasks "states", "curves", "functions", "plane".
+// The JSON interface of the C API (psilab_h2plus): tasks "states", "curves", "functions", "plane".
 std::string run_json(const std::string& input);
 
 }  // namespace h2plus
-}  // namespace macqc
+}  // namespace psilab

@@ -14,7 +14,7 @@
 #include "psilab/linalg.h"
 #include "psilab/molecule.h"
 
-namespace macqc {
+namespace psilab {
 
 // Boys function F_m(T) for m = 0 .. mmax (mmax <= 4 * kMaxAngularMomentum + 2).
 // Tabulated Taylor expansion (7 terms, grid 0.05) with downward recursion for
@@ -130,4 +130,4 @@ void compute_schwarz(const BasisSet& basis, ShellPairList& pairs);
 // concurrency (at least 1, at most 64).
 int resolve_threads(int requested);
 
-}  // namespace macqc
+}  // namespace psilab

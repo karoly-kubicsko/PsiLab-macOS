@@ -255,7 +255,7 @@ final class DecodingTests: XCTestCase {
         XCTAssertTrue(out.isGeneral)
     }
 
-    /// R-25 (fixed in WP2): the fallback JSON of macqc_run_job for an internal error decodes, and the
+    /// R-25 (fixed in WP2): the fallback JSON of psilab_run_job for an internal error decodes, and the
     /// app shows "internal error" (27.0: "could not be decoded: keyNotFound").
     func testInternalErrorFallbackJSON() throws {
         let json = try Fixtures.text("internal-error.json")
@@ -311,7 +311,7 @@ final class DecodingTests: XCTestCase {
         XCTAssertEqual(current.refusal, out.refusal, "a file of 28.0 is read unchanged")
     }
 
-    // MARK: H₂⁺ (macqc_h2plus)
+    // MARK: H₂⁺ (psilab_h2plus)
 
     func testH2PlusStatesAtTwoBohr() throws {
         let r = try Fixtures.decode(H2PlusStates.self, "h2plus-states-r2.json")

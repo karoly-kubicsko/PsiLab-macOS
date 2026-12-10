@@ -14,7 +14,7 @@
 #include "psilab/job.h"
 #include "psilab/rhf_derivatives.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -1061,4 +1061,4 @@ OptimizationResult optimize_geometry(const Molecule& start, const BasisSet& basi
     return res;
 }
 
-}  // namespace macqc
+}  // namespace psilab

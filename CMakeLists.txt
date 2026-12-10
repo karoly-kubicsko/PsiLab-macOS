@@ -74,19 +74,19 @@ target_include_directories(psilab_core PRIVATE third_party)
 target_link_libraries(psilab_core PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
 # Basis-set files (Gaussian94, from basissetexchange.org): the source tree is the default
 # location for builds that are not installed; installed programs use <prefix>/share/psilab/basis.
-target_compile_definitions(psilab_core PRIVATE MACQC_BASIS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/basis")
+target_compile_definitions(psilab_core PRIVATE PSILAB_DEFAULT_BASIS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/basis")
 
 # macOS: matrix products through Apple's Accelerate (BLAS), as in the app; much faster than the
 # portable blocked GEMM (about 5 GFlop/s) for coupled cluster, Full-CI and the integral
-# transformations. -DMACQC_USE_ACCELERATE=OFF keeps the portable GEMM (the Linux code path).
+# transformations. -DPSILAB_USE_ACCELERATE=OFF keeps the portable GEMM (the Linux code path).
 if(APPLE)
-  option(MACQC_USE_ACCELERATE "Use Apple's Accelerate for matrix products" ON)
-  if(MACQC_USE_ACCELERATE)
+  option(PSILAB_USE_ACCELERATE "Use Apple's Accelerate for matrix products" ON)
+  if(PSILAB_USE_ACCELERATE)
     find_library(ACCELERATE_FRAMEWORK Accelerate)
     if(NOT ACCELERATE_FRAMEWORK)
-      message(FATAL_ERROR "Accelerate.framework not found; configure with -DMACQC_USE_ACCELERATE=OFF")
+      message(FATAL_ERROR "Accelerate.framework not found; configure with -DPSILAB_USE_ACCELERATE=OFF")
     endif()
-    target_compile_definitions(psilab_core PRIVATE MACQC_USE_ACCELERATE=1)
+    target_compile_definitions(psilab_core PRIVATE PSILAB_USE_ACCELERATE=1)
     target_link_libraries(psilab_core PUBLIC "${ACCELERATE_FRAMEWORK}")
     message(STATUS "Matrix products: Apple Accelerate (${ACCELERATE_FRAMEWORK})")
   else()
@@ -114,7 +114,7 @@ add_executable(macqc_tests backend/tests/test_psilab_core.cpp)
 target_link_libraries(macqc_tests PRIVATE psilab_core)
 target_include_directories(macqc_tests PRIVATE third_party)
 target_compile_definitions(macqc_tests PRIVATE
-  MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
+  PSILAB_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
 add_test(NAME macqc_tests COMMAND macqc_tests)
 # 28.0 (WP2): the R-05 checks run N2, H2 and LiH in STO-3G
 set_tests_properties(macqc_tests PROPERTIES ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis")
@@ -123,7 +123,7 @@ add_executable(macqc_rhf_tests backend/tests/test_rhf.cpp)
 target_link_libraries(macqc_rhf_tests PRIVATE psilab_core)
 target_include_directories(macqc_rhf_tests PRIVATE third_party)
 target_compile_definitions(macqc_rhf_tests PRIVATE
-  MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
+  PSILAB_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
 add_test(NAME macqc_rhf_tests COMMAND macqc_rhf_tests)
 set_tests_properties(macqc_rhf_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 3600)
@@ -131,7 +131,7 @@ add_executable(macqc_fci_tests backend/tests/test_fci.cpp)
 target_link_libraries(macqc_fci_tests PRIVATE psilab_core)
 target_include_directories(macqc_fci_tests PRIVATE third_party)
 target_compile_definitions(macqc_fci_tests PRIVATE
-  MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
+  PSILAB_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
 add_test(NAME macqc_fci_tests COMMAND macqc_fci_tests)
 set_tests_properties(macqc_fci_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 7200)
@@ -140,7 +140,7 @@ add_executable(macqc_cc_tests backend/tests/test_cc.cpp)
 target_link_libraries(macqc_cc_tests PRIVATE psilab_core)
 target_include_directories(macqc_cc_tests PRIVATE third_party)
 target_compile_definitions(macqc_cc_tests PRIVATE
-  MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
+  PSILAB_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
 add_test(NAME macqc_cc_tests COMMAND macqc_cc_tests)
 set_tests_properties(macqc_cc_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 3600)
@@ -196,7 +196,7 @@ add_executable(macqc_gradient_tests backend/tests/test_gradients.cpp)
 target_link_libraries(macqc_gradient_tests PRIVATE psilab_core)
 target_include_directories(macqc_gradient_tests PRIVATE third_party)
 target_compile_definitions(macqc_gradient_tests PRIVATE
-  MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
+  PSILAB_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
 add_test(NAME macqc_gradient_tests COMMAND macqc_gradient_tests)
 set_tests_properties(macqc_gradient_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 7200)
@@ -205,7 +205,7 @@ add_executable(macqc_correlated_gradient_tests backend/tests/test_correlated_gra
 target_link_libraries(macqc_correlated_gradient_tests PRIVATE psilab_core)
 target_include_directories(macqc_correlated_gradient_tests PRIVATE third_party)
 target_compile_definitions(macqc_correlated_gradient_tests PRIVATE
-  MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
+  PSILAB_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
 add_test(NAME macqc_correlated_gradient_tests COMMAND macqc_correlated_gradient_tests)
 set_tests_properties(macqc_correlated_gradient_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 7200)
@@ -214,7 +214,7 @@ add_executable(macqc_optimizer_tests backend/tests/test_optimizer.cpp)
 target_link_libraries(macqc_optimizer_tests PRIVATE psilab_core)
 target_include_directories(macqc_optimizer_tests PRIVATE third_party)
 target_compile_definitions(macqc_optimizer_tests PRIVATE
-  MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
+  PSILAB_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
 add_test(NAME macqc_optimizer_tests COMMAND macqc_optimizer_tests)
 set_tests_properties(macqc_optimizer_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 7200)
@@ -223,7 +223,7 @@ add_executable(macqc_scan_tests backend/tests/test_scan.cpp)
 target_link_libraries(macqc_scan_tests PRIVATE psilab_core)
 target_include_directories(macqc_scan_tests PRIVATE third_party)
 target_compile_definitions(macqc_scan_tests PRIVATE
-  MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
+  PSILAB_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
 add_test(NAME macqc_scan_tests COMMAND macqc_scan_tests)
 set_tests_properties(macqc_scan_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 7200)
@@ -238,7 +238,7 @@ add_executable(macqc_molecule_tests backend/tests/test_molecules.cpp)
 target_link_libraries(macqc_molecule_tests PRIVATE psilab_core)
 target_include_directories(macqc_molecule_tests PRIVATE third_party)
 target_compile_definitions(macqc_molecule_tests PRIVATE
-  MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
+  PSILAB_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
 add_test(NAME macqc_molecule_tests COMMAND macqc_molecule_tests)
 set_tests_properties(macqc_molecule_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 7200)
@@ -247,7 +247,7 @@ add_executable(macqc_ts_tests backend/tests/test_ts.cpp)
 target_link_libraries(macqc_ts_tests PRIVATE psilab_core)
 target_include_directories(macqc_ts_tests PRIVATE third_party)
 target_compile_definitions(macqc_ts_tests PRIVATE
-  MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
+  PSILAB_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
 add_test(NAME macqc_ts_tests COMMAND macqc_ts_tests)
 set_tests_properties(macqc_ts_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 7200)
@@ -256,7 +256,7 @@ add_executable(macqc_orbital_tests backend/tests/test_orbitals.cpp)
 target_link_libraries(macqc_orbital_tests PRIVATE psilab_core)
 target_include_directories(macqc_orbital_tests PRIVATE third_party)
 target_compile_definitions(macqc_orbital_tests PRIVATE
-  MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
+  PSILAB_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
 add_test(NAME macqc_orbital_tests COMMAND macqc_orbital_tests)
 set_tests_properties(macqc_orbital_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 3600)
@@ -277,7 +277,7 @@ add_executable(macqc_frequency_tests backend/tests/test_frequencies.cpp)
 target_link_libraries(macqc_frequency_tests PRIVATE psilab_core)
 target_include_directories(macqc_frequency_tests PRIVATE third_party)
 target_compile_definitions(macqc_frequency_tests PRIVATE
-  MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
+  PSILAB_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
 add_test(NAME macqc_frequency_tests COMMAND macqc_frequency_tests)
 set_tests_properties(macqc_frequency_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 7200)
@@ -287,7 +287,7 @@ add_executable(macqc_job_tests backend/tests/test_jobs.cpp)
 target_link_libraries(macqc_job_tests PRIVATE psilab_core)
 target_include_directories(macqc_job_tests PRIVATE third_party)
 target_compile_definitions(macqc_job_tests PRIVATE
-  MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
+  PSILAB_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
 add_test(NAME macqc_job_tests COMMAND macqc_job_tests)
 set_tests_properties(macqc_job_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 7200)
@@ -298,7 +298,7 @@ add_executable(macqc_custom_tests backend/tests/test_custom.cpp)
 target_link_libraries(macqc_custom_tests PRIVATE psilab_core)
 target_include_directories(macqc_custom_tests PRIVATE third_party)
 target_compile_definitions(macqc_custom_tests PRIVATE
-  MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
+  PSILAB_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
 add_test(NAME macqc_custom_tests COMMAND macqc_custom_tests)
 set_tests_properties(macqc_custom_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 3600)
@@ -317,7 +317,7 @@ add_executable(macqc_basis_tests backend/tests/test_basis_sets.cpp)
 target_link_libraries(macqc_basis_tests PRIVATE psilab_core)
 target_include_directories(macqc_basis_tests PRIVATE third_party)
 target_compile_definitions(macqc_basis_tests PRIVATE
-  MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
+  PSILAB_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
 add_test(NAME macqc_basis_tests COMMAND macqc_basis_tests)
 set_tests_properties(macqc_basis_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 3600)
@@ -326,7 +326,7 @@ add_executable(macqc_so_tests backend/tests/test_so_methods.cpp)
 target_link_libraries(macqc_so_tests PRIVATE psilab_core)
 target_include_directories(macqc_so_tests PRIVATE third_party)
 target_compile_definitions(macqc_so_tests PRIVATE
-  MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
+  PSILAB_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
 add_test(NAME macqc_so_tests COMMAND macqc_so_tests)
 set_tests_properties(macqc_so_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 3600)
@@ -337,7 +337,7 @@ add_executable(macqc_stability_tests backend/tests/test_scf_stability.cpp)
 target_link_libraries(macqc_stability_tests PRIVATE psilab_text)
 target_include_directories(macqc_stability_tests PRIVATE third_party)
 target_compile_definitions(macqc_stability_tests PRIVATE
-  MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
+  PSILAB_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
 add_test(NAME macqc_stability_tests COMMAND macqc_stability_tests)
 set_tests_properties(macqc_stability_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 1800)

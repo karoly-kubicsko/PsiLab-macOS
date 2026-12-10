@@ -10,7 +10,7 @@
 #include "psilab/helpers.h"
 #include "psilab/job.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -402,4 +402,4 @@ RHFHessianResult rhf_hessian(const Molecule& mol, const BasisSet& basis, const R
     return res;
 }
 
-}  // namespace macqc
+}  // namespace psilab

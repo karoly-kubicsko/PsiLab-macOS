@@ -5,7 +5,7 @@
 #include <cmath>
 #include <stdexcept>
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -374,4 +374,4 @@ Molecule make_molecule(const std::string& name, double R, double angle_degrees, 
     return mol;
 }
 
-}  // namespace macqc
+}  // namespace psilab

@@ -34,7 +34,7 @@
 #include "nlohmann/json.hpp"
 
 using nlohmann::json;
-using namespace macqc;
+using namespace psilab;
 
 static int g_checks = 0, g_failures = 0;
 
@@ -130,7 +130,7 @@ static void test_constants_and_alignment() {
 
 static void test_pyscf() {
     std::printf("\n== RHF frequencies and thermochemistry against PySCF and the hand evaluation\n");
-    const json ref = json::parse(read_file(std::string(MACQC_TEST_DATA_DIR) + "/frequency_reference.json"));
+    const json ref = json::parse(read_file(std::string(PSILAB_TEST_DATA_DIR) + "/frequency_reference.json"));
     std::printf("     reference: %s\n", ref["program"].get<std::string>().c_str());
     for (const auto& c : ref["cases"]) {
         const std::string label = c["molecule"].get<std::string>() + " " + c["basis"].get<std::string>() + " RHF";
@@ -181,7 +181,7 @@ static void test_pyscf() {
         check_max(label + ": S and Cv vs PySCF (older constants, masses) / J mol-1 K-1",
                   std::max(std::fabs(t.total.entropy - p["S_tot"].get<double>() * jk), std::fabs(t.total.cv - p["Cv_tot"].get<double>() * jk)),
                   2e-2);
-        std::printf("     %s: %.1f s; S = %.4f J/(mol K)\n", label.c_str(), macqc::seconds_since(t0), t.total.entropy);
+        std::printf("     %s: %.1f s; S = %.4f J/(mol K)\n", label.c_str(), psilab::seconds_since(t0), t.total.entropy);
     }
 }
 
@@ -190,7 +190,7 @@ static void test_numerical() {
     const ElectronicOptions o = tight();
     // RHF: finite differences of analytic gradients against the analytic Hessian
     {
-        const json ref = json::parse(read_file(std::string(MACQC_TEST_DATA_DIR) + "/frequency_reference.json"));
+        const json ref = json::parse(read_file(std::string(PSILAB_TEST_DATA_DIR) + "/frequency_reference.json"));
         const Molecule mol = molecule_from_json(ref["cases"][0]["atoms"]);
         const BasisSet b = build_basis(mol, "aug-cc-pVDZ", default_basis_directory());
         const HessianResult ha = run_hessian(mol, b, "RHF", o);
@@ -252,7 +252,7 @@ static void test_numerical() {
         }
         check_max(std::string(c.name) + ": relaxed dipole vs -dE/dF / e bohr", wd, 2e-7);
         std::printf("     %s: %d gradients vs %d energies; %.1f s; %s\n", c.name, hg.gradient_evaluations,
-                    hE.energy_evaluations, macqc::seconds_since(t0), G.modes.back().symmetry.c_str());
+                    hE.energy_evaluations, psilab::seconds_since(t0), G.modes.back().symmetry.c_str());
     }
 }
 
@@ -340,7 +340,7 @@ int main() {
         test_numerical();
         test_imaginary();
         test_nearly_linear();
-        std::printf("\n%d checks, %d failures (%.1f s)\n", g_checks, g_failures, macqc::seconds_since(t0));
+        std::printf("\n%d checks, %d failures (%.1f s)\n", g_checks, g_failures, psilab::seconds_since(t0));
     } catch (const std::exception& e) {
         std::printf("exception: %s\n", e.what());
         return 1;

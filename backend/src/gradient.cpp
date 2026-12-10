@@ -17,7 +17,7 @@
 #include "psilab/so_derivatives.h"
 #include "psilab/uhf_correlated.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -871,4 +871,4 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
     return g;
 }
 
-}  // namespace macqc
+}  // namespace psilab

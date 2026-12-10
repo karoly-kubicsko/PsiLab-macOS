@@ -136,7 +136,7 @@ extension AppModel {
             return
         }
         let header = try? JSONDecoder().decode(ArchiveHeader.self, from: Data(json.utf8))
-        // 22.0: a nuclear-motion output file (its archive is the result of macqc_nuclear_run_job)
+        // 22.0: a nuclear-motion output file (its archive is the result of psilab_nuclear_run_job)
         if header?.archive?.kind == "nuclear-motion" {
             do {
                 let r = try JSONDecoder().decode(NuclearResult.self, from: Data(json.utf8))

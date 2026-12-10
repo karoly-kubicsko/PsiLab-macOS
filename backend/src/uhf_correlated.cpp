@@ -28,7 +28,7 @@
 #include "psilab/job.h"
 #include "psilab/scf_derivatives.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -382,4 +382,4 @@ UHFCorrelatedGradient uhf_correlated_gradient(const Molecule& mol, const BasisSe
     return res;
 }
 
-}  // namespace macqc
+}  // namespace psilab

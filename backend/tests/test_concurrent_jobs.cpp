@@ -1,5 +1,5 @@
 // ΨLab 28.0 (review of 27.0, R-26): coupled-cluster jobs that run at the same time through the C API
-// (macqc_run_job), as in the app, which can run a single job and a potential-curve scan at once.
+// (psilab_run_job), as in the app, which can run a single job and a potential-curve scan at once.
 //
 // Until 28.0 the number of threads of the tensor products was a global (g_threads, tensor.cpp),
 // written at the start of every coupled-cluster or spin-orbital job and read during it: a data race
@@ -37,11 +37,11 @@ static int g_checks = 0;
     } while (0)
 
 static json run(const json& input) {
-    macqc_job* job = macqc_job_create();
-    char* r = macqc_run_job(input.dump().c_str(), job);
+    psilab_job* job = psilab_job_create();
+    char* r = psilab_run_job(input.dump().c_str(), job);
     const json j = json::parse(r);
-    macqc_free(r);
-    macqc_job_free(job);
+    psilab_free(r);
+    psilab_job_free(job);
     return j;
 }
 
@@ -88,7 +88,7 @@ int main() {
         sequential.push_back(outcome(run(jobs[i].second)));
         const Outcome& o = sequential.back();
         std::printf("     one after the other: %-26s %.10f E_h%s (%.1f s)\n", jobs[i].first.c_str(), o.energy,
-                    o.ok ? "" : (" error: " + o.error).c_str(), macqc::seconds_since(t0));
+                    o.ok ? "" : (" error: " + o.error).c_str(), psilab::seconds_since(t0));
         CHECK(o.ok);
         CHECK(std::fabs(o.energy - expected[i]) < 1e-9);
     }
@@ -102,7 +102,7 @@ int main() {
         });
     for (std::thread& t : threads) t.join();
     std::printf("     at the same time: the %zu jobs, %d times each (%.1f s)\n", jobs.size(), kRepeats,
-                macqc::seconds_since(t1));
+                psilab::seconds_since(t1));
     double worst = 0.0;
     for (std::size_t i = 0; i < jobs.size(); ++i)
         for (int k = 0; k < kRepeats; ++k) {

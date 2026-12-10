@@ -21,7 +21,7 @@
 
 #include "psilab/orbitals.h"
 
-namespace macqc {
+namespace psilab {
 namespace hydrogen {
 
 // ΨLab 27.0: the hydrogen-like ions (one electron, nuclear charge Z: He⁺, Li²⁺, …, Ar¹⁷⁺). Every
@@ -75,4 +75,4 @@ Surfaces surfaces(int n, int l, int m, bool real, double density, int max_points
                   double Z = 1.0);
 
 }  // namespace hydrogen
-}  // namespace macqc
+}  // namespace psilab

@@ -58,7 +58,7 @@ static int count(const std::string& text, const std::string& part) {
 }
 
 struct Run {
-    macqc::Output output;
+    psilab::Output output;
     std::string text, error;
 };
 
@@ -87,7 +87,7 @@ static std::string fmt(const char* f, double v) {
 }
 
 int main() {
-    std::ifstream f(std::string(MACQC_TEST_DATA_DIR) + "/stability_reference.json");
+    std::ifstream f(std::string(PSILAB_TEST_DATA_DIR) + "/stability_reference.json");
     if (!f) {
         std::printf("FAIL cannot read stability_reference.json\n");
         return 1;
@@ -104,14 +104,14 @@ int main() {
         // check (default)
         const auto t0 = Clock::now();
         const Run r = run_text(input);
-        const double seconds = macqc::seconds_since(t0);
+        const double seconds = psilab::seconds_since(t0);
         CHECK(r.error.empty());
         if (!r.output.molecular || !r.output.molecular->rhf || !r.output.molecular->stability) {
             CHECK(false);
             continue;
         }
-        const macqc::MolecularResult& m = *r.output.molecular;
-        const macqc::SCFStability& st = *m.stability;
+        const psilab::MolecularResult& m = *r.output.molecular;
+        const psilab::SCFStability& st = *m.stability;
         check_max(name + ": SCF energy unchanged by the check (E_h)", std::fabs(m.rhf->total_energy - e0), 1e-8);
         check_max(name + ": final energy of the job (E_h)", std::fabs(r.output.job->final_energy - e0), 1e-8);
         CHECK(st.mode == "check");
@@ -124,7 +124,7 @@ int main() {
                 found = true;
                 const double v = value.get<double>();
                 CHECK((e.eigenvalue < 0.0) == (v < 0.0));  // the sign
-                CHECK(e.unstable == (v < macqc::kStabilityThreshold));
+                CHECK(e.unstable == (v < psilab::kStabilityThreshold));
                 CHECK(e.converged);
                 check_max(name + ": lowest eigenvalue " + kind + " (E_h) vs PySCF", std::fabs(e.eigenvalue - v), 1e-6);
             }
@@ -132,7 +132,7 @@ int main() {
         }
         CHECK(st.analyses.front().eigenvalues.size() == c["eigenvalues"].size());
         const auto w = stability_warnings(m.warnings);
-        const std::string json_out = macqc::output_to_json(r.output);
+        const std::string json_out = psilab::output_to_json(r.output);
         const json j = json::parse(json_out);
         if (stable) {
             CHECK(w.empty());
@@ -172,8 +172,8 @@ int main() {
         const Run rf = run_text(input + "scf_stability = follow\n");
         CHECK(rf.error.empty());
         if (rf.output.molecular && rf.output.molecular->rhf && rf.output.molecular->stability) {
-            const macqc::MolecularResult& mf = *rf.output.molecular;
-            const macqc::SCFStability& sf = *mf.stability;
+            const psilab::MolecularResult& mf = *rf.output.molecular;
+            const psilab::SCFStability& sf = *mf.stability;
             check_max(name + ": follow, final energy (E_h) vs PySCF", std::fabs(rf.output.job->final_energy - elow), 1e-8);
             check_max(name + ": follow, SCF energy (E_h) vs PySCF", std::fabs(mf.rhf->total_energy - elow), 1e-8);
             CHECK(mf.rhf->reference == c["lowest_reference"].get<std::string>());
@@ -230,22 +230,22 @@ int main() {
                        "scf_stability    = follow"));
         // the C API (JSON of the app)
         const json& h2 = ref["cases"][2];
-        char* out = macqc_run(R"({"molecule":"H2","R":4.0,"basis":"cc-pVDZ","reference":"UHF","scfStability":"follow","threads":2,"printLevel":0})");
+        char* out = psilab_run(R"({"molecule":"H2","R":4.0,"basis":"cc-pVDZ","reference":"UHF","scfStability":"follow","threads":2,"printLevel":0})");
         const json j = json::parse(out);
-        macqc_free(out);
+        psilab_free(out);
         check_max("C API, scfStability = follow: H2 at 4 bohr (E_h) vs PySCF",
                   std::fabs(j["job"]["finalEnergy"].get<double>() - h2["lowest_energy"].get<double>()), 1e-8);
         CHECK(j["input"]["scfStability"] == "follow");
         CHECK(j["scfStability"]["followed"].get<bool>());
-        out = macqc_run(R"({"molecule":"H2","R":4.0,"basis":"cc-pVDZ","reference":"UHF","threads":2,"printLevel":0})");
+        out = psilab_run(R"({"molecule":"H2","R":4.0,"basis":"cc-pVDZ","reference":"UHF","threads":2,"printLevel":0})");
         const json j2 = json::parse(out);
-        macqc_free(out);
+        psilab_free(out);
         check_max("C API, default (check): H2 at 4 bohr, energy unchanged (E_h)",
                   std::fabs(j2["job"]["finalEnergy"].get<double>() - h2["energy"].get<double>()), 1e-8);
         CHECK(j2["scfStability"]["mode"] == "check" && !j2["scfStability"]["stable"].get<bool>());
-        out = macqc_run(R"({"molecule":"H2","basis":"cc-pVDZ","scfStability":"sometimes","printLevel":0})");
+        out = psilab_run(R"({"molecule":"H2","basis":"cc-pVDZ","scfStability":"sometimes","printLevel":0})");
         const json j3 = json::parse(out);
-        macqc_free(out);
+        psilab_free(out);
         CHECK(j3["error"].is_string() && contains(j3["error"].get<std::string>(), "scfStability must be check, follow or off"));
     }
 
@@ -255,9 +255,9 @@ int main() {
         CHECK(contains(psilab::estimate_text(psilab::parse_input_text(h2o)), "SCF stability check (scf_stability = check"));
         CHECK(!contains(psilab::estimate_text(psilab::parse_input_text(h2o + "scf_stability = off\n")), "SCF stability"));
         auto estimate = [](const std::string& in) {
-            char* out = macqc_run(in.c_str());
+            char* out = psilab_run(in.c_str());
             const json j = json::parse(out);
-            macqc_free(out);
+            psilab_free(out);
             return j;
         };
         const json e = estimate(R"({"molecule":"H2O","basis":"cc-pVDZ","estimateOnly":true})");

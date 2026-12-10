@@ -292,12 +292,12 @@ std::string nuclear_input(const std::string& path, const std::vector<std::string
     if (!psilab::read_text_file(path, text, why)) return "";  // read_input reports it
     if (!text.empty() && text.back() != '\n') text += '\n';
     for (const auto& o : options) text += o + "\n";
-    return macqc::is_nuclear_input_text(text) ? text : "";
+    return psilab::is_nuclear_input_text(text) ? text : "";
 }
 
-bool parse_nuclear(const std::string& path, const std::string& text, std::size_t options, macqc::NuclearMotionInput& in) {
+bool parse_nuclear(const std::string& path, const std::string& text, std::size_t options, psilab::NuclearMotionInput& in) {
     try {
-        in = macqc::parse_nuclear_input_text(text);
+        in = psilab::parse_nuclear_input_text(text);
     } catch (const std::exception& e) {
         std::string message = e.what();
         int line = 0;
@@ -310,8 +310,8 @@ bool parse_nuclear(const std::string& path, const std::string& text, std::size_t
     return true;
 }
 
-std::string nuclear_estimate_text(const macqc::NuclearMotionInput& in) {
-    const macqc::NuclearMotionEstimate e = macqc::estimate_nuclear_motion(in);
+std::string nuclear_estimate_text(const psilab::NuclearMotionInput& in) {
+    const psilab::NuclearMotionEstimate e = psilab::estimate_nuclear_motion(in);
     if (!e.refusal.empty()) return "Error: " + e.refusal + "\n";
     char buf[512];
     std::snprintf(buf, sizeof buf,
@@ -319,7 +319,7 @@ std::string nuclear_estimate_text(const macqc::NuclearMotionInput& in) {
                   "  basis functions (dimension of H)  %lld\n"
                   "  non-zero elements of H            %lld\n"
                   "  memory                            %.1f MB\n",
-                  macqc::isotopologue_name(in.isotopologue).c_str(), in.coordinates.c_str(), in.J, in.radial_points,
+                  psilab::isotopologue_name(in.isotopologue).c_str(), in.coordinates.c_str(), in.J, in.radial_points,
                   in.angular_points, e.dimension, e.nonzeros, e.memory_mb);
     return buf;
 }
@@ -334,9 +334,9 @@ bool open_output(std::ofstream& out, const std::string& path) {
 
 // Runs a nuclear-motion input (22.0): the output file as the app writes it, archive included.
 int run_nuclear(const std::string& inputPath, const std::string& text, std::size_t options, const std::string& outputPath) {
-    macqc::NuclearMotionInput in;
+    psilab::NuclearMotionInput in;
     if (!parse_nuclear(inputPath, text, options, in)) return 2;
-    const macqc::NuclearMotionEstimate est = macqc::estimate_nuclear_motion(in);
+    const psilab::NuclearMotionEstimate est = psilab::estimate_nuclear_motion(in);
     if (!est.refusal.empty()) {
         std::fprintf(stderr, "error in %s: %s\n", inputPath.c_str(), est.refusal.c_str());
         return 2;
@@ -361,14 +361,14 @@ int run_nuclear(const std::string& inputPath, const std::string& text, std::size
         if (!out) write_failed = true;
     };
     const auto t0 = std::chrono::steady_clock::now();
-    macqc::NuclearMotionResult r;
+    psilab::NuclearMotionResult r;
     std::string error;
     try {
-        r = macqc::run_nuclear_motion(in, sink, macqc::nuclear_archive_text);
+        r = psilab::run_nuclear_motion(in, sink, psilab::nuclear_archive_text);
     } catch (const std::exception& e) {
         error = e.what();
         if (written)
-            sink(macqc::nuclear_termination_text(
+            sink(psilab::nuclear_termination_text(
                 "error", std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(), error));
     }
     if (out.is_open()) out.close();
@@ -387,17 +387,17 @@ int run_nuclear(const std::string& inputPath, const std::string& text, std::size
                  r.levels.size(), r.converged ? "converged" : "NOT converged", r.dimension);
     if (!r.levels.empty()) {
         const double e1 = r.levels.front().energy;
-        std::fprintf(summary, "  E1 = %.10f E_h (%.4f cm^-1 above the minimum); E - E1 (cm^-1):", e1, e1 * macqc::codata2018::kHartreeInWavenumbers);
+        std::fprintf(summary, "  E1 = %.10f E_h (%.4f cm^-1 above the minimum); E - E1 (cm^-1):", e1, e1 * psilab::codata2018::kHartreeInWavenumbers);
         for (std::size_t k = 1; k < r.levels.size() && k < 8; ++k)
-            std::fprintf(summary, " %.4f", (r.levels[k].energy - e1) * macqc::codata2018::kHartreeInWavenumbers);
+            std::fprintf(summary, " %.4f", (r.levels[k].energy - e1) * psilab::codata2018::kHartreeInWavenumbers);
         std::fprintf(summary, r.levels.size() > 8 ? " ...\n" : "\n");
         // 28.0 (review of 27.0, R-20): the assignments of the same levels
         if (r.levels.front().assignment.known) {
             std::fprintf(summary, "  Assignment (v1 v2 v3) J_KaKc:");
             for (std::size_t k = 0; k < r.levels.size() && k < 8; ++k) {
-                const macqc::NuclearAssignment& a = r.levels[k].assignment;
-                const std::string rot = macqc::nuclear_rotational_label(a);
-                std::fprintf(summary, "%s %s %s%s%s", k == 0 ? "" : ",", macqc::nuclear_vibrational_label(a).c_str(),
+                const psilab::NuclearAssignment& a = r.levels[k].assignment;
+                const std::string rot = psilab::nuclear_rotational_label(a);
+                std::fprintf(summary, "%s %s %s%s%s", k == 0 ? "" : ",", psilab::nuclear_vibrational_label(a).c_str(),
                              rot.empty() ? "?" : rot.c_str(), a.spin.empty() ? "" : " ", a.spin.c_str());
             }
             std::fprintf(summary, r.levels.size() > 8 ? " ...\n" : "\n");
@@ -438,8 +438,8 @@ int run_one(const std::string& inputPath, const std::vector<std::string>& option
         out.flush();
         if (!out) write_failed = true;
     };
-    const bool streamed = !macqc::is_heh_input(settings.input);
-    const psilab::RunResult result = psilab::run_to_text(settings, streamed ? macqc::OutputSink(sink) : macqc::OutputSink());
+    const bool streamed = !psilab::is_heh_input(settings.input);
+    const psilab::RunResult result = psilab::run_to_text(settings, streamed ? psilab::OutputSink(sink) : psilab::OutputSink());
     if (result.text.empty()) {
         if (!to_stdout && !written) {  // 28.0: no empty output file
             out.close();
@@ -478,7 +478,7 @@ int run_one(const std::string& inputPath, const std::vector<std::string>& option
                 std::fprintf(summary, "  lowest point %d (%.6f %s): E = %.10f E_h; highest point %d (%.6f %s): %.4f kcal/mol above\n",
                             lo.index + 1, ang ? lo.value : lo.value * psilab::kBohrToAngstrom, ang ? "deg" : "angstrom",
                             lo.energy, hi.index + 1, ang ? hi.value : hi.value * psilab::kBohrToAngstrom,
-                            ang ? "deg" : "angstrom", (hi.energy - lo.energy) * macqc::codata2018::kHartreeKcalPerMol);
+                            ang ? "deg" : "angstrom", (hi.energy - lo.energy) * psilab::codata2018::kHartreeKcalPerMol);
             }
         }
         if (j.harmonic) {
@@ -523,7 +523,7 @@ static int run_main(int argc, char** argv) {
     if (!std::strcmp(argv[1], "--example")) {
         // 22.0: psilab --example nuclear (a nuclear-motion input)
         if (argc > 2 && (!std::strcmp(argv[2], "nuclear") || !std::strcmp(argv[2], "nuclear-motion"))) {
-            std::cout << macqc::nuclear_example_input();
+            std::cout << psilab::nuclear_example_input();
             return 0;
         }
         std::cout << psilab::example_input();
@@ -539,7 +539,7 @@ static int run_main(int argc, char** argv) {
             if (args.inputs.size() > 1) std::printf("== %s\n", input.c_str());
             const std::string nuclear = nuclear_input(input, args.options);
             if (!nuclear.empty()) {
-                macqc::NuclearMotionInput in;
+                psilab::NuclearMotionInput in;
                 if (!parse_nuclear(input, nuclear, args.options.size(), in)) {
                     worst = std::max(worst, 2);
                     continue;

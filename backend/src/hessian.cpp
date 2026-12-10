@@ -20,7 +20,7 @@
 #include "psilab/job.h"
 #include "psilab/rhf_derivatives.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -874,4 +874,4 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
     return r;
 }
 
-}  // namespace macqc
+}  // namespace psilab

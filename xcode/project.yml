@@ -109,7 +109,7 @@ targets:
         CLANG_CXX_LIBRARY: libc++
         OTHER_CPLUSPLUSFLAGS: "$(inherited) -ffp-contract=off"
         # Matrix products (coupled cluster, Full-CI, integral transformation) with Apple's BLAS.
-        GCC_PREPROCESSOR_DEFINITIONS: "$(inherited) MACQC_USE_ACCELERATE=1"
+        GCC_PREPROCESSOR_DEFINITIONS: "$(inherited) PSILAB_USE_ACCELERATE=1"
         # Ad-hoc signing: runs locally (Apple Silicon requires some signature).
         CODE_SIGN_STYLE: Manual
         CODE_SIGN_IDENTITY: "-"

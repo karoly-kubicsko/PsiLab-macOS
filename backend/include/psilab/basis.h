@@ -11,7 +11,7 @@
 
 #include "psilab/molecule.h"
 
-namespace macqc {
+namespace psilab {
 
 // Highest angular momentum the integral engine supports (h functions, l = 5;
 // the tables are sized for one more).
@@ -76,7 +76,7 @@ std::string basis_file_name(const std::string& canonical_name);
 std::string basis_function_types(const std::string& name);
 
 // Default basis directory: $PSILAB_BASIS_DIR if set, else the compile-time default
-// (MACQC_BASIS_DIR, the repository's basis/ folder), else "basis".
+// (PSILAB_DEFAULT_BASIS_DIR, the repository's basis/ folder), else "basis".
 std::string default_basis_directory();
 
 // A contracted shell of Gaussians on an atom: real solid harmonics (spherical, "pure",
@@ -151,4 +151,4 @@ std::vector<double> normalized_coefficients(int l, const std::vector<double>& ex
 // Letter of an angular momentum (0 -> 's', 5 -> 'h').
 char angular_letter(int l);
 
-}  // namespace macqc
+}  // namespace psilab

@@ -20,7 +20,7 @@
 #include "psilab/parallel.h"
 #include "psilab/tensor.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -926,4 +926,4 @@ CorrelatedDensity ccsd_lagrangian_densities(int oi, int vi, const std::vector<do
     return d;
 }
 
-}  // namespace macqc
+}  // namespace psilab

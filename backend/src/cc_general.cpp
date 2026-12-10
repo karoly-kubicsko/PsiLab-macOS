@@ -40,7 +40,7 @@
 #include "psilab/linalg.h"
 #include "psilab/parallel.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -1122,4 +1122,4 @@ CCResult run_cc_spin_orbital(const MOIntegrals& mo, int nocc, int max_rank, doub
     return res;
 }
 
-}  // namespace macqc
+}  // namespace psilab

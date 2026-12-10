@@ -10,7 +10,7 @@
 #include "psilab/molecular.h"
 #include "psilab/scf.h"
 
-namespace macqc {
+namespace psilab {
 
 struct Input {
     // "HeH+" (default): the Szabo-Ostlund STO-nG calculation (HF + FCI), unchanged
@@ -134,7 +134,7 @@ Input parse_input_json(const std::string& text);
 // of the result.
 std::string output_to_json(const Output& out, int indent = -1);
 
-// 28.0 (R-25): the output JSON of macqc_run_job when it fails with an exception that is not a
+// 28.0 (R-25): the output JSON of psilab_run_job when it fails with an exception that is not a
 // std::exception: {"input":{},"error":"internal error",...} (decodable by the app).
 const char* internal_error_output_json();
 
@@ -149,4 +149,4 @@ std::string output_appendix(const Output& out);
 // if there is none.
 std::string archive_from_output_text(const std::string& text);
 
-}  // namespace macqc
+}  // namespace psilab

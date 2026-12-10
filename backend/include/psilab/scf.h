@@ -9,7 +9,7 @@
 #include "psilab/integrals.h"
 #include "psilab/linalg.h"
 
-namespace macqc {
+namespace psilab {
 
 struct HFOptions {
     bool exact_erf = false;     // use std::erf instead of derfother
@@ -65,4 +65,4 @@ private:
     std::vector<SCFIteration> history_;
 };
 
-}  // namespace macqc
+}  // namespace psilab

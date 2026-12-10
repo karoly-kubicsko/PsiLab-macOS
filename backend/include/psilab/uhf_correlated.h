@@ -13,7 +13,7 @@
 #include "psilab/rhf_derivatives.h"
 #include "psilab/so_methods.h"
 
-namespace macqc {
+namespace psilab {
 
 struct UHFCorrelatedGradient {
     std::vector<double> gradient;      // 3 n_atoms (E_h/bohr)
@@ -35,4 +35,4 @@ UHFCorrelatedGradient uhf_correlated_gradient(const Molecule& mol, const BasisSe
                                              const SODensities& d, int threads = 0, double memory_mb = 1024.0,
                                              const CPHFCallback& progress = CPHFCallback());
 
-}  // namespace macqc
+}  // namespace psilab

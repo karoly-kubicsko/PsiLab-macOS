@@ -19,7 +19,7 @@
 #include "psilab/optimizer.h"
 #include "psilab/rhf.h"
 
-namespace macqc {
+namespace psilab {
 
 // Collects the text and passes every piece to an optional sink (streaming).
 class OutputWriter {
@@ -80,4 +80,4 @@ std::string optimization_result_block(const OptimizationResult& r);
 std::string frequency_block(const Molecule& mol, const HessianResult& h, const HarmonicAnalysis& a);
 std::string thermochemistry_block(const ThermoResult& t);
 
-}  // namespace macqc
+}  // namespace psilab

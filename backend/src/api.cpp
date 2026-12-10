@@ -26,7 +26,7 @@
 #include "psilab/structure_file.h"
 #include "nlohmann/json.hpp"
 
-namespace macqc {
+namespace psilab {
 
 using nlohmann::json;
 
@@ -849,8 +849,8 @@ bool get_bool(const json& j, const char* key, bool fallback) {
 // spherical functions m = -l .. l from "first" on; 14.0: atoms with an "ecp" object (core
 // electrons, local part, projected parts), "pure": false for a Cartesian shell,
 // its (l+1)(l+2)/2 functions xx, xy, xz, yy, yz, zz ...; absent means spherical) and the orbital
-// sets with their AO coefficients. The app passes it back to macqc_orbital_surface and
-// macqc_orbital_plane.
+// sets with their AO coefficients. The app passes it back to psilab_orbital_surface and
+// psilab_orbital_plane.
 json orbitals_json(const OrbitalData& d) {
     json j;
     j["basis"] = d.basis_name;
@@ -1522,29 +1522,29 @@ std::string archive_from_output_text(const std::string& text) {
     return "";  // no end marker: incomplete
 }
 
-}  // namespace macqc
+}  // namespace psilab
 
-struct macqc_job {
-    macqc::Job job;
+struct psilab_job {
+    psilab::Job job;
 };
 
 extern "C" {
 
-char* macqc_run(const char* input_json) { return macqc_run_job(input_json, nullptr); }
+char* psilab_run(const char* input_json) { return psilab_run_job(input_json, nullptr); }
 
-macqc_job* macqc_job_create(void) {
+psilab_job* psilab_job_create(void) {
     try {
-        return new macqc_job();
+        return new psilab_job();
     } catch (...) {
         return nullptr;
     }
 }
 
-void macqc_job_cancel(macqc_job* job) {
+void psilab_job_cancel(psilab_job* job) {
     if (job) job->job.cancelled.store(true);
 }
 
-void macqc_job_progress(const macqc_job* job, int* stage, int* iteration, double* energy, double* residual) {
+void psilab_job_progress(const psilab_job* job, int* stage, int* iteration, double* energy, double* residual) {
     if (!job) return;
     if (stage) *stage = job->job.stage.load(std::memory_order_relaxed);
     if (iteration) *iteration = job->job.iteration.load(std::memory_order_relaxed);
@@ -1552,7 +1552,7 @@ void macqc_job_progress(const macqc_job* job, int* stage, int* iteration, double
     if (residual) *residual = job->job.residual.load(std::memory_order_relaxed);
 }
 
-void macqc_job_free(macqc_job* job) { delete job; }
+void psilab_job_free(psilab_job* job) { delete job; }
 
 namespace {
 char* copy_string(const std::string& s) {
@@ -1563,7 +1563,7 @@ char* copy_string(const std::string& s) {
 }
 }  // namespace
 
-char* macqc_job_output(const macqc_job* job, long long offset, long long* total) {
+char* psilab_job_output(const psilab_job* job, long long offset, long long* total) {
     if (total) *total = 0;
     if (!job) return copy_string("");
     try {
@@ -1576,7 +1576,7 @@ char* macqc_job_output(const macqc_job* job, long long offset, long long* total)
     }
 }
 
-char* macqc_job_progress_text(const macqc_job* job) {
+char* psilab_job_progress_text(const psilab_job* job) {
     if (!job) return copy_string("");
     try {
         return copy_string(job->job.progress_text());
@@ -1589,7 +1589,7 @@ char* macqc_job_progress_text(const macqc_job* job) {
 
 // ---- ΨLab 20.0/21.0: nuclear motion (JSON in and out)
 
-namespace macqc {
+namespace psilab {
 
 NuclearMotionInput parse_nuclear_input_json(const std::string& text) {
     using nlohmann::json;
@@ -1804,13 +1804,13 @@ std::string nuclear_archive_text(const NuclearMotionResult& r) {
     return archive_text(std::move(j), "nuclear-motion");
 }
 
-}  // namespace macqc
+}  // namespace psilab
 
 namespace {
 // 21.0: the last nuclear-motion result with its eigenvectors and start vector, for
-// macqc_nuclear_export (the JSON result carries its "exportId"; a new run replaces it).
+// psilab_nuclear_export (the JSON result carries its "exportId"; a new run replaces it).
 std::mutex g_nuclear_export_mutex;
-std::shared_ptr<const macqc::NuclearMotionResult> g_nuclear_export;
+std::shared_ptr<const psilab::NuclearMotionResult> g_nuclear_export;
 std::string g_nuclear_export_id;
 unsigned long long g_nuclear_export_counter = 0;
 
@@ -1824,22 +1824,22 @@ char* nuclear_copy(const std::string& s) {
 
 extern "C" {
 
-char* macqc_nuclear_run_job(const char* input_json, macqc_job* job) {
-    macqc::JobScope scope(job ? &job->job : nullptr);
+char* psilab_nuclear_run_job(const char* input_json, psilab_job* job) {
+    psilab::JobScope scope(job ? &job->job : nullptr);
     const auto start = std::chrono::steady_clock::now();
     using nlohmann::json;
     std::string result;
     try {
         json j;
         try {
-            const macqc::NuclearMotionInput in = macqc::parse_nuclear_input_json(input_json ? input_json : "");
-            macqc::NuclearOutputSink sink;
+            const psilab::NuclearMotionInput in = psilab::parse_nuclear_input_json(input_json ? input_json : "");
+            psilab::NuclearOutputSink sink;
             if (job) sink = [job](const std::string& text) { job->job.append_output(text); };
-            auto r = std::make_shared<macqc::NuclearMotionResult>(
-                macqc::run_nuclear_motion(in, sink, macqc::nuclear_archive_text));
-            j = macqc::nuclear_result_json(*r);
+            auto r = std::make_shared<psilab::NuclearMotionResult>(
+                psilab::run_nuclear_motion(in, sink, psilab::nuclear_archive_text));
+            j = psilab::nuclear_result_json(*r);
             // 28.0 (R-25): a non-finite number in the result is an error, not a number
-            if (const std::string failed = macqc::non_finite_error(j); !failed.empty()) throw std::runtime_error(failed);
+            if (const std::string failed = psilab::non_finite_error(j); !failed.empty()) throw std::runtime_error(failed);
             {
                 std::lock_guard<std::mutex> lock(g_nuclear_export_mutex);
                 g_nuclear_export_id = "nuclear-" + std::to_string(++g_nuclear_export_counter) + "-" +
@@ -1855,20 +1855,20 @@ char* macqc_nuclear_run_job(const char* input_json, macqc_job* job) {
                 const bool cancelled = std::string(e.what()) == "calculation cancelled";
                 std::size_t total = 0;
                 if (!job->job.output_since(0, &total).empty())
-                    job->job.append_output(macqc::nuclear_termination_text(cancelled ? "cancelled" : "error",
-                                                                           macqc::seconds_since(start), e.what()));
+                    job->job.append_output(psilab::nuclear_termination_text(cancelled ? "cancelled" : "error",
+                                                                           psilab::seconds_since(start), e.what()));
                 j["output"] = job->job.output_since(0, &total);
             }
         }
         result = j.dump(-1, ' ', false, json::error_handler_t::replace);
-        macqc::report_progress(macqc::JobStage::Done);
+        psilab::report_progress(psilab::JobStage::Done);
     } catch (...) {
         result = "{\"error\":\"internal error\",\"levels\":[]}";
     }
     return nuclear_copy(result);
 }
 
-char* macqc_nuclear_export(const char* request_json) {
+char* psilab_nuclear_export(const char* request_json) {
     using nlohmann::json;
     json out;
     try {
@@ -1877,13 +1877,13 @@ char* macqc_nuclear_export(const char* request_json) {
         const std::string id = req.value("exportId", std::string());
         const std::string path = req.value("path", std::string());
         if (path.empty()) throw std::invalid_argument("no file name");
-        std::shared_ptr<const macqc::NuclearMotionResult> r;
+        std::shared_ptr<const psilab::NuclearMotionResult> r;
         {
             std::lock_guard<std::mutex> lock(g_nuclear_export_mutex);
             if (g_nuclear_export && id == g_nuclear_export_id) r = g_nuclear_export;
         }
         if (!r) throw std::invalid_argument("this result is no longer in memory (a later calculation replaced it, or the app was restarted): run it again to export");
-        macqc::write_nuclear_export(*r, path, req.value("eigenvalues", false), req.value("eigenvectors", false),
+        psilab::write_nuclear_export(*r, path, req.value("eigenvalues", false), req.value("eigenvectors", false),
                                     req.value("startVector", false));
         out = json{{"error", nullptr}, {"path", path}};
     } catch (const std::exception& e) {
@@ -1894,12 +1894,12 @@ char* macqc_nuclear_export(const char* request_json) {
     return nuclear_copy(out.dump(-1, ' ', false, json::error_handler_t::replace));
 }
 
-char* macqc_nuclear_estimate(const char* input_json) {
+char* psilab_nuclear_estimate(const char* input_json) {
     using nlohmann::json;
     json j;
     try {
-        const macqc::NuclearMotionInput in = macqc::parse_nuclear_input_json(input_json ? input_json : "");
-        const macqc::NuclearMotionEstimate e = macqc::estimate_nuclear_motion(in);
+        const psilab::NuclearMotionInput in = psilab::parse_nuclear_input_json(input_json ? input_json : "");
+        const psilab::NuclearMotionEstimate e = psilab::estimate_nuclear_motion(in);
         j = json{{"error", nullptr}, {"dimension", e.dimension}, {"nonzeros", e.nonzeros}, {"memoryMB", e.memory_mb},
                  {"refusal", e.refusal.empty() ? json(nullptr) : json(e.refusal)}};
     } catch (const std::exception& e) {
@@ -1910,24 +1910,24 @@ char* macqc_nuclear_estimate(const char* input_json) {
     return nuclear_copy(j.dump(-1, ' ', false, json::error_handler_t::replace));
 }
 
-char* macqc_run_job(const char* input_json, macqc_job* job) {
-    macqc::JobScope scope(job ? &job->job : nullptr);
+char* psilab_run_job(const char* input_json, psilab_job* job) {
+    psilab::JobScope scope(job ? &job->job : nullptr);
     std::string result;
     try {
-        macqc::Output out;
+        psilab::Output out;
         try {
-            const macqc::Input in = macqc::parse_input_json(input_json ? input_json : "");
-            macqc::OutputSink sink;
+            const psilab::Input in = psilab::parse_input_json(input_json ? input_json : "");
+            psilab::OutputSink sink;
             if (job) sink = [job](const std::string& text) { job->job.append_output(text); };
-            out = macqc::run_calculation(in, sink);
+            out = psilab::run_calculation(in, sink);
         } catch (const std::exception& e) {
-            out = macqc::Output();
+            out = psilab::Output();
             out.error = e.what();
         }
-        result = macqc::output_to_json(out);
-        macqc::report_progress(macqc::JobStage::Done);
+        result = psilab::output_to_json(out);
+        psilab::report_progress(psilab::JobStage::Done);
     } catch (...) {
-        result = macqc::internal_error_output_json();
+        result = psilab::internal_error_output_json();
     }
     char* buf = static_cast<char*>(std::malloc(result.size() + 1));
     if (!buf) return nullptr;
@@ -1935,7 +1935,7 @@ char* macqc_run_job(const char* input_json, macqc_job* job) {
     return buf;
 }
 
-void macqc_free(char* p) { std::free(p); }
+void psilab_free(char* p) { std::free(p); }
 
 }  // extern "C"
 
@@ -1949,7 +1949,7 @@ T* copy_array(const std::vector<T>& v) {
     return p;
 }
 
-void clear_mesh(macqc_mesh* m) {
+void clear_mesh(psilab_mesh* m) {
     if (!m) return;
     m->vertex_count = 0;
     m->triangle_count = 0;
@@ -1958,14 +1958,14 @@ void clear_mesh(macqc_mesh* m) {
     m->indices = nullptr;
 }
 
-void fill_mesh(const macqc::Mesh& src, macqc_mesh* m) {
+void fill_mesh(const psilab::Mesh& src, psilab_mesh* m) {
     clear_mesh(m);
     if (!m || src.vertex_count() == 0 || src.triangle_count() == 0) return;
     m->positions = copy_array(src.positions);
     m->normals = copy_array(src.normals);
     m->indices = copy_array(src.indices);
     if (!m->positions || !m->normals || !m->indices) {
-        macqc_mesh_free(m);
+        psilab_mesh_free(m);
         throw std::bad_alloc();
     }
     m->vertex_count = static_cast<int>(src.vertex_count());
@@ -1976,140 +1976,140 @@ void fill_mesh(const macqc::Mesh& src, macqc_mesh* m) {
 
 extern "C" {
 
-char* macqc_orbital_surface(const char* orbitals_json, int set, int orbital, double isovalue, int max_points,
-                            macqc_mesh* positive, macqc_mesh* negative) {
+char* psilab_orbital_surface(const char* orbitals_json, int set, int orbital, double isovalue, int max_points,
+                            psilab_mesh* positive, psilab_mesh* negative) {
     clear_mesh(positive);
     clear_mesh(negative);
     try {
         if (!orbitals_json) throw std::runtime_error("orbitals: no input");
-        const macqc::OrbitalData d = macqc::orbitals_from_json(orbitals_json);
-        const std::vector<double>& c = macqc::chosen_orbital(d, set, orbital);
-        const macqc::OrbitalSurfaces s =
-            macqc::orbital_surfaces(d, c, isovalue, max_points > 0 ? max_points : 400000, 0);
+        const psilab::OrbitalData d = psilab::orbitals_from_json(orbitals_json);
+        const std::vector<double>& c = psilab::chosen_orbital(d, set, orbital);
+        const psilab::OrbitalSurfaces s =
+            psilab::orbital_surfaces(d, c, isovalue, max_points > 0 ? max_points : 400000, 0);
         fill_mesh(s.positive, positive);
         fill_mesh(s.negative, negative);
         return nullptr;
     } catch (const std::exception& e) {
-        macqc_mesh_free(positive);
-        macqc_mesh_free(negative);
+        psilab_mesh_free(positive);
+        psilab_mesh_free(negative);
         return copy_string(e.what());
     }
 }
 
 // ΨLab 25.0: the analytic hydrogen atom
-char* macqc_hydrogen_radial(int n, int l, const double* r, int count, double* out) {
+char* psilab_hydrogen_radial(int n, int l, const double* r, int count, double* out) {
     try {
-        macqc::hydrogen::check_quantum_numbers(n, l, 0);
+        psilab::hydrogen::check_quantum_numbers(n, l, 0);
         if (count < 0 || (count > 0 && (!r || !out))) throw std::runtime_error("hydrogen: missing argument");
-        for (int i = 0; i < count; ++i) out[i] = macqc::hydrogen::radial(n, l, r[i]);
+        for (int i = 0; i < count; ++i) out[i] = psilab::hydrogen::radial(n, l, r[i]);
         return nullptr;
     } catch (const std::exception& e) {
         return copy_string(e.what());
     }
 }
 
-char* macqc_hydrogen_angular(int l, int m, int real, const double* theta, const double* phi, int count, double* out) {
+char* psilab_hydrogen_angular(int l, int m, int real, const double* theta, const double* phi, int count, double* out) {
     try {
         // 28.0 (R-25): l is checked before l + 1 is formed (27.0: signed overflow for l = INT_MAX)
-        if (l < 0 || l >= macqc::hydrogen::kMaxN)
-            throw std::invalid_argument("hydrogen: l must be 0 ... " + std::to_string(macqc::hydrogen::kMaxN - 1) + " (got " +
+        if (l < 0 || l >= psilab::hydrogen::kMaxN)
+            throw std::invalid_argument("hydrogen: l must be 0 ... " + std::to_string(psilab::hydrogen::kMaxN - 1) + " (got " +
                                         std::to_string(l) + ")");
-        macqc::hydrogen::check_quantum_numbers(l + 1, l, m);
+        psilab::hydrogen::check_quantum_numbers(l + 1, l, m);
         if (count < 0 || (count > 0 && (!theta || !phi || !out))) throw std::runtime_error("hydrogen: missing argument");
-        for (int i = 0; i < count; ++i) out[i] = macqc::hydrogen::angular(l, m, real != 0, theta[i], phi[i]);
+        for (int i = 0; i < count; ++i) out[i] = psilab::hydrogen::angular(l, m, real != 0, theta[i], phi[i]);
         return nullptr;
     } catch (const std::exception& e) {
         return copy_string(e.what());
     }
 }
 
-char* macqc_hydrogen_surface(int n, int l, int m, int real, double density, int max_points, macqc_mesh* positive,
-                             macqc_mesh* negative, double* half_width, double* max_density) {
+char* psilab_hydrogen_surface(int n, int l, int m, int real, double density, int max_points, psilab_mesh* positive,
+                             psilab_mesh* negative, double* half_width, double* max_density) {
     clear_mesh(positive);
     clear_mesh(negative);
     try {
-        const macqc::hydrogen::Surfaces s =
-            macqc::hydrogen::surfaces(n, l, m, real != 0, density, max_points > 0 ? max_points : 1000000, 0);
+        const psilab::hydrogen::Surfaces s =
+            psilab::hydrogen::surfaces(n, l, m, real != 0, density, max_points > 0 ? max_points : 1000000, 0);
         fill_mesh(s.positive, positive);
         fill_mesh(s.negative, negative);
         if (half_width) *half_width = s.half_width;
         if (max_density) *max_density = s.max_density;
         return nullptr;
     } catch (const std::exception& e) {
-        macqc_mesh_free(positive);
-        macqc_mesh_free(negative);
+        psilab_mesh_free(positive);
+        psilab_mesh_free(negative);
         return copy_string(e.what());
     }
 }
 
 // ΨLab 27.0: the hydrogen-like ions
-char* macqc_hydrogenic_radial(double Z, int n, int l, const double* r, int count, double* out) {
+char* psilab_hydrogenic_radial(double Z, int n, int l, const double* r, int count, double* out) {
     try {
-        macqc::hydrogen::check_quantum_numbers(n, l, 0);
-        macqc::hydrogen::check_nuclear_charge(Z);
+        psilab::hydrogen::check_quantum_numbers(n, l, 0);
+        psilab::hydrogen::check_nuclear_charge(Z);
         if (count < 0 || (count > 0 && (!r || !out))) throw std::runtime_error("hydrogen: missing argument");
-        for (int i = 0; i < count; ++i) out[i] = macqc::hydrogen::radial(n, l, r[i], Z);
+        for (int i = 0; i < count; ++i) out[i] = psilab::hydrogen::radial(n, l, r[i], Z);
         return nullptr;
     } catch (const std::exception& e) {
         return copy_string(e.what());
     }
 }
 
-char* macqc_hydrogenic_surface(double Z, int n, int l, int m, int real, double density, int max_points,
-                               macqc_mesh* positive, macqc_mesh* negative, double* half_width, double* max_density) {
+char* psilab_hydrogenic_surface(double Z, int n, int l, int m, int real, double density, int max_points,
+                               psilab_mesh* positive, psilab_mesh* negative, double* half_width, double* max_density) {
     clear_mesh(positive);
     clear_mesh(negative);
     try {
-        const macqc::hydrogen::Surfaces s =
-            macqc::hydrogen::surfaces(n, l, m, real != 0, density, max_points > 0 ? max_points : 1000000, 0, Z);
+        const psilab::hydrogen::Surfaces s =
+            psilab::hydrogen::surfaces(n, l, m, real != 0, density, max_points > 0 ? max_points : 1000000, 0, Z);
         fill_mesh(s.positive, positive);
         fill_mesh(s.negative, negative);
         if (half_width) *half_width = s.half_width;
         if (max_density) *max_density = s.max_density;
         return nullptr;
     } catch (const std::exception& e) {
-        macqc_mesh_free(positive);
-        macqc_mesh_free(negative);
+        psilab_mesh_free(positive);
+        psilab_mesh_free(negative);
         return copy_string(e.what());
     }
 }
 
 // ΨLab 27.0: the hydrogen molecule ion
-char* macqc_h2plus(const char* input_json) {
-    return copy_string(macqc::h2plus::run_json(input_json ? input_json : "{}"));
+char* psilab_h2plus(const char* input_json) {
+    return copy_string(psilab::h2plus::run_json(input_json ? input_json : "{}"));
 }
 
-char* macqc_h2plus_surface(double R, int m, int q, int k, int phi, double density, int max_points,
-                           macqc_mesh* positive, macqc_mesh* negative, double* half_width, double* max_density) {
+char* psilab_h2plus_surface(double R, int m, int q, int k, int phi, double density, int max_points,
+                           psilab_mesh* positive, psilab_mesh* negative, double* half_width, double* max_density) {
     clear_mesh(positive);
     clear_mesh(negative);
     try {
-        const macqc::h2plus::Solution sol = macqc::h2plus::solve(R, {m, q, k});
-        const macqc::h2plus::Phi p = phi == 1 ? macqc::h2plus::Phi::sine
-                                   : phi == 2 ? macqc::h2plus::Phi::complex : macqc::h2plus::Phi::cosine;
-        const macqc::h2plus::Surfaces s =
-            macqc::h2plus::surfaces(sol, p, density, max_points > 0 ? max_points : 1000000, 0);
+        const psilab::h2plus::Solution sol = psilab::h2plus::solve(R, {m, q, k});
+        const psilab::h2plus::Phi p = phi == 1 ? psilab::h2plus::Phi::sine
+                                   : phi == 2 ? psilab::h2plus::Phi::complex : psilab::h2plus::Phi::cosine;
+        const psilab::h2plus::Surfaces s =
+            psilab::h2plus::surfaces(sol, p, density, max_points > 0 ? max_points : 1000000, 0);
         fill_mesh(s.positive, positive);
         fill_mesh(s.negative, negative);
         if (half_width) *half_width = s.half_width;
         if (max_density) *max_density = s.max_density;
         return nullptr;
     } catch (const std::exception& e) {
-        macqc_mesh_free(positive);
-        macqc_mesh_free(negative);
+        psilab_mesh_free(positive);
+        psilab_mesh_free(negative);
         return copy_string(e.what());
     }
 }
 
-char* macqc_orbital_plane(const char* orbitals_json, int set, int orbital, const double* origin, const double* u,
+char* psilab_orbital_plane(const char* orbitals_json, int set, int orbital, const double* origin, const double* u,
                           const double* v, int nu, int nv, float* values) {
     try {
         if (!orbitals_json || !origin || !u || !v || !values) throw std::runtime_error("orbitals: missing argument");
         if (nu < 1 || nv < 1 || static_cast<long long>(nu) * nv > 16000000LL)
             throw std::runtime_error("orbitals: the plane must have 1 to 16 million points");
-        const macqc::OrbitalData d = macqc::orbitals_from_json(orbitals_json);
-        const std::vector<double>& c = macqc::chosen_orbital(d, set, orbital);
-        macqc::GridSpec g;
+        const psilab::OrbitalData d = psilab::orbitals_from_json(orbitals_json);
+        const std::vector<double>& c = psilab::chosen_orbital(d, set, orbital);
+        psilab::GridSpec g;
         for (int k = 0; k < 3; ++k) {
             g.origin[k] = origin[k];
             g.axes[0][k] = u[k];
@@ -2117,7 +2117,7 @@ char* macqc_orbital_plane(const char* orbitals_json, int set, int orbital, const
             g.axes[2][k] = 0.0;
         }
         g.n = {nu, nv, 1};
-        const std::vector<double> w = macqc::orbital_grid(d, c, g, 0);
+        const std::vector<double> w = psilab::orbital_grid(d, c, g, 0);
         for (std::size_t k = 0; k < w.size(); ++k) values[k] = static_cast<float>(w[k]);
         return nullptr;
     } catch (const std::exception& e) {
@@ -2125,7 +2125,7 @@ char* macqc_orbital_plane(const char* orbitals_json, int set, int orbital, const
     }
 }
 
-void macqc_mesh_free(macqc_mesh* mesh) {
+void psilab_mesh_free(psilab_mesh* mesh) {
     if (!mesh) return;
     std::free(mesh->positions);
     std::free(mesh->normals);
@@ -2133,11 +2133,11 @@ void macqc_mesh_free(macqc_mesh* mesh) {
     clear_mesh(mesh);
 }
 
-char* macqc_parse_structure(const char* text, const char* hint) {
+char* psilab_parse_structure(const char* text, const char* hint) {
     using nlohmann::json;
     json j;
     try {
-        const macqc::StructureFile f = macqc::parse_structure_file(text ? text : "", hint ? hint : "");
+        const psilab::StructureFile f = psilab::parse_structure_file(text ? text : "", hint ? hint : "");
         j["error"] = nullptr;
         j["format"] = f.format;
         j["title"] = f.title;
@@ -2145,7 +2145,7 @@ char* macqc_parse_structure(const char* text, const char* hint) {
         j["multiplicity"] = f.multiplicity;
         j["hasCharge"] = f.has_charge;
         j["warnings"] = f.warnings;
-        j["atoms"] = macqc::custom_atoms_json(f.atoms);
+        j["atoms"] = psilab::custom_atoms_json(f.atoms);
     } catch (const std::exception& e) {
         j = {{"error", e.what()}, {"atoms", json::array()}, {"warnings", json::array()}};
     } catch (...) {

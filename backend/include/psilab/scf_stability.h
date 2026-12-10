@@ -30,7 +30,7 @@
 #include "psilab/molecule.h"
 #include "psilab/rhf.h"
 
-namespace macqc {
+namespace psilab {
 
 // The threshold below which an eigenvalue counts as an instability (E_h), as in PySCF.
 constexpr double kStabilityThreshold = -1.0e-5;
@@ -100,4 +100,4 @@ StabilityAnalysis analyze_scf_stability(const Molecule& mol, const BasisSet& bas
 SCFStability scf_stability(const Molecule& mol, const BasisSet& basis, RHFResult& scf, const RHFOptions& options,
                            const std::string& mode, int max_steps = 4);
 
-}  // namespace macqc
+}  // namespace psilab

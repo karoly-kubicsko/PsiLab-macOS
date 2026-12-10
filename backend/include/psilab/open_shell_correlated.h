@@ -47,7 +47,7 @@
 #include "psilab/rhf_derivatives.h"
 #include "psilab/so_methods.h"
 
-namespace macqc {
+namespace psilab {
 
 struct OpenShellGradient {
     std::vector<double> gradient;      // 3 n_atoms (E_h/bohr)
@@ -107,4 +107,4 @@ double open_shell_fci_hessian_bytes(int n_alpha, int n_beta, int n_mo, int n_bas
 // Memory (bytes) of open_shell_correlated_hessian: n orbitals, N basis functions.
 double open_shell_hessian_bytes(const std::string& method, const int nocc[2], int n_mo, int n_basis, int n_atoms);
 
-}  // namespace macqc
+}  // namespace psilab

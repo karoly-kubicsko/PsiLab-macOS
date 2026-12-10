@@ -19,7 +19,7 @@
 #include "psilab/helpers.h"
 #include "psilab/job.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 using Clock = std::chrono::steady_clock;
@@ -102,4 +102,4 @@ CorrelatedHessianResult so_closed_shell_hessian(const Molecule& mol, const Basis
     return r;
 }
 
-}  // namespace macqc
+}  // namespace psilab

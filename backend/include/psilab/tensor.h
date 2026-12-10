@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-namespace macqc {
+namespace psilab {
 
 class Tensor {
 public:
@@ -79,4 +79,4 @@ Tensor einsum(const std::string& spec, const Tensor& a, double alpha = 1.0);
 Tensor einsum3(int threads, const std::string& spec, const Tensor& a, const Tensor& b, const Tensor& c,
                double alpha = 1.0);
 
-}  // namespace macqc
+}  // namespace psilab

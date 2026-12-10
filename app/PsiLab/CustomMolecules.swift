@@ -4,7 +4,7 @@
 //
 //  ΨLab 9.0: custom molecules. A structure file (.xyz in Å, the comment line is the name, which may
 //  contain LaTeX; or a Gaussian input .gjf/.com with charge and multiplicity) is read by the
-//  backend (macqc_parse_structure) and kept by the app: the molecule menu lists every kept
+//  backend (psilab_parse_structure) and kept by the app: the molecule menu lists every kept
 //  molecule by its name, like H₂ or H₂O. An optimised geometry can be kept as well; it carries its
 //  level (method/basis set, e.g. CCSD/aug-cc-pCVTZ) and its energy. The list is stored as JSON in
 //  the app's Application Support folder (Molecules.json).

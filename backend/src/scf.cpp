@@ -5,7 +5,7 @@
 
 #include "psilab/report.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 constexpr std::size_t kNbf = 2;  // stage 1: one s function per atom
@@ -22,7 +22,7 @@ TwoElectronDiatomicHF::TwoElectronDiatomicHF(const DiatomicBasis& basis, const H
 }
 
 void TwoElectronDiatomicHF::calculate_integrals() {
-    ints_ = macqc::calculate_integrals(basis_, opt_.exact_erf);
+    ints_ = psilab::calculate_integrals(basis_, opt_.exact_erf);
     if (opt_.print_level == 0) return;
 
     const Integrals& v = ints_;
@@ -252,4 +252,4 @@ HFResult TwoElectronDiatomicHF::run() {
     return r;
 }
 
-}  // namespace macqc
+}  // namespace psilab

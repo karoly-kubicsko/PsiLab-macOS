@@ -19,7 +19,7 @@
 #include <cstddef>
 #include <string>
 
-namespace macqc {
+namespace psilab {
 
 // Tries the accelerated paths for C = alpha op(A) op(B) + beta C (row-major, as gemm()); false
 // if none applies (the caller then multiplies itself).
@@ -38,4 +38,4 @@ struct AcceleratorCounters {
 };
 AcceleratorCounters accelerator_counters();
 
-}  // namespace macqc
+}  // namespace psilab

@@ -14,7 +14,7 @@
 #include "psilab/helpers.h"
 #include "psilab/linalg.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -700,4 +700,4 @@ SCFStability scf_stability(const Molecule& mol, const BasisSet& basis, RHFResult
     return st;
 }
 
-}  // namespace macqc
+}  // namespace psilab

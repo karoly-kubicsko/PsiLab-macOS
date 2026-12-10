@@ -26,7 +26,7 @@
 #include "nlohmann/json.hpp"
 
 using nlohmann::json;
-using namespace macqc;
+using namespace psilab;
 
 static int g_checks = 0, g_failures = 0;
 constexpr double kPi = 3.14159265358979323846;
@@ -125,7 +125,7 @@ static void test_internal_coordinates() {
 
 static void test_reference() {
     std::printf("\n== Tight optimisations against PySCF + geomeTRIC\n");
-    const json ref = json::parse(read_file(std::string(MACQC_TEST_DATA_DIR) + "/optimization_reference.json"));
+    const json ref = json::parse(read_file(std::string(PSILAB_TEST_DATA_DIR) + "/optimization_reference.json"));
     std::printf("     reference: %s\n", ref["program"].get<std::string>().c_str());
     for (const auto& c : ref["cases"]) {
         const std::string name = c["molecule"], basis = c["basis"], method = c["method"];
@@ -143,13 +143,13 @@ static void test_reference() {
             check_max(label + ": R / angstrom", std::fabs(g.r1 - c["R"].get<double>()), 2e-5);
         }
         check_max(label + ": energy / E_h", std::fabs(r.final_energy - c["energy"].get<double>()), 1e-8);
-        std::printf("     %s: %d steps (%s), %.1f s\n", label.c_str(), r.steps, r.initial_hessian.c_str(), macqc::seconds_since(t0));
+        std::printf("     %s: %d steps (%s), %.1f s\n", label.c_str(), r.steps, r.initial_hessian.c_str(), psilab::seconds_since(t0));
     }
 }
 
 static void test_difficult_starts() {
     std::printf("\n== Difficult starts (RHF/aug-cc-pVDZ)\n");
-    const json ref = json::parse(read_file(std::string(MACQC_TEST_DATA_DIR) + "/optimization_reference.json"));
+    const json ref = json::parse(read_file(std::string(PSILAB_TEST_DATA_DIR) + "/optimization_reference.json"));
     Geo want;
     for (const auto& c : ref["cases"])
         if (c["molecule"] == "H2O" && c["basis"] == "aug-cc-pVDZ" && c["method"] == "RHF") {
@@ -223,7 +223,7 @@ int main() {
         test_difficult_starts();
         test_numerical_and_limits();
         test_initial_hessian_label();
-        std::printf("\n%d checks, %d failures (%.1f s)\n", g_checks, g_failures, macqc::seconds_since(t0));
+        std::printf("\n%d checks, %d failures (%.1f s)\n", g_checks, g_failures, psilab::seconds_since(t0));
     } catch (const std::exception& e) {
         std::printf("exception: %s\n", e.what());
         return 1;

@@ -41,7 +41,7 @@
 #include "psilab/mo_integrals.h"
 #include "psilab/so_engine.h"
 
-namespace macqc {
+namespace psilab {
 
 // The canonical names of the methods of the engine ("MP2" ... "QCISDTQ", "CCSD", "CCSD(T)", ...).
 bool so_engine_method(const std::string& canonical);
@@ -163,4 +163,4 @@ struct SOSecondOrder {
 SOSecondOrder so_second_order(SOResult& result, const std::vector<HamiltonianDerivative>& perturbations,
                               const SOOptions& options, const SOProgress& progress = SOProgress());
 
-}  // namespace macqc
+}  // namespace psilab

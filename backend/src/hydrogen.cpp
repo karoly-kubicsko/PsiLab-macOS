@@ -11,7 +11,7 @@
 #include "psilab/gto_integrals.h"
 #include "psilab/parallel.h"
 
-namespace macqc {
+namespace psilab {
 namespace hydrogen {
 
 namespace {
@@ -167,4 +167,4 @@ Surfaces surfaces(int n, int l, int m, bool real, double density, int max_points
 }
 
 }  // namespace hydrogen
-}  // namespace macqc
+}  // namespace psilab

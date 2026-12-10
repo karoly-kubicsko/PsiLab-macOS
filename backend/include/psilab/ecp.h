@@ -24,7 +24,7 @@
 #include "psilab/basis.h"
 #include "psilab/molecule.h"
 
-namespace macqc {
+namespace psilab {
 
 // Highest angular momentum of a shell in ECP integrals (second derivatives of h functions: 7).
 constexpr int kEcpMaxShellL = 9;
@@ -38,4 +38,4 @@ void add_ecp_cartesian(const Shell& A, const Shell& B, const Atom& center, std::
 // (x >= 0; nmax <= 2 kEcpMaxShellL). Exposed for tests.
 void scaled_bessel_i(int nmax, double x, double* out);
 
-}  // namespace macqc
+}  // namespace psilab

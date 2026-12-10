@@ -11,7 +11,7 @@
 #include "psilab/basis.h"
 #include "psilab/molecular.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -334,4 +334,4 @@ StructureFile parse_structure_file(const std::string& text, const std::string& f
     return f;
 }
 
-}  // namespace macqc
+}  // namespace psilab

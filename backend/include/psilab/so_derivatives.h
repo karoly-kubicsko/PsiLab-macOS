@@ -11,7 +11,7 @@
 #include "psilab/rhf.h"
 #include "psilab/so_methods.h"
 
-namespace macqc {
+namespace psilab {
 
 // The Hamiltonian of a closed-shell (RHF) reference for the engine.
 SpatialHamiltonian closed_shell_hamiltonian(const MOIntegrals& mo, int nocc, double nuclear_repulsion);
@@ -35,4 +35,4 @@ CorrelatedHessianResult so_closed_shell_hessian(const Molecule& mol, const Basis
                                                 int threads = 0, double memory_mb = 1024.0, bool dipoles = true,
                                                 const SOProgress& progress = SOProgress());
 
-}  // namespace macqc
+}  // namespace psilab

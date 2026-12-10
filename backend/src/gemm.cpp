@@ -1,5 +1,5 @@
 // Portable cache-blocked matrix multiplication (row-major), see macqc/linalg.h.
-// With MACQC_USE_ACCELERATE (the macOS app) the product is Apple's BLAS (Accelerate),
+// With PSILAB_USE_ACCELERATE (the macOS app) the product is Apple's BLAS (Accelerate),
 // which uses the matrix units of Apple silicon; the portable code is the fallback.
 #include <algorithm>
 #include <climits>
@@ -8,7 +8,7 @@
 #include <thread>
 #include <vector>
 
-#if defined(MACQC_USE_ACCELERATE)
+#if defined(PSILAB_USE_ACCELERATE)
 #define ACCELERATE_NEW_LAPACK 1
 #include <Accelerate/Accelerate.h>
 #endif
@@ -22,7 +22,7 @@
 #pragma clang fp contract(fast)
 #endif
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -115,7 +115,7 @@ void gemm_serial(const View& A, const View& B, std::size_t m, std::size_t n, std
 const char* gemm_backend_name() {
     // 15.0: with the run-time loaded GPU and CPU BLAS paths (accelerators.h)
     static const std::string name = [] {
-#if defined(MACQC_USE_ACCELERATE)
+#if defined(PSILAB_USE_ACCELERATE)
         std::string base = "Apple Accelerate (BLAS)";
 #else
         std::string base = "portable blocked GEMM";
@@ -130,7 +130,7 @@ void gemm(bool trans_a, bool trans_b, std::size_t m, std::size_t n, std::size_t 
           std::size_t lda, const double* b, std::size_t ldb, double beta, double* c, std::size_t ldc, int threads) {
     // 15.0: GPU (cuBLAS, hipBLAS) for large products, an optimised CPU BLAS where loaded
     if (accelerated_gemm(trans_a, trans_b, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc, threads)) return;
-#if defined(MACQC_USE_ACCELERATE)
+#if defined(PSILAB_USE_ACCELERATE)
     if (m > 0 && n > 0 && k > 0 && m <= INT_MAX && n <= INT_MAX && k <= INT_MAX && lda <= INT_MAX &&
         ldb <= INT_MAX && ldc <= INT_MAX) {
         (void)threads;
@@ -173,4 +173,4 @@ void gemm(bool trans_a, bool trans_b, std::size_t m, std::size_t n, std::size_t 
     for (auto& th : pool) th.join();
 }
 
-}  // namespace macqc
+}  // namespace psilab

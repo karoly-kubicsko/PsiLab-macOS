@@ -12,7 +12,7 @@
 #include "psilab/job.h"
 #include "psilab/parallel.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -754,4 +754,4 @@ CorrelatedHessianResult fci_hessian(const Molecule& mol, const BasisSet& basis, 
     return r;
 }
 
-}  // namespace macqc
+}  // namespace psilab

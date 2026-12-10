@@ -12,12 +12,12 @@
 #include <string>
 
 #if defined(__GNUC__) || defined(__clang__)
-#define MACQC_PRINTF_FORMAT(fmt_index, first_arg) __attribute__((format(printf, fmt_index, first_arg)))
+#define PSILAB_PRINTF_FORMAT(fmt_index, first_arg) __attribute__((format(printf, fmt_index, first_arg)))
 #else
-#define MACQC_PRINTF_FORMAT(fmt_index, first_arg)
+#define PSILAB_PRINTF_FORMAT(fmt_index, first_arg)
 #endif
 
-namespace macqc {
+namespace psilab {
 
 // Seconds of the steady clock elapsed since t0.
 inline double seconds_since(std::chrono::steady_clock::time_point t0) {
@@ -25,13 +25,13 @@ inline double seconds_since(std::chrono::steady_clock::time_point t0) {
 }
 
 // printf into a std::string of any length.
-std::string strprintf(const char* fmt, ...) MACQC_PRINTF_FORMAT(1, 2);
+std::string strprintf(const char* fmt, ...) PSILAB_PRINTF_FORMAT(1, 2);
 
 // printf into a buffer of `buffer_size` bytes, returned as a std::string: a longer text is cut to
 // buffer_size - 1 characters, as std::vsnprintf cuts it (and the text ends at an embedded NUL). This
 // is the behaviour of the former file-local helpers, kept unchanged: buffer_size 1024 for gradient.cpp,
 // hessian.cpp, molecular.cpp, nuclear_motion.cpp, optimizer.cpp and psilab_text.cpp, 2048 for
 // scf_stability.cpp. buffer_size must be at least 1.
-std::string strprintf_cut(std::size_t buffer_size, const char* fmt, ...) MACQC_PRINTF_FORMAT(2, 3);
+std::string strprintf_cut(std::size_t buffer_size, const char* fmt, ...) PSILAB_PRINTF_FORMAT(2, 3);
 
-}  // namespace macqc
+}  // namespace psilab

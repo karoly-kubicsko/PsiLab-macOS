@@ -95,29 +95,29 @@ double parse_length(const std::string& text, int line) {
 std::string basis_name(int n) { return "STO-" + std::to_string(n) + "G"; }
 
 std::string length_both(double bohr, int decimals) {
-    return macqc::strprintf_cut(1024, "%.*f \xC3\x85 (%.*f bohr)", decimals, bohr * kBohrToAngstrom, decimals, bohr);
+    return psilab::strprintf_cut(1024, "%.*f \xC3\x85 (%.*f bohr)", decimals, bohr * kBohrToAngstrom, decimals, bohr);
 }
 
-std::string summary_text(const macqc::Output& out) {
-    const macqc::Input& in = out.input;
+std::string summary_text(const psilab::Output& out) {
+    const psilab::Input& in = out.input;
     std::vector<std::string> lines;
     lines.push_back("\xCE\xA8Lab \xE2\x80\x93 HeH+ (" + basis_name(in.nGaussians) + ")");
     lines.push_back("R = " + length_both(in.R, 4) +
-                    macqc::strprintf_cut(1024, ", zeta(He) = %.4f, zeta(H) = %.4f, %s erf", in.zeta1, in.zeta2,
+                    psilab::strprintf_cut(1024, ", zeta(He) = %.4f, zeta(H) = %.4f, %s erf", in.zeta1, in.zeta2,
                            in.exactErf ? "exact" : "Abramowitz–Stegun"));
     if (out.hf) {
         const auto& hf = *out.hf;
         lines.push_back("");
         lines.push_back("Hartree–Fock");
-        lines.push_back(macqc::strprintf_cut(1024, "  converged:            %s (%d iterations)", hf.converged ? "yes" : "no",
+        lines.push_back(psilab::strprintf_cut(1024, "  converged:            %s (%d iterations)", hf.converged ? "yes" : "no",
                                hf.iterations));
-        lines.push_back(macqc::strprintf_cut(1024, "  electronic energy:    %.8f E_h", hf.electronic_energy));
-        lines.push_back(macqc::strprintf_cut(1024, "  nuclear repulsion:    %.8f E_h", hf.nuclear_repulsion));
-        lines.push_back(macqc::strprintf_cut(1024, "  total energy:         %.8f E_h", hf.total_energy));
+        lines.push_back(psilab::strprintf_cut(1024, "  electronic energy:    %.8f E_h", hf.electronic_energy));
+        lines.push_back(psilab::strprintf_cut(1024, "  nuclear repulsion:    %.8f E_h", hf.nuclear_repulsion));
+        lines.push_back(psilab::strprintf_cut(1024, "  total energy:         %.8f E_h", hf.total_energy));
         if (hf.orbital_energies.size() >= 2) {
             std::string e;
             for (std::size_t i = 0; i < hf.orbital_energies.size(); ++i)
-                e += (i ? ", " : "") + macqc::strprintf_cut(1024, "%.8f", hf.orbital_energies[i]);
+                e += (i ? ", " : "") + psilab::strprintf_cut(1024, "%.8f", hf.orbital_energies[i]);
             lines.push_back("  orbital energies:     " + e + " E_h");
         }
     }
@@ -125,13 +125,13 @@ std::string summary_text(const macqc::Output& out) {
         const auto& fci = *out.fci;
         lines.push_back("");
         lines.push_back("Full-CI");
-        lines.push_back(macqc::strprintf_cut(1024, "  total energy:         %.8f E_h", fci.total_energy));
-        lines.push_back(macqc::strprintf_cut(1024, "  correlation energy:   %.8f E_h", fci.correlation_energy));
+        lines.push_back(psilab::strprintf_cut(1024, "  total energy:         %.8f E_h", fci.total_energy));
+        lines.push_back(psilab::strprintf_cut(1024, "  correlation energy:   %.8f E_h", fci.correlation_energy));
         for (std::size_t i = 0; i < fci.states.size(); ++i)
-            lines.push_back(macqc::strprintf_cut(1024, "  state %zu: %.8f E_h  <S^2> = %.4f  %s", i + 1, fci.states[i].energy,
+            lines.push_back(psilab::strprintf_cut(1024, "  state %zu: %.8f E_h  <S^2> = %.4f  %s", i + 1, fci.states[i].energy,
                                    fci.states[i].S2, fci.states[i].spin.c_str()));
         for (const auto& w : fci.singlet_weights)
-            lines.push_back(macqc::strprintf_cut(1024, "  weight %s: %.6f", w.configuration.c_str(), w.weight));
+            lines.push_back(psilab::strprintf_cut(1024, "  weight %s: %.6f", w.configuration.c_str(), w.weight));
     }
     if (!out.error.empty()) {
         lines.push_back("");
@@ -146,9 +146,9 @@ std::string summary_text(const macqc::Output& out) {
 
 std::string input_echo_text(const Settings& settings) {
     // The input of the job as it was understood (defaults filled in).
-    macqc::Input in = settings.input;
-    in.job = macqc::canonical_job_type(in.job);
-    std::string s = macqc::input_echo(in);
+    psilab::Input in = settings.input;
+    in.job = psilab::canonical_job_type(in.job);
+    std::string s = psilab::input_echo(in);
     if (!settings.sourceText.empty()) {
         s += "\n    Input file as given:\n";
         std::istringstream lines(settings.sourceText);
@@ -316,25 +316,25 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
     Settings s;
     std::string molecule = "HeH+";
     if (inlineLine && !entries.count("molecule")) entries["molecule"] = Entry{"molecule", "custom", inlineLine};
-    if (inlineLine && macqc::canonical_molecule_name(entries["molecule"].value) != "custom")
+    if (inlineLine && psilab::canonical_molecule_name(entries["molecule"].value) != "custom")
         fail(entries["molecule"].line, "a geometry block ('* xyz' or '* xyzfile') goes with molecule = custom, got molecule = " +
                                            entries["molecule"].value);
     if (entries.count("molecule")) {
         const Entry& e = entries["molecule"];
-        molecule = macqc::canonical_molecule_name(e.value);
+        molecule = psilab::canonical_molecule_name(e.value);
         if (molecule.empty()) {
             // 15.0: the atoms H-Ar and the molecules of the menu (H2+, H3+, H5+, N2, O2, F2, Cl2, NO, NO2, CO, CO2, N2O, H2CO, CH4)
-            if (const macqc::MoleculePreset* pr = macqc::find_molecule_preset(e.value)) molecule = pr->key;
+            if (const psilab::MoleculePreset* pr = psilab::find_molecule_preset(e.value)) molecule = pr->key;
         }
         if (molecule.empty()) {
             std::string list;
-            for (const auto& pr : macqc::molecule_presets()) list += ", " + pr.key;
+            for (const auto& pr : psilab::molecule_presets()) list += ", " + pr.key;
             fail(e.line, "molecule must be HeH+, H2, LiH, H2O, H2O2, NH3, custom" + list + ", got '" + e.value + "'");
         }
     }
     s.input.molecule = molecule;
-    const bool preset = macqc::find_molecule_preset(molecule) != nullptr && macqc::canonical_molecule_name(molecule).empty();
-    if (molecule != "HeH+" && molecule != "custom" && !preset) s.input.angle = macqc::default_angle(molecule);
+    const bool preset = psilab::find_molecule_preset(molecule) != nullptr && psilab::canonical_molecule_name(molecule).empty();
+    if (molecule != "HeH+" && molecule != "custom" && !preset) s.input.angle = psilab::default_angle(molecule);
     const bool custom = molecule == "custom";
     std::string routeMethod, routeFile;  // 28.0 (R-24): the method/basis of a Gaussian route
     if (custom) {
@@ -356,9 +356,9 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
             if (!read_text_file(path, content, why))
                 fail(e.line, why.rfind("cannot open", 0) == 0 ? "cannot open the structure file " + path : why);
         }
-        macqc::StructureFile sf;
+        psilab::StructureFile sf;
         try {
-            sf = macqc::parse_structure_file(content, path);
+            sf = psilab::parse_structure_file(content, path);
         } catch (const std::exception& ex) {
             // 19.0: an error in a '* xyz' block names the line of the input file (the XYZ text has two
             // header lines before the atoms)
@@ -390,7 +390,7 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
         szabo_ostlund = parse_bool(e.value, e.line, e.key);
     }
     s.input.szaboOstlund = szabo_ostlund;
-    const std::string heh_basis = entries.count("basis") ? macqc::canonical_basis_name(entries["basis"].value) : "";
+    const std::string heh_basis = entries.count("basis") ? psilab::canonical_basis_name(entries["basis"].value) : "";
     const bool heh_sto = heh_basis == "STO-1G" || heh_basis == "STO-2G" || heh_basis == "STO-3G";
     const bool heh_general = molecule == "HeH+" &&
                              (entries.count("basis") ? !heh_basis.empty() && (!heh_sto || !szabo_ostlund) : !szabo_ostlund);
@@ -448,10 +448,10 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
             if (heh) {
                 s.input.nGaussians = parse_basis(value, ln);
             } else {
-                s.input.basis = macqc::canonical_basis_name(value);
+                s.input.basis = psilab::canonical_basis_name(value);
                 if (s.input.basis.empty()) {
                     std::string list;
-                    for (const auto& b : macqc::supported_basis_sets()) list += (list.empty() ? "" : ", ") + b;
+                    for (const auto& b : psilab::supported_basis_sets()) list += (list.empty() ? "" : ", ") + b;
                     fail(ln, "basis must be one of " + list + ", got '" + value + "'");
                 }
             }
@@ -468,7 +468,7 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
             std::string m;
             for (char c : lower(value))
                 if (c != '-' && c != ' ') m += c;
-            const std::string canonical = m == "hartreefock" ? "RHF" : macqc::canonical_method_name(value);
+            const std::string canonical = m == "hartreefock" ? "RHF" : psilab::canonical_method_name(value);
             if (canonical.empty())
                 fail(ln, "method must be HF, RHF, UHF, ROHF, MP2, MP3, MP4, MP5, CISD, CISD(T), CISDT, CISDTQ, QCISD, QCISD(T), "
                          "QCISDT, QCISDTQ, CCSD, CCSD(T), CCSDT, CCSDTQ or FCI (optionally with the prefix U or RO, e.g. "
@@ -476,10 +476,10 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
             // 15.0: the method as given, with its reference prefix (HF: RHF for closed-shell singlets,
             // UHF otherwise, as in Gaussian; UMP2, ROCCSD(T), ...)
             {
-                const macqc::MethodSpec spec = macqc::parse_method_spec(value);
+                const psilab::MethodSpec spec = psilab::parse_method_spec(value);
                 s.input.method = (m == "hartreefock" || (canonical == "RHF" && spec.reference.empty()))
                                      ? "HF"
-                                     : macqc::method_label(canonical, spec.reference);
+                                     : psilab::method_label(canonical, spec.reference);
             }
         } else if (k == "zeta_He") {
             s.input.zeta1 = parse_number(value, ln, e.key);
@@ -492,13 +492,13 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
         } else if (k == "scan") {
             // relaxed scan (7.0): the Gaussian ModRedundant line "[B|A|D] N1 N2 [N3 [N4]] S nsteps stepsize"
             const int n_atoms = custom   ? static_cast<int>(s.input.atoms.size())
-                                : preset ? static_cast<int>(macqc::find_molecule_preset(molecule)->atoms.size())
+                                : preset ? static_cast<int>(psilab::find_molecule_preset(molecule)->atoms.size())
                                          : (molecule == "H2O2" || molecule == "NH3") ? 4 : (molecule == "H2O" ? 3 : 2);  // HeH+: 2
-            macqc::JobSettings js;
-            const std::string err = macqc::parse_scan_line(value, n_atoms, &js);
+            psilab::JobSettings js;
+            const std::string err = psilab::parse_scan_line(value, n_atoms, &js);
             if (!err.empty()) fail(ln, "scan: " + err);
-            macqc::ScanCoordinate sc;
-            macqc::parse_scan_coordinate(js.scan_coordinate, n_atoms, &sc);
+            psilab::ScanCoordinate sc;
+            psilab::parse_scan_coordinate(js.scan_coordinate, n_atoms, &sc);
             scan_bond = sc.letter == "B";
             s.input.scan = value;
         } else if (k == "scan_start") {
@@ -523,7 +523,7 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
         } else if (k == "scan_step") {
             s.scanStep = parse_number(value, ln, e.key);
             if (!(s.scanStep > 0.0) || s.scanStep > kScanEnd - kScanStart)
-                fail(ln, macqc::strprintf_cut(1024, "scan_step must be > 0 and <= %.1f bohr", kScanEnd - kScanStart));
+                fail(ln, psilab::strprintf_cut(1024, "scan_step must be > 0 and <= %.1f bohr", kScanEnd - kScanStart));
         } else if (k == "threads") {
             const double t = parse_number(value, ln, e.key);
             if (t != std::floor(t) || t < 0 || t > 64) fail(ln, "threads must be an integer from 0 (all) to 64");
@@ -542,7 +542,7 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
         } else if (k == "basis_dir") {
             s.input.basisDirectory = value;
         } else if (k == "job") {
-            s.input.job = macqc::canonical_job_type(value);
+            s.input.job = psilab::canonical_job_type(value);
             if (s.input.job.empty())
                 fail(ln, "job must be energy, opt, freq, opt+freq, opt+freq+sp, scan, ts, ts+freq or ts+freq+sp, got '" + value +
                              "'");
@@ -580,7 +580,7 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
             if (a != "rfo" && a != "gediis") fail(ln, "opt_algorithm must be rfo or gediis, got '" + value + "'");
             s.input.optAlgorithm = a;
         } else if (k == "reference") {
-            const std::string r = macqc::canonical_reference_name(value);
+            const std::string r = psilab::canonical_reference_name(value);
             if (r.empty()) fail(ln, "reference must be RHF, UHF or ROHF, got '" + value + "'");
             s.input.reference = r;
         } else if (k == "eigen_test") {
@@ -598,13 +598,13 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
             std::string m;
             for (char c : lower(value))
                 if (c != '-' && c != ' ') m += c;
-            const std::string canonical = m == "hartreefock" ? "RHF" : macqc::canonical_method_name(value);
+            const std::string canonical = m == "hartreefock" ? "RHF" : psilab::canonical_method_name(value);
             if (canonical.empty())
                 fail(ln, "sp_method must be one of the methods of 'method' (HF, UHF, ROHF, MP2 ... MP5, CISD ... QCISDTQ, "
                          "CCSD ... CCSDTQ, FCI), got '" + value + "'");
             s.input.spMethod = canonical;
         } else if (k == "sp_basis") {
-            s.input.spBasis = macqc::canonical_basis_name(value);
+            s.input.spBasis = psilab::canonical_basis_name(value);
             if (s.input.spBasis.empty()) fail(ln, "unknown basis set '" + value + "' for sp_basis");
         } else if (k == "temperature") {
             std::istringstream ts(value);
@@ -647,48 +647,48 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
             s.input.title = value;
         } else if (k == "scf_stability") {
             // 28.0 (R-16): check (default) | follow | off
-            const std::string mode = macqc::canonical_stability_mode(value);
+            const std::string mode = psilab::canonical_stability_mode(value);
             if (mode.empty()) fail(ln, "scf_stability must be check, follow or off, got '" + value + "'");
             s.input.scfStability = mode;
         }
     }
     if (!heh) {
-        const std::string job = macqc::canonical_job_type(s.input.job);
+        const std::string job = psilab::canonical_job_type(s.input.job);
         auto job_only = [&](const char* key, bool allowed, const std::string& jobs) {
             auto it = entries.find(key);
             if (it != entries.end() && !allowed)
                 fail(it->second.line, "'" + it->second.key + "' applies to job = " + jobs + " only (job = " + job + ")");
         };
-        job_only("sp_method", macqc::job_has_single_point(job), "opt+freq+sp and ts+freq+sp");
-        job_only("sp_basis", macqc::job_has_single_point(job), "opt+freq+sp and ts+freq+sp");
-        job_only("temperature", macqc::job_has_frequencies(job), "freq, opt+freq, opt+freq+sp, ts+freq and ts+freq+sp");
-        job_only("pressure", macqc::job_has_frequencies(job), "freq, opt+freq, opt+freq+sp, ts+freq and ts+freq+sp");
-        job_only("opt_convergence", macqc::job_uses_optimizer(job), "opt, opt+freq, opt+freq+sp, scan, ts, ts+freq and ts+freq+sp");
-        job_only("max_steps", macqc::job_uses_optimizer(job), "opt, opt+freq, opt+freq+sp, scan, ts, ts+freq and ts+freq+sp");
-        job_only("ts_hessian", macqc::job_has_ts(job), "ts, ts+freq and ts+freq+sp");
-        job_only("eigen_test", macqc::job_has_ts(job), "ts, ts+freq and ts+freq+sp");
-        job_only("hessian", macqc::job_has_ts(job) || macqc::job_has_frequencies(job),
+        job_only("sp_method", psilab::job_has_single_point(job), "opt+freq+sp and ts+freq+sp");
+        job_only("sp_basis", psilab::job_has_single_point(job), "opt+freq+sp and ts+freq+sp");
+        job_only("temperature", psilab::job_has_frequencies(job), "freq, opt+freq, opt+freq+sp, ts+freq and ts+freq+sp");
+        job_only("pressure", psilab::job_has_frequencies(job), "freq, opt+freq, opt+freq+sp, ts+freq and ts+freq+sp");
+        job_only("opt_convergence", psilab::job_uses_optimizer(job), "opt, opt+freq, opt+freq+sp, scan, ts, ts+freq and ts+freq+sp");
+        job_only("max_steps", psilab::job_uses_optimizer(job), "opt, opt+freq, opt+freq+sp, scan, ts, ts+freq and ts+freq+sp");
+        job_only("ts_hessian", psilab::job_has_ts(job), "ts, ts+freq and ts+freq+sp");
+        job_only("eigen_test", psilab::job_has_ts(job), "ts, ts+freq and ts+freq+sp");
+        job_only("hessian", psilab::job_has_ts(job) || psilab::job_has_frequencies(job),
                  "freq, opt+freq, opt+freq+sp, ts, ts+freq and ts+freq+sp");
-        job_only("initial_hessian", macqc::job_uses_optimizer(job) && !macqc::job_has_ts(job),
+        job_only("initial_hessian", psilab::job_uses_optimizer(job) && !psilab::job_has_ts(job),
                  "opt, opt+freq, opt+freq+sp and scan");
-        job_only("opt_hessian", macqc::job_has_optimization(job) && !macqc::job_has_ts(job), "opt, opt+freq and opt+freq+sp");
-        job_only("opt_algorithm", macqc::job_has_optimization(job) && !macqc::job_has_ts(job), "opt, opt+freq and opt+freq+sp");
-        job_only("recalc_fc", macqc::job_has_optimization(job), "opt, opt+freq, opt+freq+sp, ts, ts+freq and ts+freq+sp");
+        job_only("opt_hessian", psilab::job_has_optimization(job) && !psilab::job_has_ts(job), "opt, opt+freq and opt+freq+sp");
+        job_only("opt_algorithm", psilab::job_has_optimization(job) && !psilab::job_has_ts(job), "opt, opt+freq and opt+freq+sp");
+        job_only("recalc_fc", psilab::job_has_optimization(job), "opt, opt+freq, opt+freq+sp, ts, ts+freq and ts+freq+sp");
         if (entries.count("recalc_fc")) {
-            const bool ts_job = macqc::job_has_ts(job);
+            const bool ts_job = psilab::job_has_ts(job);
             if ((ts_job ? s.input.tsHessian : s.input.optHessian) != "recalcfc") {
                 // recalc_fc = N alone selects RecalcFC=N
                 (ts_job ? s.input.tsHessian : s.input.optHessian) = "recalcfc";
             }
         }
-        job_only("scan", macqc::job_has_scan(job), "scan");
-        job_only("scan_start", macqc::job_has_scan(job), "scan");
-        if (macqc::job_has_scan(job) && s.input.scan.empty())
+        job_only("scan", psilab::job_has_scan(job), "scan");
+        job_only("scan_start", psilab::job_has_scan(job), "scan");
+        if (psilab::job_has_scan(job) && s.input.scan.empty())
             fail(entries.count("job") ? entries["job"].line : 1,
                  "job = scan needs 'scan = N1 N2 [N3 [N4]] S nsteps stepsize', e.g. scan = 2 1 3 S 8 10.0");
     }
-    if (!heh && !custom && !preset && !s.rGiven) s.input.R = macqc::default_bond_length(molecule);
-    const std::string problem = macqc::validate(s.input);
+    if (!heh && !custom && !preset && !s.rGiven) s.input.R = psilab::default_bond_length(molecule);
+    const std::string problem = psilab::validate(s.input);
     if (!problem.empty()) throw std::runtime_error(problem);
     // 28.0 (R-24): the route of a Gaussian input may name a method and a basis set; ΨLab takes
     // them from its own input (27.0 ignored them without a word: "#p HF/STO-3G" ran aug-cc-pVDZ)
@@ -753,45 +753,45 @@ std::optional<CurveMinimum> curve_minimum(const std::vector<std::pair<double, do
 
 // 16.0: seconds below a day, beyond that the readable estimate (also for impossible jobs)
 static std::string wall_time(double s) {
-    return s < 86400.0 ? macqc::strprintf_cut(1024, "%.0f s", s) : macqc::estimate_duration(s);
+    return s < 86400.0 ? psilab::strprintf_cut(1024, "%.0f s", s) : psilab::estimate_duration(s);
 }
 
 std::string estimate_text(const Settings& settings) {
-    if (macqc::is_heh_input(settings.input)) return "";
-    macqc::Input in = settings.input;
+    if (psilab::is_heh_input(settings.input)) return "";
+    psilab::Input in = settings.input;
     in.estimateOnly = true;
     in.printLevel = 1;
-    const macqc::Output out = macqc::run_calculation(in);
+    const psilab::Output out = psilab::run_calculation(in);
     if (!out.molecular) return "Error: " + out.error + "\n";
     const auto& e = out.molecular->estimate;
     std::string t = out.report;
-    const std::string job = macqc::canonical_job_type(in.job);
+    const std::string job = psilab::canonical_job_type(in.job);
     if (job == "energy" || !out.job) {
         // 28.0 (R-16): the SCF stability analysis after the SCF
         if (e.stability_seconds > 0.0)
-            t += macqc::strprintf_cut(1024, "SCF stability check (scf_stability = %s; off skips it): about %s\n",
-                        macqc::canonical_stability_mode(in.scfStability).c_str(), wall_time(e.stability_seconds).c_str());
-        t += macqc::strprintf_cut(1024, "Estimated wall time: %s on %d threads (rough estimate)\n",
+            t += psilab::strprintf_cut(1024, "SCF stability check (scf_stability = %s; off skips it): about %s\n",
+                        psilab::canonical_stability_mode(in.scfStability).c_str(), wall_time(e.stability_seconds).c_str());
+        t += psilab::strprintf_cut(1024, "Estimated wall time: %s on %d threads (rough estimate)\n",
                     wall_time(e.total_seconds + e.stability_seconds).c_str(), e.threads);
         return t;
     }
-    t += "\nJob: " + macqc::job_title(job) + " (" + job + ")\n";
-    t += macqc::job_estimate_text(*out.molecular, out.job->estimate);
-    t += macqc::strprintf_cut(1024, "Estimated wall time: %s on %d threads (rough estimate)\n", wall_time(out.job->estimate.total_seconds).c_str(),
+    t += "\nJob: " + psilab::job_title(job) + " (" + job + ")\n";
+    t += psilab::job_estimate_text(*out.molecular, out.job->estimate);
+    t += psilab::strprintf_cut(1024, "Estimated wall time: %s on %d threads (rough estimate)\n", wall_time(out.job->estimate.total_seconds).c_str(),
                 e.threads);
     if (!out.job->estimate.refusal.empty()) t = "Error: " + out.job->estimate.refusal + "\n\n" + t;
     return t;
 }
 
 std::vector<std::string> estimate_warnings(const Settings& settings) {
-    if (macqc::is_heh_input(settings.input)) return {};
-    macqc::Input in = settings.input;
+    if (psilab::is_heh_input(settings.input)) return {};
+    psilab::Input in = settings.input;
     in.estimateOnly = true;
     in.printLevel = 0;
-    const macqc::Output out = macqc::run_calculation(in);
+    const psilab::Output out = psilab::run_calculation(in);
     if (!out.molecular) return {};
     std::vector<std::string> w = out.molecular->warnings;
-    if (out.job && macqc::canonical_job_type(in.job) != "energy") {
+    if (out.job && psilab::canonical_job_type(in.job) != "energy") {
         w.clear();  // the job estimate covers the whole job (e.g. "long calculation")
         for (const auto& x : out.molecular->warnings)
             if (x.rfind("Long calculation", 0) != 0) w.push_back(x);
@@ -800,20 +800,20 @@ std::vector<std::string> estimate_warnings(const Settings& settings) {
     return w;
 }
 
-RunResult run_to_text(const Settings& settings, const macqc::OutputSink& sink) {
+RunResult run_to_text(const Settings& settings, const psilab::OutputSink& sink) {
     RunResult result;
-    macqc::Input in = settings.input;
+    psilab::Input in = settings.input;
     in.printLevel = 2;
-    if (!macqc::is_heh_input(in)) {
+    if (!psilab::is_heh_input(in)) {
         in.echo = input_echo_text(settings);
-        macqc::Output out = macqc::run_calculation(in, sink);
+        psilab::Output out = psilab::run_calculation(in, sink);
         result.output = out;
         result.error = out.error;
         if (out.job) result.text = out.job->output;
         if (result.text.empty() && result.error.empty()) result.error = "no result";
         return result;
     }
-    macqc::Output out = macqc::run_calculation(in);
+    psilab::Output out = psilab::run_calculation(in);
     result.output = out;
     if (!out.hf) {
         result.error = out.error.empty() ? "no result" : out.error;
@@ -831,24 +831,24 @@ RunResult run_to_text(const Settings& settings, const macqc::OutputSink& sink) {
     if (settings.scan) {
         std::vector<CurvePoint> points;
         std::vector<std::string> failures;
-        macqc::Input point = settings.input;
+        psilab::Input point = settings.input;
         point.printLevel = 0;
         for (double r : scan_grid(settings.scanStep)) {
             point.R = r;
-            const macqc::Output o = macqc::run_calculation(point);
+            const psilab::Output o = psilab::run_calculation(point);
             if (o.hf && o.fci && o.error.empty())
                 points.push_back({r, o.hf->total_energy, o.fci->total_energy});
             else
-                failures.push_back(macqc::strprintf_cut(1024, "R = %.3f bohr: %s", r, o.error.empty() ? "no result" : o.error.c_str()));
+                failures.push_back(psilab::strprintf_cut(1024, "R = %.3f bohr: %s", r, o.error.empty() ? "no result" : o.error.c_str()));
         }
         text += "\n\n" + rule + "\nPOTENTIAL CURVE\n";
         text += basis_name(settings.input.nGaussians) +
-                macqc::strprintf_cut(1024, ", zeta(He) = %.4f, zeta(H) = %.4f, %s erf, step %.4f bohr\n\n", settings.input.zeta1,
+                psilab::strprintf_cut(1024, ", zeta(He) = %.4f, zeta(H) = %.4f, %s erf, step %.4f bohr\n\n", settings.input.zeta1,
                        settings.input.zeta2, settings.input.exactErf ? "exact" : "A&S", settings.scanStep);
         text += "    R (bohr)       R (\xC3\x85)      E_HF (E_h)     E_FCI (E_h)\n";
         std::vector<std::pair<double, double>> hf, fci;
         for (const auto& p : points) {
-            text += macqc::strprintf_cut(1024, "%12.4f  %12.4f  %14.8f  %14.8f\n", p.R, p.R * kBohrToAngstrom, p.hf, p.fci);
+            text += psilab::strprintf_cut(1024, "%12.4f  %12.4f  %14.8f  %14.8f\n", p.R, p.R * kBohrToAngstrom, p.hf, p.fci);
             hf.emplace_back(p.R, p.hf);
             fci.emplace_back(p.R, p.fci);
         }
@@ -856,12 +856,12 @@ RunResult run_to_text(const Settings& settings, const macqc::OutputSink& sink) {
         for (const auto& m : {curve_minimum(hf, "HF"), curve_minimum(fci, "FCI")})
             if (m)
                 text += m->method + " minimum (" + (m->refined ? "parabolic fit" : "grid point") +
-                        "): R = " + length_both(m->R, 4) + macqc::strprintf_cut(1024, ", E = %.8f E_h\n", m->energy);
+                        "): R = " + length_both(m->R, 4) + psilab::strprintf_cut(1024, ", E = %.8f E_h\n", m->energy);
         for (const auto& f : failures) text += "failed point: " + f + "\n";
     }
     if (text.empty() || text.back() != '\n') text += "\n";
     // 13.0: the archive of the results (the app opens the file with File > Open Output File…)
-    text += macqc::output_appendix(out);
+    text += psilab::output_appendix(out);
     result.text = text;
     return result;
 }

@@ -27,7 +27,7 @@
 #include "psilab/mo_integrals.h"
 #include "psilab/so_methods.h"
 
-namespace macqc {
+namespace psilab {
 
 // Occupation strings of N electrons in n orbitals (one spin), addressed by the
 // combinatorial number system: index = sum_k binom(o_k, k + 1) for o_0 < o_1 < ...
@@ -162,4 +162,4 @@ FCIResponse fci_vector_responses(const MOIntegrals& mo, int n_alpha, int n_beta,
                                  const std::function<MOIntegrals(std::size_t)>& perturbation, int threads = 0,
                                  double memory_limit_mb = 4096.0, double tol = 1.0e-9, int max_iter = 200);
 
-}  // namespace macqc
+}  // namespace psilab

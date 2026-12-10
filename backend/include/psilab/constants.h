@@ -9,7 +9,7 @@
 // and stay as they are.
 #pragma once
 
-namespace macqc {
+namespace psilab {
 namespace codata2018 {
 
 constexpr double kSpeedOfLight = 299792458.0;          // m/s (exact)
@@ -67,4 +67,4 @@ constexpr double k17O = 16.9947425;   // 17O nucleus
 constexpr double k18O = 17.9947710;   // 18O nucleus
 }  // namespace nuclear_mass
 
-}  // namespace macqc
+}  // namespace psilab

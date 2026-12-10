@@ -12,7 +12,7 @@
 #include "psilab/basis.h"
 #include "psilab/molecule.h"
 
-namespace macqc {
+namespace psilab {
 
 struct RHFResult;
 struct FCIResultGeneral;
@@ -114,4 +114,4 @@ OrbitalSurfaces orbital_surfaces(const OrbitalData& d, const std::vector<double>
 std::string orbitals_to_json(const OrbitalData& d);
 OrbitalData orbitals_from_json(const std::string& text);
 
-}  // namespace macqc
+}  // namespace psilab

@@ -8,7 +8,7 @@
 
 #include "psilab/report.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -332,4 +332,4 @@ std::string fci_report(const FCIResult& r, int print_level) {
     return out;
 }
 
-}  // namespace macqc
+}  // namespace psilab

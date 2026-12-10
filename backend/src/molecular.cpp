@@ -15,7 +15,7 @@
 #include "psilab/gto_integrals.h"
 #include "psilab/mo_integrals.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -851,4 +851,4 @@ std::string molecular_report(const MolecularResult& r) {
     return s;
 }
 
-}  // namespace macqc
+}  // namespace psilab

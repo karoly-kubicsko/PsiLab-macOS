@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <vector>
 
-namespace macqc {
+namespace psilab {
 
 std::string strprintf(const char* fmt, ...) {
     va_list args;
@@ -31,4 +31,4 @@ std::string strprintf_cut(std::size_t buffer_size, const char* fmt, ...) {
     return buf.data();
 }
 
-}  // namespace macqc
+}  // namespace psilab

@@ -45,8 +45,8 @@ static std::string read_file(const std::string& path) {
     return std::string(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
 }
 
-static macqc::Input make_input(int n, double R, int level) {
-    macqc::Input in;
+static psilab::Input make_input(int n, double R, int level) {
+    psilab::Input in;
     in.nGaussians = n;
     in.R = R;
     in.printLevel = level;
@@ -55,8 +55,8 @@ static macqc::Input make_input(int n, double R, int level) {
 
 // 7a: byte-for-byte comparison of the HF text with the reference script output.
 static void compare_report(const char* file, int n, double R, int level) {
-    const std::string expected = read_file(std::string(MACQC_TEST_DATA_DIR) + "/" + file);
-    const macqc::Output out = macqc::run_calculation(make_input(n, R, level));
+    const std::string expected = read_file(std::string(PSILAB_TEST_DATA_DIR) + "/" + file);
+    const psilab::Output out = psilab::run_calculation(make_input(n, R, level));
     ++g_checks;
     if (out.hf_report != expected) {
         ++g_failures;
@@ -80,16 +80,16 @@ static void test_reports() {
 }
 
 static void test_number_formats() {
-    CHECK(macqc::fortran_d(0.0, 18, 10) == "  0.0000000000D+00");
-    CHECK(macqc::fortran_d(-4.227529132, 20, 12).find("-0.422752913200D+01") != std::string::npos);
-    CHECK(macqc::fortran_d(1.0, 18, 10) == "  0.1000000000D+01");
-    CHECK(macqc::fortran_d(9.99999999999, 18, 10) == "  0.1000000000D+02");
-    CHECK(macqc::fortran_d(1.0e-12, 18, 10) == "  0.1000000000D-11");
+    CHECK(psilab::fortran_d(0.0, 18, 10) == "  0.0000000000D+00");
+    CHECK(psilab::fortran_d(-4.227529132, 20, 12).find("-0.422752913200D+01") != std::string::npos);
+    CHECK(psilab::fortran_d(1.0, 18, 10) == "  0.1000000000D+01");
+    CHECK(psilab::fortran_d(9.99999999999, 18, 10) == "  0.1000000000D+02");
+    CHECK(psilab::fortran_d(1.0e-12, 18, 10) == "  0.1000000000D-11");
 }
 
 // 7b: numerical reference values.
 static void test_numbers() {
-    const macqc::Output out = macqc::run_calculation(make_input(3, 1.4632, 2));
+    const psilab::Output out = psilab::run_calculation(make_input(3, 1.4632, 2));
     CHECK(out.error.empty() && out.hf && out.fci);
     if (!out.hf || !out.fci) return;
     const auto& v = out.hf->integrals;
@@ -142,9 +142,9 @@ static void test_numbers() {
     if (out.fci->singlet_weights.size() == 3) CHECK(out.fci->singlet_weights[0].weight > 0.9);
 
     // The exact-erf option changes the result only slightly.
-    macqc::Input in = make_input(3, 1.4632, 0);
+    psilab::Input in = make_input(3, 1.4632, 0);
     in.exactErf = true;
-    const macqc::Output ex = macqc::run_calculation(in);
+    const psilab::Output ex = psilab::run_calculation(in);
     CHECK(ex.hf && ex.hf->converged);
     if (ex.hf) {
         CHECK(std::fabs(ex.hf->total_energy - out.hf->total_energy) < 1e-4);
@@ -154,7 +154,7 @@ static void test_numbers() {
 
 static void test_other_basis_sizes_and_curve() {
     for (int n = 1; n <= 2; ++n) {
-        const macqc::Output out = macqc::run_calculation(make_input(n, 1.4632, 0));
+        const psilab::Output out = psilab::run_calculation(make_input(n, 1.4632, 0));
         CHECK(out.error.empty());
         CHECK(out.hf && out.hf->converged);
         CHECK(out.fci && out.fci->total_energy <= out.hf->total_energy + 1e-9);
@@ -164,7 +164,7 @@ static void test_other_basis_sizes_and_curve() {
     for (int i = 0; i <= 42; ++i) {
         const double R = 0.8 + 0.1 * i;
         for (int n = 1; n <= 3; ++n) {
-            const macqc::Output out = macqc::run_calculation(make_input(n, R, 0));
+            const psilab::Output out = psilab::run_calculation(make_input(n, R, 0));
             ++points;
             const bool ok = out.error.empty() && out.hf && out.hf->converged && out.fci &&
                             std::isfinite(out.fci->total_energy) &&
@@ -177,11 +177,11 @@ static void test_other_basis_sizes_and_curve() {
 }
 
 static json run_json(const char* text) {
-    char* p = macqc_run(text);
+    char* p = psilab_run(text);
     CHECK(p != nullptr);
     if (!p) return json();
     json j = json::parse(p);
-    macqc_free(p);
+    psilab_free(p);
     return j;
 }
 
@@ -225,10 +225,10 @@ static void test_api() {
         if (!good) std::printf("invalid input not rejected: %s\n", b);
         CHECK(good);
     }
-    char* p = macqc_run(nullptr);  // NULL must not crash
+    char* p = psilab_run(nullptr);  // NULL must not crash
     CHECK(p != nullptr);
-    macqc_free(p);
-    macqc_free(nullptr);
+    psilab_free(p);
+    psilab_free(nullptr);
 
     // Non-convergence is reported, not thrown.
     const json nc = run_json("{\"maxIter\":2}");
@@ -265,31 +265,31 @@ static void test_wp2() {
 
     // R-25: a NaN in a result is an error, not 0.0 (27.0: "totalEnergy":0.0 and no error)
     {
-        macqc::Output out = macqc::run_calculation(macqc::Input());
+        psilab::Output out = psilab::run_calculation(psilab::Input());
         CHECK(out.error.empty() && out.hf);
         out.hf->total_energy = std::numeric_limits<double>::quiet_NaN();
-        const json j = json::parse(macqc::output_to_json(out));
+        const json j = json::parse(psilab::output_to_json(out));
         CHECK(j["error"].is_string() && j["error"].get<std::string>().find("/hf/totalEnergy") != std::string::npos);
         CHECK(j["hf"].is_null() && j["input"].is_object() && j["report"].is_string());
         out.hf->total_energy = -std::numeric_limits<double>::infinity();
-        const json k = json::parse(macqc::output_to_json(out));
+        const json k = json::parse(psilab::output_to_json(out));
         CHECK(k["error"].is_string() && k["hf"].is_null());
     }
-    // the fallback of macqc_run_job for an exception that is not a std::exception: decodable
+    // the fallback of psilab_run_job for an exception that is not a std::exception: decodable
     {
-        const json f = json::parse(macqc::internal_error_output_json());
+        const json f = json::parse(psilab::internal_error_output_json());
         CHECK(f["input"].is_object() && f["error"] == "internal error" && f["report"].is_string());
     }
-    // R-25: l = INT_MAX in macqc_hydrogen_angular (27.0: l + 1 overflowed)
+    // R-25: l = INT_MAX in psilab_hydrogen_angular (27.0: l + 1 overflowed)
     {
         double theta = 0.5, phi = 0.5, value = 0.0;
-        char* e = macqc_hydrogen_angular(INT_MAX, 0, 1, &theta, &phi, 1, &value);
+        char* e = psilab_hydrogen_angular(INT_MAX, 0, 1, &theta, &phi, 1, &value);
         CHECK(e != nullptr && std::string(e).find("l must be 0") != std::string::npos &&
               std::string(e).find("2147483647") != std::string::npos);
-        macqc_free(e);
-        e = macqc_hydrogen_angular(2, 1, 1, &theta, &phi, 1, &value);
+        psilab_free(e);
+        e = psilab_hydrogen_angular(2, 1, 1, &theta, &phi, 1, &value);
         CHECK(e == nullptr && std::isfinite(value));
-        macqc_free(e);
+        psilab_free(e);
     }
 }
 

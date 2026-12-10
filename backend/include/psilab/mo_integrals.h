@@ -8,7 +8,7 @@
 #include "psilab/basis.h"
 #include "psilab/linalg.h"
 
-namespace macqc {
+namespace psilab {
 
 struct MOIntegrals {
     int n = 0;                 // number of molecular orbitals
@@ -41,4 +41,4 @@ MOIntegrals transform_to_mo(const BasisSet& basis, const Matrix& h_ao, const Mat
 // 15.0 (UHF): (pq|rs) with p, q orbitals of Cbra (alpha) and r, s orbitals of Cket (beta).
 MOIntegrals transform_to_mo_mixed(const BasisSet& basis, const Matrix& Cbra, const Matrix& Cket, int threads);
 
-}  // namespace macqc
+}  // namespace psilab

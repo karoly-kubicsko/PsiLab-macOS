@@ -25,7 +25,7 @@
 #include "psilab/scf_stability.h"
 #include "psilab/so_methods.h"
 
-namespace macqc {
+namespace psilab {
 
 struct ElectronicOptions {
     int threads = 0;                 // 0: all cores
@@ -169,4 +169,4 @@ RigidMotion rigid_motions(const Molecule& mol, const std::array<double, 3>& dipo
 // The geometry with the given internal-coordinate values (same orientation of the first bond).
 Molecule geometry_from_internals(const Molecule& reference, const std::vector<double>& values);
 
-}  // namespace macqc
+}  // namespace psilab

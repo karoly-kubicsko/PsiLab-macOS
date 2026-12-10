@@ -32,7 +32,7 @@
 #include "nlohmann/json.hpp"
 
 using nlohmann::json;
-using namespace macqc;
+using namespace psilab;
 
 static int g_checks = 0, g_failures = 0;
 constexpr double kPi = 3.14159265358979323846;
@@ -63,17 +63,17 @@ static std::string read_file(const std::string& path) {
     return std::string(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
 }
 
-static json run(const json& input, macqc_job* job = nullptr) {
-    char* r = macqc_run_job(input.dump().c_str(), job);
+static json run(const json& input, psilab_job* job = nullptr) {
+    char* r = psilab_run_job(input.dump().c_str(), job);
     const json j = json::parse(r);
-    macqc_free(r);
+    psilab_free(r);
     return j;
 }
 
 static json run_logged(const std::string& label, const json& input) {
     const auto t0 = Clock::now();
     const json j = run(input);
-    std::printf("     %-60s %6.1f s%s\n", label.c_str(), macqc::seconds_since(t0),
+    std::printf("     %-60s %6.1f s%s\n", label.c_str(), psilab::seconds_since(t0),
                 j["error"].is_null() ? "" : (" error: " + j["error"].get<std::string>()).c_str());
     return j;
 }
@@ -120,7 +120,7 @@ static const json* point_at(const json& scan, double value) {
 int main() {
     std::setvbuf(stdout, nullptr, _IOLBF, 0);
     const auto t_all = Clock::now();
-    const std::string data = MACQC_TEST_DATA_DIR;
+    const std::string data = PSILAB_TEST_DATA_DIR;
     const json ref = json::parse(read_file(data + "/scan_reference.json"));
 
     // ---- torsions
@@ -335,17 +335,17 @@ int main() {
     // ---- streamed output, cancellation
     std::printf("Streamed output and cancellation\n");
     {
-        macqc_job* job = macqc_job_create();
+        psilab_job* job = psilab_job_create();
         std::string result;
         std::atomic<bool> done{false};
         std::thread worker([&] {
-            char* r = macqc_run_job(json({{"molecule", "H2O"}, {"basis", "aug-cc-pVDZ"}, {"method", "HF"}, {"job", "scan"},
+            char* r = psilab_run_job(json({{"molecule", "H2O"}, {"basis", "aug-cc-pVDZ"}, {"method", "HF"}, {"job", "scan"},
                                           {"scan", "1 2 S 3 0.1"}})
                                         .dump()
                                         .c_str(),
                                     job);
             result = r;
-            macqc_free(r);
+            psilab_free(r);
             done = true;
         });
         std::string streamed;
@@ -354,14 +354,14 @@ int main() {
         while (true) {
             const bool finished = done.load();
             long long total = 0;
-            char* t = macqc_job_output(job, offset, &total);
+            char* t = psilab_job_output(job, offset, &total);
             const std::string piece = t ? t : "";
-            macqc_free(t);
+            psilab_free(t);
             streamed += piece;
             offset += static_cast<long long>(piece.size());
-            char* p = macqc_job_progress_text(job);
+            char* p = psilab_job_progress_text(job);
             if (p && std::string(p).rfind("Scan point", 0) == 0) scan_progress = true;
-            macqc_free(p);
+            psilab_free(p);
             if (finished) break;
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
         }
@@ -370,41 +370,41 @@ int main() {
         CHECK(r["error"].is_null());
         CHECK(streamed == r["output"].get<std::string>());
         CHECK(scan_progress);
-        macqc_job_free(job);
+        psilab_job_free(job);
     }
     {
-        macqc_job* job = macqc_job_create();
+        psilab_job* job = psilab_job_create();
         std::string result;
         std::thread worker([&] {
-            char* r = macqc_run_job(json({{"molecule", "H2O"}, {"basis", "aug-cc-pVDZ"}, {"method", "HF"}, {"job", "scan"},
+            char* r = psilab_run_job(json({{"molecule", "H2O"}, {"basis", "aug-cc-pVDZ"}, {"method", "HF"}, {"job", "scan"},
                                           {"scan", "2 1 3 S 20 3.0"}})
                                         .dump()
                                         .c_str(),
                                     job);
             result = r;
-            macqc_free(r);
+            psilab_free(r);
         });
         // cancel once the second point has started
         for (int i = 0; i < 20000; ++i) {
-            char* p = macqc_job_progress_text(job);
+            char* p = psilab_job_progress_text(job);
             const std::string s = p ? p : "";
-            macqc_free(p);
+            psilab_free(p);
             if (s.rfind("Scan point 2 of 21", 0) == 0) break;
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
         const auto tc = Clock::now();
-        macqc_job_cancel(job);
+        psilab_job_cancel(job);
         worker.join();
         const json r = json::parse(result);
         CHECK(r["error"] == "calculation cancelled");
-        char* t = macqc_job_output(job, 0, nullptr);
+        char* t = psilab_job_output(job, 0, nullptr);
         CHECK(t && contains(t, "Calculation cancelled"));
         CHECK(t && !contains(t, "Scan point 4 of 21"));
-        macqc_free(t);
-        std::printf("     cancelled during scan point 2 after %.3f s\n", macqc::seconds_since(tc));
-        macqc_job_free(job);
+        psilab_free(t);
+        std::printf("     cancelled during scan point 2 after %.3f s\n", psilab::seconds_since(tc));
+        psilab_job_free(job);
     }
 
-    std::printf("\n%d checks, %d failures (%.1f s)\n", g_checks, g_failures, macqc::seconds_since(t_all));
+    std::printf("\n%d checks, %d failures (%.1f s)\n", g_checks, g_failures, psilab::seconds_since(t_all));
     return g_failures == 0 ? 0 : 1;
 }

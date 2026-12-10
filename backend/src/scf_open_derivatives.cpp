@@ -21,7 +21,7 @@
 #include "psilab/rhf_derivatives.h"
 #include "psilab/scf_derivatives.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -156,4 +156,4 @@ RHFGradientResult scf_gradient(const Molecule& mol, const BasisSet& basis, const
     return r;
 }
 
-}  // namespace macqc
+}  // namespace psilab

@@ -38,7 +38,7 @@
 #include "psilab/rhf.h"
 #include "psilab/rhf_derivatives.h"
 
-namespace macqc {
+namespace psilab {
 
 // The first-order orbital response of the RHF reference to every nuclear coordinate and the
 // skeleton derivative integrals in the reference MOs.
@@ -162,4 +162,4 @@ CorrelatedHessianResult ccsd_hessian(const Molecule& mol, const BasisSet& basis,
 // symmetric array in the layout pair(pair(a,b), pair(c,d)) over ns indices; M is ns x nd.
 std::vector<double> transform_packed(const std::vector<double>& in, std::size_t ns, const Matrix& M, int threads = 0);
 
-}  // namespace macqc
+}  // namespace psilab

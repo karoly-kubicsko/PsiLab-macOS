@@ -50,16 +50,16 @@ namespace psilab {
 
 // ΨLab version (same as the macOS app); 19.0: the program version of the backend (psilab --version
 // printed 15.0 since 15.0).
-constexpr const char* kVersion = macqc::kProgramVersion;
+constexpr const char* kVersion = psilab::kProgramVersion;
 
 // 1 bohr in angstrom (28.0: CODATA 2018, the backend's kBohrInAngstrom; 19.0-27.0: CODATA 2022).
-constexpr double kBohrToAngstrom = macqc::kBohrInAngstrom;
+constexpr double kBohrToAngstrom = psilab::kBohrInAngstrom;
 
 constexpr double kScanStart = 0.8;  // bohr
 constexpr double kScanEnd = 5.0;    // bohr
 
 struct Settings {
-    macqc::Input input;     // R always in bohr
+    psilab::Input input;     // R always in bohr
     bool scan = false;
     double scanStep = 0.1;  // bohr
     bool rGiven = false;    // R was in the input (else the molecule's default)
@@ -100,12 +100,12 @@ std::optional<CurveMinimum> curve_minimum(const std::vector<std::pair<double, do
 struct RunResult {
     std::string text;   // the complete output file (empty only if nothing could be computed)
     std::string error;  // empty on success
-    std::optional<macqc::Output> output;  // the single-point calculation
+    std::optional<psilab::Output> output;  // the single-point calculation
 };
 
 // Runs the calculation (and the scan if requested) and formats the output. H2, LiH, H2O: the
 // output file is also passed to `sink` piece by piece while the job runs.
-RunResult run_to_text(const Settings& settings, const macqc::OutputSink& sink = macqc::OutputSink());
+RunResult run_to_text(const Settings& settings, const psilab::OutputSink& sink = psilab::OutputSink());
 
 // H2, LiH, H2O: size of the calculation, time estimate and warnings, without computing
 // (empty for HeH+).

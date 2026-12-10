@@ -2,7 +2,7 @@
 // Ported from CALCULATE_INTEGRALS and its helpers in Szabo & Ostlund, App. B.
 #pragma once
 
-namespace macqc {
+namespace psilab {
 
 // The FORTRAN DATA constant (deliberately not M_PI) so printed output matches.
 extern const double kPi;
@@ -41,4 +41,4 @@ struct Integrals {
 
 Integrals calculate_integrals(const DiatomicBasis& basis, bool exact_erf);
 
-}  // namespace macqc
+}  // namespace psilab

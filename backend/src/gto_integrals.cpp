@@ -9,7 +9,7 @@
 #include <stdexcept>
 #include <thread>
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -881,4 +881,4 @@ int resolve_threads(int requested) {
     return static_cast<int>(std::max(1u, std::min(hw, 256u)));
 }
 
-}  // namespace macqc
+}  // namespace psilab

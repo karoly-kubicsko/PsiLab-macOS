@@ -14,7 +14,7 @@
 #include "psilab/scf_stability.h"
 #include "psilab/so_methods.h"
 
-namespace macqc {
+namespace psilab {
 
 struct MolecularInput {
     std::string molecule = "H2O";  // ... or (9.0) "custom": the atoms below
@@ -156,4 +156,4 @@ std::string molecular_report(const MolecularResult& result);
 // Estimated-time threshold above which a warning is issued (seconds).
 constexpr double kLongCalculationSeconds = 30.0;
 
-}  // namespace macqc
+}  // namespace psilab

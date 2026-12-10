@@ -31,7 +31,7 @@
 #include "psilab/job.h"
 #include "psilab/scf_derivatives.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -1201,4 +1201,4 @@ double open_shell_hessian_bytes(const std::string& method, const int nocc[2], in
     return b;
 }
 
-}  // namespace macqc
+}  // namespace psilab

@@ -17,7 +17,7 @@
 #include "psilab/cc.h"
 #include "psilab/correlated_gradient.h"
 
-namespace macqc {
+namespace psilab {
 
 struct LambdaIteration {
     int iteration = 0;
@@ -67,4 +67,4 @@ double compare_triples_implementations(const CCIntegrals& ints, const std::vecto
 // triples work arrays).
 double ccsd_density_bytes(int o, int v, bool triples);
 
-}  // namespace macqc
+}  // namespace psilab

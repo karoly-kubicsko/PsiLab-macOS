@@ -14,7 +14,7 @@
 #include "psilab/job.h"
 #include "psilab/output.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -27,7 +27,7 @@ std::string method_label(const std::string& m) { return m == "RHF" ? "HF" : (m =
 std::string job_label(const std::string& m, const std::string& ref) {
     if (m == "FCI") return "Full-CI";
     if (ref.empty() || ref == "RHF") return method_label(m);
-    return macqc::method_label(m, ref);
+    return psilab::method_label(m, ref);
 }
 
 ElectronicOptions electronic_options(const MolecularResult& p) {
@@ -1588,4 +1588,4 @@ JobResult run_job(const MolecularInput& input, const JobSettings& s, const Outpu
     return r;
 }
 
-}  // namespace macqc
+}  // namespace psilab

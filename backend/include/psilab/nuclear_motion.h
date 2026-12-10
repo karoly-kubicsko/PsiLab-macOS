@@ -35,7 +35,7 @@
 
 #include "psilab/cvrqd.h"
 
-namespace macqc {
+namespace psilab {
 
 struct NuclearMotionInput {
     CvrqdIsotopologue isotopologue = CvrqdIsotopologue::H2_16O;
@@ -262,4 +262,4 @@ struct NuclearMotionEstimate {
 };
 NuclearMotionEstimate estimate_nuclear_motion(const NuclearMotionInput& input);
 
-}  // namespace macqc
+}  // namespace psilab

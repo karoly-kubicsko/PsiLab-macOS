@@ -12,7 +12,7 @@
 
 #include "psilab/constants.h"
 
-namespace macqc {
+namespace psilab {
 
 // 1 bohr in angstrom: CODATA 2018 since 28.0 (R-33; 3.0-27.0: CODATA 2022, 0.529177210544).
 constexpr double kBohrInAngstrom = codata2018::kBohrRadiusInAngstrom;
@@ -141,4 +141,4 @@ Molecule make_molecule(const std::string& name, double bond_length_bohr, double 
 // (prepare_molecular explains that RHF needs an even number of electrons).
 Molecule make_custom_molecule(const std::vector<Atom>& atoms, int charge, const std::string& title);
 
-}  // namespace macqc
+}  // namespace psilab

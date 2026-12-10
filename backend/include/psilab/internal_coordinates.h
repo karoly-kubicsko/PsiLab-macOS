@@ -26,7 +26,7 @@
 #include "psilab/linalg.h"
 #include "psilab/molecule.h"
 
-namespace macqc {
+namespace psilab {
 
 enum class InternalType { Stretch, Bend, LinearBend, Dihedral };
 
@@ -101,4 +101,4 @@ BackTransform back_transform(const InternalCoordinates& ic, const Molecule& mol,
 // Covalent radius (bohr) used for the connectivity (Pyykkö-Atsumi single-bond radii).
 double covalent_radius(int Z);
 
-}  // namespace macqc
+}  // namespace psilab

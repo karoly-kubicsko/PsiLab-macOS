@@ -32,7 +32,7 @@
 #include "psilab/molecular.h"
 #include "psilab/optimizer.h"
 
-namespace macqc {
+namespace psilab {
 
 struct JobSettings {
     std::string type = "energy";      // energy | opt | freq | opt+freq | opt+freq+sp | scan | ts | ts+freq | ts+freq+sp
@@ -217,4 +217,4 @@ MolecularResult final_point_result(const JobResult& job, const MolecularInput& i
 // The program version.
 constexpr const char* kProgramVersion = "27.0";
 
-}  // namespace macqc
+}  // namespace psilab

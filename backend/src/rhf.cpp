@@ -13,7 +13,7 @@
 #include <stdexcept>
 #include <thread>
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -809,4 +809,4 @@ RHFResult run_rhf(const Molecule& mol, const BasisSet& basis, const RHFOptions& 
     return r;
 }
 
-}  // namespace macqc
+}  // namespace psilab

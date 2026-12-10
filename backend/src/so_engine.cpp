@@ -10,7 +10,7 @@
 
 #include "psilab/job.h"
 
-namespace macqc {
+namespace psilab {
 namespace so {
 
 namespace {
@@ -154,7 +154,7 @@ void einsum_acc(int threads, const Spaces& sp, const std::string& spec, const Bl
             if (ka.second.size() == 0 || kb.second.size() == 0) continue;
             Tensor& out = c.block(key, sp);
             if (out.size() == 0) continue;
-            macqc::einsum_acc(threads, spec, ka.second, kb.second, out, alpha);
+            psilab::einsum_acc(threads, spec, ka.second, kb.second, out, alpha);
         }
     }
 }
@@ -176,7 +176,7 @@ void transpose_acc(const BlockTensor& a, const std::string& from, const std::str
     for (const auto& kv : a.blocks()) {
         unsigned key = 0;
         for (std::size_t k = 0; k < to.size(); ++k) key |= ((kv.first >> src[k]) & 1u) << k;
-        Tensor t = macqc::einsum(spec, kv.second, alpha);
+        Tensor t = psilab::einsum(spec, kv.second, alpha);
         auto it = c.blocks().find(key);
         if (it == c.blocks().end()) c.blocks().emplace(key, std::move(t));
         else it->second.axpy(1.0, t);
@@ -701,4 +701,4 @@ BlockTensor antisymmetrize(const BlockTensor& t) {
 }
 
 }  // namespace so
-}  // namespace macqc
+}  // namespace psilab

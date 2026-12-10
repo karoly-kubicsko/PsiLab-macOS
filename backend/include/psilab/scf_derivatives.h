@@ -22,7 +22,7 @@
 #include "psilab/rhf.h"
 #include "psilab/rhf_derivatives.h"
 
-namespace macqc {
+namespace psilab {
 
 // The AO two-particle density of the SCF energy (RHF: P P/2 - P P/4; open shells: P P/2 -
 // (P_a P_a + P_b P_b)/2 in exchange form) and its energy-weighted density.
@@ -56,4 +56,4 @@ LinearBatchSolution solve_symmetric_batch(
     const std::vector<double>& diagonal, const std::vector<std::vector<double>>& rhs, double tol, int max_iter,
     const CPHFCallback& progress = CPHFCallback());
 
-}  // namespace macqc
+}  // namespace psilab

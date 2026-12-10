@@ -14,7 +14,7 @@
 #include "psilab/parallel.h"
 #include "psilab/rhf.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -486,4 +486,4 @@ OrbitalSurfaces orbital_surfaces(const OrbitalData& d, const std::vector<double>
     return s;
 }
 
-}  // namespace macqc
+}  // namespace psilab

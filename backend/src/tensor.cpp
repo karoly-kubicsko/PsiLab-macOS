@@ -6,7 +6,7 @@
 
 #include "psilab/linalg.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -290,4 +290,4 @@ Tensor einsum3(int threads, const std::string& spec, const Tensor& a, const Tens
     return einsum(threads, mid + "," + s.in[2] + "->" + s.out, ab, c, alpha);
 }
 
-}  // namespace macqc
+}  // namespace psilab

@@ -32,7 +32,7 @@
 #include "psilab/linalg.h"
 #include "psilab/parallel.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -588,4 +588,4 @@ CorrelatedHessianResult ccsd_hessian(const Molecule& mol, const BasisSet& basis,
     return r;
 }
 
-}  // namespace macqc
+}  // namespace psilab

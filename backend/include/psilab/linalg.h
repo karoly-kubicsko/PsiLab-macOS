@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <vector>
 
-namespace macqc {
+namespace psilab {
 
 // Dense row-major matrix of doubles, sized at runtime.
 class Matrix {
@@ -77,4 +77,4 @@ void gemm(bool trans_a, bool trans_b, std::size_t m, std::size_t n, std::size_t 
           std::size_t lda, const double* b, std::size_t ldb, double beta, double* c, std::size_t ldc,
           int threads = 1);
 
-}  // namespace macqc
+}  // namespace psilab

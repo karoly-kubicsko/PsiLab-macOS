@@ -25,7 +25,7 @@
 #include "psilab/parallel.h"
 #include "psilab/rhf.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -1319,4 +1319,4 @@ CCResult run_ccsd_closed_shell(const CCIntegrals& ints, LadderOperator& ladder, 
     return res;
 }
 
-}  // namespace macqc
+}  // namespace psilab

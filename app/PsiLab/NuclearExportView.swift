@@ -5,7 +5,7 @@
 //  ΨLab 21.0: the export of a nuclear-motion result: the eigenvalues (the level table of the output
 //  file: n, E (E_h), E (cm⁻¹), E − E₁ (cm⁻¹), ‖Hx − Ex‖ (E_h)), the eigenvectors (the DVR coefficients
 //  of every basis function, with its grid point, sign and weight) and/or the Gaussian start vector
-//  of Algorithm 5, together or separately, as one text file (macqc_nuclear_export).
+//  of Algorithm 5, together or separately, as one text file (psilab_nuclear_export).
 //
 
 import SwiftUI

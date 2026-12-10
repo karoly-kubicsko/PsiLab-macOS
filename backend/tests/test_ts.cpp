@@ -31,7 +31,7 @@
 #include "nlohmann/json.hpp"
 
 using nlohmann::json;
-using namespace macqc;
+using namespace psilab;
 
 static int g_checks = 0, g_failures = 0;
 constexpr double kPi = 3.14159265358979323846;
@@ -63,16 +63,16 @@ static std::string read_file(const std::string& path) {
 }
 
 static json run(const json& input) {
-    char* r = macqc_run(input.dump().c_str());
+    char* r = psilab_run(input.dump().c_str());
     const json j = json::parse(r);
-    macqc_free(r);
+    psilab_free(r);
     return j;
 }
 
 static json run_logged(const std::string& label, const json& input) {
     const auto t0 = Clock::now();
     const json j = run(input);
-    std::printf("     %-66s %6.1f s%s\n", label.c_str(), macqc::seconds_since(t0),
+    std::printf("     %-66s %6.1f s%s\n", label.c_str(), psilab::seconds_since(t0),
                 j["error"].is_null() ? "" : (" error: " + j["error"].get<std::string>()).c_str());
     return j;
 }
@@ -98,7 +98,7 @@ static std::pair<double, double> geometry_diff(const json& g, const json& rc) {
 int main() {
     std::setvbuf(stdout, nullptr, _IOLBF, 0);
     const auto t_all = Clock::now();
-    const std::string data = MACQC_TEST_DATA_DIR;
+    const std::string data = PSILAB_TEST_DATA_DIR;
     const json ref = json::parse(read_file(data + "/ts_reference.json"));
 
     // ---- transition states against geomeTRIC (transition=True)
@@ -179,7 +179,7 @@ int main() {
         const auto t0 = Clock::now();
         const OptimizationResult r = optimize_geometry(m, build_basis(m, "aug-cc-pVDZ", default_basis_directory()), "RHF", eo, oo);
         std::printf("     start R(O1–H3) - R(O2–H4) = %.3f bohr, dihedral 155 degrees: %d steps, %.1f s\n",
-                    simple_internals(m).values[1] - simple_internals(m).values[2], r.steps, macqc::seconds_since(t0));
+                    simple_internals(m).values[1] - simple_internals(m).values[2], r.steps, psilab::seconds_since(t0));
         CHECK(r.converged && r.final_negative_eigenvalues == 1);
         const SimpleInternals si = simple_internals(r.final_geometry);
         const json rc = ref_case(ref, "H2O2 trans", "RHF");
@@ -287,6 +287,6 @@ int main() {
         CHECK(ea["job"]["estimate"]["totalSeconds"].get<double>() > e["job"]["estimate"]["steps"][0]["seconds"].get<double>());
     }
 
-    std::printf("\n%d checks, %d failures (%.1f s)\n", g_checks, g_failures, macqc::seconds_since(t_all));
+    std::printf("\n%d checks, %d failures (%.1f s)\n", g_checks, g_failures, psilab::seconds_since(t_all));
     return g_failures == 0 ? 0 : 1;
 }

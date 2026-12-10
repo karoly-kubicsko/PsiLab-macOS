@@ -22,7 +22,7 @@
 #include "nlohmann/json.hpp"
 
 using nlohmann::json;
-using namespace macqc;
+using namespace psilab;
 
 static int g_checks = 0, g_failures = 0;
 
@@ -58,7 +58,7 @@ struct Case {
 };
 
 static std::vector<Case> load_cases() {
-    const json data = json::parse(read_file(std::string(MACQC_TEST_DATA_DIR) + "/cc_reference.json"));
+    const json data = json::parse(read_file(std::string(PSILAB_TEST_DATA_DIR) + "/cc_reference.json"));
     std::vector<Case> out;
     for (const json& c : data["cases"]) {
         Case k;
@@ -139,7 +139,7 @@ static MolecularResult run(const std::string& molecule, const std::string& basis
 // CCSD and CCSD(T) through the driver (AO-driven ladder) against PySCF.
 static void test_molecules_pyscf() {
     std::printf("-- CCSD and CCSD(T) against PySCF (cc_molecules_reference.json)\n");
-    const json data = json::parse(read_file(std::string(MACQC_TEST_DATA_DIR) + "/cc_molecules_reference.json"));
+    const json data = json::parse(read_file(std::string(PSILAB_TEST_DATA_DIR) + "/cc_molecules_reference.json"));
     for (const json& c : data["cases"]) {
         const std::string mol = c["molecule"], basis = c["basis"];
         const MolecularResult r = run(mol, basis, "CCSD(T)");
@@ -153,7 +153,7 @@ static void test_molecules_pyscf() {
 // CCSDT and CCSDTQ through the driver: exact for two and four electrons.
 static void test_molecules_exact() {
     std::printf("-- CCSDT/CCSDTQ equal Full-CI for H2 and LiH (fci_reference.json)\n");
-    const json data = json::parse(read_file(std::string(MACQC_TEST_DATA_DIR) + "/fci_reference.json"));
+    const json data = json::parse(read_file(std::string(PSILAB_TEST_DATA_DIR) + "/fci_reference.json"));
     auto fci = [&](const std::string& m, const std::string& b) {
         for (const json& c : data["cases"])
             if (c["molecule"] == m && c["basis"] == b) return c["fci_energy"].get<double>();
@@ -197,9 +197,9 @@ static void test_api() {
         in.method = "MP6";  // 15.0: MP2 ... MP5 are methods
         CHECK(validate_molecular(in).find("CCSDTQ") != std::string::npos);
     }
-    char* out = macqc_run(R"json({"molecule":"LiH","basis":"aug-cc-pVDZ","method":"CCSD(T)"})json");
+    char* out = psilab_run(R"json({"molecule":"LiH","basis":"aug-cc-pVDZ","method":"CCSD(T)"})json");
     const json j = json::parse(out);
-    macqc_free(out);
+    psilab_free(out);
     CHECK(j["error"].is_null());
     CHECK(j["coupledCluster"].is_object());
     CHECK(j["coupledCluster"]["method"] == "CCSD(T)");
@@ -207,9 +207,9 @@ static void test_api() {
     CHECK(j["estimate"]["coupledCluster"]["feasible"] == true);
     CHECK(j["fullCI"].is_null());
     check_near("LiH/aug-cc-pVDZ CCSD(T) via JSON", j["coupledCluster"]["totalEnergy"].get<double>(), -8.0212069372, 2e-9);
-    char* est = macqc_run(R"json({"molecule":"H2O","basis":"aug-cc-pVDZ","method":"CCSDT","estimateOnly":true})json");
+    char* est = psilab_run(R"json({"molecule":"H2O","basis":"aug-cc-pVDZ","method":"CCSDT","estimateOnly":true})json");
     const json e = json::parse(est);
-    macqc_free(est);
+    psilab_free(est);
     CHECK(e["estimate"]["coupledCluster"]["engine"] == "spin-orbital, general order");
     CHECK(e["coupledCluster"].is_null() && e["rhf"].is_null());
 }

@@ -55,7 +55,7 @@
 #include "psilab/internal_coordinates.h"
 #include "psilab/molecule.h"
 
-namespace macqc {
+namespace psilab {
 
 struct ConvergenceCriteria {
     double max_force = 4.5e-4, rms_force = 3.0e-4, max_displacement = 1.8e-3, rms_displacement = 1.2e-3;
@@ -218,4 +218,4 @@ Molecule apply_constraints(const Molecule& mol, const std::vector<CoordinateCons
 std::vector<double> lindh_model_hessian(const Molecule& mol, const InternalCoordinates& ic);
 std::vector<double> schlegel_model_hessian(const Molecule& mol, const InternalCoordinates& ic);
 
-}  // namespace macqc
+}  // namespace psilab

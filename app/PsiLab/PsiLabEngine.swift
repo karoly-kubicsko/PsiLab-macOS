@@ -2,7 +2,7 @@
 //  PsiLabEngine.swift
 //  MacQC
 //
-//  Swift wrapper around the C API of the C++ backend (macqc_run / macqc_free)
+//  Swift wrapper around the C API of the C++ backend (psilab_run / psilab_free)
 //  and Codable models that mirror the JSON format documented in README.md.
 //
 //  All model types are marked `nonisolated` so they work unchanged whether or not
@@ -14,7 +14,7 @@ import Foundation
 
 // MARK: - Input
 
-/// Input JSON of `macqc_run`. HeH⁺ with `basis` "STO-1G", "STO-2G" or "STO-3G" selects the
+/// Input JSON of `psilab_run`. HeH⁺ with `basis` "STO-1G", "STO-2G" or "STO-3G" selects the
 /// Szabo–Ostlund calculation (keys R … printLevel); H₂, LiH, H₂O, H₂O₂, NH₃ and HeH⁺ with a
 /// Gaussian basis set of the library the general path (R, basis, angle, method, job, …). The
 /// backend echoes only the keys of the selected path (the Szabo–Ostlund echo has no "molecule"),
@@ -847,7 +847,7 @@ nonisolated struct OrbitalMesh: Sendable, Equatable {
     var triangleCount: Int { indices.count / 3 }
 }
 
-/// Output JSON of `macqc_run`. HeH+: `hf` / `fci` (null when the backend reports an error
+/// Output JSON of `psilab_run`. HeH+: `hf` / `fci` (null when the backend reports an error
 /// before producing them). H2, LiH, H2O: `molecule`, `basis`, `estimate`, `notes`,
 /// `warnings`, `refusal`, `rhf`, `fullCI`, `coupledCluster`.
 nonisolated struct MacQCOutput: Codable, Sendable, Equatable {
@@ -989,15 +989,15 @@ nonisolated final class MacQCJob: @unchecked Sendable {
     private let handle: OpaquePointer?
 
     init() {
-        handle = macqc_job_create()
+        handle = psilab_job_create()
     }
 
     deinit {
-        macqc_job_free(handle)
+        psilab_job_free(handle)
     }
 
     func cancel() {
-        macqc_job_cancel(handle)
+        psilab_job_cancel(handle)
     }
 
     func progress() -> MacQCProgress {
@@ -1005,7 +1005,7 @@ nonisolated final class MacQCJob: @unchecked Sendable {
         var iteration: Int32 = 0
         var energy = 0.0
         var residual = 0.0
-        macqc_job_progress(handle, &stage, &iteration, &energy, &residual)
+        psilab_job_progress(handle, &stage, &iteration, &energy, &residual)
         return MacQCProgress(stage: Int(stage), iteration: Int(iteration), energy: energy, residual: residual)
     }
 
@@ -1013,15 +1013,15 @@ nonisolated final class MacQCJob: @unchecked Sendable {
     /// (the next call passes that total as its offset).
     func output(from offset: Int) -> (text: String, total: Int) {
         var total: Int64 = 0
-        guard let raw = macqc_job_output(handle, Int64(offset), &total) else { return ("", offset) }
-        defer { macqc_free(raw) }
+        guard let raw = psilab_job_output(handle, Int64(offset), &total) else { return ("", offset) }
+        defer { psilab_free(raw) }
         return (String(cString: raw), Int(total))
     }
 
     /// One line about the current step of the job ("Optimisation step 4 · E = … · max force …").
     func progressText() -> String {
-        guard let raw = macqc_job_progress_text(handle) else { return "" }
-        defer { macqc_free(raw) }
+        guard let raw = psilab_job_progress_text(handle) else { return "" }
+        defer { psilab_free(raw) }
         return String(cString: raw)   // 28.0: the backend writes Full-CI, as the interface (WP7)
     }
 
@@ -1067,8 +1067,8 @@ nonisolated enum MacQCEngine {
     /// format by its extension (otherwise it is recognised from the text). Throws the backend's
     /// explanation for a file that is not a valid structure.
     static func parseStructure(_ text: String, fileName: String) throws -> ParsedStructure {
-        guard let raw = macqc_parse_structure(text, fileName) else { throw MacQCEngineError.backendReturnedNull }
-        defer { macqc_free(raw) }
+        guard let raw = psilab_parse_structure(text, fileName) else { throw MacQCEngineError.backendReturnedNull }
+        defer { psilab_free(raw) }
         let json = String(cString: raw)
         let parsed: ParsedStructure
         do {
@@ -1089,11 +1089,11 @@ nonisolated enum MacQCEngine {
             throw MacQCEngineError.encodingFailed
         }
 
-        // macqc_run_job never throws and returns a malloc'ed, NUL-terminated UTF-8 string.
-        guard let raw = macqc_run_job(inputJSON, job?.pointer) else {
+        // psilab_run_job never throws and returns a malloc'ed, NUL-terminated UTF-8 string.
+        guard let raw = psilab_run_job(inputJSON, job?.pointer) else {
             throw MacQCEngineError.backendReturnedNull
         }
-        defer { macqc_free(raw) }
+        defer { psilab_free(raw) }
         let outputText = String(cString: raw)
 
         do {
@@ -1120,7 +1120,7 @@ nonisolated enum MacQCEngine {
         return text
     }
 
-    private static func copyMesh(_ m: macqc_mesh) -> OrbitalMesh {
+    private static func copyMesh(_ m: psilab_mesh) -> OrbitalMesh {
         var mesh = OrbitalMesh()
         let nv = Int(m.vertex_count) * 3, ni = Int(m.triangle_count) * 3
         if let p = m.positions, nv > 0 { mesh.positions = Array(UnsafeBufferPointer<Float>(start: p, count: nv)) }
@@ -1133,16 +1133,16 @@ nonisolated enum MacQCEngine {
     /// the main thread).
     static func orbitalSurfaces(_ json: String, set setIndex: Int, orbital: Int, isovalue: Double,
                                 maxPoints: Int = 400_000) throws -> (positive: OrbitalMesh, negative: OrbitalMesh) {
-        var positive = macqc_mesh()
-        var negative = macqc_mesh()
-        if let error = macqc_orbital_surface(json, Int32(setIndex), Int32(orbital), isovalue, Int32(maxPoints),
+        var positive = psilab_mesh()
+        var negative = psilab_mesh()
+        if let error = psilab_orbital_surface(json, Int32(setIndex), Int32(orbital), isovalue, Int32(maxPoints),
                                              &positive, &negative) {
-            defer { macqc_free(error) }
+            defer { psilab_free(error) }
             throw MacQCEngineError.orbital(String(cString: error))
         }
         defer {
-            macqc_mesh_free(&positive)
-            macqc_mesh_free(&negative)
+            psilab_mesh_free(&positive)
+            psilab_mesh_free(&negative)
         }
         return (copyMesh(positive), copyMesh(negative))
     }
@@ -1151,8 +1151,8 @@ nonisolated enum MacQCEngine {
     static func orbitalPlane(_ json: String, set setIndex: Int, orbital: Int, origin: [Double], u: [Double], v: [Double],
                              nu: Int, nv: Int) throws -> [Float] {
         var values = [Float](repeating: 0, count: nu * nv)
-        if let error = macqc_orbital_plane(json, Int32(setIndex), Int32(orbital), origin, u, v, Int32(nu), Int32(nv), &values) {
-            defer { macqc_free(error) }
+        if let error = psilab_orbital_plane(json, Int32(setIndex), Int32(orbital), origin, u, v, Int32(nu), Int32(nv), &values) {
+            defer { psilab_free(error) }
             throw MacQCEngineError.orbital(String(cString: error))
         }
         return values
@@ -1205,8 +1205,8 @@ extension MacQCEngine {
     /// R_nl(r) at the radii (bohr); 27.0: Z the nuclear charge (hydrogen-like ions).
     nonisolated static func hydrogenRadial(n: Int, l: Int, r: [Double], Z: Int = 1) throws -> [Double] {
         var out = [Double](repeating: 0, count: r.count)
-        if let error = macqc_hydrogenic_radial(Double(Z), Int32(n), Int32(l), r, Int32(r.count), &out) {
-            defer { macqc_free(error) }
+        if let error = psilab_hydrogenic_radial(Double(Z), Int32(n), Int32(l), r, Int32(r.count), &out) {
+            defer { psilab_free(error) }
             throw MacQCEngineError.hydrogen(String(cString: error))
         }
         return out
@@ -1216,8 +1216,8 @@ extension MacQCEngine {
     nonisolated static func hydrogenAngular(l: Int, m: Int, real: Bool, theta: [Double], phi: [Double]) throws -> [Double] {
         precondition(theta.count == phi.count)
         var out = [Double](repeating: 0, count: theta.count)
-        if let error = macqc_hydrogen_angular(Int32(l), Int32(m), real ? 1 : 0, theta, phi, Int32(theta.count), &out) {
-            defer { macqc_free(error) }
+        if let error = psilab_hydrogen_angular(Int32(l), Int32(m), real ? 1 : 0, theta, phi, Int32(theta.count), &out) {
+            defer { psilab_free(error) }
             throw MacQCEngineError.hydrogen(String(cString: error))
         }
         return out
@@ -1227,17 +1227,17 @@ extension MacQCEngine {
     /// off the main thread).
     nonisolated static func hydrogenSurface(n: Int, l: Int, m: Int, real: Bool, density: Double,
                                 maxPoints: Int = 1_000_000, Z: Int = 1) throws -> HydrogenSurfaces {
-        var positive = macqc_mesh()
-        var negative = macqc_mesh()
+        var positive = psilab_mesh()
+        var negative = psilab_mesh()
         var half = 0.0, maxDensity = 0.0
-        if let error = macqc_hydrogenic_surface(Double(Z), Int32(n), Int32(l), Int32(m), real ? 1 : 0, density,
+        if let error = psilab_hydrogenic_surface(Double(Z), Int32(n), Int32(l), Int32(m), real ? 1 : 0, density,
                                                 Int32(maxPoints), &positive, &negative, &half, &maxDensity) {
-            defer { macqc_free(error) }
+            defer { psilab_free(error) }
             throw MacQCEngineError.hydrogen(String(cString: error))
         }
         defer {
-            macqc_mesh_free(&positive)
-            macqc_mesh_free(&negative)
+            psilab_mesh_free(&positive)
+            psilab_mesh_free(&negative)
         }
         return HydrogenSurfaces(positive: copyMesh(positive), negative: copyMesh(negative), halfWidth: half,
                                 maxDensity: maxDensity)
@@ -1393,7 +1393,7 @@ nonisolated enum H2PlusPhi: String, CaseIterable, Identifiable, Sendable, Codabl
     }
 }
 
-/// The request of macqc_h2plus (nil fields are left out of the JSON).
+/// The request of psilab_h2plus (nil fields are left out of the JSON).
 private nonisolated struct H2PlusRequest: Encodable {
     var task: String
     var R: Double? = nil
@@ -1420,8 +1420,8 @@ extension MacQCEngine {
         guard let data = try? JSONEncoder().encode(request), let text = String(data: data, encoding: .utf8) else {
             throw MacQCEngineError.encodingFailed
         }
-        guard let raw = macqc_h2plus(text) else { throw MacQCEngineError.backendReturnedNull }
-        defer { macqc_free(raw) }
+        guard let raw = psilab_h2plus(text) else { throw MacQCEngineError.backendReturnedNull }
+        defer { psilab_free(raw) }
         let reply = Data(String(cString: raw).utf8)
         if let envelope = try? JSONDecoder().decode(H2PlusEnvelope.self, from: reply), let message = envelope.error {
             throw MacQCEngineError.h2plus(message)
@@ -1461,17 +1461,17 @@ extension MacQCEngine {
     /// The surface |ψ|² = density of a state (nuclei at z = ∓R/2).
     nonisolated static func h2plusSurface(R: Double, state: H2PlusStateID, phi: H2PlusPhi, density: Double,
                                           maxPoints: Int = 1_000_000) throws -> HydrogenSurfaces {
-        var positive = macqc_mesh()
-        var negative = macqc_mesh()
+        var positive = psilab_mesh()
+        var negative = psilab_mesh()
         var half = 0.0, maxDensity = 0.0
-        if let error = macqc_h2plus_surface(R, Int32(state.m), Int32(state.q), Int32(state.k), phi.code, density,
+        if let error = psilab_h2plus_surface(R, Int32(state.m), Int32(state.q), Int32(state.k), phi.code, density,
                                             Int32(maxPoints), &positive, &negative, &half, &maxDensity) {
-            defer { macqc_free(error) }
+            defer { psilab_free(error) }
             throw MacQCEngineError.h2plus(String(cString: error))
         }
         defer {
-            macqc_mesh_free(&positive)
-            macqc_mesh_free(&negative)
+            psilab_mesh_free(&positive)
+            psilab_mesh_free(&negative)
         }
         return HydrogenSurfaces(positive: copyMesh(positive), negative: copyMesh(negative), halfWidth: half,
                                 maxDensity: maxDensity)

@@ -10,7 +10,7 @@
 #include <stdexcept>
 #include <string>
 
-namespace macqc {
+namespace psilab {
 
 enum class JobStage : int {
     Idle = 0,
@@ -82,4 +82,4 @@ private:
     Job* previous_;
 };
 
-}  // namespace macqc
+}  // namespace psilab

@@ -7,7 +7,7 @@
 
 #include "psilab/constants.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -617,4 +617,4 @@ std::string mode_species(const PointGroup& g, const std::vector<std::vector<doub
     return label;
 }
 
-}  // namespace macqc
+}  // namespace psilab

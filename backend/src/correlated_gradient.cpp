@@ -10,7 +10,7 @@
 #include "psilab/helpers.h"
 #include "psilab/job.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -221,4 +221,4 @@ CorrelatedGradientResult correlated_gradient(const Molecule& mol, const BasisSet
     return res;
 }
 
-}  // namespace macqc
+}  // namespace psilab

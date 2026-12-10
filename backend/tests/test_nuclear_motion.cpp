@@ -29,12 +29,12 @@
 #include "psilab/nuclear_motion.h"
 #include "nlohmann/json.hpp"
 
-namespace macqc {
+namespace psilab {
 std::string archive_from_output_text(const std::string& text);  // calculation.h (22.0 tests)
 }
 
 using nlohmann::json;
-using namespace macqc;
+using namespace psilab;
 
 static int g_checks = 0, g_failures = 0;
 
@@ -601,11 +601,11 @@ int main() {
     {
         const char* input = R"({"isotopologue":"H2(16)O","radialPoints":8,"angularPoints":10,"levels":4,
                                 "eigensolver":"jacobi-davidson","threads":2})";
-        char* raw = macqc_nuclear_run_job(input, nullptr);
-        check(raw != nullptr, "macqc_nuclear_run_job returns a result");
+        char* raw = psilab_nuclear_run_job(input, nullptr);
+        check(raw != nullptr, "psilab_nuclear_run_job returns a result");
         if (raw) {
             const json j = json::parse(raw);
-            macqc_free(raw);
+            psilab_free(raw);
             check(j["error"].is_null(), "JSON result has no error");
             check(j["levels"].size() == 4, "JSON result has 4 levels");
             check(j["dimension"].get<long long>() == 640, "JSON dimension");
@@ -618,33 +618,33 @@ int main() {
             check(j["matrixDetail"]["span"].get<int>() == 640, "matrix detail: all 640 rows");
         }
         // 21.0 keys
-        char* raw2 = macqc_nuclear_run_job(R"({"radialPoints":8,"angularPoints":10,"levels":3,"coordinates":"radau",
+        char* raw2 = psilab_nuclear_run_job(R"({"radialPoints":8,"angularPoints":10,"levels":3,"coordinates":"radau",
                                                "eigensolver":"rayleigh-quotient","linearSolver":"minres","gaussianStart":true})",
                                            nullptr);
         const json j2 = json::parse(raw2);
-        macqc_free(raw2);
+        psilab_free(raw2);
         check(j2["error"].is_null(), "21.0 JSON: no error");
         check(j2["input"]["coordinates"] == "radau" && j2["input"]["gaussianStart"] == true, "21.0 JSON echoes the input");
         check(j2["hasVectors"] == true && j2["startVector"]["overlap"].get<double>() > 0.5, "21.0 JSON: vectors, start vector");
         check(j2["levels"][0]["wavefunction"]["psiR1R2"].get<std::string>().size() == (8 * 8 * 4 + 2) / 3 * 4, "21.0 JSON: float32 picture");
         check(j2["firstSolve"]["residuals"].size() > 1 && j2["history"][0]["level"] == 1, "21.0 JSON: traces and levels of the steps");
-        char* raw3 = macqc_nuclear_run_job(R"({"radialPoints":6,"angularPoints":8,"levels":2,"eigenvectors":false})", nullptr);
+        char* raw3 = psilab_nuclear_run_job(R"({"radialPoints":6,"angularPoints":8,"levels":2,"eigenvectors":false})", nullptr);
         const json j3 = json::parse(raw3);
-        macqc_free(raw3);
+        psilab_free(raw3);
         check(j3["hasVectors"] == false && j3["levels"][0]["residual"].is_null() && j3["levels"][0]["wavefunction"].is_null(),
               "21.0 JSON: eigenvalues only");
         // 21.0: the export of the eigenvalues, the eigenvectors and the Gaussian start vector
         {
-            char* rawx = macqc_nuclear_run_job(R"({"radialPoints":6,"angularPoints":8,"levels":3,"gaussianStart":true,
+            char* rawx = psilab_nuclear_run_job(R"({"radialPoints":6,"angularPoints":8,"levels":3,"gaussianStart":true,
                                                    "eigensolver":"jacobi-davidson","J":1})", nullptr);
             const json jx = json::parse(rawx);
-            macqc_free(rawx);
+            psilab_free(rawx);
             const std::string id = jx["exportId"].get<std::string>();
             const std::string path = "nuclear_export_test.txt";
             auto request = [&](const std::string& what, const std::string& eid) {
-                char* e = macqc_nuclear_export(("{\"exportId\":\"" + eid + "\",\"path\":\"" + path + "\"," + what + "}").c_str());
+                char* e = psilab_nuclear_export(("{\"exportId\":\"" + eid + "\",\"path\":\"" + path + "\"," + what + "}").c_str());
                 const json r = json::parse(e);
-                macqc_free(e);
+                psilab_free(e);
                 return r;
             };
             check(request(R"("eigenvalues":true,"eigenvectors":true,"startVector":true)", id)["error"].is_null(), "export: all three");
@@ -687,9 +687,9 @@ int main() {
             check(request(R"("eigenvalues":false)", id)["error"].is_string(), "export: nothing chosen refused");
             std::remove(path.c_str());
             // eigenvalues only: no eigenvectors; no Gaussian start vector without it
-            char* rawy = macqc_nuclear_run_job(R"({"radialPoints":5,"angularPoints":6,"levels":2,"eigenvectors":false})", nullptr);
+            char* rawy = psilab_nuclear_run_job(R"({"radialPoints":5,"angularPoints":6,"levels":2,"eigenvectors":false})", nullptr);
             const json jy = json::parse(rawy);
-            macqc_free(rawy);
+            psilab_free(rawy);
             const std::string idy = jy["exportId"].get<std::string>();
             check(request(R"("eigenvectors":true)", idy)["error"].is_string(), "export: no eigenvectors with the eigenvalues only");
             check(request(R"("startVector":true)", idy)["error"].is_string(), "export: no start vector without it");
@@ -697,22 +697,22 @@ int main() {
             check(request(R"("eigenvalues":true)", id)["error"].is_string(), "export: a later run replaces the earlier result");
             std::remove(path.c_str());
         }
-        char* bad3 = macqc_nuclear_estimate(R"({"coordinates":"valence"})");
+        char* bad3 = psilab_nuclear_estimate(R"({"coordinates":"valence"})");
         const json b3 = json::parse(bad3);
-        macqc_free(bad3);
+        psilab_free(bad3);
         check(b3["refusal"].is_string(), "refusal of unknown coordinates");
-        char* est = macqc_nuclear_estimate(R"({"radialPoints":30,"angularPoints":40,"J":3})");
+        char* est = psilab_nuclear_estimate(R"({"radialPoints":30,"angularPoints":40,"J":3})");
         const json e = json::parse(est);
-        macqc_free(est);
+        psilab_free(est);
         check(e["dimension"].get<long long>() == 4LL * 30 * 30 * 40, "estimate: dimension of J=3, K=0..3");
         check(e["refusal"].is_null(), "estimate: no refusal");
-        char* bad = macqc_nuclear_run_job(R"({"radialPoints":1})", nullptr);
+        char* bad = psilab_nuclear_run_job(R"({"radialPoints":1})", nullptr);
         const json b = json::parse(bad);
-        macqc_free(bad);
+        psilab_free(bad);
         check(b["error"].is_string(), "refusal of one radial point");
-        char* bad2 = macqc_nuclear_estimate(R"({"eigensolver":"dense","radialPoints":20,"angularPoints":20})");
+        char* bad2 = psilab_nuclear_estimate(R"({"eigensolver":"dense","radialPoints":20,"angularPoints":20})");
         const json b2 = json::parse(bad2);
-        macqc_free(bad2);
+        psilab_free(bad2);
         check(b2["refusal"].is_string(), "refusal of a dense diagonalisation of 8000 functions");
         bool threw = false;
         try {
@@ -783,9 +783,9 @@ int main() {
         check(parse_nuclear_input_text(nuclear_example_input()).coordinates == "radau", "22.0 input: the example reads");
 
         // 70 levels: pictures of all of them (21.0: the first 60), the level numbers right-aligned
-        char* raw = macqc_nuclear_run_job(R"({"radialPoints":6,"angularPoints":8,"levels":105,"eigensolver":"dense"})", nullptr);
+        char* raw = psilab_nuclear_run_job(R"({"radialPoints":6,"angularPoints":8,"levels":105,"eigensolver":"dense"})", nullptr);
         const json j = json::parse(raw);
-        macqc_free(raw);
+        psilab_free(raw);
         check(j["error"].is_null() && j["levels"].size() == 105, "22.0: 105 levels");
         check(!j["levels"][104]["wavefunction"].is_null(), "22.0: a picture of level 105 (21.0: up to 60)");
         const std::string out = j["output"].get<std::string>();
@@ -932,10 +932,10 @@ int main() {
                 threw = has(e.what(), "3.5 bohr");
             }
             check(threw, "R-04: run_nuclear_motion refuses the grid");
-            char* out = macqc_nuclear_estimate(
+            char* out = psilab_nuclear_estimate(
                 R"({"isotopologue":"H2(16)O","coordinates":"radau","radialPoints":40,"angularPoints":16,"rCentre":4.0,"rHalfWidth":2.8,"levels":4})");
             const json e = json::parse(out);
-            macqc_free(out);
+            psilab_free(out);
             check(e["refusal"].is_string() && has(e["refusal"].get<std::string>(), "3.5 bohr"), "R-04: C API estimate refuses the grid");
         }
         {

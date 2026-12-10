@@ -21,7 +21,7 @@
 #include "psilab/linalg.h"
 #include "psilab/molecule.h"
 
-namespace macqc {
+namespace psilab {
 
 struct NormalMode {
     double wavenumber = 0.0;      // cm^-1; negative for an imaginary frequency
@@ -91,4 +91,4 @@ int symmetry_number(const Molecule& mol);
 // J/mol -> E_h, kcal/mol, kJ/mol.
 double joule_per_mol_to_hartree(double x);
 
-}  // namespace macqc
+}  // namespace psilab

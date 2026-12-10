@@ -13,7 +13,7 @@
 //    consistently oriented surface, enclosed volume), the lobes of the HOMO of H2O (|psi| at the
 //    vertices, the two lobes mirror images of each other);
 //  - the "orbitals" object of the output (energy, Full-CI, a job, Szabo-Ostlund, estimate) and the
-//    C API (macqc_orbital_surface, macqc_orbital_plane, errors).
+//    C API (psilab_orbital_surface, psilab_orbital_plane, errors).
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -38,7 +38,7 @@
 #include "nlohmann/json.hpp"
 
 using nlohmann::json;
-using namespace macqc;
+using namespace psilab;
 
 static int g_checks = 0, g_failures = 0;
 
@@ -72,9 +72,9 @@ static std::string basis_dir() {
 }
 
 static json run(const json& input) {
-    char* r = macqc_run(input.dump().c_str());
+    char* r = psilab_run(input.dump().c_str());
     const json j = json::parse(r);
-    macqc_free(r);
+    psilab_free(r);
     return j;
 }
 
@@ -223,7 +223,7 @@ static void test_canonical(const json& ref) {
             check_max(name + ": degenerate orbitals, sum of squares vs PySCF (relative)", worst_group, 2e-5);
         check_max(name + ": electron density 2 sum_occ psi^2 vs PySCF (relative)", worst_density / rho_scale, 1e-6);
         CHECK(name != "NH3" || degenerate_groups >= 2);
-        std::printf("     %s: %.1f s\n", name.c_str(), macqc::seconds_since(t0));
+        std::printf("     %s: %.1f s\n", name.c_str(), psilab::seconds_since(t0));
     }
 }
 
@@ -409,7 +409,7 @@ static void test_water_homo() {
     const auto t0 = Clock::now();
     const OrbitalSurfaces s = orbital_surfaces(d, c, iso, 200000);
     std::printf("     H2O HOMO surfaces: %zu + %zu triangles, grid %d x %d x %d, %.2f s\n", s.positive.triangle_count(),
-                s.negative.triangle_count(), s.grid.n[0], s.grid.n[1], s.grid.n[2], macqc::seconds_since(t0));
+                s.negative.triangle_count(), s.grid.n[0], s.grid.n[1], s.grid.n[2], psilab::seconds_since(t0));
     CHECK(s.positive.triangle_count() > 500 && s.negative.triangle_count() > 500);
     CHECK(s.grid.size() <= 200000);
     CHECK(s.max_abs > iso);
@@ -428,20 +428,20 @@ static void test_water_homo() {
     CHECK(vp > 0.0 && vn > 0.0);
 
     // C API: the same surfaces, the plane, errors
-    macqc_mesh pos{}, neg{};
-    char* err = macqc_orbital_surface(text.c_str(), 0, homo, iso, 200000, &pos, &neg);
+    psilab_mesh pos{}, neg{};
+    char* err = psilab_orbital_surface(text.c_str(), 0, homo, iso, 200000, &pos, &neg);
     CHECK(err == nullptr);
     CHECK(pos.triangle_count == static_cast<int>(s.positive.triangle_count()));
     CHECK(neg.vertex_count == static_cast<int>(s.negative.vertex_count()));
     CHECK(pos.positions && pos.normals && pos.indices);
     bool same = pos.positions && pos.triangle_count > 0 && pos.positions[0] == s.positive.positions[0];
     CHECK(same);
-    macqc_mesh_free(&pos);
-    macqc_mesh_free(&neg);
+    psilab_mesh_free(&pos);
+    psilab_mesh_free(&neg);
     CHECK(pos.positions == nullptr && pos.vertex_count == 0);
     const double origin[3] = {-3.0, 0.0, -3.0}, u[3] = {0.1, 0.0, 0.0}, w[3] = {0.0, 0.0, 0.1};
     std::vector<float> plane(61 * 61);
-    err = macqc_orbital_plane(text.c_str(), 0, 2, origin, u, w, 61, 61, plane.data());
+    err = psilab_orbital_plane(text.c_str(), 0, 2, origin, u, w, 61, 61, plane.data());
     CHECK(err == nullptr);
     double dp = 0.0;
     for (int j = 0; j < 61; j += 5)
@@ -449,22 +449,22 @@ static void test_water_homo() {
             const std::array<double, 3> p{origin[0] + i * u[0], 0.0, origin[2] + j * w[2]};
             dp = std::max(dp, std::fabs(plane[static_cast<std::size_t>(j * 61 + i)] - orbital_value(d, d.sets[0].coefficients[2], p)));
         }
-    check_max("macqc_orbital_plane = orbital_value (float precision)", dp, 1e-6);
-    err = macqc_orbital_surface(text.c_str(), 3, 0, iso, 0, &pos, &neg);
+    check_max("psilab_orbital_plane = orbital_value (float precision)", dp, 1e-6);
+    err = psilab_orbital_surface(text.c_str(), 3, 0, iso, 0, &pos, &neg);
     CHECK(err != nullptr && std::string(err).find("no such orbital set") != std::string::npos);
-    macqc_free(err);
-    err = macqc_orbital_surface(text.c_str(), 0, 999, iso, 0, &pos, &neg);
+    psilab_free(err);
+    err = psilab_orbital_surface(text.c_str(), 0, 999, iso, 0, &pos, &neg);
     CHECK(err != nullptr);
-    macqc_free(err);
-    err = macqc_orbital_surface(text.c_str(), 0, 0, -1.0, 0, &pos, &neg);
+    psilab_free(err);
+    err = psilab_orbital_surface(text.c_str(), 0, 0, -1.0, 0, &pos, &neg);
     CHECK(err != nullptr && std::string(err).find("isovalue") != std::string::npos);
-    macqc_free(err);
-    err = macqc_orbital_surface("{\"broken\":", 0, 0, 0.05, 0, &pos, &neg);
+    psilab_free(err);
+    err = psilab_orbital_surface("{\"broken\":", 0, 0, 0.05, 0, &pos, &neg);
     CHECK(err != nullptr && pos.positions == nullptr && neg.positions == nullptr);
-    macqc_free(err);
-    err = macqc_orbital_plane(text.c_str(), 0, 0, origin, u, w, 0, 10, plane.data());
+    psilab_free(err);
+    err = psilab_orbital_plane(text.c_str(), 0, 0, origin, u, w, 0, 10, plane.data());
     CHECK(err != nullptr);
-    macqc_free(err);
+    psilab_free(err);
 }
 
 // ---------------------------------------------------------------- the output JSON
@@ -509,7 +509,7 @@ static void test_output() {
 int main() {
     const auto t0 = Clock::now();
     try {
-        const json ref = json::parse(read_file(std::string(MACQC_TEST_DATA_DIR) + "/orbitals_reference.json"));
+        const json ref = json::parse(read_file(std::string(PSILAB_TEST_DATA_DIR) + "/orbitals_reference.json"));
         test_shell_kernels(ref);
         test_canonical(ref);
         test_natural(ref);
@@ -521,6 +521,6 @@ int main() {
         std::printf("FAIL exception: %s\n", e.what());
         ++g_failures;
     }
-    std::printf("\n%d checks, %d failures (%.1f s)\n", g_checks, g_failures, macqc::seconds_since(t0));
+    std::printf("\n%d checks, %d failures (%.1f s)\n", g_checks, g_failures, psilab::seconds_since(t0));
     return g_failures == 0 ? 0 : 1;
 }

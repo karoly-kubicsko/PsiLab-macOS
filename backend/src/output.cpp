@@ -9,7 +9,7 @@
 #include "psilab/gto_integrals.h"
 #include "psilab/rhf_derivatives.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -553,4 +553,4 @@ std::string thermochemistry_block(const ThermoResult& t) {
     return s;
 }
 
-}  // namespace macqc
+}  // namespace psilab

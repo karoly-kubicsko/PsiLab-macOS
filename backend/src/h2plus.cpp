@@ -20,7 +20,7 @@
 #include "psilab/parallel.h"
 #include "nlohmann/json.hpp"
 
-namespace macqc {
+namespace psilab {
 namespace h2plus {
 
 namespace {
@@ -1067,4 +1067,4 @@ std::string run_json(const std::string& input) {
 }
 
 }  // namespace h2plus
-}  // namespace macqc
+}  // namespace psilab

@@ -5,7 +5,7 @@
 
 #include "psilab/linalg.h"
 
-namespace macqc {
+namespace psilab {
 
 // printf-style fixed format, e.g. fixed(x, 11, 6) == Fortran F11.6.
 std::string fixed(double value, int width, int decimals);
@@ -17,4 +17,4 @@ std::string fortran_d(double value, int width, int ndigits);
 // Append a matrix in the original MATOUT layout (label is padded/cut to 4 chars).
 void matout(std::string& out, const Matrix& a, const std::string& label);
 
-}  // namespace macqc
+}  // namespace psilab

@@ -13,7 +13,7 @@
 #include "psilab/gto_integrals.h"
 #include "psilab/job.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -1063,4 +1063,4 @@ SOSecondOrder so_second_order(SOResult& result, const std::vector<HamiltonianDer
     return out;
 }
 
-}  // namespace macqc
+}  // namespace psilab

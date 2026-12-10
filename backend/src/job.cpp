@@ -1,6 +1,6 @@
 #include "psilab/job.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 thread_local Job* g_current_job = nullptr;
@@ -45,4 +45,4 @@ std::string Job::progress_text() const {
     return progress_text_;
 }
 
-}  // namespace macqc
+}  // namespace psilab

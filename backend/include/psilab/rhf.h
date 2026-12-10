@@ -14,7 +14,7 @@
 #include "psilab/linalg.h"
 #include "psilab/molecule.h"
 
-namespace macqc {
+namespace psilab {
 
 // Two-electron part of the Fock matrix, G(P) = J(P) - K(P)/2 for a total density P.
 // The unique integrals (ij|kl) are kept in memory when they fit into the memory
@@ -182,4 +182,4 @@ Matrix sad_guess_density(const Molecule& mol, const BasisSet& basis, int threads
 // Canonical name of a reference ("RHF", "UHF", "ROHF") for any spelling, or "".
 std::string canonical_reference_name(const std::string& name);
 
-}  // namespace macqc
+}  // namespace psilab

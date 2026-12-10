@@ -30,7 +30,7 @@
 #include "test_limits.h"
 
 using nlohmann::json;
-using namespace macqc;
+using namespace psilab;
 
 static int g_checks = 0, g_failures = 0;
 
@@ -226,7 +226,7 @@ static void test_brute_force() {
 }
 
 static void test_reference() {
-    const json ref = json::parse(read_file(std::string(MACQC_TEST_DATA_DIR) + "/fci_reference.json"));
+    const json ref = json::parse(read_file(std::string(PSILAB_TEST_DATA_DIR) + "/fci_reference.json"));
     int run = 0, skipped = 0;
     psilab_test::CaseCount cases("Full-CI energies against PySCF", "PSILAB_TEST_MAX_DET", true);
     for (const auto& c : ref["cases"]) {
@@ -299,11 +299,11 @@ static void test_exact_bounds() {
 }
 
 static json run_json(const std::string& text) {
-    char* p = macqc_run(text.c_str());
+    char* p = psilab_run(text.c_str());
     CHECK(p != nullptr);
     if (!p) return json();
     json j = json::parse(p);
-    macqc_free(p);
+    psilab_free(p);
     return j;
 }
 

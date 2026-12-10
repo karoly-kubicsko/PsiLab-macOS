@@ -6,7 +6,7 @@
 
 #include "psilab/linalg.h"
 
-namespace macqc {
+namespace psilab {
 
 struct FCIState {
     double energy = 0.0;  // total energy (electronic + nuclear repulsion)
@@ -41,4 +41,4 @@ FCIResult run_fci(const Matrix& h_ao, const Tensor4& eri_ao, const Matrix& C,
 // FORTRAN-style text section appended after the HF report (empty at print_level 0).
 std::string fci_report(const FCIResult& r, int print_level);
 
-}  // namespace macqc
+}  // namespace psilab

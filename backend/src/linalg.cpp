@@ -7,7 +7,7 @@
 #include <numeric>
 #include <stdexcept>
 
-namespace macqc {
+namespace psilab {
 
 void Matrix::fill(double value) { std::fill(data_.begin(), data_.end(), value); }
 
@@ -268,4 +268,4 @@ EigenResult symmetric_eigen(const Matrix& symmetric) { return symmetric_eigen_im
 
 EigenResult symmetric_eigen_cancellable(const Matrix& symmetric) { return symmetric_eigen_impl(symmetric, true); }
 
-}  // namespace macqc
+}  // namespace psilab

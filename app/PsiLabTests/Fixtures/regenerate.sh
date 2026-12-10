@@ -2,11 +2,11 @@
 # 28.0 (review of 27.0, R-14, WP6): regenerates the JSON fixtures of the Swift unit tests
 # (app/PsiLabTests) with the backend's command-line programs:
 #   - build/psilab-json --input <file> --json        electronic-structure results, errors and estimates
-#                                              (the JSON of macqc_run_job, which the app decodes);
+#                                              (the JSON of psilab_run_job, which the app decodes);
 #   - build/psilab <nuclear input> <out>       a nuclear-motion run; its archive (the JSON between
 #                                              @@PSILAB-ARCHIVE-BEGIN and -END) is the fixture;
 #   - a small helper linked against build/libpsilab_core.a, written and compiled below, for the H2+
-#     results of macqc_h2plus and the internal-error fallback of macqc_run_job (R-25), which no
+#     results of psilab_h2plus and the internal-error fallback of psilab_run_job (R-25), which no
 #     command-line program prints.
 #
 # Run from anywhere:   bash app/PsiLabTests/Fixtures/regenerate.sh
@@ -117,7 +117,7 @@ cat > "$WORK/estimate-h2o-doublet.in.json" <<'EOF'
 EOF
 macqc_json estimate-h2o-doublet
 
-# 10. The helper for macqc_h2plus and the internal-error fallback
+# 10. The helper for psilab_h2plus and the internal-error fallback
 cat > "$WORK/fixture_tool.cpp" <<'EOF'
 #include <cstdio>
 #include <cstring>
@@ -125,14 +125,14 @@ cat > "$WORK/fixture_tool.cpp" <<'EOF'
 #include "psilab/psilab_api.h"
 int main(int argc, char** argv) {
     if (argc >= 2 && !std::strcmp(argv[1], "internal-error")) {
-        std::puts(macqc::internal_error_output_json());
+        std::puts(psilab::internal_error_output_json());
         return 0;
     }
     if (argc >= 3 && !std::strcmp(argv[1], "h2plus")) {
-        char* r = macqc_h2plus(argv[2]);
+        char* r = psilab_h2plus(argv[2]);
         if (!r) return 1;
         std::puts(r);
-        macqc_free(r);
+        psilab_free(r);
         return 0;
     }
     std::fprintf(stderr, "usage: %s internal-error | h2plus <json>\n", argv[0]);

@@ -28,7 +28,7 @@
 
 #include "psilab/tensor.h"
 
-namespace macqc {
+namespace psilab {
 namespace so {
 
 // Numbers of occupied and virtual orbitals of each spin (0 alpha, 1 beta).
@@ -179,4 +179,4 @@ private:
 BlockTensor antisymmetrize(const BlockTensor& t);
 
 }  // namespace so
-}  // namespace macqc
+}  // namespace psilab

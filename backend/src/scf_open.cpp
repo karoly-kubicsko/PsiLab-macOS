@@ -23,7 +23,7 @@
 #include "psilab/job.h"
 #include "psilab/rhf.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -605,4 +605,4 @@ RHFResult run_scf(const Molecule& mol, const BasisSet& basis, const RHFOptions& 
     return run_rhf(mol, basis, opt, progress);
 }
 
-}  // namespace macqc
+}  // namespace psilab

@@ -90,7 +90,7 @@ enum TestModels {
     }
 }
 
-/// The JSON request that the app sends to macqc_run_job for the current inputs (as MacQCEngine.runSync
+/// The JSON request that the app sends to psilab_run_job for the current inputs (as MacQCEngine.runSync
 /// encodes it), as a dictionary.
 @MainActor
 func requestJSON(_ model: AppModel, printLevel: Int = 2, file: StaticString = #filePath,

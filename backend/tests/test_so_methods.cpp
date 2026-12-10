@@ -41,7 +41,7 @@
 #include "nlohmann/json.hpp"
 
 using nlohmann::json;
-using namespace macqc;
+using namespace psilab;
 
 static int g_checks = 0, g_failures = 0;
 
@@ -144,7 +144,7 @@ static Molecule molecule_from(const json& atoms, int charge) {
 static const double kEnergyTol = 1e-11;
 
 static void test_energies() {
-    const json data = json::parse(read_file(std::string(MACQC_TEST_DATA_DIR) + "/so_reference.json"));
+    const json data = json::parse(read_file(std::string(PSILAB_TEST_DATA_DIR) + "/so_reference.json"));
     double worst = 0.0;
     for (const auto& c : data["cases"]) {
         const std::string name = c["name"].get<std::string>();
@@ -200,7 +200,7 @@ static void test_energies() {
 // Full-CI. QCI-n is not exact for n electrons (Cremer and He, Theor. Chim. Acta 88 (1994) 47, p. 63); its
 // deviation is printed, not asserted.
 static void test_exactness() {
-    const json data = json::parse(read_file(std::string(MACQC_TEST_DATA_DIR) + "/so_reference.json"));
+    const json data = json::parse(read_file(std::string(PSILAB_TEST_DATA_DIR) + "/so_reference.json"));
     int cases = 0;
     for (const auto& c : data["cases"]) {
         const int nel = c["electrons"].get<int>();

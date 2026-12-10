@@ -8,7 +8,7 @@
 #include "psilab/constants.h"
 #include "psilab/symmetry.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -365,4 +365,4 @@ ThermoResult thermochemistry(const Molecule& mol, const HarmonicAnalysis& h, dou
     return r;
 }
 
-}  // namespace macqc
+}  // namespace psilab

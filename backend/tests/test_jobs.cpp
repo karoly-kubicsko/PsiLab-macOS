@@ -11,7 +11,7 @@
 //    final G, H, U are the single-point energy plus the thermal corrections of the frequencies;
 //  - refusals (H2O CCSDTQ frequencies and optimisation, H2O Full-CI) with the estimate's counts
 //    of energies and gradients of numerical Hessians;
-//  - the streamed output file: read while the job runs with macqc_job_output, it equals the
+//  - the streamed output file: read while the job runs with psilab_job_output, it equals the
 //    "output" of the result; progress text; cancellation during an optimisation;
 //  - 13.0: the appendix of the output file (basis set in full, molecular orbitals, the archive
 //    that reproduces the result JSON).
@@ -77,17 +77,17 @@ static std::string read_file(const std::string& path) {
     return std::string(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
 }
 
-static json run(const json& input, macqc_job* job = nullptr) {
-    char* r = macqc_run_job(input.dump().c_str(), job);
+static json run(const json& input, psilab_job* job = nullptr) {
+    char* r = psilab_run_job(input.dump().c_str(), job);
     const json j = json::parse(r);
-    macqc_free(r);
+    psilab_free(r);
     return j;
 }
 
 static json run_logged(const std::string& label, const json& input) {
     const auto t0 = Clock::now();
     const json j = run(input);
-    std::printf("     %-60s %6.1f s%s\n", label.c_str(), macqc::seconds_since(t0),
+    std::printf("     %-60s %6.1f s%s\n", label.c_str(), psilab::seconds_since(t0),
                 j["error"].is_null() ? "" : (" error: " + j["error"].get<std::string>()).c_str());
     return j;
 }
@@ -98,7 +98,7 @@ static const json* find_case(const json& cases, const std::string& mol, const st
     return nullptr;
 }
 
-constexpr double kBohr = macqc::kBohrInAngstrom;  // as in the reference files (CODATA 2018 since 28.0)
+constexpr double kBohr = psilab::kBohrInAngstrom;  // as in the reference files (CODATA 2018 since 28.0)
 
 static double angstrom(const json& g, const char* key) { return g[key].get<double>() * kBohr; }
 
@@ -110,7 +110,7 @@ static json atoms_json(const std::vector<std::pair<std::string, std::array<doubl
     return a;
 }
 
-static double jmol_to_hartree(double x) { return x / (macqc::codata2018::kHartree * macqc::codata2018::kAvogadro); }
+static double jmol_to_hartree(double x) { return x / (psilab::codata2018::kHartree * psilab::codata2018::kAvogadro); }
 
 static std::vector<double> wavenumbers(const json& r) {
     std::vector<double> w;
@@ -135,9 +135,9 @@ struct RRHO {
 };
 static RRHO rrho(double mass, const std::array<double, 3>& moments, bool linear, int sigma, const std::vector<double>& nu,
                  int q_el, double T = 298.15, double P = 101325.0) {
-    using macqc::codata2018::kAtomicMassUnit, macqc::codata2018::kBoltzmann, macqc::codata2018::kGasConstant,
-        macqc::codata2018::kPi, macqc::codata2018::kPlanck, macqc::codata2018::kSpeedOfLight;
-    const double bohr = macqc::codata2018::kBohr;  // m
+    using psilab::codata2018::kAtomicMassUnit, psilab::codata2018::kBoltzmann, psilab::codata2018::kGasConstant,
+        psilab::codata2018::kPi, psilab::codata2018::kPlanck, psilab::codata2018::kSpeedOfLight;
+    const double bohr = psilab::codata2018::kBohr;  // m
     const double R = kGasConstant, kT = kBoltzmann * T, h = kPlanck;
     const double m = mass * kAtomicMassUnit;
     const double q_trans = std::pow(2.0 * kPi * m * kT / (h * h), 1.5) * kT / P;
@@ -208,7 +208,7 @@ static void test_open_shell_and_linear() {
             check_max("NH2 UHF/6-31G* numerical Hessian: ZPE vs 0.02056412 E_h",
                       std::fabs(jmol_to_hartree(n["thermochemistry"]["zeroPointEnergy"].get<double>()) - 0.02056412), 1e-6);
             const json& t = a["thermochemistry"];
-            const double R = macqc::codata2018::kGasConstant;
+            const double R = psilab::codata2018::kGasConstant;
             check_max("NH2 doublet: q_el = 2", std::fabs(t["terms"]["electronic"]["q"].get<double>() - 2.0), 0.0);
             check_max("NH2 doublet: S_el = R ln 2 (J/(mol K))",
                       std::fabs(t["terms"]["electronic"]["entropy"].get<double>() - R * std::log(2.0)), 1e-10);
@@ -372,21 +372,21 @@ int main() {
     const bool full = psilab_test::full_mode();
     psilab_test::CaseCount full_cases("full-mode jobs (LiH CCSDT and CCSDTQ opt+freq, H2O CCSDT freq)",
                                       "PSILAB_TEST_MAX_NBF > 200", false);
-    const std::string data = MACQC_TEST_DATA_DIR;
+    const std::string data = PSILAB_TEST_DATA_DIR;
     const json opt_ref = json::parse(read_file(data + "/optimization_reference.json"))["cases"];
     const json freq_ref = json::parse(read_file(data + "/frequency_reference.json"))["cases"];
 
     // ---- job types and validation
-    CHECK(macqc::canonical_job_type("OPT FREQ") == "opt+freq");
-    CHECK(macqc::canonical_job_type("optfreq") == "opt+freq");
-    CHECK(macqc::canonical_job_type("Opt+Freq+SP") == "opt+freq+sp");
-    CHECK(macqc::canonical_job_type("5") == "opt+freq+sp");
-    CHECK(macqc::canonical_job_type("frequencies") == "freq");
-    CHECK(macqc::canonical_job_type("sp") == "energy");
-    CHECK(macqc::canonical_job_type("scan") == "scan");  // 7.0
-    CHECK(macqc::canonical_job_type("sweep").empty());
-    CHECK(macqc::canonical_job_type("Opt=TS") == "ts" && macqc::canonical_job_type("ts+freq") == "ts+freq");  // 7.3
-    CHECK(macqc::canonical_job_type("TS FREQ SP") == "ts+freq+sp" && macqc::canonical_job_type("9") == "ts+freq+sp");
+    CHECK(psilab::canonical_job_type("OPT FREQ") == "opt+freq");
+    CHECK(psilab::canonical_job_type("optfreq") == "opt+freq");
+    CHECK(psilab::canonical_job_type("Opt+Freq+SP") == "opt+freq+sp");
+    CHECK(psilab::canonical_job_type("5") == "opt+freq+sp");
+    CHECK(psilab::canonical_job_type("frequencies") == "freq");
+    CHECK(psilab::canonical_job_type("sp") == "energy");
+    CHECK(psilab::canonical_job_type("scan") == "scan");  // 7.0
+    CHECK(psilab::canonical_job_type("sweep").empty());
+    CHECK(psilab::canonical_job_type("Opt=TS") == "ts" && psilab::canonical_job_type("ts+freq") == "ts+freq");  // 7.3
+    CHECK(psilab::canonical_job_type("TS FREQ SP") == "ts+freq+sp" && psilab::canonical_job_type("9") == "ts+freq+sp");
     {
         json bad = run({{"molecule", "H2"}, {"job", "sweep"}});
         CHECK(contains(bad["error"].get<std::string>(), "job must be energy, opt, freq, opt+freq, opt+freq+sp, scan, ts, ts+freq or ts+freq+sp"));
@@ -463,11 +463,11 @@ int main() {
             CHECK(contains(out, "---- Input"));
             CHECK(contains(out, "Atomic charges (SCF density)"));
             CHECK(contains(out, "Orbital energies"));
-            CHECK(r["optimization"].is_null() == !macqc::job_has_optimization(job));
-            CHECK(r["frequencies"].is_null() == !macqc::job_has_frequencies(job));
-            CHECK(r["thermochemistry"].is_null() == !macqc::job_has_frequencies(job));
-            CHECK(r["singlePoint"].is_null() == !macqc::job_has_single_point(job));
-            if (macqc::job_has_optimization(job)) {
+            CHECK(r["optimization"].is_null() == !psilab::job_has_optimization(job));
+            CHECK(r["frequencies"].is_null() == !psilab::job_has_frequencies(job));
+            CHECK(r["thermochemistry"].is_null() == !psilab::job_has_frequencies(job));
+            CHECK(r["singlePoint"].is_null() == !psilab::job_has_single_point(job));
+            if (psilab::job_has_optimization(job)) {
                 const json& o = r["optimization"];
                 CHECK(o["converged"].get<bool>());
                 CHECK(contains(out, "Stationary point found"));
@@ -490,7 +490,7 @@ int main() {
                               std::fabs(o["finalEnergy"].get<double>() - (*oref)["energy"].get<double>()), 1e-9);
                 }
             }
-            if (macqc::job_has_frequencies(job) && fref) {
+            if (psilab::job_has_frequencies(job) && fref) {
                 CHECK(r["frequencies"]["analytic"].get<bool>());
                 CHECK(contains(out, "Thermochemistry (ideal gas, rigid rotor, harmonic oscillators)"));
                 CHECK(contains(out, "Zero-point energy"));
@@ -664,7 +664,7 @@ int main() {
             const json& tc = a["thermochemistry"]["corrections"];
             check_max("  H - U = pV = RT of one mole of ideal gas at 298.15 K (J/mol)",
                       std::fabs(tc["enthalpy"].get<double>() - tc["thermalEnergy"].get<double>() -
-                                macqc::codata2018::kGasConstant * 298.15),
+                                psilab::codata2018::kGasConstant * 298.15),
                       1e-6);
         }
         const json n = run_logged("H2O CCSD/aug-cc-pVDZ freq, numerical Hessian", inn);
@@ -740,17 +740,17 @@ int main() {
     // ---- streaming, progress text, cancellation
     std::printf("Streamed output, progress text, cancellation\n");
     {
-        macqc_job* job = macqc_job_create();
+        psilab_job* job = psilab_job_create();
         std::string result;
         std::atomic<bool> done{false};
         std::thread worker([&] {
-            char* r = macqc_run_job(json({{"molecule", "H2O"}, {"basis", "aug-cc-pVDZ"}, {"method", "HF"}, {"job", "opt+freq"},
+            char* r = psilab_run_job(json({{"molecule", "H2O"}, {"basis", "aug-cc-pVDZ"}, {"method", "HF"}, {"job", "opt+freq"},
                                           {"R", 1.9}, {"angle", 112.0}})
                                         .dump()
                                         .c_str(),
                                     job);
             result = r;
-            macqc_free(r);
+            psilab_free(r);
             done = true;
         });
         std::string streamed;
@@ -760,16 +760,16 @@ int main() {
         while (true) {
             const bool finished = done.load();
             long long total = 0;
-            char* t = macqc_job_output(job, offset, &total);
+            char* t = psilab_job_output(job, offset, &total);
             const std::string piece = t ? t : "";
-            macqc_free(t);
+            psilab_free(t);
             if (!piece.empty()) ++pieces;
             streamed += piece;
             offset += static_cast<long long>(piece.size());
             CHECK(offset == total);
-            char* p = macqc_job_progress_text(job);
+            char* p = psilab_job_progress_text(job);
             if (p && *p) progress.insert(std::string(p).substr(0, 18));
-            macqc_free(p);
+            psilab_free(p);
             if (finished) break;
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
         }
@@ -783,41 +783,41 @@ int main() {
         for (const auto& p : progress)
             if (p.rfind("Optimisation step", 0) == 0) step_seen = true;
         CHECK(step_seen);
-        macqc_job_free(job);
+        psilab_job_free(job);
     }
     {
         // cancel during the optimisation (from another thread)
-        macqc_job* job = macqc_job_create();
+        psilab_job* job = psilab_job_create();
         std::string result;
         std::thread worker([&] {
-            char* r = macqc_run_job(json({{"molecule", "H2O"}, {"basis", "aug-cc-pVTZ"}, {"method", "HF"}, {"job", "opt+freq"},
+            char* r = psilab_run_job(json({{"molecule", "H2O"}, {"basis", "aug-cc-pVTZ"}, {"method", "HF"}, {"job", "opt+freq"},
                                           {"R", 1.9}, {"angle", 112.0}})
                                         .dump()
                                         .c_str(),
                                     job);
             result = r;
-            macqc_free(r);
+            psilab_free(r);
         });
         const auto t0 = Clock::now();
-        while (macqc::seconds_since(t0) < 120.0) {
-            char* t = macqc_job_output(job, 0, nullptr);
+        while (psilab::seconds_since(t0) < 120.0) {
+            char* t = psilab_job_output(job, 0, nullptr);
             const bool step2 = t && contains(t, "Optimisation step 2");
-            macqc_free(t);
+            psilab_free(t);
             if (step2) break;
             std::this_thread::sleep_for(std::chrono::milliseconds(5));
         }
         const auto tc = Clock::now();
-        macqc_job_cancel(job);
+        psilab_job_cancel(job);
         worker.join();
-        const double latency = macqc::seconds_since(tc);
+        const double latency = psilab::seconds_since(tc);
         const json r = json::parse(result);
         CHECK(r["error"] == "calculation cancelled");
-        char* t = macqc_job_output(job, 0, nullptr);
+        char* t = psilab_job_output(job, 0, nullptr);
         CHECK(t && contains(t, "Calculation cancelled"));
         CHECK(t && !contains(t, "Harmonic frequencies"));
-        macqc_free(t);
+        psilab_free(t);
         check_max("  cancellation latency during an optimisation step (s)", latency, 5.0);
-        macqc_job_free(job);
+        psilab_job_free(job);
     }
 
     // ---- 13.0: the appendix of the output file. The archive reproduces the result JSON (all but
@@ -825,7 +825,7 @@ int main() {
     {
         auto archive_of = [](const json& r) {
             const std::string text = r["output"].get<std::string>();
-            const std::string a = macqc::archive_from_output_text(text);
+            const std::string a = psilab::archive_from_output_text(text);
             return a.empty() ? json() : json::parse(a);
         };
         const std::vector<std::pair<std::string, json>> jobs = {
@@ -840,7 +840,7 @@ int main() {
             json a = archive_of(r);
             CHECK(a.is_object());
             if (!a.is_object()) continue;
-            CHECK(a["archive"]["format"] == 1 && contains(a["archive"]["program"].get<std::string>(), macqc::kProgramVersion));
+            CHECK(a["archive"]["format"] == 1 && contains(a["archive"]["program"].get<std::string>(), psilab::kProgramVersion));
             a.erase("archive");
             json b = r;
             b.erase("output");
@@ -859,9 +859,9 @@ int main() {
             for (std::size_t k = arch; k < term; ++k) ascii = ascii && static_cast<unsigned char>(text[k]) < 128;
             CHECK(ascii);
         }
-        CHECK(macqc::archive_from_output_text("no archive here").empty());
-        CHECK(macqc::archive_from_output_text("@@PSILAB-ARCHIVE-BEGIN 1\n{\"a\":\r\n1}\r\n@@PSILAB-ARCHIVE-END\n") == "{\"a\":1}");
-        CHECK(macqc::archive_from_output_text("@@PSILAB-ARCHIVE-BEGIN 1\n{\"a\":1}\n").empty());  // incomplete
+        CHECK(psilab::archive_from_output_text("no archive here").empty());
+        CHECK(psilab::archive_from_output_text("@@PSILAB-ARCHIVE-BEGIN 1\n{\"a\":\r\n1}\r\n@@PSILAB-ARCHIVE-END\n") == "{\"a\":1}");
+        CHECK(psilab::archive_from_output_text("@@PSILAB-ARCHIVE-BEGIN 1\n{\"a\":1}\n").empty());  // incomplete
     }
 
     test_open_shell_and_linear();

@@ -23,7 +23,7 @@
 #include "psilab/linalg.h"
 #include "psilab/mo_integrals.h"
 
-namespace macqc {
+namespace psilab {
 
 enum class CCMethod { CCSD, CCSD_T, CCSDT, CCSDTQ };
 
@@ -193,4 +193,4 @@ Matrix ccsd_triples_pairs(const CCIntegrals& ints, LadderOperator& ladder,
 // Energy of the reference determinant from MO integrals (electronic + nuclear repulsion).
 double reference_energy_from_mo(const MOIntegrals& mo, int nocc, double nuclear_repulsion);
 
-}  // namespace macqc
+}  // namespace psilab

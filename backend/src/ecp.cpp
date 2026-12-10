@@ -9,7 +9,7 @@
 #include <stdexcept>
 #include <unordered_map>
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -444,4 +444,4 @@ void add_ecp_cartesian(const Shell& A, const Shell& B, const Atom& center, std::
                           cart);
 }
 
-}  // namespace macqc
+}  // namespace psilab

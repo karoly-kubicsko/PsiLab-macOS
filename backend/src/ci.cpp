@@ -16,7 +16,7 @@
 #include "psilab/linalg.h"
 #include "psilab/parallel.h"
 
-namespace macqc {
+namespace psilab {
 
 namespace {
 
@@ -1160,4 +1160,4 @@ FCIResponse fci_vector_responses(const MOIntegrals& mo, int na, int nb, const st
     return out;
 }
 
-}  // namespace macqc
+}  // namespace psilab

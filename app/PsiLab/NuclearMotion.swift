@@ -4,7 +4,7 @@
 //
 //  ΨLab 20.0/21.0: nuclear-motion calculations (rovibrational energy levels of H₂¹⁶O, H₂¹⁷O, H₂¹⁸O
 //  and D₂¹⁶O on the CVRQD potential energy surfaces), the second kind of calculation next to the
-//  electronic structure. The backend (nuclear_motion.cpp, macqc_nuclear_run_job) builds the DVR
+//  electronic structure. The backend (nuclear_motion.cpp, psilab_nuclear_run_job) builds the DVR
 //  Hamiltonian of the original program cpp_DOPI_expval_array.cpp (21.0: in Jacobi or Radau
 //  coordinates) and finds its lowest eigenvalues (and eigenvectors). This file holds the input and
 //  result types and the model of the interface.
@@ -172,7 +172,7 @@ nonisolated enum NuclearPreconditioner: String, CaseIterable, Identifiable, Coda
     }
 }
 
-/// Input JSON of macqc_nuclear_run_job.
+/// Input JSON of psilab_nuclear_run_job.
 nonisolated struct NuclearInput: Codable, Sendable, Equatable {
     var isotopologue: Isotopologue = .h216o
     var J: Int = 0                     // jmax of the original program
@@ -306,7 +306,7 @@ nonisolated struct NuclearStartVector: Codable, Sendable, Equatable {
     var sigma: [Double]
 }
 
-/// Result JSON of macqc_nuclear_run_job.
+/// Result JSON of psilab_nuclear_run_job.
 nonisolated struct NuclearResult: Codable, Sendable, Equatable {
     var error: String?
     var input: NuclearInput?
@@ -343,7 +343,7 @@ nonisolated struct NuclearResult: Codable, Sendable, Equatable {
     var matrixDetail: NuclearMatrixPicture?
     var notes: [String]?
     var output: String?
-    var exportId: String?                   // 21.0: macqc_nuclear_export of this result
+    var exportId: String?                   // 21.0: psilab_nuclear_export of this result
 }
 
 nonisolated struct NuclearEstimate: Codable, Sendable, Equatable {
@@ -392,8 +392,8 @@ nonisolated enum NuclearEngine {
         let task = Task.detached(priority: .userInitiated) { () throws -> NuclearResult in
             let data = try JSONEncoder().encode(input)
             guard let json = String(data: data, encoding: .utf8) else { throw MacQCEngineError.encodingFailed }
-            guard let raw = macqc_nuclear_run_job(json, job?.pointer) else { throw MacQCEngineError.backendReturnedNull }
-            defer { macqc_free(raw) }
+            guard let raw = psilab_nuclear_run_job(json, job?.pointer) else { throw MacQCEngineError.backendReturnedNull }
+            defer { psilab_free(raw) }
             let text = String(cString: raw)
             do {
                 return try JSONDecoder().decode(NuclearResult.self, from: Data(text.utf8))
@@ -405,14 +405,14 @@ nonisolated enum NuclearEngine {
     }
 
     /// 21.0: writes the eigenvalues, eigenvectors and/or Gaussian start vector of the last result
-    /// (macqc_nuclear_export); nil on success, else the message.
+    /// (psilab_nuclear_export); nil on success, else the message.
     static func export(id: String, path: String, eigenvalues: Bool, eigenvectors: Bool, startVector: Bool) -> String? {
         let request: [String: Any] = ["exportId": id, "path": path, "eigenvalues": eigenvalues,
                                       "eigenvectors": eigenvectors, "startVector": startVector]
         guard let data = try? JSONSerialization.data(withJSONObject: request),
               let json = String(data: data, encoding: .utf8),
-              let raw = macqc_nuclear_export(json) else { return "The export failed." }
-        defer { macqc_free(raw) }
+              let raw = psilab_nuclear_export(json) else { return "The export failed." }
+        defer { psilab_free(raw) }
         guard let reply = try? JSONSerialization.jsonObject(with: Data(String(cString: raw).utf8)) as? [String: Any] else {
             return "The export failed."
         }
@@ -421,8 +421,8 @@ nonisolated enum NuclearEngine {
 
     static func estimate(_ input: NuclearInput) -> NuclearEstimate {
         guard let data = try? JSONEncoder().encode(input), let json = String(data: data, encoding: .utf8),
-              let raw = macqc_nuclear_estimate(json) else { return NuclearEstimate(refusal: "The estimate failed.") }
-        defer { macqc_free(raw) }
+              let raw = psilab_nuclear_estimate(json) else { return NuclearEstimate(refusal: "The estimate failed.") }
+        defer { psilab_free(raw) }
         return (try? JSONDecoder().decode(NuclearEstimate.self, from: Data(String(cString: raw).utf8)))
             ?? NuclearEstimate(refusal: "The estimate could not be read.")
     }

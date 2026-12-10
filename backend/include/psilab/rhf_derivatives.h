@@ -30,7 +30,7 @@
 #include "psilab/molecule.h"
 #include "psilab/rhf.h"
 
-namespace macqc {
+namespace psilab {
 
 struct RHFGradientResult {
     std::vector<double> gradient;      // 3 n_atoms, total (E_h/bohr)
@@ -90,4 +90,4 @@ CPHFSolution solve_cphf(const FockBuilder& fock, const Matrix& C, const std::vec
 // Helpers shared with the correlated gradients: C^T M C' for row-major matrices.
 Matrix transform_matrix(const Matrix& left, const Matrix& M, const Matrix& right, int threads = 0);
 
-}  // namespace macqc
+}  // namespace psilab

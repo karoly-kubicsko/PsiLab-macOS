@@ -26,7 +26,7 @@
 #include "psilab/linalg.h"
 #include "psilab/parallel.h"
 
-namespace macqc {
+namespace psilab {
 namespace {
 
 // Conversion factors, CODATA 2018 (constants.h). 28.0 (R-33): m_u/m_e is CODATA 2018 too; 20.0-27.0
@@ -3119,4 +3119,4 @@ std::string nuclear_example_input() {
            "# davidson_inner_iterations = 0   subspace_size = 0 (automatic)   threads = 0 (all cores)\n";
 }
 
-}  // namespace macqc
+}  // namespace psilab

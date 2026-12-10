@@ -1,7 +1,7 @@
 // CVRQD potential energy surfaces of water isotopologues (ΨLab 20.0, nuclear-motion module).
 #pragma once
 
-namespace macqc {
+namespace psilab {
 
 enum class CvrqdIsotopologue { H2_16O = 1, H2_17O = 2, D2_16O = 3, H2_18O = 4 };
 
@@ -10,4 +10,4 @@ enum class CvrqdIsotopologue { H2_16O = 1, H2_17O = 2, D2_16O = 3, H2_18O = 4 };
 // Fortran routines potv_<isotopologue>_cvrqd (see cvrqd.cpp).
 double cvrqd_potential(CvrqdIsotopologue iso, double r1, double r2, double cos_theta);
 
-}  // namespace macqc
+}  // namespace psilab

@@ -28,7 +28,7 @@
 #include "psilab/rhf.h"
 #include "psilab/rhf_derivatives.h"
 
-namespace macqc {
+namespace psilab {
 
 // Symmetric 4-index array (8-fold permutational symmetry of real (pq|rs)) over n indices,
 // stored once per class: v[pair(pair(p,q), pair(r,s))]. get() returns the value of every
@@ -99,4 +99,4 @@ std::vector<double> back_transform_packed(const Packed4& G, const Matrix& C, int
 // The reference (RHF) densities in this form (tests: they must give the RHF gradient).
 CorrelatedDensity rhf_density(int n_mo, int n_occ);
 
-}  // namespace macqc
+}  // namespace psilab
