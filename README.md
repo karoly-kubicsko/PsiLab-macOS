@@ -340,6 +340,39 @@ calculations and optimisation or frequency jobs it is a few per cent (H₂O CCSD
   output files with stored values (`backend/tests/data/example_values.txt`) instead of the exit
   status alone.
 
+**Work package WP5: the release pipeline (R-12, R-13).**
+
+- **Releases from a tag** (R-12; maintainer decision of 6 December 2026): a release is published
+  only from a tag `v<version>` that the maintainer pushes on a commit of `main`, and only when the
+  latest backend run and the latest app run of that commit have both passed; the release holds the
+  build of that app run. A push to `main` alone publishes nothing. The tag must equal
+  `MARKETING_VERSION` of its commit; a tag with a suffix (`v28.0-rc1`) is published as a prerelease
+  and never marked as the latest. A tag pushed before the builds of its commit have finished waits
+  for them: the workflow runs again whenever a backend or app run completes. A run that did not
+  pass, another version, a commit outside `main` or an expired build stops it with a message naming
+  the cause, and nothing is published; one release run at a time. The procedure is described under
+  "How a release is made". 23.0–27.0 published the first successful app build of `main` with a new
+  `MARKETING_VERSION`, without the backend tests. On 2 December 2026 (times in GMT+1) app run 378
+  lost its macOS job after 15.0 min without a runner (20:22); the two re-runs of its releases run
+  were skipped, because a re-run replays the cancelled event, and v27.0 was published only at 23:32
+  by a later run.
+- **One version** (R-12): `MARKETING_VERSION` in `xcode/project.yml` is the version. The backend
+  workflow fails when `kProgramVersion` (`backend/include/macqc/jobs.h`) differs from it, and
+  compares the whole line of `psilab --version` with it (27.0: a third copy, `grep -q "27.0"` in
+  `backend.yml`, which also matched 127.0).
+- **Runner retry** (R-13): GitHub cancels a macOS job that finds no runner ("The job was not
+  acquired by Runner of type hosted even after multiple attempts"; 35 jobs between 13 November and 2
+  December 2026, after 15.0–194.6 min in the queue). A backend or app run of `main` that ends so is
+  re-run once, 30 min later, by `.github/workflows/runner-retry.yml`; only the cancelled jobs run
+  again. The cause is read from the check-run annotations of the jobs; a run cancelled by a person
+  or by a newer run, or with any other failure, is not re-run. First uses (GMT+1): app run 413 (the
+  merge of WP5) found no runner at 23:43 on 8 December, was re-run at 00:13 and passed at 01:21 on
+  9 December; app run 425, which failed a UI smoke assertion, was not re-run.
+- **CI** (R-12): a tag push no longer starts a second backend and app run of the tagged commit. The
+  workflow comment that every run of `main` is kept was wrong: GitHub keeps one waiting run per
+  concurrency group and cancels it when a third push arrives. The comment is corrected; the
+  configuration is unchanged.
+
 **Work package WP7: terminology (R-28).**
 
 - The method is written Full-CI (in capitals FULL-CI) everywhere: the output files of the app and
