@@ -237,7 +237,10 @@ same calculations run in the terminal on Linux and macOS
 ## Versions
 
 ### 28.0 (in preparation)
-**Maintenance release; work package WP1 of the review of 27.0 ([`docs/reviews/2026-12-review-v27.0.md`](docs/reviews/2026-12-review-v27.0.md)): open-shell and linear-molecule correctness.**
+Maintenance release: the work packages of the review of 27.0
+([`docs/reviews/2026-12-review-v27.0.md`](docs/reviews/2026-12-review-v27.0.md)).
+
+**Work package WP1: open-shell and linear-molecule correctness.**
 
 - UHF calculations restarted from earlier orbitals (optimisation steps, scan points, numerical
   gradients and Hessians, the single point of opt+freq+sp) start from the earlier alpha *and*
