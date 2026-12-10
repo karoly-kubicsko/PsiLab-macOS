@@ -121,8 +121,8 @@ BlockTensor BlockTensor::make_scalar(double v) {
     return s;
 }
 
-void einsum_acc(const Spaces& sp, const std::string& spec, const BlockTensor& a, const BlockTensor& b, BlockTensor& c,
-                double alpha) {
+void einsum_acc(int threads, const Spaces& sp, const std::string& spec, const BlockTensor& a, const BlockTensor& b,
+                BlockTensor& c, double alpha) {
     if (a.empty() || b.empty() || alpha == 0.0) return;
     const ParsedSpec p = parse2(spec);
     if (p.a.size() != a.rank() || p.b.size() != b.rank()) throw std::invalid_argument("so::einsum: rank mismatch in '" + spec + "'");
@@ -154,7 +154,7 @@ void einsum_acc(const Spaces& sp, const std::string& spec, const BlockTensor& a,
             if (ka.second.size() == 0 || kb.second.size() == 0) continue;
             Tensor& out = c.block(key, sp);
             if (out.size() == 0) continue;
-            macqc::einsum_acc(spec, ka.second, kb.second, out, alpha);
+            macqc::einsum_acc(threads, spec, ka.second, kb.second, out, alpha);
         }
     }
 }
@@ -316,8 +316,8 @@ std::vector<std::pair<std::string, std::string>> split_perms(const std::string& 
 
 // ---- engine -----------------------------------------------------------------------------------
 
-Engine::Engine(const Graph& g, const Spaces& sp)
-    : g_(g), sp_(sp), val_(g.size()), tan_(g.size()), adj_(g.size()), adt_(g.size()), consumers_(g.size()),
+Engine::Engine(const Graph& g, const Spaces& sp, int threads)
+    : g_(g), sp_(sp), threads_(threads), val_(g.size()), tan_(g.size()), adj_(g.size()), adt_(g.size()), consumers_(g.size()),
       operand_(g.size(), 0), anc_inputs_(g.size()), stamp_in_(g.size(), 0), stamp_node_(g.size(), -1),
       valid_(g.size(), 0) {
     for (std::size_t i = 0; i < g.size(); ++i) {
@@ -408,7 +408,7 @@ void Engine::eval(int id) {
         case Op::Einsum:
             eval(n.args[0]);
             eval(n.args[1]);
-            einsum_acc(sp_, n.spec, val_[static_cast<std::size_t>(n.args[0])], val_[static_cast<std::size_t>(n.args[1])], out, n.coefs[0]);
+            einsum_acc(threads_, sp_, n.spec, val_[static_cast<std::size_t>(n.args[0])], val_[static_cast<std::size_t>(n.args[1])], out, n.coefs[0]);
             use(n.args[0]);
             use(n.args[1]);
             break;
@@ -515,8 +515,8 @@ void Engine::tangent(const std::vector<std::pair<int, BlockTensor>>& input_tange
         switch (n.op) {
             case Op::Einsum: {
                 const int a = n.args[0], b = n.args[1];
-                einsum_acc(sp_, n.spec, tan_[static_cast<std::size_t>(a)], value(b), out, n.coefs[0]);
-                einsum_acc(sp_, n.spec, value(a), tan_[static_cast<std::size_t>(b)], out, n.coefs[0]);
+                einsum_acc(threads_, sp_, n.spec, tan_[static_cast<std::size_t>(a)], value(b), out, n.coefs[0]);
+                einsum_acc(threads_, sp_, n.spec, value(a), tan_[static_cast<std::size_t>(b)], out, n.coefs[0]);
                 break;
             }
             case Op::Transpose: {
@@ -575,13 +575,13 @@ void Engine::propagate(int id, bool wt) {
             const std::string spa = p.c + "," + p.b + "->" + p.a;
             const std::string spb = p.a + "," + p.c + "->" + p.b;
             const std::size_t a = static_cast<std::size_t>(n.args[0]), b = static_cast<std::size_t>(n.args[1]);
-            einsum_acc(sp_, spa, cbar, val_[b], adj_[a], coef);
-            einsum_acc(sp_, spb, val_[a], cbar, adj_[b], coef);
+            einsum_acc(threads_, sp_, spa, cbar, val_[b], adj_[a], coef);
+            einsum_acc(threads_, sp_, spb, val_[a], cbar, adj_[b], coef);
             if (wt) {
-                einsum_acc(sp_, spa, cbt, val_[b], adt_[a], coef);
-                einsum_acc(sp_, spa, cbar, tan_[b], adt_[a], coef);
-                einsum_acc(sp_, spb, tan_[a], cbar, adt_[b], coef);
-                einsum_acc(sp_, spb, val_[a], cbt, adt_[b], coef);
+                einsum_acc(threads_, sp_, spa, cbt, val_[b], adt_[a], coef);
+                einsum_acc(threads_, sp_, spa, cbar, tan_[b], adt_[a], coef);
+                einsum_acc(threads_, sp_, spb, tan_[a], cbar, adt_[b], coef);
+                einsum_acc(threads_, sp_, spb, val_[a], cbt, adt_[b], coef);
             }
             settle(n.args[0], wt);
             settle(n.args[1], wt);

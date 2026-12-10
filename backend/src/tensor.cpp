@@ -4,14 +4,11 @@
 #include <cmath>
 #include <stdexcept>
 
-#include "macqc/gto_integrals.h"
 #include "macqc/linalg.h"
 
 namespace macqc {
 
 namespace {
-
-int g_threads = 1;
 
 std::size_t product(const std::vector<std::size_t>& d) {
     std::size_t p = 1;
@@ -206,14 +203,12 @@ double Tensor::dot(const Tensor& o) const {
 }
 double Tensor::norm() const { return std::sqrt(dot(*this)); }
 
-void set_tensor_threads(int threads) { g_threads = resolve_threads(threads); }
-
 Tensor einsum(const std::string& spec, const Tensor& a, double alpha) {
     const Spec s = parse(spec, 1);
     return unary(spec, s.in[0], s.out, a, alpha);
 }
 
-void einsum_acc(const std::string& spec, const Tensor& a0, const Tensor& b0, Tensor& c, double alpha) {
+void einsum_acc(int threads, const std::string& spec, const Tensor& a0, const Tensor& b0, Tensor& c, double alpha) {
     const Spec s = parse(spec, 2);
     if (s.in[0].size() != a0.rank() || s.in[1].size() != b0.rank()) bad(spec, "operand rank does not match");
     std::string sa, sb;
@@ -256,7 +251,7 @@ void einsum_acc(const std::string& spec, const Tensor& a0, const Tensor& b0, Ten
     for (std::size_t q = 0; q < nb; ++q)
         if (m > 0 && n > 0 && k > 0)
             gemm(false, false, m, n, k, alpha, A.data() + q * m * k, k, B.data() + q * k * n, n, 0.0,
-                 C.data() + q * m * n, n, g_threads);
+                 C.data() + q * m * n, n, threads);
     // C has letters batch + freeA + freeB; permute to the result order
     const std::string cl = batch + freeA + freeB;
     std::vector<std::size_t> cdims;
@@ -277,13 +272,13 @@ void einsum_acc(const std::string& spec, const Tensor& a0, const Tensor& b0, Ten
     for (std::size_t i = 0; i < R.size(); ++i) c[i] += R[i];
 }
 
-Tensor einsum(const std::string& spec, const Tensor& a, const Tensor& b, double alpha) {
+Tensor einsum(int threads, const std::string& spec, const Tensor& a, const Tensor& b, double alpha) {
     Tensor c;
-    einsum_acc(spec, a, b, c, alpha);
+    einsum_acc(threads, spec, a, b, c, alpha);
     return c;
 }
 
-Tensor einsum3(const std::string& spec, const Tensor& a, const Tensor& b, const Tensor& c, double alpha) {
+Tensor einsum3(int threads, const std::string& spec, const Tensor& a, const Tensor& b, const Tensor& c, double alpha) {
     const Spec s = parse(spec, 3);
     // intermediate letters: those of a and b needed by c or the result
     std::string mid;
@@ -291,8 +286,8 @@ Tensor einsum3(const std::string& spec, const Tensor& a, const Tensor& b, const 
         if (mid.find(ch) == std::string::npos &&
             (s.in[2].find(ch) != std::string::npos || s.out.find(ch) != std::string::npos))
             mid += ch;
-    const Tensor ab = einsum(s.in[0] + "," + s.in[1] + "->" + mid, a, b);
-    return einsum(mid + "," + s.in[2] + "->" + s.out, ab, c, alpha);
+    const Tensor ab = einsum(threads, s.in[0] + "," + s.in[1] + "->" + mid, a, b);
+    return einsum(threads, mid + "," + s.in[2] + "->" + s.out, ab, c, alpha);
 }
 
 }  // namespace macqc

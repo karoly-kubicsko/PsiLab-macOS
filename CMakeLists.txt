@@ -341,3 +341,14 @@ target_compile_definitions(macqc_stability_tests PRIVATE
 add_test(NAME macqc_stability_tests COMMAND macqc_stability_tests)
 set_tests_properties(macqc_stability_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 1800)
+
+# ΨLab 28.0 (review of 27.0, R-26): coupled-cluster jobs at the same time through the C API (a UCCSD
+# energy and two CCSD optimisations with 1 and 3 threads); the concurrent results must equal the
+# sequential ones. Built with -fsanitize=thread it showed the data race on the thread count of the
+# tensor products (g_threads, 27.0) and shows none since 28.0.
+add_executable(macqc_concurrent_jobs_tests backend/tests/test_concurrent_jobs.cpp)
+target_link_libraries(macqc_concurrent_jobs_tests PRIVATE macqc)
+target_include_directories(macqc_concurrent_jobs_tests PRIVATE third_party)
+add_test(NAME macqc_concurrent_jobs_tests COMMAND macqc_concurrent_jobs_tests)
+set_tests_properties(macqc_concurrent_jobs_tests PROPERTIES
+  ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 600)
