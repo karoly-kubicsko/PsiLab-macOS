@@ -745,7 +745,7 @@ int main() {
         std::atomic<bool> done{false};
         std::thread worker([&] {
             char* r = psilab_run_job(json({{"molecule", "H2O"}, {"basis", "aug-cc-pVDZ"}, {"method", "HF"}, {"job", "opt+freq"},
-                                          {"R", 1.9}, {"angle", 112.0}})
+                                           {"R", 1.9}, {"angle", 112.0}})
                                         .dump()
                                         .c_str(),
                                     job);
@@ -791,7 +791,7 @@ int main() {
         std::string result;
         std::thread worker([&] {
             char* r = psilab_run_job(json({{"molecule", "H2O"}, {"basis", "aug-cc-pVTZ"}, {"method", "HF"}, {"job", "opt+freq"},
-                                          {"R", 1.9}, {"angle", 112.0}})
+                                           {"R", 1.9}, {"angle", 112.0}})
                                         .dump()
                                         .c_str(),
                                     job);

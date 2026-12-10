@@ -1,4 +1,4 @@
-// Portable cache-blocked matrix multiplication (row-major), see macqc/linalg.h.
+// Portable cache-blocked matrix multiplication (row-major), see psilab/linalg.h.
 // With PSILAB_USE_ACCELERATE (the macOS app) the product is Apple's BLAS (Accelerate),
 // which uses the matrix units of Apple silicon; the portable code is the fallback.
 #include <algorithm>

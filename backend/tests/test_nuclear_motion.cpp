@@ -619,8 +619,8 @@ int main() {
         }
         // 21.0 keys
         char* raw2 = psilab_nuclear_run_job(R"({"radialPoints":8,"angularPoints":10,"levels":3,"coordinates":"radau",
-                                               "eigensolver":"rayleigh-quotient","linearSolver":"minres","gaussianStart":true})",
-                                           nullptr);
+                                                "eigensolver":"rayleigh-quotient","linearSolver":"minres","gaussianStart":true})",
+                                            nullptr);
         const json j2 = json::parse(raw2);
         psilab_free(raw2);
         check(j2["error"].is_null(), "21.0 JSON: no error");
@@ -636,7 +636,7 @@ int main() {
         // 21.0: the export of the eigenvalues, the eigenvectors and the Gaussian start vector
         {
             char* rawx = psilab_nuclear_run_job(R"({"radialPoints":6,"angularPoints":8,"levels":3,"gaussianStart":true,
-                                                   "eigensolver":"jacobi-davidson","J":1})", nullptr);
+                                                    "eigensolver":"jacobi-davidson","J":1})", nullptr);
             const json jx = json::parse(rawx);
             psilab_free(rawx);
             const std::string id = jx["exportId"].get<std::string>();

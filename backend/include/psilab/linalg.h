@@ -1,4 +1,4 @@
-// Small runtime-sized dense linear algebra types used throughout MacQC.
+// Small runtime-sized dense linear algebra types used throughout PsiLab.
 #pragma once
 
 #include <cstddef>

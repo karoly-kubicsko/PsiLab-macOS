@@ -2,7 +2,7 @@
 // and thermochemistry (ΨLab 5.0).
 //
 // 28.0 (review of 27.0, R-33): every physical constant of the backend is CODATA 2018 and is
-// defined here, once (the app has its own copy in Units, app/MacQC/Formatting.swift). 3.0-27.0
+// defined here, once (the app has its own copy in Units, app/PsiLab/Formatting.swift). 3.0-27.0
 // converted geometries with the CODATA 2022 bohr (0.529177210544 angstrom) and the nuclear-motion
 // module used m_u/m_e = 1822.8883 of the original program; both are CODATA 2018 since 28.0.
 // The constants of the fitted CVRQD surfaces (cvrqd.cpp) are part of the published surface code

@@ -1856,7 +1856,7 @@ char* psilab_nuclear_run_job(const char* input_json, psilab_job* job) {
                 std::size_t total = 0;
                 if (!job->job.output_since(0, &total).empty())
                     job->job.append_output(psilab::nuclear_termination_text(cancelled ? "cancelled" : "error",
-                                                                           psilab::seconds_since(start), e.what()));
+                                                                            psilab::seconds_since(start), e.what()));
                 j["output"] = job->job.output_since(0, &total);
             }
         }
@@ -1884,7 +1884,7 @@ char* psilab_nuclear_export(const char* request_json) {
         }
         if (!r) throw std::invalid_argument("this result is no longer in memory (a later calculation replaced it, or the app was restarted): run it again to export");
         psilab::write_nuclear_export(*r, path, req.value("eigenvalues", false), req.value("eigenvectors", false),
-                                    req.value("startVector", false));
+                                     req.value("startVector", false));
         out = json{{"error", nullptr}, {"path", path}};
     } catch (const std::exception& e) {
         out = json{{"error", e.what()}};
@@ -1977,7 +1977,7 @@ void fill_mesh(const psilab::Mesh& src, psilab_mesh* m) {
 extern "C" {
 
 char* psilab_orbital_surface(const char* orbitals_json, int set, int orbital, double isovalue, int max_points,
-                            psilab_mesh* positive, psilab_mesh* negative) {
+                             psilab_mesh* positive, psilab_mesh* negative) {
     clear_mesh(positive);
     clear_mesh(negative);
     try {
@@ -2024,7 +2024,7 @@ char* psilab_hydrogen_angular(int l, int m, int real, const double* theta, const
 }
 
 char* psilab_hydrogen_surface(int n, int l, int m, int real, double density, int max_points, psilab_mesh* positive,
-                             psilab_mesh* negative, double* half_width, double* max_density) {
+                              psilab_mesh* negative, double* half_width, double* max_density) {
     clear_mesh(positive);
     clear_mesh(negative);
     try {
@@ -2056,7 +2056,7 @@ char* psilab_hydrogenic_radial(double Z, int n, int l, const double* r, int coun
 }
 
 char* psilab_hydrogenic_surface(double Z, int n, int l, int m, int real, double density, int max_points,
-                               psilab_mesh* positive, psilab_mesh* negative, double* half_width, double* max_density) {
+                                psilab_mesh* positive, psilab_mesh* negative, double* half_width, double* max_density) {
     clear_mesh(positive);
     clear_mesh(negative);
     try {
@@ -2080,7 +2080,7 @@ char* psilab_h2plus(const char* input_json) {
 }
 
 char* psilab_h2plus_surface(double R, int m, int q, int k, int phi, double density, int max_points,
-                           psilab_mesh* positive, psilab_mesh* negative, double* half_width, double* max_density) {
+                            psilab_mesh* positive, psilab_mesh* negative, double* half_width, double* max_density) {
     clear_mesh(positive);
     clear_mesh(negative);
     try {
@@ -2102,7 +2102,7 @@ char* psilab_h2plus_surface(double R, int m, int q, int k, int phi, double densi
 }
 
 char* psilab_orbital_plane(const char* orbitals_json, int set, int orbital, const double* origin, const double* u,
-                          const double* v, int nu, int nv, float* values) {
+                           const double* v, int nu, int nv, float* values) {
     try {
         if (!orbitals_json || !origin || !u || !v || !values) throw std::runtime_error("orbitals: missing argument");
         if (nu < 1 || nv < 1 || static_cast<long long>(nu) * nv > 16000000LL)

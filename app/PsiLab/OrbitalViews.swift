@@ -359,7 +359,7 @@ struct OrbitalExplorer: View {
                 let values = try await Task.detached(priority: .userInitiated) {
                     let json = try PsiLabEngine.orbitalsJSON(orbitals)
                     return try PsiLabEngine.orbitalPlane(json, set: setIndex, orbital: selected, origin: origin,
-                                                        u: u, v: v, nu: n, nv: n)
+                                                         u: u, v: v, nu: n, nv: n)
                 }.value
                 if Task.isCancelled { return }
                 contour = OrbitalContour(spec: spec, values: values, atoms: geometry.projectedAtoms(orbitals.atoms, onto: spec))

@@ -1,5 +1,5 @@
 /*
- * MacQC C API.
+ * PsiLab C API.
  *
  *   psilab_run(input_json)  runs HF (+ FCI) and returns the result as a JSON string.
  *                          It never throws and never returns NULL except when memory
@@ -93,9 +93,9 @@ typedef struct psilab_mesh {
 } psilab_mesh;
 
 char* psilab_orbital_surface(const char* orbitals_json, int set, int orbital, double isovalue, int max_points,
-                            psilab_mesh* positive, psilab_mesh* negative);
+                             psilab_mesh* positive, psilab_mesh* negative);
 char* psilab_orbital_plane(const char* orbitals_json, int set, int orbital, const double* origin, const double* u,
-                          const double* v, int nu, int nv, float* values);
+                           const double* v, int nu, int nv, float* values);
 void psilab_mesh_free(psilab_mesh* mesh);
 
 /* ΨLab 25.0: the analytic hydrogen atom (atomic units, Z = 1, see hydrogen.h). real != 0: the real
@@ -113,13 +113,13 @@ void psilab_mesh_free(psilab_mesh* mesh);
 char* psilab_hydrogen_radial(int n, int l, const double* r, int count, double* out);
 char* psilab_hydrogen_angular(int l, int m, int real, const double* theta, const double* phi, int count, double* out);
 char* psilab_hydrogen_surface(int n, int l, int m, int real, double density, int max_points, psilab_mesh* positive,
-                             psilab_mesh* negative, double* half_width, double* max_density);
+                              psilab_mesh* negative, double* half_width, double* max_density);
 
 /* ΨLab 27.0: the hydrogen-like ions (one electron, nuclear charge Z = 1 … 118: H, He+, Li2+, …), as the
  * functions above with Z (E_n = -Z^2/(2n^2), R_nl(Z; r) = Z^{3/2} R_nl(1; Zr); hydrogen.h). */
 char* psilab_hydrogenic_radial(double Z, int n, int l, const double* r, int count, double* out);
 char* psilab_hydrogenic_surface(double Z, int n, int l, int m, int real, double density, int max_points,
-                               psilab_mesh* positive, psilab_mesh* negative, double* half_width, double* max_density);
+                                psilab_mesh* positive, psilab_mesh* negative, double* half_width, double* max_density);
 
 /* ΨLab 27.0: the exact (Born-Oppenheimer) solution of H2+ in prolate spheroidal coordinates (h2plus.h).
  *   psilab_h2plus(json)  always returns a JSON text (free with psilab_free); "error" is null or a message.
@@ -133,7 +133,7 @@ char* psilab_hydrogenic_surface(double Z, int n, int l, int m, int real, double 
  *                       the surface |psi|^2 = density as psilab_hydrogen_surface (nuclei at z = -+R/2). */
 char* psilab_h2plus(const char* input_json);
 char* psilab_h2plus_surface(double R, int m, int q, int k, int phi, double density, int max_points,
-                           psilab_mesh* positive, psilab_mesh* negative, double* half_width, double* max_density);
+                            psilab_mesh* positive, psilab_mesh* negative, double* half_width, double* max_density);
 
 char* psilab_parse_structure(const char* text, const char* hint);
 

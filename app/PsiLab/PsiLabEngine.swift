@@ -1136,7 +1136,7 @@ nonisolated enum PsiLabEngine {
         var positive = psilab_mesh()
         var negative = psilab_mesh()
         if let error = psilab_orbital_surface(json, Int32(setIndex), Int32(orbital), isovalue, Int32(maxPoints),
-                                             &positive, &negative) {
+                                              &positive, &negative) {
             defer { psilab_free(error) }
             throw PsiLabEngineError.orbital(String(cString: error))
         }
@@ -1231,7 +1231,7 @@ extension PsiLabEngine {
         var negative = psilab_mesh()
         var half = 0.0, maxDensity = 0.0
         if let error = psilab_hydrogenic_surface(Double(Z), Int32(n), Int32(l), Int32(m), real ? 1 : 0, density,
-                                                Int32(maxPoints), &positive, &negative, &half, &maxDensity) {
+                                                 Int32(maxPoints), &positive, &negative, &half, &maxDensity) {
             defer { psilab_free(error) }
             throw PsiLabEngineError.hydrogen(String(cString: error))
         }
@@ -1465,7 +1465,7 @@ extension PsiLabEngine {
         var negative = psilab_mesh()
         var half = 0.0, maxDensity = 0.0
         if let error = psilab_h2plus_surface(R, Int32(state.m), Int32(state.q), Int32(state.k), phi.code, density,
-                                            Int32(maxPoints), &positive, &negative, &half, &maxDensity) {
+                                             Int32(maxPoints), &positive, &negative, &half, &maxDensity) {
             defer { psilab_free(error) }
             throw PsiLabEngineError.h2plus(String(cString: error))
         }

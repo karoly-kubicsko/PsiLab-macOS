@@ -1,4 +1,4 @@
-// MacQC backend tests (run by CTest). Plain C++17, no test framework.
+// PsiLab backend tests (run by CTest). Plain C++17, no test framework.
 #include <climits>
 #include <cmath>
 #include <limits>

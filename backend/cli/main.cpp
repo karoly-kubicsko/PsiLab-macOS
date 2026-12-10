@@ -1,4 +1,4 @@
-// MacQC command-line tool.
+// psilab-json: the ΨLab developer command-line tool (flags / JSON).
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>

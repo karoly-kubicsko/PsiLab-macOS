@@ -122,7 +122,7 @@ final class FormattingTests: XCTestCase {
     func testWavenumbers() {
         func mode(_ w: Double) -> PsiLabNormalMode {
             PsiLabNormalMode(wavenumber: w, imaginary: w < 0, symmetry: "A1", reducedMass: 1, forceConstant: 1,
-                            irIntensity: nil, displacement: [])
+                             irIntensity: nil, displacement: [])
         }
         XCTAssertEqual(Fmt.wavenumber(mode(1648.5249)), "1648.52")
         XCTAssertEqual(Fmt.wavenumber(mode(-523.114)), "523.11i")

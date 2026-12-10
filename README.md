@@ -372,13 +372,13 @@ calculations and optimisation or frequency jobs it is a few per cent (H₂O CCSD
   10.8, 18.5, 17.7 and 12.9 min (run 48074625021). A wrong expected He⁺ energy (−2.00000001 E_h)
   failed exactly that assertion and the run (run 48087840279).
 - Manual full run of the backend tests (R-10): the job *rhf-full* (`backend.yml`, run by hand with
-  *full*) built four test programs but also ran `macqc_job_tests`, which it did not build; it had
-  never been run (0 manual runs among 485). It now builds `macqc_job_tests`; run 47799354329 passed
+  *full*) built four test programs but also ran `psilab_job_tests`, which it did not build; it had
+  never been run (0 manual runs among 485). It now builds `psilab_job_tests`; run 47799354329 passed
   in 102 min (RHF against PySCF 23 + 8 cases, gradients 10 + 1, correlated gradients 2, full-mode
   jobs 3: LiH CCSDT and CCSDTQ opt+freq, H₂O CCSDT freq).
 - Size limits of the tests (R-11): `PSILAB_TEST_MAX_NBF` and `PSILAB_TEST_MAX_DET` must be finite
   non-negative numbers (an integer for NBF), otherwise the test exits with status 2; 27.0 read `0`
-  or `abc` as a limit that skipped every case (`macqc_gradient_tests`: 31 checks instead of 81, exit
+  or `abc` as a limit that skipped every case (`psilab_gradient_tests`: 31 checks instead of 81, exit
   status 0). Every limited group prints `cases: <group>: N run, M skipped (<limit>)`, and a group
   checked against an external reference (PySCF, published values) fails if the limit
   skips all of its cases. Full mode is `PSILAB_TEST_MAX_NBF > 200` in every test (`test_jobs.cpp`
@@ -406,7 +406,7 @@ calculations and optimisation or frequency jobs it is a few per cent (H₂O CCSD
   were skipped, because a re-run replays the cancelled event, and v27.0 was published only at 23:32
   by a later run.
 - **One version** (R-12): `MARKETING_VERSION` in `xcode/project.yml` is the version. The backend
-  workflow fails when `kProgramVersion` (`backend/include/macqc/jobs.h`) differs from it, and
+  workflow fails when `kProgramVersion` (`backend/include/psilab/jobs.h`) differs from it, and
   compares the whole line of `psilab --version` with it (27.0: a third copy, `grep -q "27.0"` in
   `backend.yml`, which also matched 127.0).
 - **Runner retry** (R-13): GitHub cancels a macOS job that finds no runner ("The job was not
@@ -482,7 +482,7 @@ calculations and optimisation or frequency jobs it is a few per cent (H₂O CCSD
 **Work package WP7: constants, masses and nuclear-motion assignments (R-18, R-20, R-29, R-33, R-34).**
 
 - **One edition of the physical constants (R-33): CODATA 2018**, defined once per language
-  (`backend/include/macqc/constants.h`; the app's `Units` in `app/MacQC/Formatting.swift`), each with
+  (`backend/include/psilab/constants.h`; the app's `Units` in `app/PsiLab/Formatting.swift`), each with
   its CODATA value in a comment: a₀ = 0.529177210903 Å, E_h = 219474.6313632 cm⁻¹ = 27.211386245988 eV,
   m_u/m_e = 1822.888486209, m_p/m_e = 1836.15267343, α = 7.2973525693·10⁻³. 27.0 converted geometries
   with the CODATA 2022 bohr (0.529177210544 Å, 6.8·10⁻¹⁰ relative smaller) and the nuclear-motion
@@ -549,12 +549,31 @@ No number changes.
   after the other.
 - One copy of each helper (R-30): the elapsed time (`seconds_since`: 20 copies in the backend, one
   in `api.cpp` under another name, 13 in the tests) and the printf-style formatting (7 file-local
-  copies besides `strprintf`) are defined once, in `backend/include/macqc/helpers.h` and
+  copies besides `strprintf`) are defined once, in `backend/include/psilab/helpers.h` and
   `backend/src/helpers.cpp`; each former copy's behaviour is kept, including the length at which
   it cut a text (1023 or 2047 characters). The nuclear masses of the nuclear-motion module are
-  `nuclear_mass` in `backend/include/macqc/constants.h`, beside the atomic masses, with their
+  `nuclear_mass` in `backend/include/psilab/constants.h`, beside the atomic masses, with their
   provenance; the values are unchanged. As decided by the maintainer, the large files are not
   split.
+
+**Work package WP9: one name for the program (maintainer decision).** No number, output value or
+behaviour changes. The developer names follow the program name ΨLab:
+
+- the JSON developer program is `psilab-json` (`./build/psilab-json`, CMake target
+  `psilab_json_cli`); the library target is `psilab_core`; the terminal program `psilab` and the
+  library `psilab_text` keep their names;
+- the C++ namespace is `psilab`; the public headers are in `backend/include/psilab/`; the C API in
+  `psilab_api.h` is `psilab_run`, `psilab_run_job`, … with the types `psilab_job` and `psilab_mesh`;
+- the macros are `PSILAB_USE_ACCELERATE` (also the CMake option), `PSILAB_DEFAULT_BASIS_DIR` (the
+  compile-time default that the environment variable `PSILAB_BASIS_DIR` overrides),
+  `PSILAB_TEST_DATA_DIR` and `PSILAB_PRINTF_FORMAT`;
+- the test programs are `psilab_*_tests` (the core tests of `test_psilab_core.cpp`:
+  `psilab_core_tests`);
+- the app's sources are in `app/PsiLab/` (`PsiLabApp.swift`, `PsiLabEngine.swift`,
+  `PsiLab-Bridging-Header.h`), and its types are `PsiLabOutput`, `PsiLabEngine`, … .
+
+Saved data are not affected: the molecules stay in `Application Support/ΨLab/`, and no settings
+key contained the old name.
 
 ### 27.0
 **Exact solutions for every one-electron system of the menus: the hydrogen-like ions He⁺ … Ar¹⁷⁺ (an atom with the charge that leaves one electron) and the hydrogen molecule ion H₂⁺ in prolate spheroidal (elliptic) coordinates (lecture notes, pp. 60–67), with the job "Exact solution of the Schrödinger equation" and the method "Analytical solution".**
@@ -583,10 +602,10 @@ No number changes.
   - the spectral series ×Z² on a wavelength axis that follows Z (He⁺ 20 nm – 3 µm, Ar¹⁷⁺ 0.25 – 40 nm;
     He⁺ n₁ = 3 Fowler's series, n₁ = 4 Pickering's series), with the reduced-mass option;
   - R_nl(Zr), the |ψ|² surfaces at 0.05·Z³/n⁶ (the shapes of hydrogen, 1/Z the size) and the gallery.
-  The backend has the nuclear charge in every function of `hydrogen.cpp` (C API `macqc_hydrogenic_radial`,
-  `macqc_hydrogenic_surface`; the 25.0 functions remain, with Z = 1).
-- **H₂⁺ solved exactly** (`backend/src/h2plus.cpp`, `backend/include/macqc/h2plus.h`, C API `macqc_h2plus`
-  (JSON) and `macqc_h2plus_surface`). In the Born–Oppenheimer approximation the electronic equation of
+  The backend has the nuclear charge in every function of `hydrogen.cpp` (C API `psilab_hydrogenic_radial`,
+  `psilab_hydrogenic_surface`; the 25.0 functions remain, with Z = 1).
+- **H₂⁺ solved exactly** (`backend/src/h2plus.cpp`, `backend/include/psilab/h2plus.h`, C API `psilab_h2plus`
+  (JSON) and `psilab_h2plus_surface`). In the Born–Oppenheimer approximation the electronic equation of
   H₂⁺ (and of any one-electron diatomic Z_A, Z_B) separates in ξ = (r_A + r_B)/R, η = (r_A − r_B)/R, φ:
   Φ = X(ξ)Y(η)e^{imφ}, with two ordinary differential equations coupled by the separation constant λ and
   p² = −E_el R²/2.
@@ -599,7 +618,7 @@ No number changes.
     unique and Brent's method finds it to machine precision. Then E_el = −2p²/R², the normalised Φ, its
     nodes, the labels of the united atom (1sσ_g, 2pσ_u, 2pπ_u, 3dσ_g, …), the term symbols (²Σ_g⁺, …) and the
     separated atoms H(n) + H⁺.
-  - **Accuracy.** Checked against the literature (`macqc_h2plus_tests`, 182 checks):
+  - **Accuracy.** Checked against the literature (`psilab_h2plus_tests`, 182 checks):
 
     | quantity | ΨLab 27.0 | literature |
     |---|---|---|
@@ -709,7 +728,7 @@ No number changes.
     fonts — **Latin Modern Math**, the OpenType math font of TeX Live (Knuth's Computer Modern design),
     variables in its math italic (𝑟, 𝜓, 𝜗, ℏ) — with fractions, roots, accents and growing brackets
     (`MathView.swift`, a small LaTeX subset), on the Summary and on Methods ▸ Analytic. The font is
-    bundled unchanged with its licence (`app/MacQC/Fonts/`, GUST Font License / LPPL) and registered
+    bundled unchanged with its licence (`app/PsiLab/Fonts/`, GUST Font License / LPPL) and registered
     for the app's process at first use. Ψ₃₀₀ has the normalisation
     1/(81√(3π)); the notes print 2/(81√(3π)), whose square integrates to 4.
   - **Methods ▸ Analytic** (the first page of Methods; View ▸ Analytic ⌥⌘2, View ▸ Hydrogen Atom ⌥⌘1):
@@ -736,10 +755,10 @@ No number changes.
     - every 3D plot (directional diagram, |Ψ|² surface, each function of the gallery) is a **3D viewer** like
       the orbital viewer of the Orbitals page: drag to rotate, scroll or pinch to zoom, a button returns to
       the starting view (z up); **Ψ_nlm = …** in closed form (LaTeX fonts) stands above the large viewers;
-  - The functions come from the backend (`backend/src/hydrogen.cpp`; C API `macqc_hydrogen_radial`,
-    `macqc_hydrogen_angular`, `macqc_hydrogen_surface`): R_nl by the Laguerre recurrence, P_l^m by the
+  - The functions come from the backend (`backend/src/hydrogen.cpp`; C API `psilab_hydrogen_radial`,
+    `psilab_hydrogen_angular`, `psilab_hydrogen_surface`): R_nl by the Laguerre recurrence, P_l^m by the
     Legendre recurrence (no Condon–Shortley phase, as in the notes). New test program
-    `macqc_hydrogen_tests` (877 checks): the eigenfunctions of the notes and their real combinations at
+    `psilab_hydrogen_tests` (877 checks): the eigenfunctions of the notes and their real combinations at
     points, R_nl normalised and orthogonal and ⟨r⟩ for every n ≤ 10, every Y_l^m (l ≤ 9) normalised, the
     1s maximum at 1 bohr and 32.33 % within 1 bohr, the 1s sphere and the two lobes of 2p_z, every n = 10
     surface at the notebook's density, the C API.
@@ -1061,7 +1080,7 @@ cpp_DOPI_expval_array.cpp and of the MSc thesis behind it (see 20.0) that 20.0 d
   ((b·ns1 + i)·ns1 + j)·np + l + 1, with K, the grid indices, R₁ and R₂ (bohr), θ (°), the sign s and
   the weight w of its DVR function (ψ = c/(s√w) at the grid point), then the start vector q₁ and the
   normalised eigenvectors c₁ … c_m (with their energies in the header). The backend keeps the last
-  result's vectors for this (`macqc_nuclear_export` with the result's `exportId`); the eigenvectors
+  result's vectors for this (`psilab_nuclear_export` with the result's `exportId`); the eigenvectors
   need *Eigenvalues and Eigenvectors*, the start vector the Gaussian start vector switch.
 - **Fixed: J back to 0.** After J > 0 with the block K = 1 … J, setting jmax back to 0 left that
   block chosen (its picker is hidden for J = 0); the calculation was refused with "J = 0 has only
@@ -1078,7 +1097,7 @@ cpp_DOPI_expval_array.cpp and of the MSc thesis behind it (see 20.0) that 20.0 d
   last linear solve, iteration by iteration (e.g. 10 × 10 × 12, 8 levels: 588 iterations with ILU-CG,
   4290 with MINRES without a preconditioner), and the time of every step; also the start vector,
   the Chebyshev interval and the coordinates.
-- *Tests* (`macqc_nuclear_motion_tests`, now 871 checks): Radau = Jacobi; every new eigensolver,
+- *Tests* (`psilab_nuclear_motion_tests`, now 871 checks): Radau = Jacobi; every new eigensolver,
   linear solver and preconditioner (with and without the Gaussian start vector) gives the levels of
   the dense diagonalisation to 10⁻⁹ E_h; BiCG = CG; the eigenvalues only; the start vector; the
   eigenvector pictures (normalisation, nodes); the new JSON keys; the export (the level table, one
@@ -1091,7 +1110,7 @@ C API: new input keys `coordinates` (jacobi | radau), `eigenvectors`, `gaussianS
 `chebyshev`, `bicg`; in the result `hasVectors`, `g1`, `g2`, `rWeights`, `startVector`,
 `chebyshevInterval`, `firstSolve`/`lastSolve`, `exportId`, per step `level`, `linearResidual`,
 `seconds`, per level `wavefunction` (base64 float32 arrays) and `residual` null when unknown; the
-new function `macqc_nuclear_export` writes the export file.
+new function `psilab_nuclear_export` writes the export file.
 
 **About ΨLab** shows Version 21.0 (21); psilab --version prints 21.0.
 
@@ -1170,7 +1189,7 @@ Attila G. Császár and Tibor Furtenbacher) built into ΨLab:
   levels of H₂¹⁶O, H₂¹⁷O and D₂¹⁶O and the J = 2 levels of both parity blocks agree with its
   printed digits once its potential constant is replaced by the minimum (at most 0.007 cm⁻¹ of
   difference). The expectation values agree as well, and every solver gives the same levels to
-  10⁻⁹ E_h (146 checks in `macqc_nuclear_motion_tests`). Example: H₂¹⁶O with ns1 = 24, np = 36
+  10⁻⁹ E_h (146 checks in `psilab_nuclear_motion_tests`). Example: H₂¹⁶O with ns1 = 24, np = 36
   (20 736 functions) gives a zero-point energy of 4638.3055 cm⁻¹ and ν₂ = 1595.07 cm⁻¹ in 3 s.
 - *Two differences from the original*: J = 1 uses the parity-adapted blocks like every other J.
   The original's special case (K = −1, 0, 1 without parity adaptation) multiplied the K = −1 ↔ 0
@@ -1377,7 +1396,7 @@ equation), with E = ⟨0|F T₁ + V T₂|0⟩ (Pople, Head-Gordon and Raghavacha
 5968 (1987), for QCISD and QCISD(T); Cremer and He, Theor. Chim. Acta 88, 47 (1994), Eqs.
 (79)–(83), for QCISDT and QCISDTQ; before 28.0 the quadruples equation also had ½(T₂²)_C, see
 28.0); (T) is E = (1/36) Σ t₃ X + f (1/36) Σ t₃ Y with f = 1 for CCSD(T) and f = 2 for QCISD(T)
-and CISD(T) (as in Psi4's fnocc). **Verified** (`macqc_so_tests`, references from
+and CISD(T) (as in Psi4's fnocc). **Verified** (`psilab_so_tests`, references from
 `reference/so_brute_force.py`, which evaluates every method from its definition with sparse matrices
 over all determinants, independently of the generated equations): all 16 methods for H₂O (RHF),
 OH and CH₂ (UHF) in STO-3G and LiH/6-31G agree within 1e-11 Eₕ; MP2, CISD, CCSD and CCSD(T) with
@@ -1416,7 +1435,7 @@ in the space of the requested spin by Löwdin's projector, and Eˣʸ = ⟨Γ, H^
 
 Checked against 4-point differences (H₂O/6-31G, distorted): gradients of MP3, MP4, CISD, CISD(T),
 QCISD, QCISD(T), CCSD(T), CISDT and QCISDT within 2.5e-10 Eₕ/bohr, Hessians within 2.0e-9 Eₕ/bohr²
-and dipole derivatives within 5.4e-9 e. Open shells (`macqc_so_tests`): the orbital part alone (the
+and dipole derivatives within 5.4e-9 e. Open shells (`psilab_so_tests`): the orbital part alone (the
 SCF energy as the "method") reproduces the UHF and ROHF SCF gradients and Hessians within 4e-13 and
 4e-12; UHF gradients (MP3, QCISD, CISD(T)) and ROHF gradients (MP2, CCSD(T)) of OH agree with
 differences of energies within 4.1e-10 Eₕ/bohr; Hessians against differences of the analytic
@@ -1516,7 +1535,7 @@ plots and the output file handle Cartesian shells (each component x^i y^j z^k no
 ⟨xx|yy⟩ = 1/3). The output names the function types (e.g. "6-31G\*: Cartesian d functions (6D),
 spherical f functions (7F)"), and its appendix labels Cartesian functions by component (`O1 3dxy`).
 **Verified against PySCF** with the same files (`reference/pyscf_basis_sets_reference.py`;
-`macqc_basis_tests`): RHF energies of H₂O in all 25 sets and of molecules with Li, C, N, Cl, K, Ca,
+`psilab_basis_tests`): RHF energies of H₂O in all 25 sets and of molecules with Li, C, N, Cl, K, Ca,
 Zn (6D 7F) and Br within 2.3e-12 Eₕ, CCSD(T) within 7e-11 Eₕ, analytic RHF and CCSD gradients within
 3.1e-9 Eₕ/bohr, the RHF/6-31G\* Hessian within 7.9e-10 Eₕ/bohr², dipole moment and orbital values
 within 3e-9; the analytic Hessians of RHF, CCSD, CCSD(T) and Full-CI with Cartesian d functions agree
@@ -1707,7 +1726,7 @@ sudo cmake --install build                       # installs /usr/local/bin/psila
 
 On macOS the matrix products go through Apple's Accelerate, as in the app, which is much faster
 for coupled cluster, Full-CI and the integral transformations than the portable blocked GEMM
-(about 5 GFlop/s); `-DMACQC_USE_ACCELERATE=OFF` keeps the portable code. The output file names the
+(about 5 GFlop/s); `-DPSILAB_USE_ACCELERATE=OFF` keeps the portable code. The output file names the
 code path in its header (*Matrices*). Both builds are tested in CI (Linux and macOS).
 
 Without administrator rights, install into your home folder instead with
@@ -1894,8 +1913,8 @@ original program's names are accepted as well (`J`, `nmax`, `npar`, `nkoord`, `p
 
 The calculations are done by a C++17 backend (standard library plus the vendored
 `nlohmann/json` single header, MIT) that the app compiles directly and calls through a small C
-API. The rest of this README documents the backend; its code and API keep the original working
-name `macqc`.
+API. The rest of this README documents the backend (CMake library `psilab_core`, C++ namespace
+`psilab`, C API `psilab_*` in `backend/include/psilab/psilab_api.h`).
 
 ### What it computes
 
@@ -2494,7 +2513,7 @@ Verification (`backend/tests/test_jobs.cpp`, `backend/tests/test_psilab.cpp`):
 - refusals (CCSDTQ frequencies and optimisation of H₂O, Full-CI of H₂O, an impossible single
   point in job 5), the counts of the numerical Hessians in the estimates (H₂O CCSDT: 9 energies +
   10 finite-field energies; CCSD(T): 6 gradients; diatomics: 2);
-- the streamed output: read with `macqc_job_output` while the job runs, it is identical to the
+- the streamed output: read with `psilab_job_output` while the job runs, it is identical to the
   final `output`; progress text; cancellation during an optimisation step (the run returns
   "calculation cancelled" and the output says so);
 - `psilab`: all new keys and their errors, the streamed text equals the output file.
@@ -2553,8 +2572,8 @@ Verification (all against independent PySCF/geomeTRIC calculations, in CI):
 
 The CCSD(T)/aug-cc-pVDZ inversion barrier of NH₃ (planar transition state minus pyramidal minimum)
 is 5.77 kcal/mol. The scripts are `reference/pyscf_scan_reference.py`,
-`pyscf_molecules_reference.py` and `pyscf_ts_reference.py`; the test programs `macqc_scan_tests`,
-`macqc_molecule_tests` and `macqc_ts_tests`.
+`pyscf_molecules_reference.py` and `pyscf_ts_reference.py`; the test programs `psilab_scan_tests`,
+`psilab_molecule_tests` and `psilab_ts_tests`.
 
 ### Molecular orbitals (version 8.0)
 
@@ -2574,7 +2593,7 @@ above the plane of the two longest principal axes, the third axis up) or as a co
 ±c·2ᵏ in the molecular plane or a plane of two principal axes (non-planar molecules start in a plane
 that contains their unique axis; for NH₃ the σᵥ plane through N1 and H2).
 
-Verification (against PySCF, in CI; `reference/pyscf_orbitals_reference.py`, `macqc_orbital_tests`).
+Verification (against PySCF, in CI; `reference/pyscf_orbitals_reference.py`, `psilab_orbital_tests`).
 The comparisons do not depend on how a program orders or signs its harmonics, or on the phases of
 the orbitals:
 
@@ -2588,7 +2607,7 @@ the orbitals:
 ### Layout
 
 ```
-backend/include/macqc/   public headers (macqc_api.h is the C API)
+backend/include/psilab/  public headers (psilab_api.h is the C API)
 backend/src/             linalg, integrals, scf, fci, report, calculation, api (HeH+, STO-nG);
                          molecule, basis, gto_integrals, ecp (14.0), rhf, molecular (H2, LiH, H2O);
                          gemm, mo_integrals, ci (Full-CI for H2, LiH); job (cancel/progress);
@@ -2609,7 +2628,7 @@ backend/src/             linalg, integrals, scf, fci, report, calculation, api (
                          helpers (28.0: elapsed time, printf into a std::string)
 backend/tools/           cc_diagrams.py: generates and verifies the coupled-cluster diagrams
 basis/                   Gaussian94 basis-set files from basissetexchange.org (+ README)
-backend/cli/main.cpp     developer command-line tool `macqc` (flags / JSON)
+backend/cli/main.cpp     developer command-line tool `psilab-json` (flags / JSON)
 backend/cli/psilab*      terminal version `psilab` (text input file -> text output file)
 examples/                example input files for `psilab` (heh.inp, h2o.inp)
 backend/tests/           test programs (CTest; 14.0: test_basis_sets.cpp), reference data in tests/data/
@@ -2628,16 +2647,16 @@ ctest --test-dir build --output-on-failure
 ```
 
 ```bash
-./build/macqc                     # text report (default: HeH+, STO-3G, print level 2)
-./build/macqc --n 2 --R 1.6 --print 1
-./build/macqc --json              # JSON instead of the text report
-./build/macqc --input in.json     # read the API input JSON ("-" = stdin); flags override it
-./build/macqc --help
+./build/psilab-json                     # text report (default: HeH+, STO-3G, print level 2)
+./build/psilab-json --n 2 --R 1.6 --print 1
+./build/psilab-json --json              # JSON instead of the text report
+./build/psilab-json --input in.json     # read the API input JSON ("-" = stdin); flags override it
+./build/psilab-json --help
 ```
 
 Options: `--R --zeta1 --zeta2 --ZA --ZB --n --exact-erf --max-iter --conv --print --json --input`.
 General molecules go through `--input`, e.g.
-`echo '{"molecule":"H2O","basis":"aug-cc-pVTZ"}' | ./build/macqc --input -`.
+`echo '{"molecule":"H2O","basis":"aug-cc-pVTZ"}' | ./build/psilab-json --input -`.
 The exit status is 0 on success and 1 (message on stderr) if the input is invalid or the SCF did
 not converge.
 
@@ -2657,33 +2676,33 @@ every SCF iteration.
 ### C API
 
 ```c
-char* macqc_run(const char* input_json);   // never throws; returns malloc'ed JSON
-void  macqc_free(char* p);                 // release the string
+char* psilab_run(const char* input_json);   // never throws; returns malloc'ed JSON
+void  psilab_free(char* p);                 // release the string
 
 // Jobs: cancellation and progress of long calculations (thread-safe).
-macqc_job* macqc_job_create(void);
-char* macqc_run_job(const char* input_json, macqc_job* job);   // like macqc_run
-void  macqc_job_cancel(macqc_job* job);    // from another thread; the run then returns
-                                           // "error": "calculation cancelled"
-void  macqc_job_progress(const macqc_job* job, int* stage, int* iteration,
-                         double* energy, double* residual);
+psilab_job* psilab_job_create(void);
+char* psilab_run_job(const char* input_json, psilab_job* job);   // like psilab_run
+void  psilab_job_cancel(psilab_job* job);    // from another thread; the run then returns
+                                             // "error": "calculation cancelled"
+void  psilab_job_progress(const psilab_job* job, int* stage, int* iteration,
+                          double* energy, double* residual);
       // stage 0 idle, 1 integrals, 2 SCF, 3 integral transformation, 4 Full-CI, 5 done,
       // 6 coupled-cluster iterations (residual = largest amplitude change), 7 (T) correction
       // (iteration = percent done); 5.0: 8 gradient, 9 Hessian, 10 CPHF, 11 Lambda equations,
       // 12 geometry optimisation, 13 numerical Hessian
-char* macqc_job_output(const macqc_job* job, long long offset, long long* total);
-      // 5.0: the output file written so far, from byte `offset` on (free with macqc_free);
+char* psilab_job_output(const psilab_job* job, long long offset, long long* total);
+      // 5.0: the output file written so far, from byte `offset` on (free with psilab_free);
       // *total = its full length, so a reader polls with offset = the previous total
-char* macqc_job_progress_text(const macqc_job* job);
-      // 5.0: one line about the current step (free with macqc_free), e.g.
+char* psilab_job_progress_text(const psilab_job* job);
+      // 5.0: one line about the current step (free with psilab_free), e.g.
       // "Optimisation step 4 · E = -76.0418435426 E_h · max force 1.10e-04",
       // "Hessian: displacement 3 of 6 (S2 -)", "Orbital response iteration 7 · residual 3.1e-06"
-void  macqc_job_free(macqc_job* job);      // after macqc_run_job has returned
+void  psilab_job_free(psilab_job* job);      // after psilab_run_job has returned
 ```
 
-The app polls `macqc_job_progress` four times a second for the progress line of the sidebar.
+The app polls `psilab_job_progress` four times a second for the progress line of the sidebar.
 The output buffer of a job is a string guarded by a mutex inside the job handle: the calculation
-appends each piece of the output file as it is produced and `macqc_job_output` copies the part a
+appends each piece of the output file as it is produced and `psilab_job_output` copies the part a
 reader has not seen yet, so the app's *Output* view follows the job without blocking it.
 
 #### Input JSON
@@ -2906,18 +2925,18 @@ the d shells of the 6-31G family; a shell without `"pure"`, as written by 13.0, 
 orbital from this object:
 
 ```c
-char* macqc_orbital_surface(const char* orbitals_json, int set, int orbital, double isovalue,
-                            int max_points, macqc_mesh* positive, macqc_mesh* negative);
-char* macqc_orbital_plane(const char* orbitals_json, int set, int orbital, const double* origin,
-                          const double* u, const double* v, int nu, int nv, float* values);
-void macqc_mesh_free(macqc_mesh* mesh);
+char* psilab_orbital_surface(const char* orbitals_json, int set, int orbital, double isovalue,
+                             int max_points, psilab_mesh* positive, psilab_mesh* negative);
+char* psilab_orbital_plane(const char* orbitals_json, int set, int orbital, const double* origin,
+                           const double* u, const double* v, int nu, int nv, float* values);
+void psilab_mesh_free(psilab_mesh* mesh);
 ```
 
-`macqc_orbital_surface` returns the isosurfaces ψ = +isovalue and ψ = −isovalue (`macqc_mesh`:
+`psilab_orbital_surface` returns the isosurfaces ψ = +isovalue and ψ = −isovalue (`psilab_mesh`:
 vertex positions in bohr, unit normals pointing out of the lobe, triangles counter-clockwise seen
-from outside) on a grid of at most `max_points` points (0: 400 000); `macqc_orbital_plane` the
+from outside) on a grid of at most `max_points` points (0: 400 000); `psilab_orbital_plane` the
 orbital at origin + i·u + j·v (i < nu fastest). Both return `NULL` or an error message (free it
-with `macqc_free`).
+with `psilab_free`).
 
 ### Adding to Xcode
 
@@ -2936,7 +2955,7 @@ How the backend is wired into the ΨLab Xcode target (the full step-by-step guid
    `frequencies.cpp`, `hessian.cpp`, `output.cpp`, `jobs.cpp`, `job.cpp`,
    `calculation.cpp`, `api.cpp`; add the folder `basis/`
    as a folder reference to *Copy Bundle Resources* (the app passes its path as `basisDirectory`). Do **not** add `backend/cli/main.cpp` or anything in
-   `backend/tests/` (they have their own `main`). Headers (`backend/include/macqc/*.h` and
+   `backend/tests/` (they have their own `main`). Headers (`backend/include/psilab/*.h` and
    `third_party/nlohmann/json.hpp`) need no compile phase but should be in the project.
 3. **Build Settings ▸ Header Search Paths** (`HEADER_SEARCH_PATHS`): add
    `$(SRCROOT)/backend/include` and `$(SRCROOT)/third_party` (adjust the prefix to where the folders
@@ -2947,26 +2966,26 @@ How the backend is wired into the ΨLab Xcode target (the full step-by-step guid
    multiply-adds on Apple Silicon by default, which can change the last bits of the results
    relative to the reference output (the CMake build and CI use this flag).
 6. **Build Settings ▸ Objective-C Bridging Header** (`SWIFT_OBJC_BRIDGING_HEADER`): point to a
-   header such as `MacQC-Bridging-Header.h` containing
+   header such as `PsiLab-Bridging-Header.h` containing
 
    ```c
-   #include "macqc/macqc_api.h"
+   #include "psilab/psilab_api.h"
    ```
 
-   The header is plain C (`extern "C"` guarded), so Swift imports `macqc_run`/`macqc_free`
+   The header is plain C (`extern "C"` guarded), so Swift imports `psilab_run`/`psilab_free`
    directly; no Objective-C++ wrapper is needed.
 7. Call it from Swift:
 
    ```swift
    import Foundation
 
-   func runMacQC(inputJSON: String) -> Data? {
-       guard let raw = macqc_run(inputJSON) else { return nil }   // nil only if out of memory
-       defer { macqc_free(raw) }
+   func runPsiLab(inputJSON: String) -> Data? {
+       guard let raw = psilab_run(inputJSON) else { return nil }   // nil only if out of memory
+       defer { psilab_free(raw) }
        return Data(bytes: raw, count: strlen(raw))                // UTF-8 JSON
    }
 
-   // let data = runMacQC(inputJSON: #"{"R":1.4632,"nGaussians":3}"#)
+   // let data = runPsiLab(inputJSON: #"{"R":1.4632,"nGaussians":3}"#)
    // let result = try JSONSerialization.jsonObject(with: data!)  // or Codable
    ```
 
@@ -2978,7 +2997,7 @@ How the backend is wired into the ΨLab Xcode target (the full step-by-step guid
 **Input.** JSON `"molecule": "custom"` with `"atoms"` (`[{"symbol": "C", "x": 0, "y": 0, "z": 1.16}, …]`,
 Å), `"charge"` (0), `"multiplicity"` (1) and `"title"`; `psilab`: `molecule = custom` and
 `geometry = file.xyz` (or .gjf/.com, relative to the input file; `charge`, `multiplicity`, `title`
-override the file's; see `examples/co2.inp`). `macqc_parse_structure(text, hint)` reads XYZ files
+override the file's; see `examples/co2.inp`). `psilab_parse_structure(text, hint)` reads XYZ files
 (several frames: the first one, with a note) and Gaussian inputs (Link 0 and route lines, the title
 section, charge and multiplicity, labels such as `C1`, `C(Fragment=1)`, freeze codes, `Units=AU`);
 Z-matrices, ghost and dummy atoms are refused with the line number. Every element (Z = 1 … 118) can
@@ -3007,7 +3026,7 @@ C1, Cs, Ci, C2, C2v, C2h, C3, C3v, D3h, D2, D2h (Mulliken's axes), D3, D3d, Td a
 (Σ, Π with g/u). The potential curve of the app (X–H bonds stretched) is for the built-in molecules;
 use the relaxed scan for custom molecules.
 
-**Verification** (`macqc_custom_tests`; `reference/pyscf_custom_reference.py` in CI):
+**Verification** (`psilab_custom_tests`; `reference/pyscf_custom_reference.py` in CI):
 
 | Check | Result |
 |---|---|
@@ -3102,7 +3121,7 @@ of ECP60MWB, Turbomole's def-TZVP), as ORCA uses these sets; the files say so in
   (`I def2-SVP (10s7p6d) -> [4s4p2d] 26 functions, ECP28`) and, in the appendix, the potential in
   full; JSON `molecule.coreElectrons`, `basis.atoms[].ecp`, `orbitals.atoms[].ecp`.
 
-**Verification** (`macqc_basis_tests`; `reference/pyscf_ecp_reference.py` in CI; PySCF with the
+**Verification** (`psilab_basis_tests`; `reference/pyscf_ecp_reference.py` in CI; PySCF with the
 same files, basis functions and ECPs):
 
 | Check | Result |
@@ -3122,7 +3141,7 @@ over it, damped — instead of the core-Hamiltonian orbitals (`RHFOptions::guess
 left CsF, LuF₃ and ThO₂ unconverged after 300 iterations; with SAD they converge in 11–16.
 Optimisations and finite differences still start from the orbitals of the previous geometry.
 
-**Verification of the Pople and def2 sets up to Kr** (`macqc_basis_tests`; `reference/pyscf_basis_sets_reference.py` in CI; PySCF with
+**Verification of the Pople and def2 sets up to Kr** (`psilab_basis_tests`; `reference/pyscf_basis_sets_reference.py` in CI; PySCF with
 `cart=True` for the 6-31G family, the 6D 7F case of Zn from PySCF's Cartesian integrals transformed
 to spherical f functions):
 
@@ -3139,7 +3158,7 @@ to spherical f functions):
 
 ## App sources
 
-The SwiftUI sources of ΨLab are in `app/MacQC/`, the app icon in `app/MacQC/Assets.xcassets`
+The SwiftUI sources of ΨLab are in `app/PsiLab/`, the app icon in `app/PsiLab/Assets.xcassets`
 (regenerated by `app/icon/make_icon.py`, master image `app/icon/AppIcon-1024.png`), and the
 XcodeGen project spec in `xcode/project.yml`. See [`app/SETUP.md`](app/SETUP.md) for building.
 
@@ -3186,13 +3205,13 @@ XcodeGen project spec in `xcode/project.yml`. See [`app/SETUP.md`](app/SETUP.md)
   Molecules.json is kept, copied to `Molecules-unreadable-<time>.json` and reported, R-23), the
   formatting of numbers, units and Full-CI labels, and the exact energies (reduced mass, Dirac
   Ar¹⁷⁺). The backend JSON fixtures in `app/PsiLabTests/Fixtures` are made with the CLI:
-  `bash app/PsiLabTests/Fixtures/regenerate.sh` (builds `macqc` if needed; commit the changed
+  `bash app/PsiLabTests/Fixtures/regenerate.sh` (builds `psilab-json` if needed; commit the changed
   files together with the backend change that caused them).
 - **How a release is made** (28.0; `.github/workflows/releases.yml`, job *publish*, and
   `.github/scripts/release-tags.sh`). A release is published from a tag; a push to `main` alone
   publishes nothing.
   1. Set the version on `main`: `MARKETING_VERSION` in `xcode/project.yml` and `kProgramVersion`
-     in `backend/include/macqc/jobs.h` (the backend workflow fails when they differ).
+     in `backend/include/psilab/jobs.h` (the backend workflow fails when they differ).
   2. Push a tag `v<version>` on that commit of `main` or a later one, e.g.
      `git tag v28.0 <commit> && git push origin v28.0`. The tag may be pushed before the builds of
      the commit have finished.
