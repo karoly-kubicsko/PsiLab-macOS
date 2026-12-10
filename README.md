@@ -2462,7 +2462,8 @@ backend/src/             linalg, integrals, scf, fci, report, calculation, api (
                          orbitals (orbital sets, grids, isosurfaces); hydrogen (25.0: the
                          analytic hydrogen atom, R_nl, Y_l^m, the surfaces of |psi|^2; 27.0:
                          the hydrogen-like ions, nuclear charge Z); h2plus (27.0: H2+ solved
-                         exactly in prolate spheroidal coordinates, curves, LCAO, surfaces)
+                         exactly in prolate spheroidal coordinates, curves, LCAO, surfaces);
+                         helpers (28.0: elapsed time, printf into a std::string)
 backend/tools/           cc_diagrams.py: generates and verifies the coupled-cluster diagrams
 basis/                   Gaussian94 basis-set files from basissetexchange.org (+ README)
 backend/cli/main.cpp     developer command-line tool `macqc` (flags / JSON)

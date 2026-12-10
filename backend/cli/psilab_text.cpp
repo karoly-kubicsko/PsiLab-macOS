@@ -6,6 +6,7 @@
 #include <sys/stat.h>
 
 #include "macqc/molecule.h"
+#include "macqc/helpers.h"
 #include "macqc/output.h"
 #include "macqc/rhf.h"
 #include "macqc/scf_stability.h"
@@ -14,7 +15,6 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
-#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <map>
@@ -25,15 +25,6 @@
 namespace psilab {
 
 namespace {
-
-std::string format(const char* fmt, ...) {
-    char buf[1024];
-    va_list args;
-    va_start(args, fmt);
-    std::vsnprintf(buf, sizeof buf, fmt, args);
-    va_end(args);
-    return buf;
-}
 
 std::string trim(const std::string& s) {
     const auto b = s.find_first_not_of(" \t\r\n");
@@ -104,7 +95,7 @@ double parse_length(const std::string& text, int line) {
 std::string basis_name(int n) { return "STO-" + std::to_string(n) + "G"; }
 
 std::string length_both(double bohr, int decimals) {
-    return format("%.*f \xC3\x85 (%.*f bohr)", decimals, bohr * kBohrToAngstrom, decimals, bohr);
+    return macqc::strprintf_cut(1024, "%.*f \xC3\x85 (%.*f bohr)", decimals, bohr * kBohrToAngstrom, decimals, bohr);
 }
 
 std::string summary_text(const macqc::Output& out) {
@@ -112,21 +103,21 @@ std::string summary_text(const macqc::Output& out) {
     std::vector<std::string> lines;
     lines.push_back("\xCE\xA8Lab \xE2\x80\x93 HeH+ (" + basis_name(in.nGaussians) + ")");
     lines.push_back("R = " + length_both(in.R, 4) +
-                    format(", zeta(He) = %.4f, zeta(H) = %.4f, %s erf", in.zeta1, in.zeta2,
+                    macqc::strprintf_cut(1024, ", zeta(He) = %.4f, zeta(H) = %.4f, %s erf", in.zeta1, in.zeta2,
                            in.exactErf ? "exact" : "Abramowitz–Stegun"));
     if (out.hf) {
         const auto& hf = *out.hf;
         lines.push_back("");
         lines.push_back("Hartree–Fock");
-        lines.push_back(format("  converged:            %s (%d iterations)", hf.converged ? "yes" : "no",
+        lines.push_back(macqc::strprintf_cut(1024, "  converged:            %s (%d iterations)", hf.converged ? "yes" : "no",
                                hf.iterations));
-        lines.push_back(format("  electronic energy:    %.8f E_h", hf.electronic_energy));
-        lines.push_back(format("  nuclear repulsion:    %.8f E_h", hf.nuclear_repulsion));
-        lines.push_back(format("  total energy:         %.8f E_h", hf.total_energy));
+        lines.push_back(macqc::strprintf_cut(1024, "  electronic energy:    %.8f E_h", hf.electronic_energy));
+        lines.push_back(macqc::strprintf_cut(1024, "  nuclear repulsion:    %.8f E_h", hf.nuclear_repulsion));
+        lines.push_back(macqc::strprintf_cut(1024, "  total energy:         %.8f E_h", hf.total_energy));
         if (hf.orbital_energies.size() >= 2) {
             std::string e;
             for (std::size_t i = 0; i < hf.orbital_energies.size(); ++i)
-                e += (i ? ", " : "") + format("%.8f", hf.orbital_energies[i]);
+                e += (i ? ", " : "") + macqc::strprintf_cut(1024, "%.8f", hf.orbital_energies[i]);
             lines.push_back("  orbital energies:     " + e + " E_h");
         }
     }
@@ -134,13 +125,13 @@ std::string summary_text(const macqc::Output& out) {
         const auto& fci = *out.fci;
         lines.push_back("");
         lines.push_back("Full-CI");
-        lines.push_back(format("  total energy:         %.8f E_h", fci.total_energy));
-        lines.push_back(format("  correlation energy:   %.8f E_h", fci.correlation_energy));
+        lines.push_back(macqc::strprintf_cut(1024, "  total energy:         %.8f E_h", fci.total_energy));
+        lines.push_back(macqc::strprintf_cut(1024, "  correlation energy:   %.8f E_h", fci.correlation_energy));
         for (std::size_t i = 0; i < fci.states.size(); ++i)
-            lines.push_back(format("  state %zu: %.8f E_h  <S^2> = %.4f  %s", i + 1, fci.states[i].energy,
+            lines.push_back(macqc::strprintf_cut(1024, "  state %zu: %.8f E_h  <S^2> = %.4f  %s", i + 1, fci.states[i].energy,
                                    fci.states[i].S2, fci.states[i].spin.c_str()));
         for (const auto& w : fci.singlet_weights)
-            lines.push_back(format("  weight %s: %.6f", w.configuration.c_str(), w.weight));
+            lines.push_back(macqc::strprintf_cut(1024, "  weight %s: %.6f", w.configuration.c_str(), w.weight));
     }
     if (!out.error.empty()) {
         lines.push_back("");
@@ -532,7 +523,7 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
         } else if (k == "scan_step") {
             s.scanStep = parse_number(value, ln, e.key);
             if (!(s.scanStep > 0.0) || s.scanStep > kScanEnd - kScanStart)
-                fail(ln, format("scan_step must be > 0 and <= %.1f bohr", kScanEnd - kScanStart));
+                fail(ln, macqc::strprintf_cut(1024, "scan_step must be > 0 and <= %.1f bohr", kScanEnd - kScanStart));
         } else if (k == "threads") {
             const double t = parse_number(value, ln, e.key);
             if (t != std::floor(t) || t < 0 || t > 64) fail(ln, "threads must be an integer from 0 (all) to 64");
@@ -762,7 +753,7 @@ std::optional<CurveMinimum> curve_minimum(const std::vector<std::pair<double, do
 
 // 16.0: seconds below a day, beyond that the readable estimate (also for impossible jobs)
 static std::string wall_time(double s) {
-    return s < 86400.0 ? format("%.0f s", s) : macqc::estimate_duration(s);
+    return s < 86400.0 ? macqc::strprintf_cut(1024, "%.0f s", s) : macqc::estimate_duration(s);
 }
 
 std::string estimate_text(const Settings& settings) {
@@ -778,15 +769,15 @@ std::string estimate_text(const Settings& settings) {
     if (job == "energy" || !out.job) {
         // 28.0 (R-16): the SCF stability analysis after the SCF
         if (e.stability_seconds > 0.0)
-            t += format("SCF stability check (scf_stability = %s; off skips it): about %s\n",
+            t += macqc::strprintf_cut(1024, "SCF stability check (scf_stability = %s; off skips it): about %s\n",
                         macqc::canonical_stability_mode(in.scfStability).c_str(), wall_time(e.stability_seconds).c_str());
-        t += format("Estimated wall time: %s on %d threads (rough estimate)\n",
+        t += macqc::strprintf_cut(1024, "Estimated wall time: %s on %d threads (rough estimate)\n",
                     wall_time(e.total_seconds + e.stability_seconds).c_str(), e.threads);
         return t;
     }
     t += "\nJob: " + macqc::job_title(job) + " (" + job + ")\n";
     t += macqc::job_estimate_text(*out.molecular, out.job->estimate);
-    t += format("Estimated wall time: %s on %d threads (rough estimate)\n", wall_time(out.job->estimate.total_seconds).c_str(),
+    t += macqc::strprintf_cut(1024, "Estimated wall time: %s on %d threads (rough estimate)\n", wall_time(out.job->estimate.total_seconds).c_str(),
                 e.threads);
     if (!out.job->estimate.refusal.empty()) t = "Error: " + out.job->estimate.refusal + "\n\n" + t;
     return t;
@@ -848,16 +839,16 @@ RunResult run_to_text(const Settings& settings, const macqc::OutputSink& sink) {
             if (o.hf && o.fci && o.error.empty())
                 points.push_back({r, o.hf->total_energy, o.fci->total_energy});
             else
-                failures.push_back(format("R = %.3f bohr: %s", r, o.error.empty() ? "no result" : o.error.c_str()));
+                failures.push_back(macqc::strprintf_cut(1024, "R = %.3f bohr: %s", r, o.error.empty() ? "no result" : o.error.c_str()));
         }
         text += "\n\n" + rule + "\nPOTENTIAL CURVE\n";
         text += basis_name(settings.input.nGaussians) +
-                format(", zeta(He) = %.4f, zeta(H) = %.4f, %s erf, step %.4f bohr\n\n", settings.input.zeta1,
+                macqc::strprintf_cut(1024, ", zeta(He) = %.4f, zeta(H) = %.4f, %s erf, step %.4f bohr\n\n", settings.input.zeta1,
                        settings.input.zeta2, settings.input.exactErf ? "exact" : "A&S", settings.scanStep);
         text += "    R (bohr)       R (\xC3\x85)      E_HF (E_h)     E_FCI (E_h)\n";
         std::vector<std::pair<double, double>> hf, fci;
         for (const auto& p : points) {
-            text += format("%12.4f  %12.4f  %14.8f  %14.8f\n", p.R, p.R * kBohrToAngstrom, p.hf, p.fci);
+            text += macqc::strprintf_cut(1024, "%12.4f  %12.4f  %14.8f  %14.8f\n", p.R, p.R * kBohrToAngstrom, p.hf, p.fci);
             hf.emplace_back(p.R, p.hf);
             fci.emplace_back(p.R, p.fci);
         }
@@ -865,7 +856,7 @@ RunResult run_to_text(const Settings& settings, const macqc::OutputSink& sink) {
         for (const auto& m : {curve_minimum(hf, "HF"), curve_minimum(fci, "FCI")})
             if (m)
                 text += m->method + " minimum (" + (m->refined ? "parabolic fit" : "grid point") +
-                        "): R = " + length_both(m->R, 4) + format(", E = %.8f E_h\n", m->energy);
+                        "): R = " + length_both(m->R, 4) + macqc::strprintf_cut(1024, ", E = %.8f E_h\n", m->energy);
         for (const auto& f : failures) text += "failed point: " + f + "\n";
     }
     if (text.empty() || text.back() != '\n') text += "\n";

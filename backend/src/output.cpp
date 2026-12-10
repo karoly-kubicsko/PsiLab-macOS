@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdarg>
 #include <cstdio>
 #include <ctime>
 
@@ -20,19 +19,6 @@ constexpr int kWidth = 88;
 std::string atom_label(const Molecule& m, std::size_t a) { return m.atoms[a].symbol + std::to_string(a + 1); }
 
 }  // namespace
-
-std::string strprintf(const char* fmt, ...) {
-    va_list args;
-    va_start(args, fmt);
-    va_list copy;
-    va_copy(copy, args);
-    const int n = std::vsnprintf(nullptr, 0, fmt, copy);
-    va_end(copy);
-    std::string out(static_cast<std::size_t>(std::max(0, n)), '\0');
-    std::vsnprintf(out.data(), out.size() + 1, fmt, args);
-    va_end(args);
-    return out;
-}
 
 void OutputWriter::write(const std::string& text) {
     text_ += text;

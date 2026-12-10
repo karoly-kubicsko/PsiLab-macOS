@@ -67,7 +67,8 @@ add_library(macqc STATIC
   backend/src/calculation.cpp
   backend/src/cvrqd.cpp
   backend/src/nuclear_motion.cpp
-  backend/src/api.cpp)
+  backend/src/api.cpp
+  backend/src/helpers.cpp)
 target_include_directories(macqc PUBLIC backend/include)
 target_include_directories(macqc PRIVATE third_party)
 target_link_libraries(macqc PUBLIC Threads::Threads ${CMAKE_DL_LIBS})

@@ -5,7 +5,6 @@
 #include <array>
 #include <chrono>
 #include <cmath>
-#include <cstdarg>
 #include <cstdint>
 #include <cstdio>
 #include <functional>
@@ -20,15 +19,6 @@ namespace macqc {
 namespace {
 
 using Clock = std::chrono::steady_clock;
-
-std::string format(const char* fmt, ...) {
-    char buf[2048];
-    va_list args;
-    va_start(args, fmt);
-    std::vsnprintf(buf, sizeof buf, fmt, args);
-    va_end(args);
-    return buf;
-}
 
 using Vec = std::vector<double>;
 using Block = std::vector<Vec>;
@@ -440,7 +430,7 @@ std::string eigen_list(const StabilityAnalysis& a, bool unstable_only) {
     std::string s;
     for (const auto& e : a.eigenvalues) {
         if (unstable_only && !e.unstable) continue;
-        s += (s.empty() ? "" : "; ") + e.kind + format(": %.6f E_h", e.eigenvalue);
+        s += (s.empty() ? "" : "; ") + e.kind + strprintf_cut(2048, ": %.6f E_h", e.eigenvalue);
     }
     return s;
 }
@@ -648,19 +638,19 @@ SCFStability scf_stability(const Molecule& mol, const BasisSet& basis, RHFResult
     const StabilityAnalysis& first = st.analyses.front();
     const double lowering_meh = (st.initial_energy - st.lowest_energy) * 1.0e3;
     if (!st.stable) {
-        std::string w = format("SCF stability: the %s solution (E = %.10f E_h) is unstable (", st.initial_reference.c_str(),
+        std::string w = strprintf_cut(2048, "SCF stability: the %s solution (E = %.10f E_h) is unstable (", st.initial_reference.c_str(),
                                st.initial_energy) +
                          eigen_list(first, true) + "; lowest eigenvalues of the orbital Hessian). ";
         if (!st.lower_found) {
             w += "Following the instability did not give a lower converged solution.";
         } else if (st.followed) {
-            w += format("It was followed (scf_stability = follow): the calculation continues with the %s solution, "
+            w += strprintf_cut(2048, "It was followed (scf_stability = follow): the calculation continues with the %s solution, "
                         "E = %.10f E_h, %.3f mE_h lower.",
                         st.lowest_reference.c_str(), st.lowest_energy, lowering_meh);
             if (st.lowest_reference != st.initial_reference)
                 w += " The reference changed from " + st.initial_reference + " to " + st.lowest_reference + ".";
         } else {
-            w += format("A lower solution exists: %s, E = %.10f E_h, %.3f mE_h below the reported energy. The reported "
+            w += strprintf_cut(2048, "A lower solution exists: %s, E = %.10f E_h, %.3f mE_h below the reported energy. The reported "
                         "results refer to the higher solution; scf_stability = follow continues from the lower one.",
                         st.lowest_reference.c_str(), st.lowest_energy, lowering_meh);
         }
@@ -670,7 +660,7 @@ SCFStability scf_stability(const Molecule& mol, const BasisSet& basis, RHFResult
             for (const auto& x : st.steps)
                 if (x.lowered && x.reference_after == st.initial_reference) best = std::min(best, x.energy_after);
             if (best < st.initial_energy)
-                w += format(" The lowest %s solution found has E = %.10f E_h (%.3f mE_h below).", st.initial_reference.c_str(),
+                w += strprintf_cut(2048, " The lowest %s solution found has E = %.10f E_h (%.3f mE_h below).", st.initial_reference.c_str(),
                             best, (st.initial_energy - best) * 1.0e3);
         }
         if (st.lower_found && !st.final_stable)
@@ -685,14 +675,14 @@ SCFStability scf_stability(const Molecule& mol, const BasisSet& basis, RHFResult
             const std::string state = !std::isfinite(e.eigenvalue) ? "no rotations"
                                       : e.unstable                  ? "UNSTABLE"
                                                                     : "stable";
-            t += indent + format("%-13s %14.6f   %s%s\n", e.kind.c_str(), std::isfinite(e.eigenvalue) ? e.eigenvalue : 0.0,
+            t += indent + strprintf_cut(2048, "%-13s %14.6f   %s%s\n", e.kind.c_str(), std::isfinite(e.eigenvalue) ? e.eigenvalue : 0.0,
                                  state.c_str(), e.converged ? "" : " (Davidson not converged)");
         }
     };
     table(first, "      ");
     for (std::size_t k = 0; k < st.steps.size(); ++k) {
         const StabilityStep& s = st.steps[k];
-        t += format("      step %zu: along the %s eigenvector, %s %.10f E_h -> %s %.10f E_h%s\n", k + 1, s.kind.c_str(),
+        t += strprintf_cut(2048, "      step %zu: along the %s eigenvector, %s %.10f E_h -> %s %.10f E_h%s\n", k + 1, s.kind.c_str(),
                     s.reference_before.c_str(), s.energy_before, s.reference_after.c_str(), s.energy_after,
                     !s.converged ? " (SCF not converged)" : s.lowered ? "" : " (not lower; stopped)");
         if (s.lowered && k + 1 < st.analyses.size()) table(st.analyses[k + 1], "        ");
@@ -700,12 +690,12 @@ SCFStability scf_stability(const Molecule& mol, const BasisSet& basis, RHFResult
     if (st.stable) {
         t += "      The SCF solution is stable: no lower solution of these kinds.\n";
     } else if (st.lower_found) {
-        t += format("      Lowest solution found: %s, E = %.10f E_h, %.6f mE_h below the SCF solution (%s)%s\n",
+        t += strprintf_cut(2048, "      Lowest solution found: %s, E = %.10f E_h, %.6f mE_h below the SCF solution (%s)%s\n",
                     st.lowest_reference.c_str(), st.lowest_energy, lowering_meh,
                     st.followed ? "followed: the results below refer to it" : "not followed: the results refer to the SCF solution",
                     st.final_stable ? "" : "; still unstable");
     }
-    t += format("      Time %.2f s (%d Hessian-vector products, %d SCF iterations)\n", st.seconds, st.hessian_products,
+    t += strprintf_cut(2048, "      Time %.2f s (%d Hessian-vector products, %d SCF iterations)\n", st.seconds, st.hessian_products,
                 st.scf_iterations);
     return st;
 }

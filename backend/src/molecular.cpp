@@ -2,12 +2,12 @@
 #include "macqc/molecular.h"
 
 #include "macqc/gradient.h"
+#include "macqc/helpers.h"
 
 #include <algorithm>
 #include <cctype>
 #include <chrono>
 #include <cmath>
-#include <cstdarg>
 #include <cstdio>
 #include <stdexcept>
 
@@ -23,15 +23,6 @@ double distance_bohr(const Atom& a, const Atom& b) {
     double s = 0.0;
     for (std::size_t k = 0; k < 3; ++k) s += (a.position[k] - b.position[k]) * (a.position[k] - b.position[k]);
     return std::sqrt(s);
-}
-
-std::string format(const char* fmt, ...) {
-    char buf[1024];
-    va_list args;
-    va_start(args, fmt);
-    std::vsnprintf(buf, sizeof buf, fmt, args);
-    va_end(args);
-    return buf;
 }
 
 inline int nc(int l) { return (l + 1) * (l + 2) / 2; }
@@ -78,7 +69,7 @@ constexpr double kSecondsPerStoredIntegral = 3.5e-9;
 constexpr int kStabilityFockBuilds = 25;
 
 std::string angstrom_bohr(double bohr) {
-    return format("%.6f \xC3\x85 (%.6f bohr)", bohr * kBohrInAngstrom, bohr);
+    return strprintf_cut(1024, "%.6f \xC3\x85 (%.6f bohr)", bohr * kBohrInAngstrom, bohr);
 }
 
 std::string human_seconds(double s) { return estimate_duration(s); }
@@ -96,7 +87,7 @@ std::string thousands(std::size_t v) {
 
 std::string thousands_d(double v) {
     if (!std::isfinite(v) || v > 1.0e300) return "more than 10^300";  // 16.0: impossible Full-CI spaces
-    if (v >= 1.0e15) return format("%.2e", v);
+    if (v >= 1.0e15) return strprintf_cut(1024, "%.2e", v);
     return thousands(static_cast<std::size_t>(std::llround(v)));
 }
 
@@ -109,17 +100,17 @@ std::string orbital_list(const std::vector<int>& o) {
 std::string fci_section_impl(const FCIResultGeneral& f, double rhf_energy, int level) {
     const int mult = f.alpha - f.beta + 1;
     static const char* spin_names[] = {"singlet", "doublet", "triplet", "quartet", "quintet", "sextet", "septet"};
-    const std::string spin_name = mult >= 1 && mult <= 7 ? spin_names[mult - 1] : format("multiplicity %d", mult);
-    std::string s = format("\nFull-CI         all electrons correlated, M_S = %s determinants, lowest %s state\n",
-                           f.alpha == f.beta ? "0" : format("%g", 0.5 * (f.alpha - f.beta)).c_str(), spin_name.c_str());
-    s += format("    %d electrons (%d alpha, %d beta) in %d orbitals: %s alpha x %s beta strings = %s determinants\n",
+    const std::string spin_name = mult >= 1 && mult <= 7 ? spin_names[mult - 1] : strprintf_cut(1024, "multiplicity %d", mult);
+    std::string s = strprintf_cut(1024, "\nFull-CI         all electrons correlated, M_S = %s determinants, lowest %s state\n",
+                           f.alpha == f.beta ? "0" : strprintf_cut(1024, "%g", 0.5 * (f.alpha - f.beta)).c_str(), spin_name.c_str());
+    s += strprintf_cut(1024, "    %d electrons (%d alpha, %d beta) in %d orbitals: %s alpha x %s beta strings = %s determinants\n",
                 f.alpha + f.beta, f.alpha, f.beta, f.orbitals, thousands(f.alpha_strings).c_str(),
                 thousands(f.beta_strings).c_str(), thousands(f.determinants).c_str());
     if (f.spin_adapted)
-        s += format("    spin-adapted: %s configuration state functions with S = %g (Weyl–Paldus), the Davidson\n"
+        s += strprintf_cut(1024, "    spin-adapted: %s configuration state functions with S = %g (Weyl–Paldus), the Davidson\n"
                     "    vectors projected onto S = %g (Loewdin projector from S^2), sigma = H c in the determinants\n",
                     thousands(static_cast<std::size_t>(std::llround(f.csfs))).c_str(), f.spin, f.spin);
-    s += format("    integral transformation to the %s orbitals: %.2f s\n", f.alpha == f.beta ? "RHF" : "ROHF",
+    s += strprintf_cut(1024, "    integral transformation to the %s orbitals: %.2f s\n", f.alpha == f.beta ? "RHF" : "ROHF",
                 f.transform_seconds);
     s += f.alpha == f.beta ? "    Davidson method: diagonal preconditioner, singlet projection (C = C^T),\n"
                            : "    Davidson method: diagonal preconditioner,\n";
@@ -127,68 +118,68 @@ std::string fci_section_impl(const FCIResultGeneral& f, double rhf_energy, int l
     if (level >= 2) {
         s += "    iter        total energy (E_h)        residual   subspace\n";
         for (const auto& it : f.history)
-            s += format("    %4d  %24.12f  %12.3e  %6d\n", it.iteration, it.energy, it.residual, it.subspace);
+            s += strprintf_cut(1024, "    %4d  %24.12f  %12.3e  %6d\n", it.iteration, it.energy, it.residual, it.subspace);
     }
-    s += f.converged ? format("    Davidson converged in %d iterations (%.2f s)\n", f.iterations, f.ci_seconds)
-                     : format("    Davidson NOT converged after %d iterations\n", f.iterations);
+    s += f.converged ? strprintf_cut(1024, "    Davidson converged in %d iterations (%.2f s)\n", f.iterations, f.ci_seconds)
+                     : strprintf_cut(1024, "    Davidson NOT converged after %d iterations\n", f.iterations);
     s += "\nFull-CI energies (E_h)\n";
-    s += format("    RHF energy                %20.10f\n", rhf_energy);
-    s += format("    Full-CI energy            %20.10f\n", f.total_energy);
-    s += format("    correlation energy        %20.10f\n", f.correlation_energy);
-    s += format("    <S^2>                     %20.10f\n", f.s2);
-    s += format("    weight of the RHF determinant |C_0|^2  %.8f\n", f.hf_weight);
+    s += strprintf_cut(1024, "    RHF energy                %20.10f\n", rhf_energy);
+    s += strprintf_cut(1024, "    Full-CI energy            %20.10f\n", f.total_energy);
+    s += strprintf_cut(1024, "    correlation energy        %20.10f\n", f.correlation_energy);
+    s += strprintf_cut(1024, "    <S^2>                     %20.10f\n", f.s2);
+    s += strprintf_cut(1024, "    weight of the RHF determinant |C_0|^2  %.8f\n", f.hf_weight);
     s += "\nLeading determinants (occupied MOs, alpha | beta; excitation level relative to RHF)\n";
     for (const auto& d : f.leading)
-        s += format("    %+12.8f   %-14s | %-14s  %d\n", d.coefficient, orbital_list(d.alpha).c_str(),
+        s += strprintf_cut(1024, "    %+12.8f   %-14s | %-14s  %d\n", d.coefficient, orbital_list(d.alpha).c_str(),
                     orbital_list(d.beta).c_str(), d.excitation);
     const std::size_t nshow = level >= 2 ? std::min<std::size_t>(f.natural_occupations.size(), 20)
                                          : std::min<std::size_t>(f.natural_occupations.size(), 8);
-    s += format("\nNatural orbital occupation numbers (largest %zu; they sum to %d)\n", nshow, f.alpha + f.beta);
+    s += strprintf_cut(1024, "\nNatural orbital occupation numbers (largest %zu; they sum to %d)\n", nshow, f.alpha + f.beta);
     for (std::size_t k = 0; k < nshow; ++k)
-        s += format("  %12.8f", f.natural_occupations[k]) + ((k % 5 == 4 || k + 1 == nshow) ? "\n" : "");
+        s += strprintf_cut(1024, "  %12.8f", f.natural_occupations[k]) + ((k % 5 == 4 || k + 1 == nshow) ? "\n" : "");
     return s;
 }
 
 std::string cc_section_impl(const CCResult& c, int level) {
     std::string s = "\nCoupled cluster " + c.method + ", all electrons correlated\n";
-    s += format("    %d occupied and %d virtual orbitals (%d electrons); %s implementation\n", c.occupied, c.virtuals,
+    s += strprintf_cut(1024, "    %d occupied and %d virtual orbitals (%d electrons); %s implementation\n", c.occupied, c.virtuals,
                 2 * c.occupied, c.engine.c_str());
     std::string counts;
     const char* names[] = {"", "T1", "T2", "T3", "T4"};
     for (std::size_t k = 1; k < c.amplitude_counts.size() && k < 5; ++k)
-        counts += format("%s%s %s", counts.empty() ? "" : ", ", names[k], thousands_d(c.amplitude_counts[k]).c_str());
+        counts += strprintf_cut(1024, "%s%s %s", counts.empty() ? "" : ", ", names[k], thousands_d(c.amplitude_counts[k]).c_str());
     s += "    amplitudes: " + counts +
          (c.engine.find("spin-orbital") != std::string::npos ? " (distinct spin-orbital sets)\n" : " (spatial)\n");
     if (!c.ladder.empty()) s += "    (vv|vv) ladder: " + c.ladder + "\n";
-    s += format("    integral transformation: %.2f s; Jacobi updates with DIIS, converged when\n", c.transform_seconds);
-    s += format("    max |t_new - t| < %.1e and |dE| < %.1e E_h\n", c.amplitude_tol, c.energy_tol);
+    s += strprintf_cut(1024, "    integral transformation: %.2f s; Jacobi updates with DIIS, converged when\n", c.transform_seconds);
+    s += strprintf_cut(1024, "    max |t_new - t| < %.1e and |dE| < %.1e E_h\n", c.amplitude_tol, c.energy_tol);
     if (level >= 2) {
         s += "    iter        total energy (E_h)     correlation (E_h)        dE (E_h)   max |dt|\n";
         for (const auto& it : c.history)
-            s += format("    %4d  %24.12f  %20.12f  %14.3e  %9.2e\n", it.iteration, it.energy, it.correlation, it.delta_e,
+            s += strprintf_cut(1024, "    %4d  %24.12f  %20.12f  %14.3e  %9.2e\n", it.iteration, it.energy, it.correlation, it.delta_e,
                         it.residual);
     }
-    s += c.converged ? format("    converged in %d iterations (%.2f s)\n", c.iterations, c.cc_seconds)
-                     : format("    NOT converged after %d iterations\n", c.iterations);
-    if (c.has_triples) s += format("    (T) correction: %.2f s\n", c.triples_seconds);
+    s += c.converged ? strprintf_cut(1024, "    converged in %d iterations (%.2f s)\n", c.iterations, c.cc_seconds)
+                     : strprintf_cut(1024, "    NOT converged after %d iterations\n", c.iterations);
+    if (c.has_triples) s += strprintf_cut(1024, "    (T) correction: %.2f s\n", c.triples_seconds);
     s += "\n" + c.method + " energies (E_h)\n";
-    s += format("    RHF energy                %20.10f\n", c.reference_energy);
+    s += strprintf_cut(1024, "    RHF energy                %20.10f\n", c.reference_energy);
     const std::string base = c.has_triples ? std::string("CCSD") : c.method;
-    s += format("    %-26s%20.10f\n", (base + " correlation energy").c_str(), c.correlation_energy);
-    s += format("    %-26s%20.10f\n", (base + " energy").c_str(), c.cc_energy);
+    s += strprintf_cut(1024, "    %-26s%20.10f\n", (base + " correlation energy").c_str(), c.correlation_energy);
+    s += strprintf_cut(1024, "    %-26s%20.10f\n", (base + " energy").c_str(), c.cc_energy);
     if (c.has_triples) {
-        s += format("    (T) correction            %20.10f\n", c.triples_correction);
-        s += format("    CCSD(T) correlation energy%20.10f\n", c.correlation_energy + c.triples_correction);
-        s += format("    CCSD(T) energy            %20.10f\n", c.total_energy);
+        s += strprintf_cut(1024, "    (T) correction            %20.10f\n", c.triples_correction);
+        s += strprintf_cut(1024, "    CCSD(T) correlation energy%20.10f\n", c.correlation_energy + c.triples_correction);
+        s += strprintf_cut(1024, "    CCSD(T) energy            %20.10f\n", c.total_energy);
     }
-    s += format("    T1 diagnostic             %20.6f\n", c.t1_diagnostic);
+    s += strprintf_cut(1024, "    T1 diagnostic             %20.6f\n", c.t1_diagnostic);
     std::string norms;
     for (std::size_t k = 1; k < c.rank_norms.size() && k < 5; ++k)
-        norms += format("%s|%s| = %.6f", norms.empty() ? "" : ", ", names[k], c.rank_norms[k]);
+        norms += strprintf_cut(1024, "%s|%s| = %.6f", norms.empty() ? "" : ", ", names[k], c.rank_norms[k]);
     if (!norms.empty()) s += "    amplitude norms: " + norms + "\n";
     s += "\nLargest amplitudes (occupied -> virtual MOs, spin a = alpha, b = beta)\n";
     for (const auto& a : c.leading)
-        s += format("    T%d  %+12.8f   %-12s -> %-12s %s\n", a.rank, a.value, orbital_list(a.occupied).c_str(),
+        s += strprintf_cut(1024, "    T%d  %+12.8f   %-12s -> %-12s %s\n", a.rank, a.value, orbital_list(a.occupied).c_str(),
                     orbital_list(a.virtuals).c_str(), a.spins.c_str());
     return s;
 }
@@ -213,27 +204,27 @@ std::string so_report_section(const SOResult& r, int level) {
                           : qci ? " (quadratic configuration interaction, all electrons correlated)"
                                 : " (coupled cluster, all electrons correlated)") +
          "\n";
-    s += format("  %s on the %s reference; spin-orbital engine (dense spin blocks, verified equations)\n",
+    s += strprintf_cut(1024, "  %s on the %s reference; spin-orbital engine (dense spin blocks, verified equations)\n",
                 r.converged ? "converged" : "NOT converged", r.reference.c_str());
-    s += format("  reference energy (%s)        %20.10f E_h\n", r.reference.c_str(), r.reference_energy);
+    s += strprintf_cut(1024, "  reference energy (%s)        %20.10f E_h\n", r.reference.c_str(), r.reference_energy);
     double running = r.reference_energy;
     for (const auto& t : r.terms) {
         if (mp) {
             running += t.value;
-            s += format("  %-28s %20.10f E_h   MP%c total %20.10f E_h\n", (t.label + " correction").c_str(), t.value,
+            s += strprintf_cut(1024, "  %-28s %20.10f E_h   MP%c total %20.10f E_h\n", (t.label + " correction").c_str(), t.value,
                         t.label[2], running);
         } else {
-            s += format("  %-28s %20.10f E_h\n", t.label.c_str(), t.value);
+            s += strprintf_cut(1024, "  %-28s %20.10f E_h\n", t.label.c_str(), t.value);
         }
     }
-    s += format("  correlation energy           %20.10f E_h\n", r.correlation_energy);
-    s += format("  total energy %-15s %20.10f E_h\n", label.c_str(), r.total_energy);
+    s += strprintf_cut(1024, "  correlation energy           %20.10f E_h\n", r.correlation_energy);
+    s += strprintf_cut(1024, "  total energy %-15s %20.10f E_h\n", label.c_str(), r.total_energy);
     if (level >= 1) {
         s += "  amplitudes (unique, in spin orbitals):";
-        for (const auto& a : r.amplitudes) s += format(" %s %s (|t| %.3e);", a.name.c_str(), thousands_d(a.count).c_str(), a.norm);
+        for (const auto& a : r.amplitudes) s += strprintf_cut(1024, " %s %s (|t| %.3e);", a.name.c_str(), thousands_d(a.count).c_str(), a.norm);
         s += "\n";
-        if (!mp) s += format("  T1 diagnostic %.6f\n", r.t1_diagnostic);
-        s += format("  %d iterations, %.2f s\n", r.iterations, r.seconds);
+        if (!mp) s += strprintf_cut(1024, "  T1 diagnostic %.6f\n", r.t1_diagnostic);
+        s += strprintf_cut(1024, "  %d iterations, %.2f s\n", r.iterations, r.seconds);
     }
     return s;
 }
@@ -275,7 +266,7 @@ std::string effective_reference(const std::string& method, const std::string& re
     const std::string r = requested.empty() ? "" : canonical_reference_name(requested);
     if (!requested.empty() && r.empty()) throw std::runtime_error("reference must be RHF, UHF or ROHF");
     if (r == "RHF" && multiplicity != 1)
-        throw std::runtime_error(format("restricted Hartree–Fock (RHF) needs a closed-shell singlet; multiplicity %d "
+        throw std::runtime_error(strprintf_cut(1024, "restricted Hartree–Fock (RHF) needs a closed-shell singlet; multiplicity %d "
                                         "needs UHF or ROHF",
                                         multiplicity));
     if (!r.empty()) return r;
@@ -320,7 +311,7 @@ std::string validate_molecular(const MolecularInput& in) {
             if (a.Z < 1 || a.Z > kMaxAtomicNumber) return "unknown element in the custom molecule (Z = 1 to 118)";
             nel += a.Z;
         }
-        if (nel < 1) return format("the molecule has %d electrons with charge %+d; it needs at least one", nel, in.charge);
+        if (nel < 1) return strprintf_cut(1024, "the molecule has %d electrons with charge %+d; it needs at least one", nel, in.charge);
         if (in.multiplicity < 1 || in.multiplicity > 20) return "the multiplicity must be between 1 and 20";
     }
     {
@@ -518,12 +509,12 @@ MolecularResult prepare_molecular(const MolecularInput& input) {
             c.reason = "there are no virtual orbitals to correlate in this basis set";
         } else if (c.memory_bytes / 1048576.0 > r.input.fci_memory_mb) {
             c.feasible = false;
-            c.reason = format("%s would need about %s of memory (limit %.1f GB): %s amplitudes in dense spin blocks.",
+            c.reason = strprintf_cut(1024, "%s would need about %s of memory (limit %.1f GB): %s amplitudes in dense spin blocks.",
                               c.method.c_str(), estimate_memory_mb(c.memory_bytes / 1048576.0).c_str(), r.input.fci_memory_mb / 1024.0,
                               thousands_d(c.amplitudes).c_str());
         } else if (c.seconds > kMaxCCSeconds) {
             c.feasible = false;
-            c.reason = format("%s would take about %s; ΨLab refuses calculations above three days.", c.method.c_str(),
+            c.reason = strprintf_cut(1024, "%s would take about %s; ΨLab refuses calculations above three days.", c.method.c_str(),
                               human_seconds(c.seconds).c_str());
         }
         e.so = c;
@@ -533,7 +524,7 @@ MolecularResult prepare_molecular(const MolecularInput& input) {
             return r;
         }
         if (e.total_seconds > kLongCalculationSeconds)
-            r.warnings.push_back(format("Long calculation: %s with %s amplitudes after %s; about %.1f GB of memory. "
+            r.warnings.push_back(strprintf_cut(1024, "Long calculation: %s with %s amplitudes after %s; about %.1f GB of memory. "
                                         "Estimated time %s on %d threads.",
                                         c.method.c_str(), thousands_d(c.amplitudes).c_str(), r.reference.c_str(),
                                         c.memory_bytes / 1073741824.0, human_seconds(e.total_seconds).c_str(), e.threads));
@@ -557,7 +548,7 @@ MolecularResult prepare_molecular(const MolecularInput& input) {
             return r;
         }
         if (e.total_seconds > kLongCalculationSeconds)
-            r.warnings.push_back(format(
+            r.warnings.push_back(strprintf_cut(1024, 
                 "Long calculation: Full-CI with %s determinants in %d orbitals after RHF; about %.1f GB of "
                 "memory. Estimated time %s on %d threads.",
                 thousands(static_cast<std::size_t>(e.fci->determinants)).c_str(), e.fci->orbitals,
@@ -587,7 +578,7 @@ MolecularResult prepare_molecular(const MolecularInput& input) {
             return r;
         }
         if (e.total_seconds > kLongCalculationSeconds)
-            r.warnings.push_back(format(
+            r.warnings.push_back(strprintf_cut(1024, 
                 "Long calculation: %s with %s amplitudes (%d occupied, %d virtual orbitals) after RHF; about %.1f GB "
                 "of memory. Estimated time %s on %d threads.",
                 e.cc->method.c_str(), thousands_d(e.cc->amplitudes).c_str(), e.cc->occupied, e.cc->virtuals,
@@ -595,12 +586,12 @@ MolecularResult prepare_molecular(const MolecularInput& input) {
         return r;
     }
     if (e.rhf_seconds > kLongCalculationSeconds)
-        r.warnings.push_back(format(
+        r.warnings.push_back(strprintf_cut(1024, 
             "Long calculation: %d basis functions (up to %c functions); %s two-electron integrals %s. "
             "Estimated time %s on %d threads.",
             e.basis_functions, angular_letter(e.max_l), thousands(e.unique_eris).c_str(),
-            e.eri_stored ? format("kept in memory (%.0f MB)", e.eri_memory_mb).c_str()
-                         : format("recomputed in every SCF iteration (storing them would need %s)",
+            e.eri_stored ? strprintf_cut(1024, "kept in memory (%.0f MB)", e.eri_memory_mb).c_str()
+                         : strprintf_cut(1024, "recomputed in every SCF iteration (storing them would need %s)",
                                   estimate_memory_mb(e.eri_memory_mb).c_str())
                                .c_str(),
             human_seconds(e.rhf_seconds).c_str(), e.threads));
@@ -642,7 +633,7 @@ void run_molecular(MolecularResult& r, const RHFProgress& progress, const FCIPro
         r.stability = sp.stability;
         r.reference = sp.rhf.reference;
         if (r.rhf->removed_functions > 0)
-            r.warnings.push_back(format("%d near-linearly dependent combination(s) of basis functions removed "
+            r.warnings.push_back(strprintf_cut(1024, "%d near-linearly dependent combination(s) of basis functions removed "
                                         "(overlap eigenvalues below %.0e).",
                                         r.rhf->removed_functions, 1.0e-7));
         for (const auto& w : sp.warnings) r.warnings.push_back(w);
@@ -657,11 +648,11 @@ void run_molecular(MolecularResult& r, const RHFProgress& progress, const FCIPro
     opt.memory_limit_mb = r.input.memory_mb;
     r.rhf = run_rhf(r.molecule, r.basis, opt, progress);
     if (r.rhf->removed_functions > 0)
-        r.warnings.push_back(format("%d near-linearly dependent combination(s) of basis functions removed "
+        r.warnings.push_back(strprintf_cut(1024, "%d near-linearly dependent combination(s) of basis functions removed "
                                     "(overlap eigenvalues below %.0e).",
                                     r.rhf->removed_functions, opt.lindep_tol));
     if (!r.rhf->converged)
-        r.warnings.push_back(format("The SCF did not converge in %d iterations.", r.rhf->iterations));
+        r.warnings.push_back(strprintf_cut(1024, "The SCF did not converge in %d iterations.", r.rhf->iterations));
     if (r.rhf->converged && r.input.scf_stability == "check") {  // 28.0 (R-16)
         r.stability = scf_stability(r.molecule, r.basis, *r.rhf, opt, "check");
         for (const auto& w : r.stability->warnings) r.warnings.push_back(w);
@@ -677,7 +668,7 @@ void run_molecular(MolecularResult& r, const RHFProgress& progress, const FCIPro
         r.fci = run_fci_determinants(mo, nocc, nocc, r.rhf->nuclear_repulsion, r.rhf->total_energy, fo, fci_progress);
         r.fci->transform_seconds = transform;
         if (!r.fci->converged)
-            r.warnings.push_back(format("The Full-CI (Davidson) did not converge in %d iterations.", r.fci->iterations));
+            r.warnings.push_back(strprintf_cut(1024, "The Full-CI (Davidson) did not converge in %d iterations.", r.fci->iterations));
     }
     CCMethod ccm;
     if (coupled_cluster_method(r.input.method, &ccm) && r.rhf->converged) {
@@ -704,7 +695,7 @@ void run_molecular(MolecularResult& r, const RHFProgress& progress, const FCIPro
             r.cc->total_energy = r.cc->cc_energy;
         }
         if (!r.cc->converged)
-            r.warnings.push_back(format("The %s iterations did not converge in %d iterations.", r.cc->method.c_str(),
+            r.warnings.push_back(strprintf_cut(1024, "The %s iterations did not converge in %d iterations.", r.cc->method.c_str(),
                                         r.cc->iterations));
         if (ccm == CCMethod::CCSD_T && !r.cc->converged)
             r.warnings.push_back("The (T) correction was not computed because CCSD did not converge.");
@@ -725,20 +716,20 @@ std::string molecular_report(const MolecularResult& r) {
          (r.input.method == "FCI" ? " and Full-CI"
                                   : (r.input.method == "RHF" ? "" : " and " + method_label(r.input.method, r.reference))) +
          "\n" + rule + "\n";
-    s += format("Molecule        %s, %d electrons%s, %s (charge %d, multiplicity %d)\n", mol.display_name().c_str(),
+    s += strprintf_cut(1024, "Molecule        %s, %d electrons%s, %s (charge %d, multiplicity %d)\n", mol.display_name().c_str(),
                 mol.electrons(),
-                mol.core_electrons() ? format(" (and %d core electrons in ECPs)", mol.core_electrons()).c_str() : "",
+                mol.core_electrons() ? strprintf_cut(1024, " (and %d core electrons in ECPs)", mol.core_electrons()).c_str() : "",
                 r.input.multiplicity == 1 ? "closed shell" : "open shell", mol.charge, r.input.multiplicity);
     if (mol.custom)
         s += "Title           " + (mol.title.empty() ? std::string("(none)") : mol.title) + "\n" +
-             format("Geometry        %zu atoms from Cartesian coordinates\n", mol.atoms.size());
+             strprintf_cut(1024, "Geometry        %zu atoms from Cartesian coordinates\n", mol.atoms.size());
     else if (mol.name == "H2O2")
         s += "Geometry        R(O–O) = " + angstrom_bohr(r.input.r_oo) + ", R(O–H) = " + angstrom_bohr(r.input.R) +
-             format(", angle O–O–H = %.4f deg, dihedral H–O–O–H = %.4f deg\n", r.input.angle, r.input.dihedral);
+             strprintf_cut(1024, ", angle O–O–H = %.4f deg, dihedral H–O–O–H = %.4f deg\n", r.input.angle, r.input.dihedral);
     else if (mol.name == "NH3")
-        s += "Geometry        R(N–H) = " + angstrom_bohr(r.input.R) + format(", angle H–N–H = %.4f deg (C3v)\n", r.input.angle);
+        s += "Geometry        R(N–H) = " + angstrom_bohr(r.input.R) + strprintf_cut(1024, ", angle H–N–H = %.4f deg (C3v)\n", r.input.angle);
     else if (mol.name == "H2O")
-        s += "Geometry        R(O–H) = " + angstrom_bohr(r.input.R) + format(", angle H–O–H = %.4f deg\n", r.input.angle);
+        s += "Geometry        R(O–H) = " + angstrom_bohr(r.input.R) + strprintf_cut(1024, ", angle H–O–H = %.4f deg\n", r.input.angle);
     else if (mol.name == "LiH")
         s += "Geometry        R(Li–H) = " + angstrom_bohr(r.input.R) + "\n";
     else if (mol.name == "HeH+")
@@ -747,9 +738,9 @@ std::string molecular_report(const MolecularResult& r) {
         s += "Geometry        R(H–H) = " + angstrom_bohr(r.input.R) + "\n";
     s += "Cartesian coordinates (bohr)\n";
     for (const Atom& a : mol.atoms)
-        s += format("    %-2s  %16.10f  %16.10f  %16.10f\n", a.symbol.c_str(), a.position[0], a.position[1],
+        s += strprintf_cut(1024, "    %-2s  %16.10f  %16.10f  %16.10f\n", a.symbol.c_str(), a.position[0], a.position[1],
                     a.position[2]);
-    s += format("Nuclear repulsion energy  %20.10f E_h\n\n", mol.nuclear_repulsion());
+    s += strprintf_cut(1024, "Nuclear repulsion energy  %20.10f E_h\n\n", mol.nuclear_repulsion());
 
     const BasisSet& b = r.basis;
     s += "Basis set       " + b.name + " (" + basis_function_types(b.name) + "; basissetexchange.org, Gaussian94 format)\n";
@@ -759,24 +750,24 @@ std::string molecular_report(const MolecularResult& r) {
     for (const auto& a : b.atoms) {
         if (std::find(seen.begin(), seen.end(), a.symbol) != seen.end()) continue;
         seen.push_back(a.symbol);
-        s += format("    %-2s  %-*s %-16s -> %-16s %4d functions%s\n", a.symbol.c_str(), width, a.basis.c_str(),
+        s += strprintf_cut(1024, "    %-2s  %-*s %-16s -> %-16s %4d functions%s\n", a.symbol.c_str(), width, a.basis.c_str(),
                     a.primitives.c_str(), a.contraction.c_str(), a.functions,
                     a.ecp.empty() ? "" : (", " + a.ecp).c_str());
     }
     for (const auto& n : r.notes) s += "    Note: " + n + "\n";
     if (b.ecp_electrons > 0)
-        s += format("    Effective core potentials (ECPn: n core electrons replaced): %d core electrons; the\n"
+        s += strprintf_cut(1024, "    Effective core potentials (ECPn: n core electrons replaced): %d core electrons; the\n"
                     "    nuclear charges are Z less the core electrons\n",
                     b.ecp_electrons);
-    s += format("    %d basis functions, %zu shells, highest angular momentum %c (l = %d)\n", b.n_functions,
+    s += strprintf_cut(1024, "    %d basis functions, %zu shells, highest angular momentum %c (l = %d)\n", b.n_functions,
                 b.shells.size(), angular_letter(b.max_l), b.max_l);
     const CostEstimate& e = r.estimate;
-    s += format("    two-electron integrals: %s unique, ", thousands(e.unique_eris).c_str());
-    s += e.eri_stored ? format("kept in memory (%.1f MB)\n", e.eri_memory_mb)
-                      : format("integral-direct (storing them would need %s)\n", estimate_memory_mb(e.eri_memory_mb).c_str());
+    s += strprintf_cut(1024, "    two-electron integrals: %s unique, ", thousands(e.unique_eris).c_str());
+    s += e.eri_stored ? strprintf_cut(1024, "kept in memory (%.1f MB)\n", e.eri_memory_mb)
+                      : strprintf_cut(1024, "integral-direct (storing them would need %s)\n", estimate_memory_mb(e.eri_memory_mb).c_str());
     if (e.fci) {
         const FCISize& f = *e.fci;
-        s += format("    Full-CI: %d electrons (%d alpha, %d beta) in %d orbitals, %s x %s = %s determinants,\n"
+        s += strprintf_cut(1024, "    Full-CI: %d electrons (%d alpha, %d beta) in %d orbitals, %s x %s = %s determinants,\n"
                     "             about %s of memory, estimated time %s\n",
                     f.alpha + f.beta, f.alpha, f.beta, f.orbitals, thousands_d(f.alpha_strings).c_str(),
                     thousands_d(f.beta_strings).c_str(), thousands_d(f.determinants).c_str(),
@@ -784,13 +775,13 @@ std::string molecular_report(const MolecularResult& r) {
     }
     if (e.cc) {
         const CCSize& c = *e.cc;
-        s += format("    %s: %d occupied, %d virtual orbitals, %s amplitudes, about %s of memory,\n"
+        s += strprintf_cut(1024, "    %s: %d occupied, %d virtual orbitals, %s amplitudes, about %s of memory,\n"
                     "             estimated time %s\n",
                     c.method.c_str(), c.occupied, c.virtuals, thousands_d(c.amplitudes).c_str(),
                     estimate_memory_mb(c.memory_bytes / (1024.0 * 1024.0)).c_str(), human_seconds(e.total_seconds).c_str());
     }
     if (e.so)
-        s += format("    %s: %s amplitudes (dense spin blocks), about %s of memory, estimated time %s\n",
+        s += strprintf_cut(1024, "    %s: %s amplitudes (dense spin blocks), about %s of memory, estimated time %s\n",
                     e.so->method.c_str(), thousands_d(e.so->amplitudes).c_str(),
                     estimate_memory_mb(e.so->memory_bytes / 1048576.0).c_str(), human_seconds(e.total_seconds).c_str());
     for (const auto& w : r.warnings) s += "Warning: " + w + "\n";
@@ -798,50 +789,50 @@ std::string molecular_report(const MolecularResult& r) {
     if (!r.rhf) return s;
 
     const RHFResult& h = *r.rhf;
-    s += format("    overlap matrix: smallest eigenvalue %.3e; %s\n", h.smallest_overlap_eigenvalue,
-                h.removed_functions ? format("%d functions removed", h.removed_functions).c_str()
+    s += strprintf_cut(1024, "    overlap matrix: smallest eigenvalue %.3e; %s\n", h.smallest_overlap_eigenvalue,
+                h.removed_functions ? strprintf_cut(1024, "%d functions removed", h.removed_functions).c_str()
                                     : "no functions removed");
     const char* guess = h.guess == "sad"        ? "superposition of atomic densities (SAD)"
                         : h.guess == "orbitals" ? "orbitals of the previous geometry"
                                                 : "core-Hamiltonian guess";
-    s += format("\nSCF             %s, DIIS (up to 8 Fock matrices)\n", guess);
-    s += format("    converged when |dE| < %.1e E_h and max |X'(FPS - SPF)X| < %.1e\n", r.input.energy_tol,
+    s += strprintf_cut(1024, "\nSCF             %s, DIIS (up to 8 Fock matrices)\n", guess);
+    s += strprintf_cut(1024, "    converged when |dE| < %.1e E_h and max |X'(FPS - SPF)X| < %.1e\n", r.input.energy_tol,
                 r.input.gradient_tol);
     if (level >= 2) {
         s += "    iter        total energy (E_h)        dE (E_h)      gradient\n";
         for (const auto& it : h.history)
-            s += format("    %4d  %24.12f  %14.3e  %12.3e%s\n", it.iteration, it.energy, it.delta_e, it.gradient,
+            s += strprintf_cut(1024, "    %4d  %24.12f  %14.3e  %12.3e%s\n", it.iteration, it.energy, it.delta_e, it.gradient,
                         it.diis ? "  DIIS" : "");
     }
-    s += h.converged ? format("    SCF converged in %d iterations\n", h.iterations)
-                     : format("    SCF NOT converged after %d iterations\n", h.iterations);
-    s += format("    time: integrals %.2f s, SCF %.2f s, %d threads\n\n", h.integral_seconds, h.scf_seconds, h.threads);
+    s += h.converged ? strprintf_cut(1024, "    SCF converged in %d iterations\n", h.iterations)
+                     : strprintf_cut(1024, "    SCF NOT converged after %d iterations\n", h.iterations);
+    s += strprintf_cut(1024, "    time: integrals %.2f s, SCF %.2f s, %d threads\n\n", h.integral_seconds, h.scf_seconds, h.threads);
 
     if (h.open_shell())
-        s += format("Spin            %d alpha, %d beta electrons; <S^2> = %.6f (S(S+1) = %.6f)\n\n", h.n_alpha, h.n_beta,
+        s += strprintf_cut(1024, "Spin            %d alpha, %d beta electrons; <S^2> = %.6f (S(S+1) = %.6f)\n\n", h.n_alpha, h.n_beta,
                     h.s2, h.s2_exact);
     s += "Energies (E_h)\n";
-    s += format("    total energy (%s)%*s%20.10f\n", r.reference.c_str(), static_cast<int>(11 - r.reference.size()), "",
+    s += strprintf_cut(1024, "    total energy (%s)%*s%20.10f\n", r.reference.c_str(), static_cast<int>(11 - r.reference.size()), "",
                 h.total_energy);
-    s += format("    electronic energy         %20.10f\n", h.electronic_energy);
-    s += format("    nuclear repulsion         %20.10f\n", h.nuclear_repulsion);
-    s += format("    kinetic energy            %20.10f\n", h.kinetic_energy);
-    s += format("    nuclear attraction        %20.10f\n", h.nuclear_attraction_energy);
-    s += format("    electron repulsion        %20.10f\n", h.two_electron_energy);
-    s += format("    virial ratio -V/T         %20.10f\n\n", h.virial_ratio);
+    s += strprintf_cut(1024, "    electronic energy         %20.10f\n", h.electronic_energy);
+    s += strprintf_cut(1024, "    nuclear repulsion         %20.10f\n", h.nuclear_repulsion);
+    s += strprintf_cut(1024, "    kinetic energy            %20.10f\n", h.kinetic_energy);
+    s += strprintf_cut(1024, "    nuclear attraction        %20.10f\n", h.nuclear_attraction_energy);
+    s += strprintf_cut(1024, "    electron repulsion        %20.10f\n", h.two_electron_energy);
+    s += strprintf_cut(1024, "    virial ratio -V/T         %20.10f\n\n", h.virial_ratio);
     if (r.stability) s += r.stability->text.substr(1) + "\n";  // 28.0 (R-16)
 
     auto orbitals = [&](const std::vector<double>& eps, int nocc, const std::string& title) {
         std::string t;
         const int nshow = level >= 2 ? static_cast<int>(eps.size()) : std::min(static_cast<int>(eps.size()), nocc + 5);
-        t += format("%s (E_h), %d occupied (*)%s\n", title.c_str(), nocc,
+        t += strprintf_cut(1024, "%s (E_h), %d occupied (*)%s\n", title.c_str(), nocc,
                     nshow < static_cast<int>(eps.size()) ? ", lowest virtual orbitals" : "");
         for (int k = 0; k < nshow; ++k) {
-            t += format("  %4d%s %15.8f", k + 1, k < nocc ? "*" : " ", eps[k]);
+            t += strprintf_cut(1024, "  %4d%s %15.8f", k + 1, k < nocc ? "*" : " ", eps[k]);
             t += (k % 4 == 3 || k + 1 == nshow) ? "\n" : "";
         }
         if (nocc >= 1 && nocc < static_cast<int>(eps.size()))
-            t += format("    HOMO %.8f E_h, LUMO %.8f E_h, gap %.8f E_h\n", eps[nocc - 1], eps[nocc], eps[nocc] - eps[nocc - 1]);
+            t += strprintf_cut(1024, "    HOMO %.8f E_h, LUMO %.8f E_h, gap %.8f E_h\n", eps[nocc - 1], eps[nocc], eps[nocc] - eps[nocc - 1]);
         return t;
     };
     if (h.reference == "UHF") {
@@ -849,7 +840,7 @@ std::string molecular_report(const MolecularResult& r) {
         s += orbitals(h.orbital_energies_b, h.n_beta, "Beta orbital energies");
     } else if (h.reference == "ROHF") {
         s += orbitals(h.orbital_energies, h.n_alpha,
-                      format("ROHF orbital energies (Roothaan effective Fock matrix; %d doubly, %d singly occupied)",
+                      strprintf_cut(1024, "ROHF orbital energies (Roothaan effective Fock matrix; %d doubly, %d singly occupied)",
                              h.n_beta, h.n_alpha - h.n_beta));
     } else {
         s += orbitals(h.orbital_energies, h.n_occupied, "Orbital energies");

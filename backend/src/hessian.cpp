@@ -7,7 +7,6 @@
 
 #include <chrono>
 #include <cmath>
-#include <cstdarg>
 #include <cstdio>
 #include <stdexcept>
 
@@ -26,15 +25,6 @@ namespace macqc {
 namespace {
 
 using Clock = std::chrono::steady_clock;
-
-std::string format(const char* fmt, ...) {
-    char buf[1024];
-    va_list args;
-    va_start(args, fmt);
-    std::vsnprintf(buf, sizeof buf, fmt, args);
-    va_end(args);
-    return buf;
-}
 
 struct Direction {
     std::string name;
@@ -347,7 +337,7 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
         else if (rhf.removed_functions > 0) correlated_reason = "near-linear dependencies were removed";
         else if (mol.atoms.size() < 2) correlated_reason = "a single atom";
         else if (need > eo.fci_memory_mb)
-            correlated_reason = format("the analytic Hessian would need about %.1f GB (limit %.1f GB)", need / 1024.0,
+            correlated_reason = strprintf_cut(1024, "the analytic Hessian would need about %.1f GB (limit %.1f GB)", need / 1024.0,
                                        eo.fci_memory_mb / 1024.0);
         else if (!ref.point.so || !ref.point.so->state)
             correlated_reason = "the amplitudes at the geometry are not available";
@@ -369,7 +359,7 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
                 const std::size_t m = ch.perturbations;
                 r.hessian = ch.hessian;
                 r.analytic = true;
-                r.description = format("analytic (%s: amplitude responses along %zu internal direction%s from the "
+                r.description = strprintf_cut(1024, "analytic (%s: amplitude responses along %zu internal direction%s from the "
                                        "automatically differentiated Lagrangian of the spin-orbital engine (2n+2 rule), "
                                        "CPHF orbital response of all %zu coordinates, Z-vector; translations and "
                                        "rotations by invariance)",
@@ -397,7 +387,7 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
         else if (scf.removed_functions > 0) correlated_reason = "near-linear dependencies were removed";
         else if (mol.atoms.size() < 2) correlated_reason = "a single atom";
         else if (need > eo.fci_memory_mb)
-            correlated_reason = format("the analytic Hessian would need about %.1f GB (limit %.1f GB)", need / 1024.0,
+            correlated_reason = strprintf_cut(1024, "the analytic Hessian would need about %.1f GB (limit %.1f GB)", need / 1024.0,
                                        eo.fci_memory_mb / 1024.0);
         else if (!ref.point.so || !ref.point.so->state)
             correlated_reason = "the amplitudes at the geometry are not available";
@@ -425,7 +415,7 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
                 const std::size_t m = ch.perturbations;
                 r.hessian = ch.hessian;
                 r.analytic = true;
-                r.description = format("analytic (%s: amplitude responses along %zu internal direction%s from the "
+                r.description = strprintf_cut(1024, "analytic (%s: amplitude responses along %zu internal direction%s from the "
                                        "automatically differentiated Lagrangian of the spin-orbital engine (2n+2 rule), "
                                        "coupled-perturbed %s orbital responses, Z-vector; translations and rotations by "
                                        "invariance)",
@@ -453,7 +443,7 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
         else if (scf.removed_functions > 0) correlated_reason = "near-linear dependencies were removed";
         else if (mol.atoms.size() < 2) correlated_reason = "a single atom";
         else if (need > eo.fci_memory_mb)
-            correlated_reason = format("the analytic Hessian would need about %.1f GB (limit %.1f GB)", need / 1024.0,
+            correlated_reason = strprintf_cut(1024, "the analytic Hessian would need about %.1f GB (limit %.1f GB)", need / 1024.0,
                                        eo.fci_memory_mb / 1024.0);
         if (correlated_reason.empty()) {
             report_progress(JobStage::Hessian, 1);
@@ -480,7 +470,7 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
                 const std::size_t m = ch.perturbations;
                 r.hessian = ch.hessian;
                 r.analytic = true;
-                r.description = format("analytic (Full-CI on %s orbitals: CI vector responses in the space of S = %.1f along "
+                r.description = strprintf_cut(1024, "analytic (Full-CI on %s orbitals: CI vector responses in the space of S = %.1f along "
                                        "%zu internal direction%s; the energy is invariant to the orbital rotations, so the "
                                        "orbitals follow the geometry by symmetric orthonormalisation without CPHF or "
                                        "Z-vector; translations and rotations by invariance)",
@@ -505,13 +495,13 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
         if (!ref.analytic)
             correlated_reason = "the gradient at the geometry is numerical (" + ref.numerical_reason + ")";
         else if (rhf.removed_functions > 0)
-            correlated_reason = format("%d near-linear dependencies were removed; the analytic %s Hessian does not "
+            correlated_reason = strprintf_cut(1024, "%d near-linear dependencies were removed; the analytic %s Hessian does not "
                                        "contain the rotation of the kept orbital space",
                                        rhf.removed_functions, method.c_str());
         else if (mol.atoms.size() < 2)
             correlated_reason = "a single atom";
         else if (need > eo.fci_memory_mb)
-            correlated_reason = format("the analytic Hessian would need about %.1f GB (limit %.1f GB)", need / 1024.0,
+            correlated_reason = strprintf_cut(1024, "the analytic Hessian would need about %.1f GB (limit %.1f GB)", need / 1024.0,
                                        eo.fci_memory_mb / 1024.0);
         if (correlated_reason.empty()) {
             report_progress(JobStage::Hessian, 1);
@@ -569,7 +559,7 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
                 const std::size_t m = ch.perturbations;
                 r.hessian = ch.hessian;
                 r.analytic = true;
-                r.description = format("analytic (%s responses along %zu internal direction%s, CPHF orbital response of "
+                r.description = strprintf_cut(1024, "analytic (%s responses along %zu internal direction%s, CPHF orbital response of "
                                        "all %zu coordinates, Z-vector; translations and rotations by invariance)",
                                        what.c_str(), m, m == 1 ? "" : "s", n3);
                 r.has_dipole_derivatives = ho.dipoles && ch.has_dipole_derivatives;
@@ -593,7 +583,7 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
     if (!correlated_reason.empty())
         r.numerical_reason = correlated_reason;
     else if (method == "RHF" && ref.point.rhf.removed_functions > 0)
-        r.numerical_reason = format("%d near-linear dependencies were removed; the analytic RHF Hessian does not contain "
+        r.numerical_reason = strprintf_cut(1024, "%d near-linear dependencies were removed; the analytic RHF Hessian does not contain "
                                     "the second-order rotation of the kept orbital space",
                                     ref.point.rhf.removed_functions);
     else if (ho.force_numerical || ho.from_energies)
@@ -627,7 +617,7 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
                 Molecule mm = mol;
                 for (std::size_t x = 0; x < n3; ++x) mm.atoms[x / 3].position[x % 3] += (s == 0 ? h : -h) * dirs[k][x];
                 ++idx;
-                if (progress) progress(idx, total, format("Cartesian direction %zu of %zu %s", k + 1, m, s == 0 ? "+" : "-"));
+                if (progress) progress(idx, total, strprintf_cut(1024, "Cartesian direction %zu of %zu %s", k + 1, m, s == 0 ? "+" : "-"));
                 report_progress(JobStage::NumericalHessian, idx, ref.point.energy, total);
                 const GradientResult g = run_gradient(mm, basis_at_geometry(basis, mm), method, eod, &C0, ElectronicCallbacks(), false, &Cb0);
                 if (!g.point.converged) throw std::runtime_error("a displaced calculation of the numerical Hessian did not converge");
@@ -667,7 +657,7 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
             r.dipole_description = method == "RHF" ? "central differences of the SCF dipole moments of the gradients"
                                                    : "central differences of the relaxed dipole moments of the gradients";
         }
-        r.description = format("numerical (central differences of analytic gradients along %zu Cartesian directions "
+        r.description = strprintf_cut(1024, "numerical (central differences of analytic gradients along %zu Cartesian directions "
                                "orthogonal to the translations and rotations%s, %d gradients, step %.4f bohr)",
                                m, linear ? " (linear molecule)" : "", r.gradient_evaluations, h);
         r.seconds = seconds_since(t0);
@@ -689,7 +679,7 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
                     Molecule m = mol;
                     m.atoms[x / 3].position[x % 3] += s * h;
                     ++idx;
-                    if (progress) progress(idx, static_cast<int>(2 * n3), format("Cartesian coordinate %zu %s", x + 1, s > 0 ? "+" : "-"));
+                    if (progress) progress(idx, static_cast<int>(2 * n3), strprintf_cut(1024, "Cartesian coordinate %zu %s", x + 1, s > 0 ? "+" : "-"));
                     report_progress(JobStage::NumericalHessian, idx, ref.point.energy, 2.0 * n3);
                     const GradientResult g = run_gradient(m, basis_at_geometry(basis, m), method, eod, &C0, ElectronicCallbacks(), false, &Cb0);
                     ++r.gradient_evaluations;
@@ -706,7 +696,7 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
             for (std::size_t x = 0; x < n3; ++x)
                 for (std::size_t c = 0; c < 3; ++c) r.dipole_derivatives[x][c] = (dp[x][c] - dm[x][c]) / (2.0 * h);
             r.has_dipole_derivatives = ref.has_dipole;
-            r.description = format("numerical (central differences of analytic gradients, %d Cartesian displacements of "
+            r.description = strprintf_cut(1024, "numerical (central differences of analytic gradients, %d Cartesian displacements of "
                                    "%.4f bohr; the molecule is linear)",
                                    r.gradient_evaluations, h);
             r.dipole_description = "central differences of the relaxed dipole moments of the gradients";
@@ -754,7 +744,7 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
             r.dipole_description = method == "RHF" ? "central differences of the SCF dipole moments of the gradients"
                                                    : "central differences of the relaxed dipole moments of the gradients";
         }
-        r.description = format("numerical (central differences of analytic gradients along %zu %sinternal coordinate%s, "
+        r.description = strprintf_cut(1024, "numerical (central differences of analytic gradients along %zu %sinternal coordinate%s, "
                                "%d gradients, step %.4f bohr / rad)",
                                ns, is_symmetry_adapted(dirs) ? "symmetry-adapted " : "", ns == 1 ? "" : "s", r.gradient_evaluations, h);
         r.seconds = seconds_since(t0);
@@ -871,14 +861,14 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
     r.has_dipole_derivatives = ho.dipoles;
     if (ho.dipoles) {
         r.dipole_derivatives = apt_from_directions(si, dirs, dmu);
-        r.dipole_description = polar ? format("central differences of finite-field dipole moments (field %.0e a.u.)", F)
+        r.dipole_description = polar ? strprintf_cut(1024, "central differences of finite-field dipole moments (field %.0e a.u.)", F)
                                      : "zero by symmetry (homonuclear diatomic)";
     }
-    r.description = format("numerical (central differences of %s energies along %zu %sinternal coordinate%s, %d energies%s, "
+    r.description = strprintf_cut(1024, "numerical (central differences of %s energies along %zu %sinternal coordinate%s, %d energies%s, "
                            "step %.4f bohr / rad)",
                            method.c_str(), ns, c2v ? "symmetry-adapted " : "", ns == 1 ? "" : "s",
                            r.energy_evaluations - field_energies,
-                           field_energies ? format(" + %d finite-field energies for the dipoles", field_energies).c_str() : "",
+                           field_energies ? strprintf_cut(1024, " + %d finite-field energies for the dipoles", field_energies).c_str() : "",
                            h);
     r.seconds = seconds_since(t0);
     return r;
