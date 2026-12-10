@@ -1,6 +1,6 @@
 //
 //  HydrogenAnalyticView.swift
-//  MacQC
+//  PsiLab
 //
 //  ΨLab 25.0: Methods ▸ Analytic — the hydrogen atom solved exactly:
 //  - the spectrum: the energy levels E_n = −1/(2n²) E_h by l (Grotrian diagram, with the allowed
@@ -598,7 +598,7 @@ private struct HydrogenRadialSection: View {
         let count = 3000
         let top = (5.0 * Double(n * n) + 20) / Double(Z)
         let r = (0..<count).map { Double($0) * top / Double(count - 1) }
-        guard let R = try? MacQCEngine.hydrogenRadial(n: n, l: 0, r: r, Z: Z) else { return top }
+        guard let R = try? PsiLabEngine.hydrogenRadial(n: n, l: 0, r: r, Z: Z) else { return top }
         var cum = 0.0
         for k in 1..<count {
             let a = R[k - 1] * r[k - 1], b = R[k] * r[k]
@@ -617,7 +617,7 @@ private struct HydrogenRadialSection: View {
         let ls = state.allL ? Array(0..<o.n) : [o.l]
         var id = 0
         for l in ls {
-            guard let R = try? MacQCEngine.hydrogenRadial(n: o.n, l: l, r: r, Z: o.Z) else { continue }
+            guard let R = try? PsiLabEngine.hydrogenRadial(n: o.n, l: l, r: r, Z: o.Z) else { continue }
             let name = "\(o.n)" + HydrogenOrbital.letter(l)
             for k in r.indices {
                 c.R.append(RadialPoint(id: id, r: r[k], value: R[k], series: name))
@@ -813,7 +813,7 @@ private struct PolarSection: View {
             theta.append(acos(max(-1, min(1, d.2))))
             phi.append(atan2(d.1, d.0))
         }
-        guard let y = try? MacQCEngine.hydrogenAngular(l: o.l, m: o.m, real: o.real, theta: theta, phi: phi) else { return nil }
+        guard let y = try? PsiLabEngine.hydrogenAngular(l: o.l, m: o.m, real: o.real, theta: theta, phi: phi) else { return nil }
         var c = Curve()
         c.plane = p
         c.radius = max(1e-12, y.map(abs).max() ?? 1)
@@ -972,7 +972,7 @@ private struct HydrogenDensitySection: View {
             let points = state.quality.points
             do {
                 let surfaces = try await Task.detached(priority: .userInitiated) {
-                    try MacQCEngine.hydrogenSurface(n: o.n, l: o.l, m: o.m, real: o.real, density: density, maxPoints: points, Z: o.Z)
+                    try PsiLabEngine.hydrogenSurface(n: o.n, l: o.l, m: o.m, real: o.real, density: density, maxPoints: points, Z: o.Z)
                 }.value
                 let colored = await Task.detached(priority: .userInitiated) { HydrogenMeshes.surface(surfaces, orbital: o) }.value
                 let reach = await Task.detached(priority: .userInitiated) {
@@ -1129,7 +1129,7 @@ private struct HydrogenGallerySection: View {
         .task(id: k) {
             guard state.gallery[k] == nil else { return }
             guard let surfaces = try? await Task.detached(priority: .utility, operation: {
-                try MacQCEngine.hydrogenSurface(n: o.n, l: o.l, m: o.m, real: o.real, density: density, maxPoints: 125_000, Z: o.Z)
+                try PsiLabEngine.hydrogenSurface(n: o.n, l: o.l, m: o.m, real: o.real, density: density, maxPoints: 125_000, Z: o.Z)
             }).value else { return }
             let meshes = await Task.detached(priority: .utility) { HydrogenMeshes.surface(surfaces, orbital: o) }.value
             if Task.isCancelled { return }

@@ -1,8 +1,8 @@
 //
 //  PsiLab-Bridging-Header.h
-//  MacQC
+//  PsiLab
 //
-//  Exposes the C API of the C++ backend (backend/include/macqc/macqc_api.h)
+//  Exposes the C API of the C++ backend (backend/include/psilab/psilab_api.h)
 //  to Swift: psilab_run(_:) and psilab_free(_:).
 //
 

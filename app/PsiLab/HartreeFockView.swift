@@ -1,6 +1,6 @@
 //
 //  HartreeFockView.swift
-//  MacQC
+//  PsiLab
 //
 //  Hartree–Fock tab: integrals, S/H/F/C/P matrices, orbital energies, SCF iterations.
 //  Tables of numbers use plain (non-glass) panels.
@@ -47,7 +47,7 @@ struct HartreeFockView: View {
         }
     }
 
-    private func orbitalEnergies(_ hf: MacQCHF) -> some View {
+    private func orbitalEnergies(_ hf: PsiLabHF) -> some View {
         VStack(spacing: 8) {
             ForEach(Array(hf.orbitalEnergies.enumerated()), id: \.offset) { index, e in
                 InfoRow("ε\(index + 1)  (occupation \(index == 0 ? "2" : "0"))", Fmt.energyWithUnit(e))
@@ -56,7 +56,7 @@ struct HartreeFockView: View {
         .dataPanel()
     }
 
-    private func integralsTable(_ integrals: MacQCIntegrals) -> some View {
+    private func integralsTable(_ integrals: PsiLabIntegrals) -> some View {
         let items = integrals.namedValues
         return LazyVGrid(
             columns: [GridItem(.adaptive(minimum: 170), spacing: 18, alignment: .leading)],
@@ -76,7 +76,7 @@ struct HartreeFockView: View {
         .dataPanel()
     }
 
-    private func scfTable(_ hf: MacQCHF) -> some View {
+    private func scfTable(_ hf: PsiLabHF) -> some View {
         Grid(alignment: .trailing, horizontalSpacing: 28, verticalSpacing: 5) {
             GridRow {
                 Text("Iteration")

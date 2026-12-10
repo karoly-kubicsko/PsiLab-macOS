@@ -1,6 +1,6 @@
 //
 //  HydrogenScene.swift
-//  MacQC
+//  PsiLab
 //
 //  ΨLab 25.0: the 3D pictures of the hydrogen eigenfunctions (SceneKit, z up):
 //  - the surface |ψ_nlm|² = c (the backend's marching tetrahedra on a cube grid), coloured by the
@@ -86,7 +86,7 @@ nonisolated enum HydrogenMeshes {
                 phi.append(Double(j) * 2 * Double.pi / Double(np))
             }
         }
-        let y = try MacQCEngine.hydrogenAngular(l: o.l, m: o.m, real: o.real, theta: theta, phi: phi)
+        let y = try PsiLabEngine.hydrogenAngular(l: o.l, m: o.m, real: o.real, theta: theta, phi: phi)
         var mesh = ColoredMesh()
         var radius = 0.0
         for k in theta.indices {
@@ -122,7 +122,7 @@ nonisolated enum HydrogenMeshes {
         let rmax = (2.0 * Double(n * n) + 40.0 * Double(n)) / Double(max(1, Z))
         let count = 8000
         let r = (1...count).map { Double($0) * rmax / Double(count) }
-        guard let R = try? MacQCEngine.hydrogenRadial(n: n, l: l, r: r, Z: Z) else { return rmax }
+        guard let R = try? PsiLabEngine.hydrogenRadial(n: n, l: l, r: r, Z: Z) else { return rmax }
         let bound = Double(2 * l + 1) / (4 * Double.pi)
         var last = 0.0
         for k in r.indices where R[k] * R[k] * bound >= density { last = r[k] }

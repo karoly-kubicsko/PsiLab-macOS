@@ -1,6 +1,6 @@
 //
 //  MoleculeDrawing.swift
-//  MacQC
+//  PsiLab
 //
 //  ΨLab 6.0: geometry of the molecule drawings: bonds, coordinates, alignment of the geometries of
 //  an optimisation or a scan onto each other (so that a sequence shows how the molecule moves,
@@ -16,19 +16,19 @@ import AppKit
 // MARK: - Geometry helpers
 
 /// Cartesian coordinates (bohr) of the atoms, three per atom.
-func atomCoordinates(_ atoms: [MacQCAtom]) -> [[Double]] {
+func atomCoordinates(_ atoms: [PsiLabAtom]) -> [[Double]] {
     atoms.map { a in (0..<3).map { $0 < a.position.count ? a.position[$0] : 0 } }
 }
 
 /// The atoms with other coordinates (bohr).
-func atomsMoved(_ atoms: [MacQCAtom], to positions: [[Double]]) -> [MacQCAtom] {
+func atomsMoved(_ atoms: [PsiLabAtom], to positions: [[Double]]) -> [PsiLabAtom] {
     atoms.enumerated().map { i, a in
-        MacQCAtom(symbol: a.symbol, Z: a.Z, position: i < positions.count ? positions[i] : a.position)
+        PsiLabAtom(symbol: a.symbol, Z: a.Z, position: i < positions.count ? positions[i] : a.position)
     }
 }
 
 /// Index of the heaviest atom (the first of equal ones).
-func heaviestAtom(_ atoms: [MacQCAtom]) -> Int? {
+func heaviestAtom(_ atoms: [PsiLabAtom]) -> Int? {
     guard !atoms.isEmpty else { return nil }
     var hub = 0
     for (i, a) in atoms.enumerated() where a.Z > atoms[hub].Z { hub = i }
@@ -39,7 +39,7 @@ func heaviestAtom(_ atoms: [MacQCAtom]) -> Int? {
 /// optimisation or a scan, whatever the distances): with one atom heavier than hydrogen, every
 /// other atom bonded to it (HeH⁺, LiH, H₂O, NH₃); with two (H₂O₂), the bond between them and the
 /// hydrogen atoms bonded to them in turn (H3 to O1, H4 to O2); H₂: H–H.
-func moleculeBonds(_ atoms: [MacQCAtom]) -> [(Int, Int)] {
+func moleculeBonds(_ atoms: [PsiLabAtom]) -> [(Int, Int)] {
     guard atoms.count > 1 else { return [] }
     // ΨLab 9.0: custom molecules (any atoms in any order) are bonded by distance
     let builtInPatterns: [[Int]] = [[2, 1], [1, 1], [3, 1], [8, 1, 1], [8, 8, 1, 1], [7, 1, 1, 1]]
@@ -66,7 +66,7 @@ func moleculeBonds(_ atoms: [MacQCAtom]) -> [(Int, Int)] {
 /// Bonds of a custom molecule: atoms closer than 1.25 times the sum of their covalent radii (the
 /// backend uses 1.3 for its internal coordinates; 19.0: H–H 1.45 times); every atom keeps at least a bond to its
 /// nearest neighbour, so that no atom floats alone in the drawing of a stretched geometry.
-func distanceBonds(_ atoms: [MacQCAtom]) -> [(Int, Int)] {
+func distanceBonds(_ atoms: [PsiLabAtom]) -> [(Int, Int)] {
     let p = atomCoordinates(atoms)
     var bonds: [(Int, Int)] = []
     var bonded = Array(repeating: false, count: atoms.count)
@@ -202,7 +202,7 @@ func alignedGeometry(_ x: [[Double]], onto y: [[Double]], weights: [Double]) -> 
 /// A sequence of geometries of one molecule (optimisation steps, scan points), each rotated onto
 /// the one before it with the nuclear charges as weights: the heavy atoms keep their places and
 /// the drawing shows how the molecule changes.
-func alignedSequence(_ geometries: [[[Double]]], atoms: [MacQCAtom]) -> [[[Double]]] {
+func alignedSequence(_ geometries: [[[Double]]], atoms: [PsiLabAtom]) -> [[[Double]]] {
     guard var previous = geometries.first else { return [] }
     let weights = atoms.map { Double($0.Z) }
     var result = [previous]

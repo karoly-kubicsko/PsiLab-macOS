@@ -1,6 +1,6 @@
 //
 //  AppModelFiles.swift
-//  MacQC
+//  PsiLab
 //
 //  ΨLab 13.0: output files that can be opened again, and geometries as Gaussian input.
 //
@@ -41,7 +41,7 @@ nonisolated enum OutputArchive {
 
     /// An archive section for results whose output file has none (HeH⁺ in STO-nG): the results
     /// as JSON (without the output text), 100 characters per line.
-    static func text(for out: MacQCOutput) -> String? {
+    static func text(for out: PsiLabOutput) -> String? {
         var copy = out
         copy.output = nil
         let encoder = JSONEncoder()
@@ -150,7 +150,7 @@ extension AppModel {
             }
             return
         }
-        var out: MacQCOutput
+        var out: PsiLabOutput
         do {
             out = try OldResultsFile.decodeOutput(json)   // 28.0: files of 27.0 and earlier read in the Full-CI form
         } catch {
@@ -195,7 +195,7 @@ extension AppModel {
     /// Saves a molecule as a Gaussian input file (.gjf): see SavedMolecule.gaussianInputText.
     /// `method`/`basis`: ΨLab's names of the level for the route; `orbitals`: the basis functions
     /// ΨLab used (written out where Gaussian has no such basis set), if known.
-    func exportGaussianInput(_ m: SavedMolecule, method: String, basis: String, orbitals: MacQCOrbitals?) {
+    func exportGaussianInput(_ m: SavedMolecule, method: String, basis: String, orbitals: PsiLabOrbitals?) {
         let panel = NSSavePanel()
         panel.title = "Save Coordinates as Gaussian Input"
         panel.allowedContentTypes = [UTType(filenameExtension: "gjf") ?? .plainText]
@@ -212,7 +212,7 @@ extension AppModel {
 
     /// The level of the optimised geometry of the displayed result (for its Gaussian input) with
     /// its basis functions, else the level of the sidebar.
-    var gaussianLevel: (method: String, basis: String, orbitals: MacQCOrbitals?) {
+    var gaussianLevel: (method: String, basis: String, orbitals: PsiLabOrbitals?) {
         if let out = result, out.isGeneral, out.optimization != nil {
             return (out.input.method, out.input.basis, optimizationOrbitals)
         }
@@ -221,7 +221,7 @@ extension AppModel {
 
     /// 17.0: the basis functions of the displayed result if they are those of the optimisation's
     /// basis set (after opt+freq+sp they are those of the single point, which may use another set).
-    var optimizationOrbitals: MacQCOrbitals? {
+    var optimizationOrbitals: PsiLabOrbitals? {
         guard let out = result, out.isGeneral else { return nil }
         let finalBasis = out.basis?.name ?? (out.singlePoint != nil && !out.input.spBasis.isEmpty ? out.input.spBasis : out.input.basis)
         return finalBasis.lowercased() == out.input.basis.lowercased() ? out.orbitals : nil
@@ -229,7 +229,7 @@ extension AppModel {
 
     /// The basis functions of the displayed result if it used `basis` (the functions of an element
     /// do not depend on the geometry).
-    func orbitalsForBasis(_ basis: String) -> MacQCOrbitals? {
+    func orbitalsForBasis(_ basis: String) -> PsiLabOrbitals? {
         guard let out = result, out.isGeneral, out.input.basis.lowercased() == basis.lowercased() else { return nil }
         return out.orbitals
     }
@@ -287,7 +287,7 @@ extension SavedMolecule {
     ///  - title (the name, ASCII without the characters the title section must not contain);
     ///  - charge and multiplicity, Cartesian coordinates in Å, and the basis section if any.
     /// ΨLab reads it back as a custom molecule (comments are skipped).
-    func gaussianInputText(method: String, basis: String, orbitals: MacQCOrbitals?) -> String {
+    func gaussianInputText(method: String, basis: String, orbitals: PsiLabOrbitals?) -> String {
         let keyword = SavedMolecule.gaussianMethod(method)
         let name = SavedMolecule.gaussianTitle(title).isEmpty ? SavedMolecule.gaussianTitle(formula)
                                                               : SavedMolecule.gaussianTitle(title)
@@ -399,7 +399,7 @@ extension SavedMolecule {
     /// of each element): shell type, number of primitives, exponents and the contraction
     /// coefficients of normalised primitives (ΨLab stores them with the primitive normalisation).
     /// nil if an element is missing.
-    static func gaussianBasisSection(for Z: [Int], orbitals: MacQCOrbitals?) -> [String]? {
+    static func gaussianBasisSection(for Z: [Int], orbitals: PsiLabOrbitals?) -> [String]? {
         guard let orbitals else { return nil }
         let letters = ["S", "P", "D", "F", "G", "H", "I"]
         var section: [String] = []
@@ -423,7 +423,7 @@ extension SavedMolecule {
     /// 14.0: Gaussian's ECP input for the elements `Z` that have an effective core potential in
     /// `orbitals` (one atom of each element): "I 0", "I-ECP L n_core", then the local part and the
     /// parts U_l − U_L, each a title, the number of terms and "2 exponent coefficient" lines.
-    static func gaussianECPSection(for Z: [Int], orbitals: MacQCOrbitals?) -> [String] {
+    static func gaussianECPSection(for Z: [Int], orbitals: PsiLabOrbitals?) -> [String] {
         guard let orbitals else { return [] }
         let letters = ["s", "p", "d", "f", "g", "h", "i"]
         var section: [String] = []

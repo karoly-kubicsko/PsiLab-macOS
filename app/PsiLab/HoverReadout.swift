@@ -1,6 +1,6 @@
 //
 //  HoverReadout.swift
-//  MacQC
+//  PsiLab
 //
 //  ΨLab 24.0: the readout of the cell under the pointer (the eigenvector maps, the Hamiltonian
 //  matrix) in an object of its own. In 23.0 the readout was a @State of the whole tab, so every

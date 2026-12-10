@@ -1,6 +1,6 @@
 //
 //  OrbitalViews.swift
-//  MacQC
+//  PsiLab
 //
 //  ΨLab 8.0: the Orbitals page of the Methods tab. The molecular orbitals of the result (RHF
 //  canonical orbitals: all occupied ones and up to ten virtual ones; Full-CI natural orbitals;
@@ -54,8 +54,8 @@ enum OrbitalPlaneChoice: Int, CaseIterable, Identifiable {
 
 struct OrbitalExplorer: View {
     var model: AppModel
-    var out: MacQCOutput
-    var orbitals: MacQCOrbitals
+    var out: PsiLabOutput
+    var orbitals: PsiLabOrbitals
 
     @State private var setIndex: Int
     @State private var selected: Int
@@ -71,7 +71,7 @@ struct OrbitalExplorer: View {
     @State private var problem: String?
     @State private var seconds: Double?
 
-    init(model: AppModel, out: MacQCOutput, orbitals: MacQCOrbitals) {
+    init(model: AppModel, out: PsiLabOutput, orbitals: PsiLabOrbitals) {
         self.model = model
         self.out = out
         self.orbitals = orbitals
@@ -101,9 +101,9 @@ struct OrbitalExplorer: View {
         _logIsovalue = State(initialValue: log10(iso > 0 ? min(max(iso, 0.002), 0.5) : 0.05))
     }
 
-    private var orbitalSet: MacQCOrbitalSet { orbitals.sets[min(setIndex, orbitals.sets.count - 1)] }
+    private var orbitalSet: PsiLabOrbitalSet { orbitals.sets[min(setIndex, orbitals.sets.count - 1)] }
     private var isovalue: Double { pow(10, logIsovalue) }
-    private var orbital: MacQCOrbitalInfo? {
+    private var orbital: PsiLabOrbitalInfo? {
         selected < orbitalSet.orbitals.count ? orbitalSet.orbitals[selected] : nil
     }
 
@@ -346,8 +346,8 @@ struct OrbitalExplorer: View {
         do {
             if display == .surface {
                 let result = try await Task.detached(priority: .userInitiated) {
-                    let json = try MacQCEngine.orbitalsJSON(orbitals)
-                    return try MacQCEngine.orbitalSurfaces(json, set: setIndex, orbital: selected, isovalue: iso)
+                    let json = try PsiLabEngine.orbitalsJSON(orbitals)
+                    return try PsiLabEngine.orbitalSurfaces(json, set: setIndex, orbital: selected, isovalue: iso)
                 }.value
                 if Task.isCancelled { return }
                 surfaces = result
@@ -357,8 +357,8 @@ struct OrbitalExplorer: View {
                 let spec = geometry.planeSpec(plane, points: 141)
                 let origin = spec.origin, u = spec.u, v = spec.v, n = spec.n
                 let values = try await Task.detached(priority: .userInitiated) {
-                    let json = try MacQCEngine.orbitalsJSON(orbitals)
-                    return try MacQCEngine.orbitalPlane(json, set: setIndex, orbital: selected, origin: origin,
+                    let json = try PsiLabEngine.orbitalsJSON(orbitals)
+                    return try PsiLabEngine.orbitalPlane(json, set: setIndex, orbital: selected, origin: origin,
                                                         u: u, v: v, nu: n, nv: n)
                 }.value
                 if Task.isCancelled { return }
@@ -378,7 +378,7 @@ struct OrbitalExplorer: View {
 /// above the LUMO; lower and higher orbitals are counted at the edges). Occupied levels carry
 /// two electrons (↑↓); degenerate levels stand side by side. Click a level to draw it.
 struct OrbitalLevelDiagram: View {
-    var orbitalSet: MacQCOrbitalSet
+    var orbitalSet: PsiLabOrbitalSet
     @Binding var selected: Int
 
     private struct Level {
@@ -509,7 +509,7 @@ struct OrbitalGeometry {
     var radius = 1.0                                         // largest distance of a nucleus from the centre
     var isPlanar = true
 
-    init(atoms: [MacQCAtom]) {
+    init(atoms: [PsiLabAtom]) {
         let positions = atomCoordinates(atoms)
         guard !positions.isEmpty else { return }
         let n = Double(positions.count)
@@ -600,7 +600,7 @@ struct OrbitalContour {
 
 extension OrbitalGeometry {
     /// The nuclei projected onto a plane, with their distances from it.
-    func projectedAtoms(_ atoms: [MacQCAtom], onto spec: OrbitalPlaneSpec) -> [ProjectedAtom] {
+    func projectedAtoms(_ atoms: [PsiLabAtom], onto spec: OrbitalPlaneSpec) -> [ProjectedAtom] {
         atoms.map { atom in
             let d = (0..<3).map { k in (k < atom.position.count ? atom.position[k] : 0) - spec.center[k] }
             return ProjectedAtom(symbol: atom.symbol, Z: atom.Z, a: vectorDot(d, spec.axisA), b: vectorDot(d, spec.axisB),
@@ -728,7 +728,7 @@ struct OrbitalContourView: View {
 /// plane of the two longest ones, with the third axis (the normal of a planar molecule, the C₃
 /// axis of NH₃) up: out-of-plane lobes appear above and below the molecule.
 struct OrbitalSceneView: View {
-    var atoms: [MacQCAtom]
+    var atoms: [PsiLabAtom]
     var surfaces: (positive: OrbitalMesh, negative: OrbitalMesh)?
     var serial: Int                 // changes with the surfaces
     var showAtoms: Bool

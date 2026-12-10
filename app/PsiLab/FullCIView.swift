@@ -1,6 +1,6 @@
 //
 //  FullCIView.swift
-//  MacQC
+//  PsiLab
 //
 //  Full-CI tab: determinants and CI vector, singlet configuration weights, all states.
 //
@@ -47,7 +47,7 @@ struct FullCIView: View {
         }
     }
 
-    private func determinantTable(_ fci: MacQCFCI) -> some View {
+    private func determinantTable(_ fci: PsiLabFCI) -> some View {
         Grid(alignment: .trailing, horizontalSpacing: 32, verticalSpacing: 5) {
             GridRow {
                 Text("Determinant")
@@ -77,7 +77,7 @@ struct FullCIView: View {
         .dataPanel()
     }
 
-    private func weightsPanel(_ fci: MacQCFCI) -> some View {
+    private func weightsPanel(_ fci: PsiLabFCI) -> some View {
         VStack(spacing: 12) {
             ForEach(Array(fci.singletWeights.enumerated()), id: \.offset) { _, item in
                 VStack(alignment: .leading, spacing: 4) {
@@ -96,7 +96,7 @@ struct FullCIView: View {
         .dataPanel()
     }
 
-    private func statesTable(_ fci: MacQCFCI) -> some View {
+    private func statesTable(_ fci: PsiLabFCI) -> some View {
         Grid(alignment: .trailing, horizontalSpacing: 28, verticalSpacing: 5) {
             GridRow {
                 Text("State")

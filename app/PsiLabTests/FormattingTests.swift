@@ -94,16 +94,16 @@ final class FormattingTests: XCTestCase {
         XCTAssertEqual(Fmt.lengthBoth(1.4632), "0.7743 Å (1.4632 bohr)")
         XCTAssertEqual(Fmt.lengthBoth(1.4632, decimals: 2), "0.77 Å (1.46 bohr)")
         XCTAssertEqual(Fmt.bohr(1.4632), "1.4632 bohr")
-        XCTAssertEqual(Fmt.parameter(MacQCParameter(name: "R(O1–H2)", value: 1.8088, angle: false)),
+        XCTAssertEqual(Fmt.parameter(PsiLabParameter(name: "R(O1–H2)", value: 1.8088, angle: false)),
                        "R(O1–H2) = 0.957176 Å (1.808800 bohr)")
-        XCTAssertEqual(Fmt.parameter(MacQCParameter(name: "A(H2–O1–H3)", value: 104.52, angle: true)),
+        XCTAssertEqual(Fmt.parameter(PsiLabParameter(name: "A(H2–O1–H3)", value: 104.52, angle: true)),
                        "A(H2–O1–H3) = 104.5200°")
         XCTAssertEqual(Fmt.parameterValue(1.8088, angle: false), "0.957176 Å")
         XCTAssertEqual(Fmt.parameterValue(104.52, angle: true), "104.5200°")
         XCTAssertEqual(Fmt.parameterChange(0.001, angle: false), "+0.000529 Å")
         XCTAssertEqual(Fmt.scanValue(1.4556, angular: false), "1.4556 Å")
         XCTAssertEqual(Fmt.scanValue(113.7, angular: true), "113.70°")
-        XCTAssertEqual(Fmt.geometryLine(MacQCGeometry(atoms: [], R: 1.4632)), "R = 0.774292 Å")
+        XCTAssertEqual(Fmt.geometryLine(PsiLabGeometry(atoms: [], R: 1.4632)), "R = 0.774292 Å")
     }
 
     func testUnits() {
@@ -120,8 +120,8 @@ final class FormattingTests: XCTestCase {
     }
 
     func testWavenumbers() {
-        func mode(_ w: Double) -> MacQCNormalMode {
-            MacQCNormalMode(wavenumber: w, imaginary: w < 0, symmetry: "A1", reducedMass: 1, forceConstant: 1,
+        func mode(_ w: Double) -> PsiLabNormalMode {
+            PsiLabNormalMode(wavenumber: w, imaginary: w < 0, symmetry: "A1", reducedMass: 1, forceConstant: 1,
                             irIntensity: nil, displacement: [])
         }
         XCTAssertEqual(Fmt.wavenumber(mode(1648.5249)), "1648.52")
@@ -161,8 +161,8 @@ final class FormattingTests: XCTestCase {
         XCTAssertEqual(MethodChoice.families.last?.title, "Full configuration interaction")
         XCTAssertEqual(SavedMolecule.fileNamePart("Full-CI/aug-cc-pCVQZ"), "Full-CI-aug-cc-pCVQZ")
         XCTAssertEqual(SavedMolecule.fileNamePart("relaxed scan point 3, step 2"), "relaxedscanpoint3step2")
-        XCTAssertEqual(MacQCProgress(stage: 4, iteration: 0).text, "Full-CI: setting up the string Hamiltonian…")
-        XCTAssertEqual(MacQCProgress(stage: 4, iteration: 3, energy: -1.0, residual: 1e-5).text,
+        XCTAssertEqual(PsiLabProgress(stage: 4, iteration: 0).text, "Full-CI: setting up the string Hamiltonian…")
+        XCTAssertEqual(PsiLabProgress(stage: 4, iteration: 3, energy: -1.0, residual: 1e-5).text,
                        "Full-CI · Davidson iteration 3 · E = -1.00000000 E_h · residual 1.0e-05")
         XCTAssertTrue(ReferenceChoice.automatic.explanation.contains("(ROHF for Full-CI)"))
         XCTAssertEqual(TestModels.fresh().curveCorrelatedLabel, "Full-CI")

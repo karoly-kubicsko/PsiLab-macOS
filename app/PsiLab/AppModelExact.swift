@@ -1,6 +1,6 @@
 //
 //  AppModelExact.swift
-//  MacQC
+//  PsiLab
 //
 //  ΨLab 27.0: the one-electron systems whose Schrödinger equation is solved exactly — the job
 //  "Exact solution of the Schrödinger equation" with the method "Analytical solution":

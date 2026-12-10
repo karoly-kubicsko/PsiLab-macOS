@@ -1,6 +1,6 @@
 //
 //  LaTeXText.swift
-//  MacQC
+//  PsiLab
 //
 //  ΨLab 9.0: names of custom molecules written in LaTeX (the comment line of an .xyz file or the
 //  title of a Gaussian input), e.g. "CO$_2$", "NH$_4^+$", "SO$_4^{2-}$", "$\alpha$-D-glucose",

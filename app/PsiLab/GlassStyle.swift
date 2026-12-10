@@ -1,6 +1,6 @@
 //
 //  GlassStyle.swift
-//  MacQC
+//  PsiLab
 //
 //  Liquid Glass on macOS 26 and later, with material / standard-style fallbacks on
 //  macOS 14-15. Glass is used for controls and panels, never for tables of numbers.

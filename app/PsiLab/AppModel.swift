@@ -1,6 +1,6 @@
 //
 //  AppModel.swift
-//  MacQC
+//  PsiLab
 //
 //  Observable application state: sidebar inputs (molecule, job type, method, basis set,
 //  geometry, thermochemistry, optimisation, relaxed-scan and transition-state settings), size
@@ -334,7 +334,7 @@ final class AppModel {
     // MARK: Size estimate (general molecules)
 
     /// Output of an `estimateOnly` call for the current inputs (nil for HeH+).
-    var estimate: MacQCOutput?
+    var estimate: PsiLabOutput?
     /// 16.0: the `estimateKey` the displayed estimate was made for (it is out of date while a new
     /// one is computed)
     var estimatedKey = ""
@@ -409,7 +409,7 @@ final class AppModel {
     var scanPage: ScanPage = .potentialCurve
     var vibrationPage: VibrationPage = .frequencies
     var isRunning = false
-    var result: MacQCOutput? {
+    var result: PsiLabOutput? {
         didSet { resultSerial += 1 }
     }
     /// Changes with every new result (the orbital page starts afresh).
@@ -420,7 +420,7 @@ final class AppModel {
     /// An output file was requested at launch (-psilabOpenOutput): no calculation at launch.
     var openedAtLaunch = false
     var errorMessage: String?
-    var progress = MacQCProgress()
+    var progress = PsiLabProgress()
     /// The backend's description of the current step ("Optimisation step 4 · E = … · max force …").
     var progressLine = ""
     var runStarted: Date?
@@ -435,7 +435,7 @@ final class AppModel {
     /// -psilabAutoRun YES, used by the UI smoke test).
     var autoRunLongJobs = false
 
-    @ObservationIgnored private var runningJob: MacQCJob?
+    @ObservationIgnored private var runningJob: PsiLabJob?
 
     // MARK: Potential curve
 
@@ -453,11 +453,11 @@ final class AppModel {
     var showLongScanConfirmation = false
 
     @ObservationIgnored private var scanTask: Task<Void, Never>?
-    @ObservationIgnored private var scanJob: MacQCJob?
+    @ObservationIgnored private var scanJob: PsiLabJob?
 
     // MARK: Start-up
 
-    /// 23.0: one model per window and per tab of a window (MacQCApp). The first model takes the
+    /// 23.0: one model per window and per tab of a window (PsiLabApp). The first model takes the
     /// launch arguments of ΨLab (the UI test's -psilab…); every later window or tab opens with the
     /// startup examples (H₂ in the electronic-structure interface, H₂¹⁶O with J = 10 in the
     /// nuclear-motion interface), as the app does without launch arguments.
@@ -714,8 +714,8 @@ final class AppModel {
 
     // MARK: Inputs
 
-    func currentInput(printLevel: Int = 2) -> MacQCInput {
-        var input = MacQCInput()
+    func currentInput(printLevel: Int = 2) -> PsiLabInput {
+        var input = PsiLabInput()
         input.printLevel = printLevel
         if isGeneral && molecule == .custom {
             // ΨLab 9.0: the atoms of the selected custom molecule (Å)
@@ -821,7 +821,7 @@ final class AppModel {
 
     /// The inputs of a geometry of the selected molecule: R (the mean X–H distance), the mean
     /// angle, and for H₂O₂ R(O–O) and the dihedral angle.
-    func geometryInputs(_ g: MacQCGeometry, symmetric: Bool) -> GeometryInputs? {
+    func geometryInputs(_ g: PsiLabGeometry, symmetric: Bool) -> GeometryInputs? {
         guard let r = g.R else { return nil }
         return GeometryInputs(R: r, angle: g.angle, ROO: g.ROO, dihedral: g.dihedral, symmetric: symmetric)
     }
@@ -873,7 +873,7 @@ final class AppModel {
     /// A point of the displayed relaxed scan as the start of a transition-state search
     /// (Gaussian's usual route: scan, then Opt=TS from the highest point): copies its geometry
     /// into the inputs and selects the job TS optimisation + frequencies.
-    func startTransitionStateSearch(from point: MacQCScanPoint) {
+    func startTransitionStateSearch(from point: PsiLabScanPoint) {
         if molecule == .custom {
             startCustomTransitionStateSearch(from: point)
             return
@@ -903,7 +903,7 @@ final class AppModel {
         var input = currentInput(printLevel: 0)
         input.estimateOnly = true
         do {
-            let output = try await MacQCEngine.run(input)
+            let output = try await PsiLabEngine.run(input)
             if key == estimateKey {   // inputs unchanged meanwhile
                 estimate = output
                 estimatedKey = key
@@ -956,7 +956,7 @@ final class AppModel {
         isRunning = true
         errorMessage = nil
         savedMessage = nil
-        progress = MacQCProgress()
+        progress = PsiLabProgress()
         progressLine = ""
         runStarted = Date()
         let input = currentInput(printLevel: 2)
@@ -964,7 +964,7 @@ final class AppModel {
             outputText = ""
             outputGeneration += 1
         }
-        let handle = MacQCJob()
+        let handle = PsiLabJob()
         runningJob = handle
         // Poll the backend's progress and the new part of the output file while the job runs.
         let poller = Task { [weak self] in
@@ -990,7 +990,7 @@ final class AppModel {
         }
 
         do {
-            let output = try await MacQCEngine.run(input, job: handle)
+            let output = try await PsiLabEngine.run(input, job: handle)
             // The complete output file (also of a cancelled or failed job).
             if input.isGeneral {
                 let full = output.output ?? handle.output(from: 0).text
@@ -1122,10 +1122,10 @@ final class AppModel {
             }
             var input = template
             input.R = r
-            let job = MacQCJob()
+            let job = PsiLabJob()
             scanJob = job
             do {
-                let output = try await MacQCEngine.run(input, job: job)
+                let output = try await PsiLabEngine.run(input, job: job)
                 if output.error == "calculation cancelled" {
                     scanMessage = "Scan cancelled."
                     break
@@ -1268,7 +1268,7 @@ final class AppModel {
         return lines.joined(separator: "\n")
     }
 
-    private func generalSummaryText(_ out: MacQCOutput) -> String? {
+    private func generalSummaryText(_ out: PsiLabOutput) -> String? {
         guard let mol = out.molecule, let rhf = out.rhf else { return nil }
         var lines: [String] = []
         lines.append("ΨLab – \(out.moleculeTitle), \(out.input.method)/\(out.basis?.name ?? out.input.basis)")
@@ -1433,7 +1433,7 @@ final class AppModel {
 
     /// File name stem for the exports, e.g. "PsiLab-HeH+-STO3G-R1.4632" or
     /// "PsiLab-H2O-CCSD(T)-aug-cc-pVDZ-opt-R1.8088".
-    private func exportName(_ out: MacQCOutput) -> String {
+    private func exportName(_ out: PsiLabOutput) -> String {
         if out.isGeneral {
             let method = out.input.method
             let job = out.input.job == "energy" ? "" : "-" + out.input.job

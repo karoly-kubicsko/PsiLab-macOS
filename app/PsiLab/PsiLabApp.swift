@@ -1,6 +1,6 @@
 //
 //  PsiLabApp.swift
-//  MacQC
+//  PsiLab
 //
 //  App entry point and menu commands.
 //
@@ -16,7 +16,7 @@ import SwiftUI
 import AppKit
 
 @main
-struct MacQCApp: App {
+struct PsiLabApp: App {
     var body: some Scene {
         WindowGroup(id: PsiLabWindow.id) {
             PsiLabWindow()

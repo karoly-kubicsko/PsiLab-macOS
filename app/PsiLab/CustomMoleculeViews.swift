@@ -1,6 +1,6 @@
 //
 //  CustomMoleculeViews.swift
-//  MacQC
+//  PsiLab
 //
 //  ΨLab 9.0: the sidebar views of custom molecules (the name drawn from its LaTeX source, the
 //  editable name and charge, the coordinates in Å) and the offer to keep an optimised geometry

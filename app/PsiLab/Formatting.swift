@@ -1,6 +1,6 @@
 //
 //  Formatting.swift
-//  MacQC
+//  PsiLab
 //
 //  Number formatting helpers (fixed decimals, "E_h" units).
 //
@@ -87,7 +87,7 @@ nonisolated enum Fmt {
     }
 
     /// One entry per element (atoms of the same element share the basis set).
-    static func uniqueAtoms(_ atoms: [MacQCAtomBasis]) -> [MacQCAtomBasis] {
+    static func uniqueAtoms(_ atoms: [PsiLabAtomBasis]) -> [PsiLabAtomBasis] {
         var seen = Set<String>()
         return atoms.filter { seen.insert($0.symbol).inserted }
     }
@@ -104,12 +104,12 @@ nonisolated enum Fmt {
     }
 
     /// Harmonic wavenumber with "i" for imaginary modes, e.g. "1648.52" or "523.11i".
-    static func wavenumber(_ m: MacQCNormalMode) -> String {
+    static func wavenumber(_ m: PsiLabNormalMode) -> String {
         m.imaginary ? String(format: "%.2fi", abs(m.wavenumber)) : String(format: "%.2f", m.wavenumber)
     }
 
     /// A geometric parameter: "R(O1-H2) = 0.958852 Å" or "A(H2-O1-H3) = 104.3424°".
-    static func parameter(_ p: MacQCParameter) -> String {
+    static func parameter(_ p: PsiLabParameter) -> String {
         p.angle ? String(format: "%@ = %.4f°", p.name, p.value)
                 : String(format: "%@ = %.6f Å (%.6f bohr)", p.name, p.value * Units.bohrToAngstrom, p.value)
     }
@@ -126,7 +126,7 @@ nonisolated enum Fmt {
 
     /// The geometry of a calculation in one line: "R(O–H) = 0.9670 Å (1.8274 bohr), R(O–O) = …,
     /// angle O–O–H = 102.32°, dihedral H–O–O–H = 113.70°" (`plain`: "deg" instead of "°").
-    static func moleculeGeometry(_ mol: MacQCMoleculeInfo, plain: Bool = false) -> String {
+    static func moleculeGeometry(_ mol: PsiLabMoleculeInfo, plain: Bool = false) -> String {
         let deg = plain ? " deg" : "°"
         if mol.custom == true {
             // 9.0: a custom molecule is given by its Cartesian coordinates
@@ -151,7 +151,7 @@ nonisolated enum Fmt {
     /// and Scan tabs): H₂O₂ R(O–O), both R(O–H), both O–O–H angles and the dihedral angle; NH₃
     /// the three R(N–H), the three H–N–H angles and 360° − ΣH–N–H; H₂O both R(O–H) and the angle;
     /// diatomics R.
-    static func geometryRows(_ g: MacQCGeometry) -> [(String, String)] {
+    static func geometryRows(_ g: PsiLabGeometry) -> [(String, String)] {
         let a = Units.bohrToAngstrom
         if let r1 = g.R1, let r2 = g.R2, let r3 = g.R3 {
             var rows = [("R(N–H)", String(format: "%.4f, %.4f, %.4f Å", r1 * a, r2 * a, r3 * a))]
@@ -184,7 +184,7 @@ nonisolated enum Fmt {
     }
 
     /// The rows of `geometryRows` in one line.
-    static func geometryLine(_ g: MacQCGeometry) -> String {
+    static func geometryLine(_ g: PsiLabGeometry) -> String {
         geometryRows(g).map { "\($0.0) = \($0.1)" }.joined(separator: "; ")
     }
 
@@ -200,7 +200,7 @@ nonisolated enum Fmt {
     }
 
     /// The Hessian of a transition-state search: "CalcFC (1 computed), 1 negative eigenvalue".
-    static func tsHessian(_ opt: MacQCOptimization) -> String {
+    static func tsHessian(_ opt: PsiLabOptimization) -> String {
         var text = opt.tsHessian == "calcall" ? "CalcAll" : "CalcFC"
         text += " (\(opt.hessianEvaluations ?? 0) computed)"
         if let n = opt.negativeEigenvalues {
@@ -222,7 +222,7 @@ nonisolated enum Fmt {
 }
 
 /// 28.0 (review of 27.0, R-33): every physical constant of the app, CODATA 2018 as the backend
-/// (backend/include/macqc/constants.h), in this one place; the CODATA 2022 value in parentheses where it differs.
+/// (backend/include/psilab/constants.h), in this one place; the CODATA 2022 value in parentheses where it differs.
 nonisolated enum Units {
     /// 1 bohr in angstrom: a₀ = 0.529177210903 Å (2022: 0.529177210544; the app used it in 19.0–27.0).
     static let bohrToAngstrom = 0.529_177_210_903

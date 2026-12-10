@@ -1,6 +1,6 @@
 //
 //  HydrogenAtom.swift
-//  MacQC
+//  PsiLab
 //
 //  ΨLab 25.0: the analytic solution of the Schrödinger equation of the hydrogen atom (atomic units,
 //  fixed nucleus): the eigenfunctions ψ_nlm = R_nl(r) Y_l^m(ϑ, φ) for n ≤ 10 (complex, or the real

@@ -1,6 +1,6 @@
 //
 //  MathView.swift
-//  MacQC
+//  PsiLab
 //
 //  ΨLab 25.0: displayed equations (the Schrödinger equation of the hydrogen atom and its solution
 //  on the Summary tab, the eigenfunctions on the Analytic page). A small subset of LaTeX is parsed

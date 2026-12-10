@@ -1,6 +1,6 @@
 //
 //  JobViews.swift
-//  MacQC
+//  PsiLab
 //
 //  ΨLab 5.0 job results: the Optimisation tab (the molecule of every step, drawn and played step
 //  by step (6.0; 12.0: in the 3D viewer), the steps table, energy and force charts, the geometry and internal coordinates
@@ -57,18 +57,18 @@ struct OptimizationView: View {
         }
     }
 
-    private func shownStep(_ opt: MacQCOptimization) -> MacQCOptimizationStep? {
+    private func shownStep(_ opt: PsiLabOptimization) -> PsiLabOptimizationStep? {
         if let s = selectedStep, let step = opt.history.first(where: { $0.step == s }) { return step }
         return opt.history.last
     }
 
     /// Position of the shown step in the history (the last step unless one was chosen).
-    private func shownIndex(_ opt: MacQCOptimization) -> Int {
+    private func shownIndex(_ opt: PsiLabOptimization) -> Int {
         if let s = selectedStep, let i = opt.history.firstIndex(where: { $0.step == s }) { return i }
         return max(opt.history.count - 1, 0)
     }
 
-    private func select(_ index: Int, in opt: MacQCOptimization) {
+    private func select(_ index: Int, in opt: PsiLabOptimization) {
         guard !opt.history.isEmpty else { return }
         playing = false
         selectedStep = opt.history[min(max(index, 0), opt.history.count - 1)].step
@@ -92,7 +92,7 @@ struct OptimizationView: View {
 
     /// The molecule at the shown step (to the scale of the whole optimisation), its energy, forces
     /// and geometry, and the buttons and slider that step through the optimisation or play it.
-    private func moleculePanel(_ opt: MacQCOptimization) -> some View {
+    private func moleculePanel(_ opt: PsiLabOptimization) -> some View {
         let history = opt.history
         let index = shownIndex(opt)
         let step = history[index]
@@ -213,14 +213,14 @@ struct OptimizationView: View {
     }
 
     /// 17.0: a step of the optimisation as a structure to save (its geometry as computed, level and energy).
-    private func stepStructure(_ step: MacQCOptimizationStep, of opt: MacQCOptimization) -> SavedMolecule? {
+    private func stepStructure(_ step: PsiLabOptimizationStep, of opt: PsiLabOptimization) -> SavedMolecule? {
         let kind = opt.isTransitionState ? "transition-state search" : "optimisation"
         return model.resultStructure(atoms: step.geometry.atoms,
                                      label: "\(kind) step \(step.step) of \(opt.history.count)",
                                      fileTag: "step\(step.step)", energy: step.energy)
     }
 
-    private func header(_ out: MacQCOutput, _ opt: MacQCOptimization) -> some View {
+    private func header(_ out: PsiLabOutput, _ opt: PsiLabOptimization) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("\(out.moleculeTitle) · \(MethodChoice.title(of: out.input.method))/\(out.input.basis) · "
                  + (opt.isTransitionState ? "transition-state optimisation" : "geometry optimisation"))
@@ -234,7 +234,7 @@ struct OptimizationView: View {
         }
     }
 
-    private func resultPanel(_ out: MacQCOutput, _ opt: MacQCOptimization) -> some View {
+    private func resultPanel(_ out: PsiLabOutput, _ opt: PsiLabOptimization) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Grid(alignment: .trailing, horizontalSpacing: 24, verticalSpacing: 5) {
                 GridRow {
@@ -306,7 +306,7 @@ struct OptimizationView: View {
     }
 
     /// The Hessian, its evaluations and the eigenvalue test of a transition-state search.
-    private func tsSummary(_ opt: MacQCOptimization) -> String {
+    private func tsSummary(_ opt: PsiLabOptimization) -> String {
         var parts = [opt.tsHessian == "calcall"
                      ? "Hessian computed at every step (CalcAll)"
                      : "Hessian computed at the first step (CalcFC), then Bofill updates"]
@@ -322,7 +322,7 @@ struct OptimizationView: View {
         return parts.joined(separator: "; ") + "."
     }
 
-    private func stepsTable(_ opt: MacQCOptimization) -> some View {
+    private func stepsTable(_ opt: PsiLabOptimization) -> some View {
         let ts = opt.isTransitionState
         return VStack(alignment: .leading, spacing: 6) {
             Grid(alignment: .trailing, horizontalSpacing: 18, verticalSpacing: 4) {
@@ -380,13 +380,13 @@ struct OptimizationView: View {
         .dataPanel()
     }
 
-    private func criterionText(_ s: MacQCOptimizationStep, _ index: Int) -> some View {
+    private func criterionText(_ s: PsiLabOptimizationStep, _ index: Int) -> some View {
         let item = index < s.convergence.count ? s.convergence[index] : nil
         return Text(item?.value.map { String(format: "%.2e", $0) } ?? "–")
             .foregroundStyle(item?.met == true ? Color.green : Color.primary)
     }
 
-    private func charts(_ opt: MacQCOptimization) -> some View {
+    private func charts(_ opt: PsiLabOptimization) -> some View {
         let shown = shownStep(opt)?.step ?? 0
         let final = opt.finalEnergy
         let energies = opt.history.map { (step: $0.step, value: $0.energy - final) }
@@ -436,7 +436,7 @@ struct OptimizationView: View {
         }
     }
 
-    private func stepDetail(_ s: MacQCOptimizationStep, opt: MacQCOptimization) -> some View {
+    private func stepDetail(_ s: PsiLabOptimizationStep, opt: PsiLabOptimization) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 16) {
                 VStack(alignment: .leading, spacing: 6) {
@@ -518,7 +518,7 @@ struct OptimizationView: View {
 
     /// The Hessian of a transition-state step: its eigenvalues, the followed mode and the shifts
     /// of the partitioned RFO step (Baker 1986).
-    private func tsPanel(_ ts: MacQCTSStep, step s: MacQCOptimizationStep) -> some View {
+    private func tsPanel(_ ts: PsiLabTSStep, step s: PsiLabOptimizationStep) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Hessian and partitioned RFO step")
                 .font(.subheadline.weight(.semibold))
@@ -559,7 +559,7 @@ struct OptimizationView: View {
         }.joined(separator: ", ")
     }
 
-    private func stepCaption(_ s: MacQCOptimizationStep) -> String {
+    private func stepCaption(_ s: PsiLabOptimizationStep) -> String {
         var parts = ["Hessian: \(s.hessianUpdate)"]
         if s.stepNorm > 0 {
             parts.append(String(format: "RFO step length %.4f (trust radius %.3f%@), predicted change %.2e E_h",
@@ -575,7 +575,7 @@ struct OptimizationView: View {
 
 /// Cartesian coordinates of a geometry in Å.
 struct AtomTable: View {
-    var atoms: [MacQCAtom]
+    var atoms: [PsiLabAtom]
 
     var body: some View {
         Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 3) {
@@ -665,8 +665,8 @@ struct FrequenciesView: View {
 
 struct FrequencyPage: View {
     var model: AppModel
-    var out: MacQCOutput
-    var f: MacQCFrequencies
+    var out: PsiLabOutput
+    var f: PsiLabFrequencies
     @State private var selectedMode = 0
     @State private var animate = true
     @State private var amplitude = 1.0
@@ -975,8 +975,8 @@ struct FrequencyPage: View {
 
 struct ThermochemistryPage: View {
     var model: AppModel
-    var out: MacQCOutput
-    var t: MacQCThermochemistry
+    var out: PsiLabOutput
+    var t: PsiLabThermochemistry
 
     private func hartree(_ jPerMol: Double) -> Double { jPerMol / Units.joulePerMolPerHartree }
 
@@ -1104,7 +1104,7 @@ struct ThermochemistryPage: View {
     }
 
     private var contributionTable: some View {
-        let terms: [(label: String, term: MacQCThermoTerm)] = [
+        let terms: [(label: String, term: PsiLabThermoTerm)] = [
             ("Electronic", t.terms.electronic),
             ("Translational", t.terms.translation),
             ("Rotational", t.terms.rotation),
@@ -1150,7 +1150,7 @@ struct ThermochemistryPage: View {
 /// Job, final energy, optimised geometry, wavenumbers and thermochemistry (Summary tab).
 struct JobSummaryPanel: View {
     var model: AppModel
-    var out: MacQCOutput
+    var out: PsiLabOutput
 
     var body: some View {
         if let j = out.job, j.type != "energy" {

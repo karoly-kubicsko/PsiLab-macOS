@@ -1,6 +1,6 @@
 //
 //  Molecule3DView.swift
-//  MacQC
+//  PsiLab
 //
 //  ΨLab 12.0: a 3D molecule viewer in the manner of PyMOL, rendered with SceneKit. It shows the
 //  molecule of the Summary, every optimisation step, every scan point and every normal mode:
@@ -186,9 +186,9 @@ struct Molecule3DConfiguration: Equatable {
 /// The 3D viewer with its display menu, Reset view and Save image buttons, and the measurement of
 /// the picked atoms. The display settings are kept between launches and shared by all viewers.
 struct Molecule3DView: View {
-    var atoms: [MacQCAtom]
+    var atoms: [PsiLabAtom]
     /// A translucent second geometry of the same atoms (start of an optimisation, equilibrium).
-    var reference: [MacQCAtom]? = nil
+    var reference: [PsiLabAtom]? = nil
     /// Geometries the starting view must contain (default: the atoms).
     var framing: [[[Double]]] = []
     var vibration: Molecule3DVibration? = nil

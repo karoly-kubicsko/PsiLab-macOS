@@ -1,6 +1,6 @@
 //
 //  ContentView.swift
-//  MacQC
+//  PsiLab
 //
 //  NavigationSplitView: input sidebar + tabbed detail area.
 //

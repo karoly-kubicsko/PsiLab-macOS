@@ -1,6 +1,6 @@
 //
 //  Molecules.swift
-//  MacQC
+//  PsiLab
 //
 //  The molecules, job types, methods and basis sets offered in the sidebar (ΨLab 5.0).
 //

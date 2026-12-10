@@ -1,6 +1,6 @@
 //
 //  CustomMolecules.swift
-//  MacQC
+//  PsiLab
 //
 //  ΨLab 9.0: custom molecules. A structure file (.xyz in Å, the comment line is the name, which may
 //  contain LaTeX; or a Gaussian input .gjf/.com with charge and multiplicity) is read by the
@@ -21,7 +21,7 @@ nonisolated struct CustomAtom: Codable, Sendable, Equatable, Hashable {
     var z: Double
 
     /// The atom of a backend result (coordinates in bohr).
-    init(_ atom: MacQCAtom) {
+    init(_ atom: PsiLabAtom) {
         symbol = atom.symbol
         Z = atom.Z
         let p = (0..<3).map { $0 < atom.position.count ? atom.position[$0] * Units.bohrToAngstrom : 0 }

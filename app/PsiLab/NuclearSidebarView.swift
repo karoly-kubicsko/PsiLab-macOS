@@ -1,6 +1,6 @@
 //
 //  NuclearSidebarView.swift
-//  MacQC
+//  PsiLab
 //
 //  ΨLab 20.0/21.0: the sidebar of the nuclear-motion calculation. The basis of the discrete variable
 //  representation is set by ns1 (Hermite points in R₁ and in R₂) and np (Legendre points in

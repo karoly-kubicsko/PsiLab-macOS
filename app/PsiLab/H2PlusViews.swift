@@ -1,6 +1,6 @@
 //
 //  H2PlusViews.swift
-//  MacQC
+//  PsiLab
 //
 //  ΨLab 27.0: the hydrogen molecule ion H₂⁺ solved exactly (Born–Oppenheimer approximation) in prolate
 //  spheroidal (elliptic) coordinates, after the lecture notes Theoretical Chemistry, section 4.2
@@ -53,7 +53,7 @@ final class H2PlusViewState {
         if let s = states, abs(s.R - R) < 1e-12 { return }
         do {
             let result = try await Task.detached(priority: .userInitiated) {
-                try MacQCEngine.h2plusStates(R: R, maxN: 4)
+                try PsiLabEngine.h2plusStates(R: R, maxN: 4)
             }.value
             if Task.isCancelled { return }
             states = result
@@ -71,7 +71,7 @@ final class H2PlusViewState {
         let (lo, hi, points) = (H2PlusViewState.curveRmin, H2PlusViewState.curveRmax, H2PlusViewState.curvePoints)
         do {
             let result = try await Task.detached(priority: .userInitiated) {
-                try MacQCEngine.h2plusCurves(states: H2PlusStateID.curveDefaults, Rmin: lo, Rmax: hi, points: points)
+                try PsiLabEngine.h2plusCurves(states: H2PlusStateID.curveDefaults, Rmin: lo, Rmax: hi, points: points)
             }.value
             curves = result
             curvesProblem = nil
@@ -507,7 +507,7 @@ struct H2PlusSummaryView: View {
             .task(id: rNum) {
                 if let ex = numericalExact, abs(ex.R - rNum) < 1e-9 { return }
                 let value = await Task.detached(priority: .utility) {
-                    (try? MacQCEngine.h2plusStates(R: rNum, maxN: 1))?.states.first?.total
+                    (try? PsiLabEngine.h2plusStates(R: rNum, maxN: 1))?.states.first?.total
                 }.value
                 if let value { numericalExact = (rNum, value) }
             }
@@ -703,7 +703,7 @@ private struct H2PlusFunctionSection: View {
             let (r, s, p) = (R, stateID, phi)
             do {
                 let result = try await Task.detached(priority: .userInitiated) {
-                    try MacQCEngine.h2plusFunctions(R: r, state: s, phi: p)
+                    try PsiLabEngine.h2plusFunctions(R: r, state: s, phi: p)
                 }.value
                 if Task.isCancelled { return }
                 data = result
@@ -818,7 +818,7 @@ private struct H2PlusPlaneSection: View {
             let (r, s, p) = (R, stateID, phi)
             do {
                 let result = try await Task.detached(priority: .userInitiated) {
-                    try MacQCEngine.h2plusPlane(R: r, state: s, phi: p, points: 241)
+                    try PsiLabEngine.h2plusPlane(R: r, state: s, phi: p, points: 241)
                 }.value
                 let pixels = await Task.detached(priority: .userInitiated) { H2PlusPlaneImage.pixels(result) }.value
                 if Task.isCancelled { return }
@@ -993,14 +993,14 @@ private struct H2PlusDensitySection: View {
                     // the frame: the surface at the smallest density of the slider (a coarse grid)
                     let smallest = 0.01 * 0.05 / pow(Double(max(1, n)), 6)
                     let outer = try await Task.detached(priority: .userInitiated) {
-                        try MacQCEngine.h2plusSurface(R: r, state: s, phi: p, density: smallest, maxPoints: 64 * 64 * 64)
+                        try PsiLabEngine.h2plusSurface(R: r, state: s, phi: p, density: smallest, maxPoints: 64 * 64 * 64)
                     }.value
                     if Task.isCancelled { computing = false; return }
                     frame = max(outer.halfWidth, r / 2 + 0.5) * 1.04
                     framedFor = fkey
                 }
                 let surfaces = try await Task.detached(priority: .userInitiated) {
-                    try MacQCEngine.h2plusSurface(R: r, state: s, phi: p, density: density, maxPoints: points)
+                    try PsiLabEngine.h2plusSurface(R: r, state: s, phi: p, density: density, maxPoints: points)
                 }.value
                 let colored = await Task.detached(priority: .userInitiated) { HydrogenMeshes.surface(surfaces, orbital: colouring) }.value
                 if Task.isCancelled { computing = false; return }

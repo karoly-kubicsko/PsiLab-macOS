@@ -1,6 +1,6 @@
 //
 //  NuclearMatrixView.swift
-//  MacQC
+//  PsiLab
 //
 //  ΨLab 20.0: the structure of the sparse Hamiltonian of the nuclear-motion calculation. The
 //  backend draws the matrix into at most 1024 × 1024 pixels (MatrixPicture): the whole matrix (a

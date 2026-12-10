@@ -1,6 +1,6 @@
 //
 //  ScanViews.swift
-//  MacQC
+//  PsiLab
 //
 //  ΨLab 7.0: the Scan tab. Its Relaxed scan page shows the result of the job "Relaxed scan"
 //  (Gaussian's Opt=ModRedundant with S): the energy along the scanned coordinate, the molecule at
@@ -77,13 +77,13 @@ struct RelaxedScanView: View {
 
     // MARK: Selection and playing
 
-    private func shownIndex(_ scan: MacQCScan) -> Int {
+    private func shownIndex(_ scan: PsiLabScan) -> Int {
         if let s = selectedPoint, let i = scan.points.firstIndex(where: { $0.index == s }) { return i }
         if scan.highest >= 0, let i = scan.points.firstIndex(where: { $0.index == scan.highest }) { return i }
         return 0
     }
 
-    private func select(_ position: Int, in scan: MacQCScan) {
+    private func select(_ position: Int, in scan: PsiLabScan) {
         guard !scan.points.isEmpty else { return }
         playing = false
         selectedPoint = scan.points[min(max(position, 0), scan.points.count - 1)].index
@@ -109,7 +109,7 @@ struct RelaxedScanView: View {
 
     // MARK: Header
 
-    private func header(_ out: MacQCOutput, _ scan: MacQCScan) -> some View {
+    private func header(_ out: PsiLabOutput, _ scan: PsiLabScan) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("\(out.moleculeTitle) · \(MethodChoice.title(of: out.input.method))/\(out.input.basis) · "
                  + (scan.relaxed ? "relaxed scan of " : "scan of ") + scan.coordinate.definition)
@@ -128,7 +128,7 @@ struct RelaxedScanView: View {
 
     // MARK: Molecule
 
-    private func moleculePanel(_ scan: MacQCScan) -> some View {
+    private func moleculePanel(_ scan: PsiLabScan) -> some View {
         let points = scan.points
         let index = shownIndex(scan)
         let point = points[index]
@@ -249,7 +249,7 @@ struct RelaxedScanView: View {
 
     /// 17.0: a scan point as a structure to save: its optimised geometry, the scanned coordinate
     /// (ASCII, for the comment lines of .xyz and Gaussian files), the level and the energy.
-    private func pointStructure(_ point: MacQCScanPoint, of scan: MacQCScan) -> SavedMolecule? {
+    private func pointStructure(_ point: PsiLabScanPoint, of scan: PsiLabScan) -> SavedMolecule? {
         let position = (scan.points.firstIndex(where: { $0.index == point.index }) ?? 0) + 1
         let value = scan.isAngular ? String(format: "%.2f deg", point.measured) : String(format: "%.4f Angstrom", point.measured)
         let coordinate = scan.coordinate.definition.replacingOccurrences(of: "\u{2013}", with: "-")
@@ -261,7 +261,7 @@ struct RelaxedScanView: View {
 
     // MARK: Chart
 
-    private func chart(_ scan: MacQCScan) -> some View {
+    private func chart(_ scan: PsiLabScan) -> some View {
         let xLabel = scan.coordinate.definition + (scan.isAngular ? " (°)" : " (Å)")
         let lowest = scan.points.first(where: { $0.index == scan.lowest })?.energy ?? (scan.points.map { $0.energy }.min() ?? 0)
         let shown = scan.points[shownIndex(scan)]
@@ -318,7 +318,7 @@ struct RelaxedScanView: View {
 
     // MARK: Table
 
-    private func pointsTable(_ scan: MacQCScan) -> some View {
+    private func pointsTable(_ scan: PsiLabScan) -> some View {
         let lowest = scan.points.first(where: { $0.index == scan.lowest })?.energy ?? 0
         let shown = scan.points[shownIndex(scan)].index
         return VStack(alignment: .leading, spacing: 6) {
@@ -371,7 +371,7 @@ struct RelaxedScanView: View {
         .dataPanel()
     }
 
-    private func extremaPanel(_ scan: MacQCScan) -> some View {
+    private func extremaPanel(_ scan: PsiLabScan) -> some View {
         let lowest = scan.points.first(where: { $0.index == scan.lowest })?.energy ?? 0
         return VStack(alignment: .leading, spacing: 8) {
             ForEach(scan.extrema) { x in

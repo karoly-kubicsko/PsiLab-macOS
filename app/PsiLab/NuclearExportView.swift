@@ -1,6 +1,6 @@
 //
 //  NuclearExportView.swift
-//  MacQC
+//  PsiLab
 //
 //  ΨLab 21.0: the export of a nuclear-motion result: the eigenvalues (the level table of the output
 //  file: n, E (E_h), E (cm⁻¹), E − E₁ (cm⁻¹), ‖Hx − Ex‖ (E_h)), the eigenvectors (the DVR coefficients

@@ -1,6 +1,6 @@
 //
 //  PsiLabEngine.swift
-//  MacQC
+//  PsiLab
 //
 //  Swift wrapper around the C API of the C++ backend (psilab_run / psilab_free)
 //  and Codable models that mirror the JSON format documented in README.md.
@@ -19,7 +19,7 @@ import Foundation
 /// Gaussian basis set of the library the general path (R, basis, angle, method, job, …). The
 /// backend echoes only the keys of the selected path (the Szabo–Ostlund echo has no "molecule"),
 /// so every key is optional when decoding.
-nonisolated struct MacQCInput: Codable, Sendable, Equatable {
+nonisolated struct PsiLabInput: Codable, Sendable, Equatable {
     var molecule: String = "HeH+"
     var R: Double = 1.4632          // bohr (H2O, H2O2: O–H; NH3: N–H)
     var zeta1: Double = 2.0925
@@ -84,7 +84,7 @@ nonisolated struct MacQCInput: Codable, Sendable, Equatable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        let d = MacQCInput()
+        let d = PsiLabInput()
         molecule = try c.decodeIfPresent(String.self, forKey: .molecule) ?? d.molecule
         R = try c.decodeIfPresent(Double.self, forKey: .R) ?? d.R
         zeta1 = try c.decodeIfPresent(Double.self, forKey: .zeta1) ?? d.zeta1
@@ -145,7 +145,7 @@ nonisolated struct MacQCInput: Codable, Sendable, Equatable {
 // MARK: - Output
 
 /// The 16 unique integrals, named exactly as in the FORTRAN program.
-nonisolated struct MacQCIntegrals: Codable, Sendable, Equatable {
+nonisolated struct PsiLabIntegrals: Codable, Sendable, Equatable {
     var S12: Double
     var T11: Double
     var T12: Double
@@ -175,7 +175,7 @@ nonisolated struct MacQCIntegrals: Codable, Sendable, Equatable {
     }
 }
 
-nonisolated struct MacQCSCFIteration: Codable, Sendable, Equatable, Identifiable {
+nonisolated struct PsiLabSCFIteration: Codable, Sendable, Equatable, Identifiable {
     var iteration: Int
     var electronicEnergy: Double
     var deltaP: Double
@@ -183,7 +183,7 @@ nonisolated struct MacQCSCFIteration: Codable, Sendable, Equatable, Identifiable
     var id: Int { iteration }
 }
 
-nonisolated struct MacQCHF: Codable, Sendable, Equatable {
+nonisolated struct PsiLabHF: Codable, Sendable, Equatable {
     var converged: Bool
     var iterations: Int
     var electronicEnergy: Double
@@ -198,51 +198,51 @@ nonisolated struct MacQCHF: Codable, Sendable, Equatable {
     var F: [[Double]]
     var G: [[Double]]
     var PS: [[Double]]
-    var integrals: MacQCIntegrals
-    var scfHistory: [MacQCSCFIteration]
+    var integrals: PsiLabIntegrals
+    var scfHistory: [PsiLabSCFIteration]
 }
 
-nonisolated struct MacQCFCIState: Codable, Sendable, Equatable {
+nonisolated struct PsiLabFCIState: Codable, Sendable, Equatable {
     var energy: Double
     var S2: Double
     var spin: String
     var vector: [Double]
 }
 
-nonisolated struct MacQCSingletWeight: Codable, Sendable, Equatable {
+nonisolated struct PsiLabSingletWeight: Codable, Sendable, Equatable {
     var configuration: String
     var weight: Double
 }
 
-nonisolated struct MacQCFCI: Codable, Sendable, Equatable {
+nonisolated struct PsiLabFCI: Codable, Sendable, Equatable {
     var totalEnergy: Double
     var electronicEnergy: Double
     var correlationEnergy: Double
-    var states: [MacQCFCIState]
+    var states: [PsiLabFCIState]
     var groundStateVector: [Double]
     var determinants: [String]
-    var singletWeights: [MacQCSingletWeight]
+    var singletWeights: [PsiLabSingletWeight]
 }
 
 // MARK: - Output of the general molecules (H2, LiH, H2O)
 
-nonisolated struct MacQCAtom: Codable, Sendable, Equatable {
+nonisolated struct PsiLabAtom: Codable, Sendable, Equatable {
     var symbol: String
     var Z: Int
     var position: [Double]   // bohr
-    var ecp: MacQCEcp?       // 14.0: in the orbitals object, the atom's effective core potential
+    var ecp: PsiLabEcp?       // 14.0: in the orbitals object, the atom's effective core potential
 }
 
 /// 14.0: an effective core potential U = U_L + Σ_l |lm⟩[U_l − U_L]⟨lm| with Gaussian terms
 /// c·exp(−a r²), each term [a, c].
-nonisolated struct MacQCEcp: Codable, Sendable, Equatable {
+nonisolated struct PsiLabEcp: Codable, Sendable, Equatable {
     var core: Int                    // core electrons replaced
     var L: Int                       // angular momentum of the local part
     var local: [[Double]]            // U_L
     var projected: [[[Double]]]      // U_l − U_L, l = 0 … L−1
 }
 
-nonisolated struct MacQCMoleculeInfo: Codable, Sendable, Equatable {
+nonisolated struct PsiLabMoleculeInfo: Codable, Sendable, Equatable {
     var name: String
     var electrons: Int
     var charge: Int
@@ -251,7 +251,7 @@ nonisolated struct MacQCMoleculeInfo: Codable, Sendable, Equatable {
     var ROO: Double?         // bohr (H2O2)
     var dihedral: Double?    // degrees (H2O2)
     var nuclearRepulsion: Double
-    var atoms: [MacQCAtom]
+    var atoms: [PsiLabAtom]
     // ΨLab 9.0
     var formula: String?     // Hill order, e.g. "CO2"
     var custom: Bool?
@@ -259,7 +259,7 @@ nonisolated struct MacQCMoleculeInfo: Codable, Sendable, Equatable {
     var coreElectrons: Int?  // 14.0: replaced by effective core potentials (0 or nil: none)
 }
 
-nonisolated struct MacQCAtomBasis: Codable, Sendable, Equatable {
+nonisolated struct PsiLabAtomBasis: Codable, Sendable, Equatable {
     var symbol: String
     var basis: String
     var contraction: String
@@ -269,19 +269,19 @@ nonisolated struct MacQCAtomBasis: Codable, Sendable, Equatable {
     var ecpElectrons: Int?
 }
 
-nonisolated struct MacQCBasisInfo: Codable, Sendable, Equatable {
+nonisolated struct PsiLabBasisInfo: Codable, Sendable, Equatable {
     var name: String
     var functions: Int
     var shells: Int
     var maxL: Int
-    var atoms: [MacQCAtomBasis]
+    var atoms: [PsiLabAtomBasis]
     /// 14.0 (nil in older results: spherical): the d shells are Cartesian (6D, the 6-31G family),
     /// and the kind of functions in words, e.g. "spherical harmonics (5D, 7F)".
     var cartesianD: Bool?
     var functionTypes: String?
 }
 
-nonisolated struct MacQCFCIEstimate: Codable, Sendable, Equatable {
+nonisolated struct PsiLabFCIEstimate: Codable, Sendable, Equatable {
     var orbitals: Int
     var alphaElectrons: Int
     var betaElectrons: Int
@@ -294,7 +294,7 @@ nonisolated struct MacQCFCIEstimate: Codable, Sendable, Equatable {
     var reason: String?
 }
 
-nonisolated struct MacQCEstimate: Codable, Sendable, Equatable {
+nonisolated struct PsiLabEstimate: Codable, Sendable, Equatable {
     var basisFunctions: Int
     var uniqueIntegrals: Double
     var integralMemoryMB: Double
@@ -303,11 +303,11 @@ nonisolated struct MacQCEstimate: Codable, Sendable, Equatable {
     var rhfSeconds: Double
     var totalSeconds: Double
     var longCalculation: Bool
-    var fci: MacQCFCIEstimate?
-    var coupledCluster: MacQCCCEstimate?
+    var fci: PsiLabFCIEstimate?
+    var coupledCluster: PsiLabCCEstimate?
 }
 
-nonisolated struct MacQCCCEstimate: Codable, Sendable, Equatable {
+nonisolated struct PsiLabCCEstimate: Codable, Sendable, Equatable {
     var method: String
     var engine: String
     var occupied: Int
@@ -323,7 +323,7 @@ nonisolated struct MacQCCCEstimate: Codable, Sendable, Equatable {
     var reason: String?
 }
 
-nonisolated struct MacQCRHFIteration: Codable, Sendable, Equatable, Identifiable {
+nonisolated struct PsiLabRHFIteration: Codable, Sendable, Equatable, Identifiable {
     var iteration: Int
     var totalEnergy: Double
     var deltaE: Double
@@ -333,7 +333,7 @@ nonisolated struct MacQCRHFIteration: Codable, Sendable, Equatable, Identifiable
     var id: Int { iteration }
 }
 
-nonisolated struct MacQCRHF: Codable, Sendable, Equatable {
+nonisolated struct PsiLabRHF: Codable, Sendable, Equatable {
     var converged: Bool
     var iterations: Int
     var totalEnergy: Double
@@ -354,7 +354,7 @@ nonisolated struct MacQCRHF: Codable, Sendable, Equatable {
     var threads: Int
     var integralSeconds: Double
     var scfSeconds: Double
-    var scfHistory: [MacQCRHFIteration]
+    var scfHistory: [PsiLabRHFIteration]
     // ΨLab 15.0: the reference (RHF, UHF, ROHF), spin and ⟨S²⟩ (open shells)
     var reference: String?
     var multiplicity: Int?
@@ -366,12 +366,12 @@ nonisolated struct MacQCRHF: Codable, Sendable, Equatable {
 
 /// ΨLab 15.0: a method of the spin-orbital engine (MP2–MP5, CISD … CISDTQ, QCISD … QCISDTQ, and
 /// coupled cluster on open-shell references): energies, the energy terms (E(2), E(3), (T), …).
-nonisolated struct MacQCCorrelatedTerm: Codable, Sendable, Equatable {
+nonisolated struct PsiLabCorrelatedTerm: Codable, Sendable, Equatable {
     var label: String
     var value: Double
 }
 
-nonisolated struct MacQCCorrelated: Codable, Sendable, Equatable {
+nonisolated struct PsiLabCorrelated: Codable, Sendable, Equatable {
     var method: String
     var label: String?            // with the reference prefix, e.g. "UMP2"
     var reference: String?
@@ -381,20 +381,20 @@ nonisolated struct MacQCCorrelated: Codable, Sendable, Equatable {
     var correlationEnergy: Double
     var totalEnergy: Double
     var t1Diagnostic: Double?
-    var terms: [MacQCCorrelatedTerm]?
+    var terms: [PsiLabCorrelatedTerm]?
     var seconds: Double?
 
     var title: String { label ?? method }
 }
 
-nonisolated struct MacQCDeterminant: Codable, Sendable, Equatable {
+nonisolated struct PsiLabDeterminant: Codable, Sendable, Equatable {
     var coefficient: Double
     var alpha: [Int]
     var beta: [Int]
     var excitation: Int
 }
 
-nonisolated struct MacQCDavidsonIteration: Codable, Sendable, Equatable, Identifiable {
+nonisolated struct PsiLabDavidsonIteration: Codable, Sendable, Equatable, Identifiable {
     var iteration: Int
     var totalEnergy: Double
     var residual: Double
@@ -403,7 +403,7 @@ nonisolated struct MacQCDavidsonIteration: Codable, Sendable, Equatable, Identif
     var id: Int { iteration }
 }
 
-nonisolated struct MacQCFullCI: Codable, Sendable, Equatable {
+nonisolated struct PsiLabFullCI: Codable, Sendable, Equatable {
     var converged: Bool
     var iterations: Int
     var totalEnergy: Double
@@ -417,9 +417,9 @@ nonisolated struct MacQCFullCI: Codable, Sendable, Equatable {
     var alphaStrings: Double
     var betaStrings: Double
     var determinants: Double
-    var leadingDeterminants: [MacQCDeterminant]
+    var leadingDeterminants: [PsiLabDeterminant]
     var naturalOccupations: [Double]
-    var history: [MacQCDavidsonIteration]
+    var history: [PsiLabDavidsonIteration]
     var transformSeconds: Double
     var ciSeconds: Double
     // ΨLab 15.0: spin adaptation (configuration state functions of the requested spin)
@@ -427,7 +427,7 @@ nonisolated struct MacQCFullCI: Codable, Sendable, Equatable {
     var spin: Double?
 }
 
-nonisolated struct MacQCCCAmplitude: Codable, Sendable, Equatable {
+nonisolated struct PsiLabCCAmplitude: Codable, Sendable, Equatable {
     var value: Double
     var rank: Int
     var occupied: [Int]
@@ -435,7 +435,7 @@ nonisolated struct MacQCCCAmplitude: Codable, Sendable, Equatable {
     var spins: String
 }
 
-nonisolated struct MacQCCCIteration: Codable, Sendable, Equatable, Identifiable {
+nonisolated struct PsiLabCCIteration: Codable, Sendable, Equatable, Identifiable {
     var iteration: Int
     var totalEnergy: Double
     var correlationEnergy: Double
@@ -446,7 +446,7 @@ nonisolated struct MacQCCCIteration: Codable, Sendable, Equatable, Identifiable 
 }
 
 /// Coupled-cluster result (CCSD, CCSD(T), CCSDT, CCSDTQ).
-nonisolated struct MacQCCoupledCluster: Codable, Sendable, Equatable {
+nonisolated struct PsiLabCoupledCluster: Codable, Sendable, Equatable {
     var method: String
     var engine: String
     var converged: Bool
@@ -461,8 +461,8 @@ nonisolated struct MacQCCoupledCluster: Codable, Sendable, Equatable {
     var t1Diagnostic: Double
     var amplitudeCounts: [Double]      // index = rank
     var amplitudeNorms: [Double]
-    var leadingAmplitudes: [MacQCCCAmplitude]
-    var history: [MacQCCCIteration]
+    var leadingAmplitudes: [PsiLabCCAmplitude]
+    var history: [PsiLabCCIteration]
     var ladder: String?
     var transformSeconds: Double
     var ccSeconds: Double
@@ -478,8 +478,8 @@ nonisolated struct MacQCCoupledCluster: Codable, Sendable, Equatable {
 /// distances, their mean and the H–O–H angle in degrees; H₂O₂: also R(O–O), both O–O–H angles
 /// and the dihedral angle; NH₃: the three N–H distances and H–N–H angles, their means and the
 /// pyramidality 360° − ΣH–N–H).
-nonisolated struct MacQCGeometry: Codable, Sendable, Equatable {
-    var atoms: [MacQCAtom]
+nonisolated struct PsiLabGeometry: Codable, Sendable, Equatable {
+    var atoms: [PsiLabAtom]
     var R: Double?
     var R1: Double?
     var R2: Double?
@@ -493,7 +493,7 @@ nonisolated struct MacQCGeometry: Codable, Sendable, Equatable {
     var pyramidal: Double?
 }
 
-nonisolated struct MacQCJobStep: Codable, Sendable, Equatable, Identifiable {
+nonisolated struct PsiLabJobStep: Codable, Sendable, Equatable, Identifiable {
     var name: String
     var method: String
     var basis: String
@@ -507,8 +507,8 @@ nonisolated struct MacQCJobStep: Codable, Sendable, Equatable, Identifiable {
     var id: String { name }
 }
 
-nonisolated struct MacQCJobEstimate: Codable, Sendable, Equatable {
-    var steps: [MacQCJobStep]
+nonisolated struct PsiLabJobEstimate: Codable, Sendable, Equatable {
+    var steps: [PsiLabJobStep]
     var totalSeconds: Double
     var memoryMB: Double
     var longCalculation: Bool
@@ -517,24 +517,24 @@ nonisolated struct MacQCJobEstimate: Codable, Sendable, Equatable {
     var notes: [String]
 }
 
-nonisolated struct MacQCJobInfo: Codable, Sendable, Equatable {
+nonisolated struct PsiLabJobInfo: Codable, Sendable, Equatable {
     var type: String
     var title: String
     var termination: String          // "normal", "error", "refused", "cancelled", "estimate"
     var completed: Bool
     var message: String?
-    var estimate: MacQCJobEstimate
+    var estimate: PsiLabJobEstimate
     var warnings: [String]
     var seconds: Double
-    var initialGeometry: MacQCGeometry?
-    var finalGeometry: MacQCGeometry?
+    var initialGeometry: PsiLabGeometry?
+    var finalGeometry: PsiLabGeometry?
     var finalEnergy: Double?
     var finalEnergyLabel: String?
     var singlePointMethod: String?
     var singlePointBasis: String?
 }
 
-nonisolated struct MacQCParameter: Codable, Sendable, Equatable, Identifiable {
+nonisolated struct PsiLabParameter: Codable, Sendable, Equatable, Identifiable {
     var name: String
     var value: Double                // bohr or degrees
     var angle: Bool
@@ -542,7 +542,7 @@ nonisolated struct MacQCParameter: Codable, Sendable, Equatable, Identifiable {
     var id: String { name }
 }
 
-nonisolated struct MacQCInternalCoordinate: Codable, Sendable, Equatable, Identifiable {
+nonisolated struct PsiLabInternalCoordinate: Codable, Sendable, Equatable, Identifiable {
     var name: String
     var definition: String
     var value: Double                // bohr or radians
@@ -552,7 +552,7 @@ nonisolated struct MacQCInternalCoordinate: Codable, Sendable, Equatable, Identi
     var id: String { name }
 }
 
-nonisolated struct MacQCConvergenceItem: Codable, Sendable, Equatable, Identifiable {
+nonisolated struct PsiLabConvergenceItem: Codable, Sendable, Equatable, Identifiable {
     var name: String
     var value: Double?
     var threshold: Double
@@ -564,7 +564,7 @@ nonisolated struct MacQCConvergenceItem: Codable, Sendable, Equatable, Identifia
 
 /// A step of the transition-state search (ΨLab 7.0): the Hessian's eigenvalues (internal
 /// coordinates), the followed mode and the shifts of the partitioned RFO step.
-nonisolated struct MacQCTSStep: Codable, Sendable, Equatable {
+nonisolated struct PsiLabTSStep: Codable, Sendable, Equatable {
     var hessianEigenvalues: [Double]
     var negativeEigenvalues: Int
     var followedEigenvalue: Double?
@@ -576,13 +576,13 @@ nonisolated struct MacQCTSStep: Codable, Sendable, Equatable {
     var hessianComputed: Bool
 }
 
-nonisolated struct MacQCOptimizationStep: Codable, Sendable, Equatable, Identifiable {
+nonisolated struct PsiLabOptimizationStep: Codable, Sendable, Equatable, Identifiable {
     var step: Int
     var energy: Double
     var deltaE: Double?
-    var geometry: MacQCGeometry
-    var coordinates: [MacQCInternalCoordinate]
-    var convergence: [MacQCConvergenceItem]
+    var geometry: PsiLabGeometry
+    var coordinates: [PsiLabInternalCoordinate]
+    var convergence: [PsiLabConvergenceItem]
     var converged: Bool
     var hessianUpdate: String
     var trustRadius: Double
@@ -592,7 +592,7 @@ nonisolated struct MacQCOptimizationStep: Codable, Sendable, Equatable, Identifi
     var ratio: Double?
     var warnings: [String]
     var seconds: Double
-    var ts: MacQCTSStep?             // transition-state search only
+    var ts: PsiLabTSStep?             // transition-state search only
 
     var id: Int { step }
 
@@ -602,7 +602,7 @@ nonisolated struct MacQCOptimizationStep: Codable, Sendable, Equatable, Identifi
     }
 }
 
-nonisolated struct MacQCCriteria: Codable, Sendable, Equatable {
+nonisolated struct PsiLabCriteria: Codable, Sendable, Equatable {
     var maxForce: Double
     var rmsForce: Double
     var maxDisplacement: Double
@@ -610,23 +610,23 @@ nonisolated struct MacQCCriteria: Codable, Sendable, Equatable {
     var energy: Double
 }
 
-nonisolated struct MacQCOptimization: Codable, Sendable, Equatable {
+nonisolated struct PsiLabOptimization: Codable, Sendable, Equatable {
     var converged: Bool
     var steps: Int
     var message: String
     var initialHessian: String
     var gradient: String?
-    var criteria: MacQCCriteria
+    var criteria: PsiLabCriteria
     var initialEnergy: Double
     var finalEnergy: Double
-    var initialGeometry: MacQCGeometry
-    var finalGeometry: MacQCGeometry
-    var initialParameters: [MacQCParameter]
-    var finalParameters: [MacQCParameter]
+    var initialGeometry: PsiLabGeometry
+    var finalGeometry: PsiLabGeometry
+    var initialParameters: [PsiLabParameter]
+    var finalParameters: [PsiLabParameter]
     var symmetricStart: Bool
     var symmetricEnd: Bool
     var symmetryDeviation: Double
-    var history: [MacQCOptimizationStep]
+    var history: [PsiLabOptimizationStep]
     var seconds: Double
     // ΨLab 7.0: transition-state search
     var transitionState: Bool?
@@ -638,7 +638,7 @@ nonisolated struct MacQCOptimization: Codable, Sendable, Equatable {
     var isTransitionState: Bool { transitionState ?? false }
 }
 
-nonisolated struct MacQCNormalMode: Codable, Sendable, Equatable {
+nonisolated struct PsiLabNormalMode: Codable, Sendable, Equatable {
     var wavenumber: Double           // cm⁻¹, negative = imaginary
     var imaginary: Bool
     var symmetry: String
@@ -648,7 +648,7 @@ nonisolated struct MacQCNormalMode: Codable, Sendable, Equatable {
     var displacement: [[Double]]     // normalised Cartesian displacement per atom
 }
 
-nonisolated struct MacQCFrequencies: Codable, Sendable, Equatable {
+nonisolated struct PsiLabFrequencies: Codable, Sendable, Equatable {
     var analytic: Bool
     var description: String
     var numericalReason: String?
@@ -663,30 +663,30 @@ nonisolated struct MacQCFrequencies: Codable, Sendable, Equatable {
     var vibrations: Int
     var masses: [Double]
     var isotopes: [String]
-    var geometry: MacQCGeometry
+    var geometry: PsiLabGeometry
     var energy: Double
     var lowFrequencies: [Double]
-    var modes: [MacQCNormalMode]
+    var modes: [PsiLabNormalMode]
     var seconds: Double
 }
 
-nonisolated struct MacQCThermoTerm: Codable, Sendable, Equatable {
+nonisolated struct PsiLabThermoTerm: Codable, Sendable, Equatable {
     var energy: Double               // J/mol
     var entropy: Double              // J/(mol K)
     var cv: Double                   // J/(mol K)
     var q: Double
 }
 
-nonisolated struct MacQCThermoTerms: Codable, Sendable, Equatable {
-    var translation: MacQCThermoTerm
-    var rotation: MacQCThermoTerm
-    var vibration: MacQCThermoTerm
-    var electronic: MacQCThermoTerm
-    var total: MacQCThermoTerm
+nonisolated struct PsiLabThermoTerms: Codable, Sendable, Equatable {
+    var translation: PsiLabThermoTerm
+    var rotation: PsiLabThermoTerm
+    var vibration: PsiLabThermoTerm
+    var electronic: PsiLabThermoTerm
+    var total: PsiLabThermoTerm
 }
 
 /// Thermal corrections (J/mol) or totals (E_h).
-nonisolated struct MacQCThermoValues: Codable, Sendable, Equatable {
+nonisolated struct PsiLabThermoValues: Codable, Sendable, Equatable {
     var zeroPoint: Double
     var thermalEnergy: Double
     var enthalpy: Double
@@ -694,7 +694,7 @@ nonisolated struct MacQCThermoValues: Codable, Sendable, Equatable {
     var helmholtz: Double
 }
 
-nonisolated struct MacQCThermochemistry: Codable, Sendable, Equatable {
+nonisolated struct PsiLabThermochemistry: Codable, Sendable, Equatable {
     var temperature: Double
     var pressure: Double
     var symmetryNumber: Int
@@ -707,27 +707,27 @@ nonisolated struct MacQCThermochemistry: Codable, Sendable, Equatable {
     var vibrationalTemperatures: [Double]
     var excludedModes: Int
     var warnings: [String]
-    var terms: MacQCThermoTerms
+    var terms: PsiLabThermoTerms
     var zeroPointEnergy: Double              // J/mol
-    var corrections: MacQCThermoValues       // J/mol
+    var corrections: PsiLabThermoValues       // J/mol
     var electronicEnergy: Double             // E_h
-    var totals: MacQCThermoValues            // E_h
+    var totals: PsiLabThermoValues            // E_h
 }
 
-nonisolated struct MacQCSinglePoint: Codable, Sendable, Equatable {
+nonisolated struct PsiLabSinglePoint: Codable, Sendable, Equatable {
     var method: String
     var energy: Double
     var converged: Bool
     var rhfEnergy: Double
     var correlationEnergy: Double
-    var geometry: MacQCGeometry
+    var geometry: PsiLabGeometry
     var warnings: [String]
     var seconds: Double
 }
 
 // MARK: - Relaxed scan (ΨLab 7.0)
 
-nonisolated struct MacQCScanCoordinate: Codable, Sendable, Equatable {
+nonisolated struct PsiLabScanCoordinate: Codable, Sendable, Equatable {
     var type: String                 // "bond", "angle", "dihedral"
     var letter: String               // "B", "A", "D"
     var atoms: [Int]                 // atom numbers from 1
@@ -735,13 +735,13 @@ nonisolated struct MacQCScanCoordinate: Codable, Sendable, Equatable {
     var unit: String                 // "angstrom" or "degrees"
 }
 
-nonisolated struct MacQCScanOptimizationStep: Codable, Sendable, Equatable {
+nonisolated struct PsiLabScanOptimizationStep: Codable, Sendable, Equatable {
     var step: Int
     var energy: Double
     var maxForce: Double?
 }
 
-nonisolated struct MacQCScanPoint: Codable, Sendable, Equatable, Identifiable {
+nonisolated struct PsiLabScanPoint: Codable, Sendable, Equatable, Identifiable {
     var index: Int
     var value: Double                // target, Å or degrees
     var measured: Double             // at the optimised geometry
@@ -750,16 +750,16 @@ nonisolated struct MacQCScanPoint: Codable, Sendable, Equatable, Identifiable {
     var converged: Bool
     var steps: Int
     var maxForce: Double?
-    var geometry: MacQCGeometry
-    var parameters: [MacQCParameter]
-    var optimizationSteps: [MacQCScanOptimizationStep]
+    var geometry: PsiLabGeometry
+    var parameters: [PsiLabParameter]
+    var optimizationSteps: [PsiLabScanOptimizationStep]
     var warnings: [String]
     var seconds: Double
 
     var id: Int { index }
 }
 
-nonisolated struct MacQCScanExtremum: Codable, Sendable, Equatable, Identifiable {
+nonisolated struct PsiLabScanExtremum: Codable, Sendable, Equatable, Identifiable {
     var kind: String                 // "minimum" or "maximum"
     var index: Int                   // scan point next to it
     var value: Double                // parabola through the point and its neighbours (Å or degrees)
@@ -770,8 +770,8 @@ nonisolated struct MacQCScanExtremum: Codable, Sendable, Equatable, Identifiable
 
 /// A relaxed potential-energy scan (Gaussian Opt=ModRedundant with S): one constrained
 /// optimisation per value of the scanned coordinate.
-nonisolated struct MacQCScan: Codable, Sendable, Equatable {
-    var coordinate: MacQCScanCoordinate
+nonisolated struct PsiLabScan: Codable, Sendable, Equatable {
+    var coordinate: PsiLabScanCoordinate
     var start: Double
     var stepSize: Double
     var steps: Int
@@ -781,8 +781,8 @@ nonisolated struct MacQCScan: Codable, Sendable, Equatable {
     var message: String
     var lowest: Int
     var highest: Int
-    var points: [MacQCScanPoint]
-    var extrema: [MacQCScanExtremum]
+    var points: [PsiLabScanPoint]
+    var extrema: [PsiLabScanExtremum]
     var seconds: Double
 
     var isAngular: Bool { coordinate.unit == "degrees" }
@@ -792,7 +792,7 @@ nonisolated struct MacQCScan: Codable, Sendable, Equatable {
 
 /// A contracted shell of real solid-harmonic Gaussians or (14.0) of Cartesian Gaussians
 /// (coefficients include all normalisation).
-nonisolated struct MacQCShell: Codable, Sendable, Equatable {
+nonisolated struct PsiLabShell: Codable, Sendable, Equatable {
     var l: Int
     var atom: Int
     var center: [Double]             // bohr
@@ -807,7 +807,7 @@ nonisolated struct MacQCShell: Codable, Sendable, Equatable {
     var size: Int { isCartesian ? (l + 1) * (l + 2) / 2 : 2 * l + 1 }
 }
 
-nonisolated struct MacQCOrbitalInfo: Codable, Sendable, Equatable, Identifiable {
+nonisolated struct PsiLabOrbitalInfo: Codable, Sendable, Equatable, Identifiable {
     var number: Int                  // 1-based, in energy order (canonical) or occupation order (natural)
     var energy: Double?              // E_h (canonical orbitals)
     var occupation: Double           // 2 or 0 (RHF), natural occupation (Full-CI)
@@ -816,10 +816,10 @@ nonisolated struct MacQCOrbitalInfo: Codable, Sendable, Equatable, Identifiable 
     var id: Int { number }
 }
 
-nonisolated struct MacQCOrbitalSet: Codable, Sendable, Equatable {
+nonisolated struct PsiLabOrbitalSet: Codable, Sendable, Equatable {
     var kind: String                 // "canonical" or "natural"
     var title: String
-    var orbitals: [MacQCOrbitalInfo]
+    var orbitals: [PsiLabOrbitalInfo]
     var coefficients: [[Double]]     // per orbital, the AO coefficients
 
     var isNatural: Bool { kind == "natural" }
@@ -828,12 +828,12 @@ nonisolated struct MacQCOrbitalSet: Codable, Sendable, Equatable {
 /// The "orbitals" object of the output: atoms, basis and orbital sets (RHF canonical orbitals,
 /// all occupied and up to ten virtual ones; Full-CI natural orbitals; for HeH⁺ in STO-nG the
 /// two Szabo–Ostlund orbitals). Passed back to the backend to draw an orbital.
-nonisolated struct MacQCOrbitals: Codable, Sendable, Equatable {
+nonisolated struct PsiLabOrbitals: Codable, Sendable, Equatable {
     var basis: String
     var functions: Int
-    var atoms: [MacQCAtom]
-    var shells: [MacQCShell]
-    var sets: [MacQCOrbitalSet]
+    var atoms: [PsiLabAtom]
+    var shells: [PsiLabShell]
+    var sets: [PsiLabOrbitalSet]
 }
 
 /// An isosurface: positions (bohr) and unit normals, three floats per vertex; three indices per
@@ -850,32 +850,32 @@ nonisolated struct OrbitalMesh: Sendable, Equatable {
 /// Output JSON of `psilab_run`. HeH+: `hf` / `fci` (null when the backend reports an error
 /// before producing them). H2, LiH, H2O: `molecule`, `basis`, `estimate`, `notes`,
 /// `warnings`, `refusal`, `rhf`, `fullCI`, `coupledCluster`.
-nonisolated struct MacQCOutput: Codable, Sendable, Equatable {
-    var input: MacQCInput
+nonisolated struct PsiLabOutput: Codable, Sendable, Equatable {
+    var input: PsiLabInput
     var error: String?
-    var hf: MacQCHF?
-    var fci: MacQCFCI?
+    var hf: PsiLabHF?
+    var fci: PsiLabFCI?
     var report: String
-    var molecule: MacQCMoleculeInfo?
-    var basis: MacQCBasisInfo?
-    var estimate: MacQCEstimate?
+    var molecule: PsiLabMoleculeInfo?
+    var basis: PsiLabBasisInfo?
+    var estimate: PsiLabEstimate?
     var notes: [String]?
     var warnings: [String]?
     var refusal: String?
-    var rhf: MacQCRHF?
-    var fullCI: MacQCFullCI?
-    var coupledCluster: MacQCCoupledCluster?
-    var correlated: MacQCCorrelated?   // 15.0: the spin-orbital engine's methods
+    var rhf: PsiLabRHF?
+    var fullCI: PsiLabFullCI?
+    var coupledCluster: PsiLabCoupledCluster?
+    var correlated: PsiLabCorrelated?   // 15.0: the spin-orbital engine's methods
     var reference: String?             // 15.0: RHF, UHF or ROHF
     // ΨLab 5.0 (H2, LiH, H2O): the job and its output file; rhf / fullCI / coupledCluster /
     // molecule / basis describe the final energy calculation of the job.
-    var job: MacQCJobInfo?
-    var optimization: MacQCOptimization?
-    var frequencies: MacQCFrequencies?
-    var thermochemistry: MacQCThermochemistry?
-    var singlePoint: MacQCSinglePoint?
-    var scan: MacQCScan?             // ΨLab 7.0: job "scan"
-    var orbitals: MacQCOrbitals?     // ΨLab 8.0: molecular orbitals of the final calculation
+    var job: PsiLabJobInfo?
+    var optimization: PsiLabOptimization?
+    var frequencies: PsiLabFrequencies?
+    var thermochemistry: PsiLabThermochemistry?
+    var singlePoint: PsiLabSinglePoint?
+    var scan: PsiLabScan?             // ΨLab 7.0: job "scan"
+    var orbitals: PsiLabOrbitals?     // ΨLab 8.0: molecular orbitals of the final calculation
     var output: String?
 
     /// Energy of the correlated method of this result (Full-CI or coupled cluster).
@@ -923,7 +923,7 @@ nonisolated struct MacQCOutput: Codable, Sendable, Equatable {
 // MARK: - Jobs (cancellation and progress)
 
 /// Progress of a running calculation, as reported by the backend.
-nonisolated struct MacQCProgress: Sendable, Equatable {
+nonisolated struct PsiLabProgress: Sendable, Equatable {
     var stage: Int = 0        // 0 idle, 1 integrals, 2 SCF, 3 transformation, 4 Full-CI, 5 done,
                               // 6 coupled cluster, 7 (T) correction (iteration = percent);
                               // 5.0: 8 gradient, 9 Hessian, 10 CPHF, 11 Lambda, 12 optimisation,
@@ -985,7 +985,7 @@ nonisolated struct MacQCProgress: Sendable, Equatable {
 }
 
 /// A backend job handle: lets another thread cancel a running calculation and read its progress.
-nonisolated final class MacQCJob: @unchecked Sendable {
+nonisolated final class PsiLabJob: @unchecked Sendable {
     private let handle: OpaquePointer?
 
     init() {
@@ -1000,13 +1000,13 @@ nonisolated final class MacQCJob: @unchecked Sendable {
         psilab_job_cancel(handle)
     }
 
-    func progress() -> MacQCProgress {
+    func progress() -> PsiLabProgress {
         var stage: Int32 = 0
         var iteration: Int32 = 0
         var energy = 0.0
         var residual = 0.0
         psilab_job_progress(handle, &stage, &iteration, &energy, &residual)
-        return MacQCProgress(stage: Int(stage), iteration: Int(iteration), energy: energy, residual: residual)
+        return PsiLabProgress(stage: Int(stage), iteration: Int(iteration), energy: energy, residual: residual)
     }
 
     /// The output file written so far from byte `offset` on, and the total length in bytes
@@ -1030,7 +1030,7 @@ nonisolated final class MacQCJob: @unchecked Sendable {
 
 // MARK: - Engine
 
-nonisolated enum MacQCEngineError: LocalizedError {
+nonisolated enum PsiLabEngineError: LocalizedError {
     case encodingFailed
     case backendReturnedNull
     case decodingFailed(String)
@@ -1061,52 +1061,52 @@ nonisolated enum MacQCEngineError: LocalizedError {
     }
 }
 
-nonisolated enum MacQCEngine {
+nonisolated enum PsiLabEngine {
 
     /// ΨLab 9.0: reads a structure file (.xyz, .gjf, .com) given as text; `fileName` decides the
     /// format by its extension (otherwise it is recognised from the text). Throws the backend's
     /// explanation for a file that is not a valid structure.
     static func parseStructure(_ text: String, fileName: String) throws -> ParsedStructure {
-        guard let raw = psilab_parse_structure(text, fileName) else { throw MacQCEngineError.backendReturnedNull }
+        guard let raw = psilab_parse_structure(text, fileName) else { throw PsiLabEngineError.backendReturnedNull }
         defer { psilab_free(raw) }
         let json = String(cString: raw)
         let parsed: ParsedStructure
         do {
             parsed = try JSONDecoder().decode(ParsedStructure.self, from: Data(json.utf8))
         } catch {
-            throw MacQCEngineError.decodingFailed(String(describing: error))
+            throw PsiLabEngineError.decodingFailed(String(describing: error))
         }
-        if let message = parsed.error { throw MacQCEngineError.structure(message) }
+        if let message = parsed.error { throw PsiLabEngineError.structure(message) }
         return parsed
     }
 
     /// Synchronous call into the C++ backend. Blocks the calling thread, so do not call it
     /// from the main thread for long scans; use `run(_:)` instead.
-    static func runSync(_ input: MacQCInput, job: MacQCJob? = nil) throws -> MacQCOutput {
+    static func runSync(_ input: PsiLabInput, job: PsiLabJob? = nil) throws -> PsiLabOutput {
         let encoder = JSONEncoder()
         let inputData = try encoder.encode(input)
         guard let inputJSON = String(data: inputData, encoding: .utf8) else {
-            throw MacQCEngineError.encodingFailed
+            throw PsiLabEngineError.encodingFailed
         }
 
         // psilab_run_job never throws and returns a malloc'ed, NUL-terminated UTF-8 string.
         guard let raw = psilab_run_job(inputJSON, job?.pointer) else {
-            throw MacQCEngineError.backendReturnedNull
+            throw PsiLabEngineError.backendReturnedNull
         }
         defer { psilab_free(raw) }
         let outputText = String(cString: raw)
 
         do {
-            return try JSONDecoder().decode(MacQCOutput.self, from: Data(outputText.utf8))
+            return try JSONDecoder().decode(PsiLabOutput.self, from: Data(outputText.utf8))
         } catch {
-            throw MacQCEngineError.decodingFailed(String(describing: error))
+            throw PsiLabEngineError.decodingFailed(String(describing: error))
         }
     }
 
     /// Runs the calculation on a background thread.
-    static func run(_ input: MacQCInput, job: MacQCJob? = nil) async throws -> MacQCOutput {
+    static func run(_ input: PsiLabInput, job: PsiLabJob? = nil) async throws -> PsiLabOutput {
         let task = Task.detached(priority: .userInitiated) {
-            try MacQCEngine.runSync(input, job: job)
+            try PsiLabEngine.runSync(input, job: job)
         }
         return try await task.value
     }
@@ -1114,9 +1114,9 @@ nonisolated enum MacQCEngine {
     // MARK: Orbitals (ΨLab 8.0)
 
     /// The orbitals object as the JSON text the backend reads.
-    static func orbitalsJSON(_ orbitals: MacQCOrbitals) throws -> String {
+    static func orbitalsJSON(_ orbitals: PsiLabOrbitals) throws -> String {
         let data = try JSONEncoder().encode(orbitals)
-        guard let text = String(data: data, encoding: .utf8) else { throw MacQCEngineError.encodingFailed }
+        guard let text = String(data: data, encoding: .utf8) else { throw PsiLabEngineError.encodingFailed }
         return text
     }
 
@@ -1138,7 +1138,7 @@ nonisolated enum MacQCEngine {
         if let error = psilab_orbital_surface(json, Int32(setIndex), Int32(orbital), isovalue, Int32(maxPoints),
                                              &positive, &negative) {
             defer { psilab_free(error) }
-            throw MacQCEngineError.orbital(String(cString: error))
+            throw PsiLabEngineError.orbital(String(cString: error))
         }
         defer {
             psilab_mesh_free(&positive)
@@ -1153,7 +1153,7 @@ nonisolated enum MacQCEngine {
         var values = [Float](repeating: 0, count: nu * nv)
         if let error = psilab_orbital_plane(json, Int32(setIndex), Int32(orbital), origin, u, v, Int32(nu), Int32(nv), &values) {
             defer { psilab_free(error) }
-            throw MacQCEngineError.orbital(String(cString: error))
+            throw PsiLabEngineError.orbital(String(cString: error))
         }
         return values
     }
@@ -1172,11 +1172,11 @@ nonisolated enum OldResultsFile {
     static let oldFullCI = "Full CI"
 
     /// The results of a saved JSON (archive or export), of any version.
-    static func decodeOutput(_ json: String) throws -> MacQCOutput {
+    static func decodeOutput(_ json: String) throws -> PsiLabOutput {
         let decoder = JSONDecoder()
-        guard json.contains(oldFullCI) else { return try decoder.decode(MacQCOutput.self, from: Data(json.utf8)) }
+        guard json.contains(oldFullCI) else { return try decoder.decode(PsiLabOutput.self, from: Data(json.utf8)) }
         let converted = json.replacingOccurrences(of: oldFullCI, with: "Full-CI")
-        var out = try decoder.decode(MacQCOutput.self, from: Data(converted.utf8))
+        var out = try decoder.decode(PsiLabOutput.self, from: Data(converted.utf8))
         let texts = try decoder.decode(BackendTexts.self, from: Data(json.utf8))
         out.output = texts.output
         out.report = texts.report ?? out.report
@@ -1201,13 +1201,13 @@ nonisolated struct HydrogenSurfaces: Sendable {
     var maxDensity: Double
 }
 
-extension MacQCEngine {
+extension PsiLabEngine {
     /// R_nl(r) at the radii (bohr); 27.0: Z the nuclear charge (hydrogen-like ions).
     nonisolated static func hydrogenRadial(n: Int, l: Int, r: [Double], Z: Int = 1) throws -> [Double] {
         var out = [Double](repeating: 0, count: r.count)
         if let error = psilab_hydrogenic_radial(Double(Z), Int32(n), Int32(l), r, Int32(r.count), &out) {
             defer { psilab_free(error) }
-            throw MacQCEngineError.hydrogen(String(cString: error))
+            throw PsiLabEngineError.hydrogen(String(cString: error))
         }
         return out
     }
@@ -1218,7 +1218,7 @@ extension MacQCEngine {
         var out = [Double](repeating: 0, count: theta.count)
         if let error = psilab_hydrogen_angular(Int32(l), Int32(m), real ? 1 : 0, theta, phi, Int32(theta.count), &out) {
             defer { psilab_free(error) }
-            throw MacQCEngineError.hydrogen(String(cString: error))
+            throw PsiLabEngineError.hydrogen(String(cString: error))
         }
         return out
     }
@@ -1233,7 +1233,7 @@ extension MacQCEngine {
         if let error = psilab_hydrogenic_surface(Double(Z), Int32(n), Int32(l), Int32(m), real ? 1 : 0, density,
                                                 Int32(maxPoints), &positive, &negative, &half, &maxDensity) {
             defer { psilab_free(error) }
-            throw MacQCEngineError.hydrogen(String(cString: error))
+            throw PsiLabEngineError.hydrogen(String(cString: error))
         }
         defer {
             psilab_mesh_free(&positive)
@@ -1415,21 +1415,21 @@ private nonisolated struct H2PlusEnvelope: Decodable {
     var error: String?
 }
 
-extension MacQCEngine {
+extension PsiLabEngine {
     private nonisolated static func h2plusCall<T: Decodable>(_ request: H2PlusRequest, as type: T.Type) throws -> T {
         guard let data = try? JSONEncoder().encode(request), let text = String(data: data, encoding: .utf8) else {
-            throw MacQCEngineError.encodingFailed
+            throw PsiLabEngineError.encodingFailed
         }
-        guard let raw = psilab_h2plus(text) else { throw MacQCEngineError.backendReturnedNull }
+        guard let raw = psilab_h2plus(text) else { throw PsiLabEngineError.backendReturnedNull }
         defer { psilab_free(raw) }
         let reply = Data(String(cString: raw).utf8)
         if let envelope = try? JSONDecoder().decode(H2PlusEnvelope.self, from: reply), let message = envelope.error {
-            throw MacQCEngineError.h2plus(message)
+            throw PsiLabEngineError.h2plus(message)
         }
         do {
             return try JSONDecoder().decode(T.self, from: reply)
         } catch {
-            throw MacQCEngineError.decodingFailed("H₂⁺: \(error)")
+            throw PsiLabEngineError.decodingFailed("H₂⁺: \(error)")
         }
     }
 
@@ -1467,7 +1467,7 @@ extension MacQCEngine {
         if let error = psilab_h2plus_surface(R, Int32(state.m), Int32(state.q), Int32(state.k), phi.code, density,
                                             Int32(maxPoints), &positive, &negative, &half, &maxDensity) {
             defer { psilab_free(error) }
-            throw MacQCEngineError.h2plus(String(cString: error))
+            throw PsiLabEngineError.h2plus(String(cString: error))
         }
         defer {
             psilab_mesh_free(&positive)

@@ -1,6 +1,6 @@
 //
 //  AppModelCustom.swift
-//  MacQC
+//  PsiLab
 //
 //  ΨLab 9.0: the custom molecules of the app model. Opening a structure file (File ▸ Open
 //  Structure File…, or "Custom molecule…" in the molecule menu) reads it with the backend and
@@ -147,7 +147,7 @@ extension AppModel {
     func addStructure(text: String, fileName: String, select: Bool) -> SavedMolecule? {
         let parsed: ParsedStructure
         do {
-            parsed = try MacQCEngine.parseStructure(text, fileName: fileName)
+            parsed = try PsiLabEngine.parseStructure(text, fileName: fileName)
         } catch {
             let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             reportStructureError("\(fileName): \(message)")
@@ -248,7 +248,7 @@ extension AppModel {
     /// 17.0: a structure of the displayed result (a step of an optimisation, a point of a relaxed
     /// scan) as a molecule to save as .xyz or Gaussian input: its atoms, the level of the
     /// optimisation, `label` ("optimisation step 2 of 5") and its energy.
-    func resultStructure(atoms: [MacQCAtom], label: String, fileTag: String, energy: Double?) -> SavedMolecule? {
+    func resultStructure(atoms: [PsiLabAtom], label: String, fileTag: String, energy: Double?) -> SavedMolecule? {
         guard let out = result, out.isGeneral, !atoms.isEmpty else { return nil }
         let title = out.input.isCustom ? (out.input.title ?? "") : out.moleculeNameSource
         let source = MoleculeChoice(rawValue: out.input.molecule)?.title ?? "custom molecule"
@@ -321,7 +321,7 @@ extension AppModel {
     /// A point of a relaxed scan of a custom molecule as the start of a transition-state search:
     /// kept in the menu (with its level and point number) and selected, job TS optimisation +
     /// frequencies.
-    func startCustomTransitionStateSearch(from point: MacQCScanPoint) {
+    func startCustomTransitionStateSearch(from point: PsiLabScanPoint) {
         guard resultMatchesCustom, let c = customMolecule, let out = result else { return }
         var m = c
         m.id = UUID()

@@ -162,12 +162,12 @@ final class ExactSolutionTests: XCTestCase {
     /// 28.0 (review of 27.0, R-34): the errors of the hydrogen-like atom and of H₂⁺ have their own
     /// wording (27.0: every one read "The orbital could not be drawn: …").
     func testErrorWordingOfTheOneElectronSystems() {
-        XCTAssertThrowsError(try MacQCEngine.hydrogenRadial(n: 1, l: 1, r: [1.0])) { error in
+        XCTAssertThrowsError(try PsiLabEngine.hydrogenRadial(n: 1, l: 1, r: [1.0])) { error in
             XCTAssertTrue(error.localizedDescription.hasPrefix("The hydrogen-like atom could not be computed: "),
                           error.localizedDescription)
         }
-        XCTAssertEqual(MacQCEngineError.h2plus("R must be positive").errorDescription,
+        XCTAssertEqual(PsiLabEngineError.h2plus("R must be positive").errorDescription,
                        "The H₂⁺ calculation failed: R must be positive")
-        XCTAssertEqual(MacQCEngineError.orbital("no orbitals").errorDescription, "The orbital could not be drawn: no orbitals")
+        XCTAssertEqual(PsiLabEngineError.orbital("no orbitals").errorDescription, "The orbital could not be drawn: no orbitals")
     }
 }

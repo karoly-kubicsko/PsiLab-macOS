@@ -1,6 +1,6 @@
 //
 //  GeneralViews.swift
-//  MacQC
+//  PsiLab
 //
 //  Detail views of the general path (H₂, LiH, H₂O, H₂O₂, NH₃, HeH⁺ in a Gaussian
 //  basis set): summary, Hartree–Fock and Full-CI pages; the
@@ -16,7 +16,7 @@ import Foundation
 
 struct GeneralSummaryView: View {
     var model: AppModel
-    var out: MacQCOutput
+    var out: PsiLabOutput
 
     var body: some View {
         ScrollView {
@@ -166,11 +166,11 @@ struct GeneralSummaryView: View {
         }
     }
 
-    private func geometryText(_ mol: MacQCMoleculeInfo) -> String {
+    private func geometryText(_ mol: PsiLabMoleculeInfo) -> String {
         Fmt.moleculeGeometry(mol) + (mol.charge != 0 ? String(format: " · charge %+ld", mol.charge) : "")
     }
 
-    private func moleculePanel(_ mol: MacQCMoleculeInfo) -> some View {
+    private func moleculePanel(_ mol: PsiLabMoleculeInfo) -> some View {
         Grid(alignment: .trailing, horizontalSpacing: 24, verticalSpacing: 5) {
             GridRow {
                 Text("Atom").gridColumnAlignment(.leading)
@@ -211,13 +211,13 @@ struct GeneralSummaryView: View {
     }
 
     /// "26 electrons (+ 28 in ECPs), charge 0, singlet".
-    private func electronsText(_ mol: MacQCMoleculeInfo) -> String {
+    private func electronsText(_ mol: PsiLabMoleculeInfo) -> String {
         let core = mol.coreElectrons ?? 0
         let ecp = core > 0 ? " (+ \(core) in ECPs)" : ""
         return "\(mol.electrons) electrons\(ecp), charge \(mol.charge), singlet"
     }
 
-    private func basisPanel(_ b: MacQCBasisInfo) -> some View {
+    private func basisPanel(_ b: PsiLabBasisInfo) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 5) {
                 GridRow {
@@ -285,7 +285,7 @@ struct NotesPanel: View {
 
 struct GeneralHartreeFockView: View {
     var model: AppModel
-    var out: MacQCOutput
+    var out: PsiLabOutput
 
     var body: some View {
         if let rhf = out.rhf {
@@ -321,7 +321,7 @@ struct GeneralHartreeFockView: View {
         }
     }
 
-    private func orbitalGrid(_ rhf: MacQCRHF) -> some View {
+    private func orbitalGrid(_ rhf: PsiLabRHF) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 190), spacing: 18, alignment: .leading)],
                       alignment: .leading, spacing: 4) {
@@ -354,7 +354,7 @@ struct GeneralHartreeFockView: View {
         .dataPanel()
     }
 
-    private func scfTable(_ rhf: MacQCRHF) -> some View {
+    private func scfTable(_ rhf: PsiLabRHF) -> some View {
         Grid(alignment: .trailing, horizontalSpacing: 28, verticalSpacing: 5) {
             GridRow {
                 Text("Iteration").gridColumnAlignment(.leading)
@@ -386,7 +386,7 @@ struct GeneralHartreeFockView: View {
 
 struct GeneralFullCIView: View {
     var model: AppModel
-    var out: MacQCOutput
+    var out: PsiLabOutput
 
     var body: some View {
         if let f = out.fullCI {
@@ -451,7 +451,7 @@ struct GeneralFullCIView: View {
         list.map(String.init).joined(separator: " ")
     }
 
-    private func determinantTable(_ f: MacQCFullCI) -> some View {
+    private func determinantTable(_ f: PsiLabFullCI) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Grid(alignment: .trailing, horizontalSpacing: 26, verticalSpacing: 5) {
                 GridRow {
@@ -485,7 +485,7 @@ struct GeneralFullCIView: View {
 
     /// Points and line of log10(occupation) on a linear axis (a logarithmic axis cannot hold the
     /// zero baseline of bars), strongly occupied orbitals in blue, weakly occupied in orange.
-    private func occupationChart(_ f: MacQCFullCI) -> some View {
+    private func occupationChart(_ f: PsiLabFullCI) -> some View {
         let values = Array(f.naturalOccupations.prefix(20))
         let points: [(index: Int, log: Double, strong: Bool)] = values.enumerated().map { item in
             (index: item.offset + 1, log: log10(max(item.element, 1.0e-12)), strong: item.element > 0.5)
@@ -516,7 +516,7 @@ struct GeneralFullCIView: View {
         .dataPanel()
     }
 
-    private func davidsonTable(_ f: MacQCFullCI) -> some View {
+    private func davidsonTable(_ f: PsiLabFullCI) -> some View {
         Grid(alignment: .trailing, horizontalSpacing: 28, verticalSpacing: 5) {
             GridRow {
                 Text("Iteration").gridColumnAlignment(.leading)

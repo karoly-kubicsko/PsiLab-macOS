@@ -1,6 +1,6 @@
 //
 //  ElementData.swift
-//  MacQC
+//  PsiLab
 //
 //  ΨLab 9.0: the elements H … Og (Z = 1 … 118) for custom molecules: symbols, covalent radii
 //  (bonds of the drawings; the same table as the backend: Pyykkö & Atsumi for Z ≤ 36, Cordero et

@@ -1,6 +1,6 @@
 //
 //  CoupledClusterView.swift
-//  MacQC
+//  PsiLab
 //
 //  Coupled-cluster tab (H₂, LiH, H₂O): energies, (T) correction, amplitude statistics, the
 //  largest amplitudes and the convergence of the iterations.
@@ -63,7 +63,7 @@ struct CoupledClusterView: View {
         return "Choose CCSD, CCSD(T), CCSDT or CCSDTQ in the sidebar and press Run."
     }
 
-    private func energies(_ c: MacQCCoupledCluster) -> some View {
+    private func energies(_ c: PsiLabCoupledCluster) -> some View {
         let base = c.triplesCorrection != nil ? "CCSD" : c.method
         return VStack(spacing: 8) {
             InfoRow("\(model.result?.referenceLabel ?? "RHF") energy", Fmt.energy10(c.referenceEnergy))
@@ -79,7 +79,7 @@ struct CoupledClusterView: View {
         .dataPanel()
     }
 
-    private func amplitudes(_ c: MacQCCoupledCluster) -> some View {
+    private func amplitudes(_ c: PsiLabCoupledCluster) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(1..<max(c.amplitudeCounts.count, 1), id: \.self) { rank in
                 InfoRow("T\(rank)", Fmt.count(c.amplitudeCounts[rank]) + String(
@@ -103,7 +103,7 @@ struct CoupledClusterView: View {
         list.map(String.init).joined(separator: " ")
     }
 
-    private func amplitudeTable(_ c: MacQCCoupledCluster) -> some View {
+    private func amplitudeTable(_ c: PsiLabCoupledCluster) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Grid(alignment: .trailing, horizontalSpacing: 26, verticalSpacing: 5) {
                 GridRow {
@@ -136,7 +136,7 @@ struct CoupledClusterView: View {
     }
 
     /// log10 of the largest amplitude change per iteration on a linear axis.
-    private func convergenceChart(_ c: MacQCCoupledCluster) -> some View {
+    private func convergenceChart(_ c: PsiLabCoupledCluster) -> some View {
         let points: [(iteration: Int, log: Double)] = c.history.map {
             (iteration: $0.iteration, log: log10(max($0.residual, 1.0e-16)))
         }
@@ -164,7 +164,7 @@ struct CoupledClusterView: View {
         .dataPanel()
     }
 
-    private func iterationTable(_ c: MacQCCoupledCluster) -> some View {
+    private func iterationTable(_ c: PsiLabCoupledCluster) -> some View {
         Grid(alignment: .trailing, horizontalSpacing: 28, verticalSpacing: 5) {
             GridRow {
                 Text("Iteration").gridColumnAlignment(.leading)
@@ -192,7 +192,7 @@ struct CoupledClusterView: View {
 
 /// Coupled-cluster rows of the summary tab.
 struct CoupledClusterSummaryRows: View {
-    var cc: MacQCCoupledCluster
+    var cc: PsiLabCoupledCluster
 
     var body: some View {
         VStack(spacing: 8) {

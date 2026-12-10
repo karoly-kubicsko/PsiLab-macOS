@@ -1,6 +1,6 @@
 //
 //  HydrogenSummaryView.swift
-//  MacQC
+//  PsiLab
 //
 //  ΨLab 25.0: the Summary tab of the opening window: the Schrödinger equation of the hydrogen atom
 //  and its analytic solution (after the lecture notes Theoretical Chemistry, sections 1.5–1.6):

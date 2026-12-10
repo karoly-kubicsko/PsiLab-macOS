@@ -1,6 +1,6 @@
 //
 //  SidebarView.swift
-//  MacQC
+//  PsiLab
 //
 //  Input sidebar: molecule, job (ΨLab 5.0; 7.0: relaxed scan and transition-state jobs),
 //  geometry (the start of an optimisation, with the optimised values and a button that copies
@@ -1079,7 +1079,7 @@ struct EstimatePanel: View {
 
     /// Warnings of the energy and, for jobs, of the whole job (its "long calculation" warning
     /// replaces the one of a single energy).
-    private func warnings(_ out: MacQCOutput) -> [String] {
+    private func warnings(_ out: PsiLabOutput) -> [String] {
         guard let j = out.job, j.type != "energy" else { return out.warnings ?? [] }
         let own = (out.warnings ?? []).filter { !$0.hasPrefix("Long calculation") }
         return own + j.estimate.warnings

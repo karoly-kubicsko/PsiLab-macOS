@@ -1,6 +1,6 @@
 //
 //  NuclearMotion.swift
-//  MacQC
+//  PsiLab
 //
 //  ΨLab 20.0/21.0: nuclear-motion calculations (rovibrational energy levels of H₂¹⁶O, H₂¹⁷O, H₂¹⁸O
 //  and D₂¹⁶O on the CVRQD potential energy surfaces), the second kind of calculation next to the
@@ -388,17 +388,17 @@ nonisolated enum NuclearUnits {
 }
 
 nonisolated enum NuclearEngine {
-    static func run(_ input: NuclearInput, job: MacQCJob?) async throws -> NuclearResult {
+    static func run(_ input: NuclearInput, job: PsiLabJob?) async throws -> NuclearResult {
         let task = Task.detached(priority: .userInitiated) { () throws -> NuclearResult in
             let data = try JSONEncoder().encode(input)
-            guard let json = String(data: data, encoding: .utf8) else { throw MacQCEngineError.encodingFailed }
-            guard let raw = psilab_nuclear_run_job(json, job?.pointer) else { throw MacQCEngineError.backendReturnedNull }
+            guard let json = String(data: data, encoding: .utf8) else { throw PsiLabEngineError.encodingFailed }
+            guard let raw = psilab_nuclear_run_job(json, job?.pointer) else { throw PsiLabEngineError.backendReturnedNull }
             defer { psilab_free(raw) }
             let text = String(cString: raw)
             do {
                 return try JSONDecoder().decode(NuclearResult.self, from: Data(text.utf8))
             } catch {
-                throw MacQCEngineError.decodingFailed(String(describing: error))
+                throw PsiLabEngineError.decodingFailed(String(describing: error))
             }
         }
         return try await task.value
@@ -452,7 +452,7 @@ final class NuclearModel {
     var openedFile: OpenedOutputFile?
     /// 23.0: the startup example is being read (NuclearPlaceholder says so).
     var loadingExample = false
-    @ObservationIgnored private var runningJob: MacQCJob?
+    @ObservationIgnored private var runningJob: PsiLabJob?
 
     /// `launchArguments`: take the UI test's launch arguments (23.0: the first window only).
     init(launchArguments: Bool = true) {
@@ -502,7 +502,7 @@ final class NuclearModel {
         outputGeneration += 1
         runStarted = Date()
         let input = self.input
-        let handle = MacQCJob()
+        let handle = PsiLabJob()
         runningJob = handle
         let poller = Task { [weak self] in
             var offset = 0

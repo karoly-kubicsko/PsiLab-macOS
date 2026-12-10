@@ -1,6 +1,6 @@
 //
 //  NuclearDetailView.swift
-//  MacQC
+//  PsiLab
 //
 //  ΨLab 20.0/21.0: the result tabs of the nuclear-motion calculation: Levels (the energy levels, a
 //  level diagram), Geometry (the expectation values of the bond lengths and the angle of every

@@ -1,6 +1,6 @@
 //
 //  OutputView.swift
-//  MacQC
+//  PsiLab
 //
 //  Output tab: the output file of the job, streamed while it runs (H₂, LiH, H₂O), or the
 //  FORTRAN-style report of the Szabo–Ostlund calculation (HeH⁺). A read-only NSTextView keeps

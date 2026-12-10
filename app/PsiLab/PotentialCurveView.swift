@@ -1,6 +1,6 @@
 //
 //  PotentialCurveView.swift
-//  MacQC
+//  PsiLab
 //
 //  Potential-curve page of the Scan tab: single-point energies along the bond length (HeH⁺: 0.8 …
 //  5.0 bohr; the other molecules their own ranges, H₂O, H₂O₂ and NH₃ with all X–H bonds stretched

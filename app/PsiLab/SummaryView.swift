@@ -1,6 +1,6 @@
 //
 //  SummaryView.swift
-//  MacQC
+//  PsiLab
 //
 //  Summary tab: HF and FCI energies, correlation energy, nuclear repulsion, convergence.
 //

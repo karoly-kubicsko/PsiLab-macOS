@@ -1,6 +1,6 @@
 //
 //  NuclearEigenvectorView.swift
-//  MacQC
+//  PsiLab
 //
 //  ΨLab 21.0: the Eigenvectors tab of the nuclear-motion calculation. The backend sends for every
 //  level (with the eigenvectors; 21.0: at most the first 60, 22.0: all of them up to 8 million
