@@ -8,7 +8,7 @@
 #include <cmath>
 #include <cstdio>
 #include <random>
-#include "macqc/cvrqd.h"
+#include "psilab/cvrqd.h"
 extern "C" void FN(double*, double*, double*, double*);
 int main() {
     std::mt19937_64 rng(7);

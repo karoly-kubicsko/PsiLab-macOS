@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ΨLab 16.0: writes app/MacQC/BasisIdentity.swift from the basis-set files in basis/.
+"""ΨLab 16.0: writes app/PsiLab/BasisIdentity.swift from the basis-set files in basis/.
 
 For every basis set of the menu and every element H-Ar, a group number that two basis sets share
 exactly when the element has the same functions in both (the same shells, exponents and
@@ -16,7 +16,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 BASIS_DIR = os.path.join(ROOT, "basis")
-OUT = os.path.join(ROOT, "app", "MacQC", "BasisIdentity.swift")
+OUT = os.path.join(ROOT, "app", "PsiLab", "BasisIdentity.swift")
 
 MENU = ["STO-1G", "STO-2G", "STO-3G",
         "6-31G", "6-31G*", "6-31+G", "6-31+G*", "6-31+G**", "6-31++G*", "6-31++G**",

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Spin-orbital equations of ΨLab 15.0's dense spin-orbital engine (so_engine.cpp).
 
-Usage:  python3 backend/tools/so_equations.py           (verify and write backend/include/macqc/so_diagrams.inc)
+Usage:  python3 backend/tools/so_equations.py           (verify and write backend/include/psilab/so_diagrams.inc)
         python3 backend/tools/so_equations.py --check   (verify only)
 
 Every correlated method of the engine -- coupled cluster, quadratic CI, truncated CI, Moller-Plesset
@@ -49,7 +49,7 @@ import cc_diagrams as ccd  # noqa: E402
 
 MAX_RANK = 4
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-OUTPUT = ROOT / "backend" / "include" / "macqc" / "so_diagrams.inc"
+OUTPUT = ROOT / "backend" / "include" / "psilab" / "so_diagrams.inc"
 PART = "ABCD"
 HOLE = "IJKL"
 

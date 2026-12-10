@@ -9,8 +9,8 @@
 
 #include <sys/stat.h>
 
-#include "macqc/calculation.h"
-#include "macqc/macqc_api.h"
+#include "psilab/calculation.h"
+#include "psilab/psilab_api.h"
 
 namespace {
 

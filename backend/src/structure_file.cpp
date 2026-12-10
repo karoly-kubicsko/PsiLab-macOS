@@ -1,4 +1,4 @@
-#include "macqc/structure_file.h"
+#include "psilab/structure_file.h"
 
 #include <algorithm>
 #include <cctype>
@@ -8,8 +8,8 @@
 #include <cstdlib>
 #include <stdexcept>
 
-#include "macqc/basis.h"
-#include "macqc/molecular.h"
+#include "psilab/basis.h"
+#include "psilab/molecular.h"
 
 namespace macqc {
 

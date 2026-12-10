@@ -1,6 +1,6 @@
-#include "macqc/linalg.h"
+#include "psilab/linalg.h"
 
-#include "macqc/job.h"
+#include "psilab/job.h"
 
 #include <algorithm>
 #include <cmath>

@@ -94,7 +94,7 @@ w('''// CVRQD potential energy surfaces of water (H2(16)O, H2(17)O, H2(18)O, D2(
 //
 // GENERATED FILE (backend/tools/cvrqd/gen.py): do not edit by hand.
 
-#include "macqc/cvrqd.h"
+#include "psilab/cvrqd.h"
 
 #include <cmath>
 

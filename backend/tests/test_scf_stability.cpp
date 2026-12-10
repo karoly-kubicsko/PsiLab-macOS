@@ -21,9 +21,9 @@
 #include <string>
 #include <vector>
 
-#include "macqc/calculation.h"
-#include "macqc/helpers.h"
-#include "macqc/macqc_api.h"
+#include "psilab/calculation.h"
+#include "psilab/helpers.h"
+#include "psilab/psilab_api.h"
 #include "nlohmann/json.hpp"
 #include "psilab_text.h"
 

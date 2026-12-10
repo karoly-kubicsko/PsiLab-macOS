@@ -1,7 +1,7 @@
-#include "macqc/optimizer.h"
+#include "psilab/optimizer.h"
 
-#include "macqc/helpers.h"
-#include "macqc/scf_derivatives.h"
+#include "psilab/helpers.h"
+#include "psilab/scf_derivatives.h"
 
 #include <algorithm>
 #include <chrono>
@@ -9,10 +9,10 @@
 #include <cstdio>
 #include <stdexcept>
 
-#include "macqc/gto_derivatives.h"
-#include "macqc/hessian.h"
-#include "macqc/job.h"
-#include "macqc/rhf_derivatives.h"
+#include "psilab/gto_derivatives.h"
+#include "psilab/hessian.h"
+#include "psilab/job.h"
+#include "psilab/rhf_derivatives.h"
 
 namespace macqc {
 

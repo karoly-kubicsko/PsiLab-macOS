@@ -1,6 +1,6 @@
 // ΨLab 15.0: run-time loaded GPU (cuBLAS, hipBLAS) and CPU BLAS paths of gemm(); see
 // macqc/accelerators.h.
-#include "macqc/accelerators.h"
+#include "psilab/accelerators.h"
 
 #include <atomic>
 #include <cstdint>

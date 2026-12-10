@@ -1,6 +1,6 @@
-#include "macqc/gto_integrals.h"
+#include "psilab/gto_integrals.h"
 
-#include "macqc/ecp.h"
+#include "psilab/ecp.h"
 
 #include <algorithm>
 #include <array>

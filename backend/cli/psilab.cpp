@@ -15,8 +15,8 @@
 #include <chrono>
 
 #include "psilab_text.h"
-#include "macqc/nuclear_motion.h"
-#include "macqc/output.h"
+#include "psilab/nuclear_motion.h"
+#include "psilab/output.h"
 
 #if defined(__APPLE__)
 #include <mach-o/dyld.h>

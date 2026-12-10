@@ -2,7 +2,7 @@
 """Generate the ΨLab app icon (macOS asset catalog) with Pillow.
 
 Usage:  python3 app/icon/make_icon.py
-Writes app/MacQC/Assets.xcassets/AppIcon.appiconset/*.png + Contents.json and
+Writes app/PsiLab/Assets.xcassets/AppIcon.appiconset/*.png + Contents.json and
 app/icon/AppIcon-1024.png (master). Design: macOS icon grid (824 pt rounded square
 on a 1024 canvas), indigo-to-teal gradient, two faint orbital ellipses, white Ψ.
 """
@@ -13,7 +13,7 @@ import pathlib
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-ICONSET = ROOT / "app/MacQC/Assets.xcassets/AppIcon.appiconset"
+ICONSET = ROOT / "app/PsiLab/Assets.xcassets/AppIcon.appiconset"
 MASTER = ROOT / "app/icon/AppIcon-1024.png"
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
 

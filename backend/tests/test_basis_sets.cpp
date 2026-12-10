@@ -22,18 +22,18 @@
 #include <string>
 #include <vector>
 
-#include "macqc/basis.h"
-#include "macqc/ecp.h"
-#include "macqc/gradient.h"
-#include "macqc/gto_derivatives.h"
-#include "macqc/gto_integrals.h"
-#include "macqc/helpers.h"
-#include "macqc/hessian.h"
-#include "macqc/macqc_api.h"
-#include "macqc/molecule.h"
-#include "macqc/orbitals.h"
-#include "macqc/rhf.h"
-#include "macqc/structure_file.h"
+#include "psilab/basis.h"
+#include "psilab/ecp.h"
+#include "psilab/gradient.h"
+#include "psilab/gto_derivatives.h"
+#include "psilab/gto_integrals.h"
+#include "psilab/helpers.h"
+#include "psilab/hessian.h"
+#include "psilab/psilab_api.h"
+#include "psilab/molecule.h"
+#include "psilab/orbitals.h"
+#include "psilab/rhf.h"
+#include "psilab/structure_file.h"
 #include "nlohmann/json.hpp"
 
 using nlohmann::json;

@@ -23,12 +23,12 @@
 #include <string>
 #include <vector>
 
-#include "macqc/basis.h"
-#include "macqc/gto_derivatives.h"
-#include "macqc/gto_integrals.h"
-#include "macqc/helpers.h"
-#include "macqc/rhf.h"
-#include "macqc/rhf_derivatives.h"
+#include "psilab/basis.h"
+#include "psilab/gto_derivatives.h"
+#include "psilab/gto_integrals.h"
+#include "psilab/helpers.h"
+#include "psilab/rhf.h"
+#include "psilab/rhf_derivatives.h"
 #include "nlohmann/json.hpp"
 #include "test_limits.h"
 

@@ -8,8 +8,8 @@
 #include <cstdio>
 #include <string>
 
-#include "macqc/output.h"
-#include "macqc/cc.h"
+#include "psilab/output.h"
+#include "psilab/cc.h"
 
 namespace macqc {
 

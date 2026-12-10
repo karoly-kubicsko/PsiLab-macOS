@@ -13,17 +13,17 @@
 #include <stdexcept>
 #include <string>
 
-#include "macqc/calculation.h"
-#include "macqc/h2plus.h"
-#include "macqc/helpers.h"
-#include "macqc/hydrogen.h"
-#include "macqc/job.h"
-#include "macqc/jobs.h"
-#include "macqc/macqc_api.h"
-#include "macqc/nuclear_motion.h"
-#include "macqc/orbitals.h"
-#include "macqc/output.h"
-#include "macqc/structure_file.h"
+#include "psilab/calculation.h"
+#include "psilab/h2plus.h"
+#include "psilab/helpers.h"
+#include "psilab/hydrogen.h"
+#include "psilab/job.h"
+#include "psilab/jobs.h"
+#include "psilab/psilab_api.h"
+#include "psilab/nuclear_motion.h"
+#include "psilab/orbitals.h"
+#include "psilab/output.h"
+#include "psilab/structure_file.h"
 #include "nlohmann/json.hpp"
 
 namespace macqc {

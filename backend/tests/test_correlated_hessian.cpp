@@ -18,20 +18,20 @@
 #include <string>
 #include <vector>
 
-#include "macqc/basis.h"
-#include "macqc/cc.h"
-#include "macqc/cc_gradient.h"
-#include "macqc/ci.h"
-#include "macqc/correlated_hessian.h"
-#include "macqc/gradient.h"
-#include "macqc/gto_derivatives.h"
-#include "macqc/helpers.h"
-#include "macqc/molecular.h"
-#include "macqc/molecule.h"
-#include "macqc/mo_integrals.h"
-#include "macqc/rhf.h"
-#include "macqc/rhf_derivatives.h"
-#include "macqc/structure_file.h"
+#include "psilab/basis.h"
+#include "psilab/cc.h"
+#include "psilab/cc_gradient.h"
+#include "psilab/ci.h"
+#include "psilab/correlated_hessian.h"
+#include "psilab/gradient.h"
+#include "psilab/gto_derivatives.h"
+#include "psilab/helpers.h"
+#include "psilab/molecular.h"
+#include "psilab/molecule.h"
+#include "psilab/mo_integrals.h"
+#include "psilab/rhf.h"
+#include "psilab/rhf_derivatives.h"
+#include "psilab/structure_file.h"
 
 using namespace macqc;
 

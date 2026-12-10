@@ -23,10 +23,10 @@
 #include <thread>
 #include <vector>
 
-#include "macqc/cvrqd.h"
-#include "macqc/job.h"
-#include "macqc/macqc_api.h"
-#include "macqc/nuclear_motion.h"
+#include "psilab/cvrqd.h"
+#include "psilab/job.h"
+#include "psilab/psilab_api.h"
+#include "psilab/nuclear_motion.h"
 #include "nlohmann/json.hpp"
 
 namespace macqc {

@@ -12,9 +12,9 @@
 // densities in the blocks aa, bb (8-fold symmetric) and ab (alpha pair first, 4-fold symmetric).
 // The perturbed Hamiltonians are stored as pair matrices [pq][rs] (ROHF: one block for all three,
 // the alpha and beta orbitals being the same and rotating together).
-#include "macqc/open_shell_correlated.h"
+#include "psilab/open_shell_correlated.h"
 
-#include "macqc/ci.h"
+#include "psilab/ci.h"
 
 #include <algorithm>
 #include <chrono>
@@ -23,13 +23,13 @@
 #include <memory>
 #include <stdexcept>
 
-#include "macqc/correlated_gradient.h"
-#include "macqc/gradient.h"
-#include "macqc/gto_derivatives.h"
-#include "macqc/gto_integrals.h"
-#include "macqc/helpers.h"
-#include "macqc/job.h"
-#include "macqc/scf_derivatives.h"
+#include "psilab/correlated_gradient.h"
+#include "psilab/gradient.h"
+#include "psilab/gto_derivatives.h"
+#include "psilab/gto_integrals.h"
+#include "psilab/helpers.h"
+#include "psilab/job.h"
+#include "psilab/scf_derivatives.h"
 
 namespace macqc {
 

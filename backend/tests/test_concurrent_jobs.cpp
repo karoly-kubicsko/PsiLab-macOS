@@ -18,8 +18,8 @@
 #include <utility>
 #include <vector>
 
-#include "macqc/helpers.h"
-#include "macqc/macqc_api.h"
+#include "psilab/helpers.h"
+#include "psilab/psilab_api.h"
 #include "nlohmann/json.hpp"
 
 using json = nlohmann::json;

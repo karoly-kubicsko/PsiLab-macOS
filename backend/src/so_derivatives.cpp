@@ -8,16 +8,16 @@
 // the pair terms t^q' L_tt t^q from one forward-over-reverse pass per perturbation (so_second_order).
 // Every method of the engine has a Lagrangian linear in the Hamiltonian, so no second derivative
 // with respect to H appears.
-#include "macqc/so_derivatives.h"
+#include "psilab/so_derivatives.h"
 
 #include <chrono>
 #include <cmath>
 #include <stdexcept>
 
-#include "macqc/gradient.h"
-#include "macqc/gto_integrals.h"
-#include "macqc/helpers.h"
-#include "macqc/job.h"
+#include "psilab/gradient.h"
+#include "psilab/gto_integrals.h"
+#include "psilab/helpers.h"
+#include "psilab/job.h"
 
 namespace macqc {
 

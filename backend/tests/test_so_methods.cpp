@@ -27,17 +27,17 @@
 #include <string>
 #include <vector>
 
-#include "macqc/basis.h"
-#include "macqc/ci.h"
-#include "macqc/gto_derivatives.h"
-#include "macqc/molecule.h"
-#include "macqc/mo_integrals.h"
-#include "macqc/open_shell_correlated.h"
-#include "macqc/rhf.h"
-#include "macqc/scf_derivatives.h"
-#include "macqc/so_derivatives.h"
-#include "macqc/so_methods.h"
-#include "macqc/uhf_correlated.h"
+#include "psilab/basis.h"
+#include "psilab/ci.h"
+#include "psilab/gto_derivatives.h"
+#include "psilab/molecule.h"
+#include "psilab/mo_integrals.h"
+#include "psilab/open_shell_correlated.h"
+#include "psilab/rhf.h"
+#include "psilab/scf_derivatives.h"
+#include "psilab/so_derivatives.h"
+#include "psilab/so_methods.h"
+#include "psilab/uhf_correlated.h"
 #include "nlohmann/json.hpp"
 
 using nlohmann::json;

@@ -5,12 +5,12 @@
 
 #include <sys/stat.h>
 
-#include "macqc/molecule.h"
-#include "macqc/helpers.h"
-#include "macqc/output.h"
-#include "macqc/rhf.h"
-#include "macqc/scf_stability.h"
-#include "macqc/structure_file.h"
+#include "psilab/molecule.h"
+#include "psilab/helpers.h"
+#include "psilab/output.h"
+#include "psilab/rhf.h"
+#include "psilab/scf_stability.h"
+#include "psilab/structure_file.h"
 
 #include <algorithm>
 #include <cctype>

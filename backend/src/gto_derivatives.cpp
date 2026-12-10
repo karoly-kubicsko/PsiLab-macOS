@@ -1,4 +1,4 @@
-#include "macqc/gto_derivatives.h"
+#include "psilab/gto_derivatives.h"
 
 #include <algorithm>
 #include <atomic>
@@ -6,9 +6,9 @@
 #include <map>
 #include <stdexcept>
 
-#include "macqc/job.h"
-#include "macqc/parallel.h"
-#include "macqc/rhf.h"
+#include "psilab/job.h"
+#include "psilab/parallel.h"
+#include "psilab/rhf.h"
 
 namespace macqc {
 

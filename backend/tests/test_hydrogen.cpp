@@ -14,8 +14,8 @@
 #include <string>
 #include <vector>
 
-#include "macqc/hydrogen.h"
-#include "macqc/macqc_api.h"
+#include "psilab/hydrogen.h"
+#include "psilab/psilab_api.h"
 
 using namespace macqc;
 

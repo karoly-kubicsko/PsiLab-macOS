@@ -20,12 +20,12 @@
 #include <string>
 #include <vector>
 
-#include "macqc/ci.h"
-#include "macqc/gradient.h"
-#include "macqc/macqc_api.h"
-#include "macqc/molecular.h"
-#include "macqc/mo_integrals.h"
-#include "macqc/rhf.h"
+#include "psilab/ci.h"
+#include "psilab/gradient.h"
+#include "psilab/psilab_api.h"
+#include "psilab/molecular.h"
+#include "psilab/mo_integrals.h"
+#include "psilab/rhf.h"
 #include "nlohmann/json.hpp"
 #include "test_limits.h"
 

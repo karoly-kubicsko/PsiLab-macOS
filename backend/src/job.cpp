@@ -1,4 +1,4 @@
-#include "macqc/job.h"
+#include "psilab/job.h"
 
 namespace macqc {
 

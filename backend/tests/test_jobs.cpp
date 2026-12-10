@@ -39,11 +39,11 @@
 #include <utility>
 #include <vector>
 
-#include "macqc/calculation.h"
-#include "macqc/constants.h"
-#include "macqc/helpers.h"
-#include "macqc/jobs.h"
-#include "macqc/macqc_api.h"
+#include "psilab/calculation.h"
+#include "psilab/constants.h"
+#include "psilab/helpers.h"
+#include "psilab/jobs.h"
+#include "psilab/psilab_api.h"
 #include "nlohmann/json.hpp"
 #include "test_limits.h"
 

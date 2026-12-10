@@ -1,5 +1,5 @@
 // ΨLab 14.0: integrals of semi-local effective core potentials (see ecp.h).
-#include "macqc/ecp.h"
+#include "psilab/ecp.h"
 
 #include <algorithm>
 #include <array>

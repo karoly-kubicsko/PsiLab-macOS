@@ -14,11 +14,11 @@
 #include <string>
 #include <vector>
 
-#include "macqc/calculation.h"
-#include "macqc/cc.h"
-#include "macqc/macqc_api.h"
-#include "macqc/molecular.h"
-#include "macqc/mo_integrals.h"
+#include "psilab/calculation.h"
+#include "psilab/cc.h"
+#include "psilab/psilab_api.h"
+#include "psilab/molecular.h"
+#include "psilab/mo_integrals.h"
 #include "nlohmann/json.hpp"
 
 using nlohmann::json;

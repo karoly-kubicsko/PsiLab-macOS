@@ -18,9 +18,9 @@
 #include <string>
 #include <vector>
 
-#include "macqc/h2plus.h"
-#include "macqc/hydrogen.h"
-#include "macqc/macqc_api.h"
+#include "psilab/h2plus.h"
+#include "psilab/hydrogen.h"
+#include "psilab/psilab_api.h"
 #include "nlohmann/json.hpp"
 
 using namespace macqc;

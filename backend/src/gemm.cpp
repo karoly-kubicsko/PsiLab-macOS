@@ -13,8 +13,8 @@
 #include <Accelerate/Accelerate.h>
 #endif
 
-#include "macqc/accelerators.h"
-#include "macqc/linalg.h"
+#include "psilab/accelerators.h"
+#include "psilab/linalg.h"
 
 // The rest of the backend is compiled without floating-point contraction (identical
 // output to the reference program); the matrix product may use fused multiply-adds.

@@ -5,7 +5,7 @@
 #include <stdexcept>
 #include <string>
 
-#include "macqc/structure_file.h"
+#include "psilab/structure_file.h"
 #include "psilab_text.h"
 
 static int g_checks = 0, g_failures = 0;

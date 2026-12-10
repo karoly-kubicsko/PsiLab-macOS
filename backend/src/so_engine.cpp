@@ -1,6 +1,6 @@
 // ΨLab 15.0: block-sparse spin-orbital tensors and a computation graph with automatic
 // differentiation (see so_engine.h).
-#include "macqc/so_engine.h"
+#include "psilab/so_engine.h"
 
 #include <algorithm>
 #include <cmath>
@@ -8,7 +8,7 @@
 #include <numeric>
 #include <stdexcept>
 
-#include "macqc/job.h"
+#include "psilab/job.h"
 
 namespace macqc {
 namespace so {

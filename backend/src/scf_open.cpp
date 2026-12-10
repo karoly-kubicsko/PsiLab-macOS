@@ -18,10 +18,10 @@
 #include <stdexcept>
 #include <string>
 
-#include "macqc/gto_integrals.h"
-#include "macqc/helpers.h"
-#include "macqc/job.h"
-#include "macqc/rhf.h"
+#include "psilab/gto_integrals.h"
+#include "psilab/helpers.h"
+#include "psilab/job.h"
+#include "psilab/rhf.h"
 
 namespace macqc {
 

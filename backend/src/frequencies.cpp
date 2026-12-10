@@ -1,12 +1,12 @@
-#include "macqc/frequencies.h"
+#include "psilab/frequencies.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <stdexcept>
 
-#include "macqc/constants.h"
-#include "macqc/symmetry.h"
+#include "psilab/constants.h"
+#include "psilab/symmetry.h"
 
 namespace macqc {
 

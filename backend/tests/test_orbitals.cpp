@@ -28,13 +28,13 @@
 #include <utility>
 #include <vector>
 
-#include "macqc/basis.h"
-#include "macqc/gto_integrals.h"
-#include "macqc/helpers.h"
-#include "macqc/macqc_api.h"
-#include "macqc/molecular.h"
-#include "macqc/molecule.h"
-#include "macqc/orbitals.h"
+#include "psilab/basis.h"
+#include "psilab/gto_integrals.h"
+#include "psilab/helpers.h"
+#include "psilab/psilab_api.h"
+#include "psilab/molecular.h"
+#include "psilab/molecule.h"
+#include "psilab/orbitals.h"
 #include "nlohmann/json.hpp"
 
 using nlohmann::json;

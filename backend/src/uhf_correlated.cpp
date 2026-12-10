@@ -15,18 +15,18 @@
 // energy-weighted density w_s = -X^s/2 + (X^s_ai - X^s_ia)/2 + Z^s_ai e_i (virtual-occupied block)
 // + C_o' [J(DZ_t) - K(DZ_s)] C_o (occupied block), W = sum_s C_s w_s C_s' symmetrised. For a closed
 // shell (alpha = beta orbitals) this is the RHF expression of correlated_gradient.h.
-#include "macqc/uhf_correlated.h"
+#include "psilab/uhf_correlated.h"
 
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <stdexcept>
 
-#include "macqc/gto_derivatives.h"
-#include "macqc/gto_integrals.h"
-#include "macqc/helpers.h"
-#include "macqc/job.h"
-#include "macqc/scf_derivatives.h"
+#include "psilab/gto_derivatives.h"
+#include "psilab/gto_integrals.h"
+#include "psilab/helpers.h"
+#include "psilab/job.h"
+#include "psilab/scf_derivatives.h"
 
 namespace macqc {
 

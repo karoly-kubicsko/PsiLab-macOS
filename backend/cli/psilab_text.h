@@ -43,8 +43,8 @@
 #include <utility>
 #include <vector>
 
-#include "macqc/calculation.h"
-#include "macqc/jobs.h"
+#include "psilab/calculation.h"
+#include "psilab/jobs.h"
 
 namespace psilab {
 

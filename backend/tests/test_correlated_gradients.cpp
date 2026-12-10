@@ -22,12 +22,12 @@
 #include <string>
 #include <vector>
 
-#include "macqc/basis.h"
-#include "macqc/gradient.h"
-#include "macqc/gto_derivatives.h"
-#include "macqc/helpers.h"
-#include "macqc/mo_integrals.h"
-#include "macqc/molecule.h"
+#include "psilab/basis.h"
+#include "psilab/gradient.h"
+#include "psilab/gto_derivatives.h"
+#include "psilab/helpers.h"
+#include "psilab/mo_integrals.h"
+#include "psilab/molecule.h"
 #include "nlohmann/json.hpp"
 #include "test_limits.h"
 

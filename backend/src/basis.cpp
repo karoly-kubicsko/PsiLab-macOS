@@ -1,4 +1,4 @@
-#include "macqc/basis.h"
+#include "psilab/basis.h"
 
 #include <algorithm>
 #include <cctype>

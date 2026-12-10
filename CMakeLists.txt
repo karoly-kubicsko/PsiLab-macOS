@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(MacQC LANGUAGES CXX)
+project(PsiLab LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -15,7 +15,7 @@ endif()
 
 find_package(Threads REQUIRED)
 
-add_library(macqc STATIC
+add_library(psilab_core STATIC
   backend/src/linalg.cpp
   backend/src/integrals.cpp
   backend/src/report.cpp
@@ -69,12 +69,12 @@ add_library(macqc STATIC
   backend/src/nuclear_motion.cpp
   backend/src/api.cpp
   backend/src/helpers.cpp)
-target_include_directories(macqc PUBLIC backend/include)
-target_include_directories(macqc PRIVATE third_party)
-target_link_libraries(macqc PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
+target_include_directories(psilab_core PUBLIC backend/include)
+target_include_directories(psilab_core PRIVATE third_party)
+target_link_libraries(psilab_core PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
 # Basis-set files (Gaussian94, from basissetexchange.org): the source tree is the default
 # location for builds that are not installed; installed programs use <prefix>/share/psilab/basis.
-target_compile_definitions(macqc PRIVATE MACQC_BASIS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/basis")
+target_compile_definitions(psilab_core PRIVATE MACQC_BASIS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/basis")
 
 # macOS: matrix products through Apple's Accelerate (BLAS), as in the app; much faster than the
 # portable blocked GEMM (about 5 GFlop/s) for coupled cluster, Full-CI and the integral
@@ -86,22 +86,22 @@ if(APPLE)
     if(NOT ACCELERATE_FRAMEWORK)
       message(FATAL_ERROR "Accelerate.framework not found; configure with -DMACQC_USE_ACCELERATE=OFF")
     endif()
-    target_compile_definitions(macqc PRIVATE MACQC_USE_ACCELERATE=1)
-    target_link_libraries(macqc PUBLIC "${ACCELERATE_FRAMEWORK}")
+    target_compile_definitions(psilab_core PRIVATE MACQC_USE_ACCELERATE=1)
+    target_link_libraries(psilab_core PUBLIC "${ACCELERATE_FRAMEWORK}")
     message(STATUS "Matrix products: Apple Accelerate (${ACCELERATE_FRAMEWORK})")
   else()
     message(STATUS "Matrix products: portable blocked GEMM")
   endif()
 endif()
 
-add_executable(macqc_cli backend/cli/main.cpp)
-target_link_libraries(macqc_cli PRIVATE macqc)
-set_target_properties(macqc_cli PROPERTIES OUTPUT_NAME macqc)
+add_executable(psilab_json_cli backend/cli/main.cpp)
+target_link_libraries(psilab_json_cli PRIVATE psilab_core)
+set_target_properties(psilab_json_cli PROPERTIES OUTPUT_NAME psilab-json)
 
 # ΨLab for the terminal (Linux, macOS): plain-text input file -> plain-text output file.
 add_library(psilab_text STATIC backend/cli/psilab_text.cpp)
 target_include_directories(psilab_text PUBLIC backend/cli)
-target_link_libraries(psilab_text PUBLIC macqc)
+target_link_libraries(psilab_text PUBLIC psilab_core)
 
 add_executable(psilab backend/cli/psilab.cpp)
 target_link_libraries(psilab PRIVATE psilab_text)
@@ -110,8 +110,8 @@ install(TARGETS psilab RUNTIME DESTINATION bin)
 install(DIRECTORY basis/ DESTINATION share/psilab/basis FILES_MATCHING PATTERN "*.gbs" PATTERN "*.md")
 
 enable_testing()
-add_executable(macqc_tests backend/tests/test_macqc.cpp)
-target_link_libraries(macqc_tests PRIVATE macqc)
+add_executable(macqc_tests backend/tests/test_psilab_core.cpp)
+target_link_libraries(macqc_tests PRIVATE psilab_core)
 target_include_directories(macqc_tests PRIVATE third_party)
 target_compile_definitions(macqc_tests PRIVATE
   MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
@@ -120,7 +120,7 @@ add_test(NAME macqc_tests COMMAND macqc_tests)
 set_tests_properties(macqc_tests PROPERTIES ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis")
 # ΨLab 3.0: basis sets, integrals, RHF (against PySCF and published HF limits), API.
 add_executable(macqc_rhf_tests backend/tests/test_rhf.cpp)
-target_link_libraries(macqc_rhf_tests PRIVATE macqc)
+target_link_libraries(macqc_rhf_tests PRIVATE psilab_core)
 target_include_directories(macqc_rhf_tests PRIVATE third_party)
 target_compile_definitions(macqc_rhf_tests PRIVATE
   MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
@@ -128,7 +128,7 @@ add_test(NAME macqc_rhf_tests COMMAND macqc_rhf_tests)
 set_tests_properties(macqc_rhf_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 3600)
 add_executable(macqc_fci_tests backend/tests/test_fci.cpp)
-target_link_libraries(macqc_fci_tests PRIVATE macqc)
+target_link_libraries(macqc_fci_tests PRIVATE psilab_core)
 target_include_directories(macqc_fci_tests PRIVATE third_party)
 target_compile_definitions(macqc_fci_tests PRIVATE
   MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
@@ -137,16 +137,16 @@ set_tests_properties(macqc_fci_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 7200)
 # ΨLab 4.0: coupled cluster (brute-force references, PySCF, Full-CI).
 add_executable(macqc_cc_tests backend/tests/test_cc.cpp)
-target_link_libraries(macqc_cc_tests PRIVATE macqc)
+target_link_libraries(macqc_cc_tests PRIVATE psilab_core)
 target_include_directories(macqc_cc_tests PRIVATE third_party)
 target_compile_definitions(macqc_cc_tests PRIVATE
   MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
 add_test(NAME macqc_cc_tests COMMAND macqc_cc_tests)
 set_tests_properties(macqc_cc_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 3600)
-add_test(NAME cli_smoke COMMAND macqc_cli --print 1)
-add_test(NAME cli_json COMMAND macqc_cli --json --n 2)
-add_test(NAME cli_invalid COMMAND macqc_cli --R -1)
+add_test(NAME cli_smoke COMMAND psilab_json_cli --print 1)
+add_test(NAME cli_json COMMAND psilab_json_cli --json --n 2)
+add_test(NAME cli_invalid COMMAND psilab_json_cli --R -1)
 set_tests_properties(cli_invalid PROPERTIES WILL_FAIL TRUE)
 
 add_executable(psilab_tests backend/tests/test_psilab.cpp)
@@ -181,7 +181,7 @@ add_test(NAME psilab_directory_structure_file
   COMMAND ${CMAKE_COMMAND} "-DARGS=$<TARGET_FILE:psilab>|wp2-directory.xyz" -DEXPECT=2
           "-DERROR_REGEX=cannot read .*wp2-directory.xyz: it is a directory" -DMKDIR=wp2-directory.xyz -P ${PSILAB_CLI_STATUS})
 add_test(NAME cli_directory_input
-  COMMAND ${CMAKE_COMMAND} "-DARGS=$<TARGET_FILE:macqc_cli>|--input|wp2-directory.json" -DEXPECT=2
+  COMMAND ${CMAKE_COMMAND} "-DARGS=$<TARGET_FILE:psilab_json_cli>|--input|wp2-directory.json" -DEXPECT=2
           "-DERROR_REGEX=error: cannot read wp2-directory.json: it is a directory" -DMKDIR=wp2-directory.json -P ${PSILAB_CLI_STATUS})
 add_test(NAME psilab_unwritable_output
   COMMAND ${CMAKE_COMMAND} "-DARGS=$<TARGET_FILE:psilab>|${CMAKE_CURRENT_SOURCE_DIR}/examples/h2o.inp|wp2-no-such-directory/h2o.out"
@@ -193,7 +193,7 @@ set_tests_properties(psilab_unwritable_output psilab_unwritable_output_nuclear P
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis")
 # ΨLab 5.0: derivative integrals, RHF gradient and Hessian (finite differences, PySCF).
 add_executable(macqc_gradient_tests backend/tests/test_gradients.cpp)
-target_link_libraries(macqc_gradient_tests PRIVATE macqc)
+target_link_libraries(macqc_gradient_tests PRIVATE psilab_core)
 target_include_directories(macqc_gradient_tests PRIVATE third_party)
 target_compile_definitions(macqc_gradient_tests PRIVATE
   MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
@@ -202,7 +202,7 @@ set_tests_properties(macqc_gradient_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 7200)
 # ΨLab 5.0: correlated gradients (CCSD, CCSD(T), Full-CI; numerical fallbacks).
 add_executable(macqc_correlated_gradient_tests backend/tests/test_correlated_gradients.cpp)
-target_link_libraries(macqc_correlated_gradient_tests PRIVATE macqc)
+target_link_libraries(macqc_correlated_gradient_tests PRIVATE psilab_core)
 target_include_directories(macqc_correlated_gradient_tests PRIVATE third_party)
 target_compile_definitions(macqc_correlated_gradient_tests PRIVATE
   MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
@@ -211,7 +211,7 @@ set_tests_properties(macqc_correlated_gradient_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 7200)
 # ΨLab 5.0: geometry optimisation in redundant internal coordinates.
 add_executable(macqc_optimizer_tests backend/tests/test_optimizer.cpp)
-target_link_libraries(macqc_optimizer_tests PRIVATE macqc)
+target_link_libraries(macqc_optimizer_tests PRIVATE psilab_core)
 target_include_directories(macqc_optimizer_tests PRIVATE third_party)
 target_compile_definitions(macqc_optimizer_tests PRIVATE
   MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
@@ -220,7 +220,7 @@ set_tests_properties(macqc_optimizer_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 7200)
 # ΨLab 7.0: relaxed potential-energy-surface scans (torsions, frozen coordinates).
 add_executable(macqc_scan_tests backend/tests/test_scan.cpp)
-target_link_libraries(macqc_scan_tests PRIVATE macqc)
+target_link_libraries(macqc_scan_tests PRIVATE psilab_core)
 target_include_directories(macqc_scan_tests PRIVATE third_party)
 target_compile_definitions(macqc_scan_tests PRIVATE
   MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
@@ -229,13 +229,13 @@ set_tests_properties(macqc_scan_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 7200)
 # ΨLab 20.0: nuclear motion (CVRQD surfaces, DVR Hamiltonian, eigensolvers, C API).
 add_executable(macqc_nuclear_motion_tests backend/tests/test_nuclear_motion.cpp)
-target_link_libraries(macqc_nuclear_motion_tests PRIVATE macqc)
+target_link_libraries(macqc_nuclear_motion_tests PRIVATE psilab_core)
 target_include_directories(macqc_nuclear_motion_tests PRIVATE third_party)
 add_test(NAME macqc_nuclear_motion_tests COMMAND macqc_nuclear_motion_tests)
 set_tests_properties(macqc_nuclear_motion_tests PROPERTIES TIMEOUT 1800)
 # ΨLab 7.0: H2O2 and NH3 (geometry, energies, gradients, optimisation, symmetry, scans).
 add_executable(macqc_molecule_tests backend/tests/test_molecules.cpp)
-target_link_libraries(macqc_molecule_tests PRIVATE macqc)
+target_link_libraries(macqc_molecule_tests PRIVATE psilab_core)
 target_include_directories(macqc_molecule_tests PRIVATE third_party)
 target_compile_definitions(macqc_molecule_tests PRIVATE
   MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
@@ -244,7 +244,7 @@ set_tests_properties(macqc_molecule_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 7200)
 # ΨLab 7.0: transition-state optimisation (P-RFO, Bofill, CalcFC, CalcAll, eigenvalue test).
 add_executable(macqc_ts_tests backend/tests/test_ts.cpp)
-target_link_libraries(macqc_ts_tests PRIVATE macqc)
+target_link_libraries(macqc_ts_tests PRIVATE psilab_core)
 target_include_directories(macqc_ts_tests PRIVATE third_party)
 target_compile_definitions(macqc_ts_tests PRIVATE
   MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
@@ -253,7 +253,7 @@ set_tests_properties(macqc_ts_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 7200)
 # ΨLab 7.0: molecular orbitals (values against PySCF, natural orbitals, isosurfaces, C API).
 add_executable(macqc_orbital_tests backend/tests/test_orbitals.cpp)
-target_link_libraries(macqc_orbital_tests PRIVATE macqc)
+target_link_libraries(macqc_orbital_tests PRIVATE psilab_core)
 target_include_directories(macqc_orbital_tests PRIVATE third_party)
 target_compile_definitions(macqc_orbital_tests PRIVATE
   MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
@@ -263,18 +263,18 @@ set_tests_properties(macqc_orbital_tests PROPERTIES
 # ΨLab 25.0: the analytic hydrogen atom (eigenfunctions of the lecture notes, normalisation,
 # orthogonality, isosurfaces up to n = 10, C API).
 add_executable(macqc_hydrogen_tests backend/tests/test_hydrogen.cpp)
-target_link_libraries(macqc_hydrogen_tests PRIVATE macqc)
+target_link_libraries(macqc_hydrogen_tests PRIVATE psilab_core)
 add_test(NAME macqc_hydrogen_tests COMMAND macqc_hydrogen_tests)
 # ΨLab 27.0: the hydrogen molecule ion solved exactly in prolate spheroidal coordinates (energies of
 # Madsen and Peek, the minimum of Scott et al., the limits R -> 0 and R -> infinity, normalisation,
 # the LCAO energies of the lecture notes, isosurfaces, the C API).
 add_executable(macqc_h2plus_tests backend/tests/test_h2plus.cpp)
-target_link_libraries(macqc_h2plus_tests PRIVATE macqc)
+target_link_libraries(macqc_h2plus_tests PRIVATE psilab_core)
 target_include_directories(macqc_h2plus_tests PRIVATE third_party)
 add_test(NAME macqc_h2plus_tests COMMAND macqc_h2plus_tests)
 # ΨLab 5.0: harmonic frequencies, IR intensities, thermochemistry.
 add_executable(macqc_frequency_tests backend/tests/test_frequencies.cpp)
-target_link_libraries(macqc_frequency_tests PRIVATE macqc)
+target_link_libraries(macqc_frequency_tests PRIVATE psilab_core)
 target_include_directories(macqc_frequency_tests PRIVATE third_party)
 target_compile_definitions(macqc_frequency_tests PRIVATE
   MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
@@ -284,7 +284,7 @@ set_tests_properties(macqc_frequency_tests PROPERTIES
 
 # ΨLab 5.0 job types, output file and C API (streaming, cancellation, refusals)
 add_executable(macqc_job_tests backend/tests/test_jobs.cpp)
-target_link_libraries(macqc_job_tests PRIVATE macqc)
+target_link_libraries(macqc_job_tests PRIVATE psilab_core)
 target_include_directories(macqc_job_tests PRIVATE third_party)
 target_compile_definitions(macqc_job_tests PRIVATE
   MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
@@ -295,7 +295,7 @@ set_tests_properties(macqc_job_tests PROPERTIES
 # ΨLab 9.0: custom molecules (structure files, any closed-shell molecule H-Kr, general point
 # groups, Cartesian numerical derivatives) against PySCF.
 add_executable(macqc_custom_tests backend/tests/test_custom.cpp)
-target_link_libraries(macqc_custom_tests PRIVATE macqc)
+target_link_libraries(macqc_custom_tests PRIVATE psilab_core)
 target_include_directories(macqc_custom_tests PRIVATE third_party)
 target_compile_definitions(macqc_custom_tests PRIVATE
   MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
@@ -305,7 +305,7 @@ set_tests_properties(macqc_custom_tests PROPERTIES
 
 # ΨLab 10.0: analytic Hessians of the correlated methods (general framework, Full-CI, CCSD, CCSD(T)).
 add_executable(macqc_correlated_hessian_tests backend/tests/test_correlated_hessian.cpp)
-target_link_libraries(macqc_correlated_hessian_tests PRIVATE macqc)
+target_link_libraries(macqc_correlated_hessian_tests PRIVATE psilab_core)
 target_include_directories(macqc_correlated_hessian_tests PRIVATE third_party)
 add_test(NAME macqc_correlated_hessian_tests COMMAND macqc_correlated_hessian_tests)
 set_tests_properties(macqc_correlated_hessian_tests PROPERTIES
@@ -314,7 +314,7 @@ set_tests_properties(macqc_correlated_hessian_tests PROPERTIES
 # ΨLab 14.0: the Pople 6-31G (Cartesian d, 6D) and 6-311G families and the def2 sets against
 # PySCF (energies, gradients, Hessians, orbitals), Cartesian shells, the library and its names.
 add_executable(macqc_basis_tests backend/tests/test_basis_sets.cpp)
-target_link_libraries(macqc_basis_tests PRIVATE macqc)
+target_link_libraries(macqc_basis_tests PRIVATE psilab_core)
 target_include_directories(macqc_basis_tests PRIVATE third_party)
 target_compile_definitions(macqc_basis_tests PRIVATE
   MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
@@ -323,7 +323,7 @@ set_tests_properties(macqc_basis_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 3600)
 # ΨLab 15.0: MPn, CI, QCI and CC on RHF and UHF references (brute-force references), derivatives.
 add_executable(macqc_so_tests backend/tests/test_so_methods.cpp)
-target_link_libraries(macqc_so_tests PRIVATE macqc)
+target_link_libraries(macqc_so_tests PRIVATE psilab_core)
 target_include_directories(macqc_so_tests PRIVATE third_party)
 target_compile_definitions(macqc_so_tests PRIVATE
   MACQC_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
@@ -347,7 +347,7 @@ set_tests_properties(macqc_stability_tests PROPERTIES
 # sequential ones. Built with -fsanitize=thread it showed the data race on the thread count of the
 # tensor products (g_threads, 27.0) and shows none since 28.0.
 add_executable(macqc_concurrent_jobs_tests backend/tests/test_concurrent_jobs.cpp)
-target_link_libraries(macqc_concurrent_jobs_tests PRIVATE macqc)
+target_link_libraries(macqc_concurrent_jobs_tests PRIVATE psilab_core)
 target_include_directories(macqc_concurrent_jobs_tests PRIVATE third_party)
 add_test(NAME macqc_concurrent_jobs_tests COMMAND macqc_concurrent_jobs_tests)
 set_tests_properties(macqc_concurrent_jobs_tests PROPERTIES

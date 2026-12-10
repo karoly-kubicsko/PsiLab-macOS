@@ -1,10 +1,10 @@
-#include "macqc/tensor.h"
+#include "psilab/tensor.h"
 
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
-#include "macqc/linalg.h"
+#include "psilab/linalg.h"
 
 namespace macqc {
 

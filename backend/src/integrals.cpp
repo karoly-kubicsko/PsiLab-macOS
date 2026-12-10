@@ -1,4 +1,4 @@
-#include "macqc/integrals.h"
+#include "psilab/integrals.h"
 
 #include <cmath>
 #include <stdexcept>

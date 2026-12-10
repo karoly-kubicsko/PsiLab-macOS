@@ -5,7 +5,7 @@
 // ovvv blocks of the two-particle density are accumulated slice by slice into the packed
 // symmetric array, so no v^4 array is ever stored. The result is verified against finite
 // differences of the energy and against PySCF's analytic gradients (test_gradients.cpp).
-#include "macqc/cc_gradient.h"
+#include "psilab/cc_gradient.h"
 
 #include <algorithm>
 #include <chrono>
@@ -14,11 +14,11 @@
 #include <memory>
 #include <stdexcept>
 
-#include "macqc/gto_integrals.h"
-#include "macqc/helpers.h"
-#include "macqc/job.h"
-#include "macqc/parallel.h"
-#include "macqc/tensor.h"
+#include "psilab/gto_integrals.h"
+#include "psilab/helpers.h"
+#include "psilab/job.h"
+#include "psilab/parallel.h"
+#include "psilab/tensor.h"
 
 namespace macqc {
 

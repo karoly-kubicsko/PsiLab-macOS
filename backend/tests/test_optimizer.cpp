@@ -17,12 +17,12 @@
 #include <string>
 #include <vector>
 
-#include "macqc/basis.h"
-#include "macqc/gradient.h"
-#include "macqc/helpers.h"
-#include "macqc/internal_coordinates.h"
-#include "macqc/molecule.h"
-#include "macqc/optimizer.h"
+#include "psilab/basis.h"
+#include "psilab/gradient.h"
+#include "psilab/helpers.h"
+#include "psilab/internal_coordinates.h"
+#include "psilab/molecule.h"
+#include "psilab/optimizer.h"
 #include "nlohmann/json.hpp"
 
 using nlohmann::json;

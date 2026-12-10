@@ -34,11 +34,11 @@
 #include <string>
 #include <vector>
 
-#include "macqc/cc.h"
-#include "macqc/gto_integrals.h"
-#include "macqc/job.h"
-#include "macqc/linalg.h"
-#include "macqc/parallel.h"
+#include "psilab/cc.h"
+#include "psilab/gto_integrals.h"
+#include "psilab/job.h"
+#include "psilab/linalg.h"
+#include "psilab/parallel.h"
 
 namespace macqc {
 
@@ -56,7 +56,7 @@ struct DiagramSpec {
 };
 
 const DiagramSpec kDiagrams[] = {
-#include "macqc/cc_diagrams.inc"
+#include "psilab/cc_diagrams.inc"
 };
 
 // ---------------------------------------------------------------------------------------

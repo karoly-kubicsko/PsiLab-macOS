@@ -1,11 +1,11 @@
 #include <algorithm>
-#include "macqc/calculation.h"
+#include "psilab/calculation.h"
 
 #include <cmath>
 #include <exception>
 #include <stdexcept>
 
-#include "macqc/output.h"
+#include "psilab/output.h"
 
 namespace macqc {
 

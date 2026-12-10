@@ -1,4 +1,4 @@
-#include "macqc/jobs.h"
+#include "psilab/jobs.h"
 
 #include <algorithm>
 #include <cctype>
@@ -7,12 +7,12 @@
 #include <cstdlib>
 #include <sstream>
 
-#include "macqc/cc.h"
-#include "macqc/constants.h"
-#include "macqc/gto_derivatives.h"
-#include "macqc/helpers.h"
-#include "macqc/job.h"
-#include "macqc/output.h"
+#include "psilab/cc.h"
+#include "psilab/constants.h"
+#include "psilab/gto_derivatives.h"
+#include "psilab/helpers.h"
+#include "psilab/job.h"
+#include "psilab/output.h"
 
 namespace macqc {
 

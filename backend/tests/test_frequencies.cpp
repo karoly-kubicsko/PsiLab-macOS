@@ -22,15 +22,15 @@
 #include <string>
 #include <vector>
 
-#include "macqc/basis.h"
-#include "macqc/constants.h"
-#include "macqc/frequencies.h"
-#include "macqc/gradient.h"
-#include "macqc/gto_derivatives.h"
-#include "macqc/helpers.h"
-#include "macqc/hessian.h"
-#include "macqc/optimizer.h"
-#include "macqc/symmetry.h"
+#include "psilab/basis.h"
+#include "psilab/constants.h"
+#include "psilab/frequencies.h"
+#include "psilab/gradient.h"
+#include "psilab/gto_derivatives.h"
+#include "psilab/helpers.h"
+#include "psilab/hessian.h"
+#include "psilab/optimizer.h"
+#include "psilab/symmetry.h"
 #include "nlohmann/json.hpp"
 
 using nlohmann::json;

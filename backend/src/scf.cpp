@@ -1,9 +1,9 @@
-#include "macqc/scf.h"
+#include "psilab/scf.h"
 
 #include <cmath>
 #include <stdexcept>
 
-#include "macqc/report.h"
+#include "psilab/report.h"
 
 namespace macqc {
 

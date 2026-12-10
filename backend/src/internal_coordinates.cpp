@@ -1,4 +1,4 @@
-#include "macqc/internal_coordinates.h"
+#include "psilab/internal_coordinates.h"
 
 #include <algorithm>
 #include <cmath>

@@ -1,11 +1,11 @@
-#include "macqc/symmetry.h"
+#include "psilab/symmetry.h"
 
 #include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <map>
 
-#include "macqc/constants.h"
+#include "psilab/constants.h"
 
 namespace macqc {
 

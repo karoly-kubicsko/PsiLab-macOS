@@ -16,7 +16,7 @@
 //
 // GENERATED FILE (backend/tools/cvrqd/gen.py): do not edit by hand.
 
-#include "macqc/cvrqd.h"
+#include "psilab/cvrqd.h"
 
 #include <cmath>
 

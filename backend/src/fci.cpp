@@ -1,4 +1,4 @@
-#include "macqc/fci.h"
+#include "psilab/fci.h"
 
 #include <algorithm>
 #include <cctype>
@@ -6,7 +6,7 @@
 #include <map>
 #include <stdexcept>
 
-#include "macqc/report.h"
+#include "psilab/report.h"
 
 namespace macqc {
 

@@ -23,12 +23,12 @@
 #include <thread>
 #include <vector>
 
-#include "macqc/internal_coordinates.h"
-#include "macqc/helpers.h"
-#include "macqc/jobs.h"
-#include "macqc/macqc_api.h"
-#include "macqc/molecule.h"
-#include "macqc/optimizer.h"
+#include "psilab/internal_coordinates.h"
+#include "psilab/helpers.h"
+#include "psilab/jobs.h"
+#include "psilab/psilab_api.h"
+#include "psilab/molecule.h"
+#include "psilab/optimizer.h"
 #include "nlohmann/json.hpp"
 
 using nlohmann::json;

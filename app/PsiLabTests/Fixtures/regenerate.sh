@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # 28.0 (review of 27.0, R-14, WP6): regenerates the JSON fixtures of the Swift unit tests
 # (app/PsiLabTests) with the backend's command-line programs:
-#   - build/macqc --input <file> --json        electronic-structure results, errors and estimates
+#   - build/psilab-json --input <file> --json        electronic-structure results, errors and estimates
 #                                              (the JSON of macqc_run_job, which the app decodes);
 #   - build/psilab <nuclear input> <out>       a nuclear-motion run; its archive (the JSON between
 #                                              @@PSILAB-ARCHIVE-BEGIN and -END) is the fixture;
-#   - a small helper linked against build/libmacqc.a, written and compiled below, for the H2+
+#   - a small helper linked against build/libpsilab_core.a, written and compiled below, for the H2+
 #     results of macqc_h2plus and the internal-error fallback of macqc_run_job (R-25), which no
 #     command-line program prints.
 #
@@ -20,9 +20,9 @@ FIXTURES="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$FIXTURES/../../.." && pwd)"
 cd "$ROOT"
 
-if [[ ! -x build/macqc || ! -x build/psilab || ! -f build/libmacqc.a ]]; then
+if [[ ! -x build/psilab-json || ! -x build/psilab || ! -f build/libpsilab_core.a ]]; then
   cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-  cmake --build build --parallel --target macqc_cli psilab
+  cmake --build build --parallel --target psilab_json_cli psilab
 fi
 
 WORK="$(mktemp -d)"
@@ -33,7 +33,7 @@ trap 'rm -rf "$WORK"' EXIT
 macqc_json() {
   local name="$1"
   set +e
-  ./build/macqc --input "$WORK/$name.in.json" --json > "$FIXTURES/$name.json"
+  ./build/psilab-json --input "$WORK/$name.in.json" --json > "$FIXTURES/$name.json"
   local status=$?
   set -e
   if [[ $status -gt 1 ]]; then
@@ -121,8 +121,8 @@ macqc_json estimate-h2o-doublet
 cat > "$WORK/fixture_tool.cpp" <<'EOF'
 #include <cstdio>
 #include <cstring>
-#include "macqc/calculation.h"
-#include "macqc/macqc_api.h"
+#include "psilab/calculation.h"
+#include "psilab/psilab_api.h"
 int main(int argc, char** argv) {
     if (argc >= 2 && !std::strcmp(argv[1], "internal-error")) {
         std::puts(macqc::internal_error_output_json());
@@ -142,7 +142,7 @@ EOF
 LIBS="-lpthread"
 if [[ "$(uname)" == "Darwin" ]]; then LIBS="$LIBS -framework Accelerate"; else LIBS="$LIBS -ldl"; fi
 # shellcheck disable=SC2086
-c++ -std=c++17 -O2 -Ibackend/include -Ithird_party "$WORK/fixture_tool.cpp" build/libmacqc.a $LIBS -o "$WORK/fixture_tool"
+c++ -std=c++17 -O2 -Ibackend/include -Ithird_party "$WORK/fixture_tool.cpp" build/libpsilab_core.a $LIBS -o "$WORK/fixture_tool"
 
 "$WORK/fixture_tool" internal-error > "$FIXTURES/internal-error.json"
 echo "internal-error.json"

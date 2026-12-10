@@ -1,7 +1,7 @@
-#include "macqc/rhf.h"
+#include "psilab/rhf.h"
 
-#include "macqc/helpers.h"
-#include "macqc/job.h"
+#include "psilab/helpers.h"
+#include "psilab/job.h"
 
 #include <algorithm>
 #include <atomic>

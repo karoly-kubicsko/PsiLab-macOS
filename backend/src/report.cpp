@@ -1,4 +1,4 @@
-#include "macqc/report.h"
+#include "psilab/report.h"
 
 #include <cmath>
 #include <cstdio>

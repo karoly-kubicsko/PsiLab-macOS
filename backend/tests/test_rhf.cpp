@@ -18,12 +18,12 @@
 #include <thread>
 #include <vector>
 
-#include "macqc/basis.h"
-#include "macqc/calculation.h"
-#include "macqc/gto_integrals.h"
-#include "macqc/macqc_api.h"
-#include "macqc/molecular.h"
-#include "macqc/rhf.h"
+#include "psilab/basis.h"
+#include "psilab/calculation.h"
+#include "psilab/gto_integrals.h"
+#include "psilab/psilab_api.h"
+#include "psilab/molecular.h"
+#include "psilab/rhf.h"
 #include "nlohmann/json.hpp"
 #include "test_limits.h"
 
