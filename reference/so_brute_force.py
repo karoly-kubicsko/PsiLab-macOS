@@ -64,7 +64,7 @@ from pyscf.gto.basis import parse_gaussian
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = ROOT / "backend" / "tests" / "data" / "so_reference.json"
-BOHR = 0.529177210903  # CODATA 2018, as in macqc/constants.h (28.0, R-33; 27.0: 0.529177210544)
+BOHR = 0.529177210903  # CODATA 2018, as in psilab/constants.h (28.0, R-33; 27.0: 0.529177210544)
 CHECK_TOL = 1e-10     # --check: stored and recomputed energies (E_h)
 PYSCF_TOL = 1e-8      # cross-checks against PySCF (its default solver thresholds limit these)
 

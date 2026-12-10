@@ -3,7 +3,7 @@
 correlation-consistent basis sets (PySCF + geomeTRIC).
 
 At ΨLab's default geometries (H2O2: r(OO) 1.4556 Å, r(OH) 0.9670 Å, O-O-H 102.32°, H-O-O-H 113.70°;
-NH3: r(NH) 1.012 Å, H-N-H 106.7°, built as in macqc/molecule.cpp):
+NH3: r(NH) 1.012 Å, H-N-H 106.7°, built as in psilab/molecule.cpp):
   - RHF energies and analytic gradients in aug-cc-pVDZ, aug-cc-pVTZ and aug-cc-pCVDZ (aug-cc-pVDZ
     for H in the core-valence set, as in ΨLab);
   - CCSD(T)/aug-cc-pVDZ energies, all electrons correlated, and the CCSD(T) gradient of NH3 (with
@@ -12,7 +12,7 @@ Tight optimisations (PySCF analytic gradients, geomeTRIC): RHF/aug-cc-pVDZ of bo
 CCSD(T)/aug-cc-pVDZ of NH3; at the RHF minima the harmonic wavenumbers from PySCF's analytic
 Hessian with the AME 2020 masses.
 
-HeH+ (charge +1, He at the origin, H at z = R = 1.4632 bohr, as in macqc/molecule.cpp; stage 7.4):
+HeH+ (charge +1, He at the origin, H at z = R = 1.4632 bohr, as in psilab/molecule.cpp; stage 7.4):
 RHF energies and gradients in aug-cc-pVDZ, aug-cc-pVTZ and aug-cc-pCVDZ (aug-cc-pVDZ for He and H,
 which have no core-valence sets), the Full-CI energy in aug-cc-pVTZ (PySCF's FCI solver), the
 CCSD/aug-cc-pVTZ minimum (exact for two electrons; analytic CCSD gradients, geomeTRIC) and its

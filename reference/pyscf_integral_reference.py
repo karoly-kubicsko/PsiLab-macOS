@@ -22,7 +22,7 @@ from pyscf.gto.basis import parse_gaussian
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = ROOT / "backend" / "tests" / "data" / "integral_reference.json"
-BOHR_IN_ANGSTROM = 0.529177210903  # CODATA 2018, as in macqc/constants.h (28.0, R-33; 27.0: 0.529177210544)
+BOHR_IN_ANGSTROM = 0.529177210903  # CODATA 2018, as in psilab/constants.h (28.0, R-33; 27.0: 0.529177210544)
 
 # Test basis with l = 0..5 (exponent, coefficient pairs); atoms in bohr.
 TEST_ATOMS = [("O", (0.0, 0.0, 0.0)), ("H", (1.43, 0.0, 1.11)), ("Li", (-1.43, 0.3, 1.11))]

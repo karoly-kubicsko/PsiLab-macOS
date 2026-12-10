@@ -5,7 +5,7 @@ geomeTRIC (an independent optimiser in translation-rotation-internal coordinates
 first-order saddle points with transition=True; its Hessian is computed at the first step by
 finite differences of the PySCF analytic gradients (hessian="first", the analogue of Gaussian's
 CalcFC), tight thresholds. Starting geometries as in ΨLab's tests (built from ΨLab's parameters
-with macqc/molecule.cpp's conventions):
+with psilab/molecule.cpp's conventions):
   - H2O2, trans transition state of the internal rotation: dihedral H-O-O-H 160 degrees;
   - H2O2, cis transition state: dihedral 20 degrees;
   - NH3, inversion transition state (planar, D3h): H-N-H 119 degrees (at 116 degrees geomeTRIC,
