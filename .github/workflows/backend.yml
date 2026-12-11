@@ -68,6 +68,16 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure
 
+      # 28.0 (OI-14): the JSON fixtures of the Swift unit tests (app/PsiLabTests/Fixtures) come from the
+      # command-line programs, not from the C++ tests (R-14). Regenerate them with the build above into a
+      # temporary folder and compare: keys, labels and texts exactly, numbers within 1e-8 + 1e-8 |x|
+      # (OI-37), timings, dates and the "program" string ignored. A difference names the fixture and the key.
+      - name: Swift fixtures match the command-line programs (OI-14)
+        timeout-minutes: 10
+        run: |
+          bash app/PsiLabTests/Fixtures/regenerate.sh --out "$RUNNER_TEMP/fixtures"
+          python3 app/PsiLabTests/Fixtures/compare_fixtures.py app/PsiLabTests/Fixtures "$RUNNER_TEMP/fixtures"
+
       - name: Terminal version, general molecule
         run: |
           printf 'molecule = H2O\nbasis = aug-cc-pVDZ\nR = 0.9572 angstrom\nangle = 104.52\n' > h2o.inp

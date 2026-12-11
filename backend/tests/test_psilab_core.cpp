@@ -274,6 +274,42 @@ static void test_wp2() {
         out.hf->total_energy = -std::numeric_limits<double>::infinity();
         const json k = json::parse(psilab::output_to_json(out));
         CHECK(k["error"].is_string() && k["hf"].is_null());
+        // OI-13: the exact message (the app shows it as it is; DecodingTests.swift)
+        CHECK(j["error"] == "the calculation gave a non-finite number (NaN or infinity) at /hf/totalEnergy: it failed "
+                            "numerically, and no result is reported");
+        CHECK(k["error"] == j["error"]);
+    }
+    // OI-13 (R-25): an input that really gives NaN, the one of the Swift fixture error-non-finite.json
+    // (regenerate.sh): HeH+ in STO-3G with the Slater exponents 1e-300 and 1e300. The SCF orbitals
+    // become NaN; the error replaces the numbers and keeps the input and the report. The number of
+    // further paths ("and 109 more" on Linux) is left open here: it depends on how the platform's
+    // arithmetic propagates the NaN, and the Linux fixture check (compare_fixtures.py) pins it.
+    {
+        const json j = run_json("{\"molecule\":\"HeH+\",\"basis\":\"STO-3G\",\"R\":1.4632,\"zeta1\":1e-300,"
+                                "\"zeta2\":1e300,\"nGaussians\":3,\"printLevel\":1}");
+        const std::string e = j["error"].is_string() ? j["error"].get<std::string>() : std::string();
+        const std::string head = "the calculation gave a non-finite number (NaN or infinity) at /hf/C/0/0, /hf/C/0/1, /hf/C/1/0 and ";
+        const std::string tail = " more: it failed numerically, and no result is reported; SCF did not converge in 25 iterations";
+        CHECK(e.size() > head.size() + tail.size() && e.compare(0, head.size(), head) == 0 &&
+              e.compare(e.size() - tail.size(), tail.size(), tail) == 0);
+        if (e.compare(0, head.size(), head) != 0) std::printf("  message was: %s\n", e.c_str());
+        CHECK(j["hf"].is_null() && j["fci"].is_null() && j["input"].is_object() && j["report"].is_string() &&
+              !j["report"].get<std::string>().empty());
+        CHECK(j["input"]["zeta1"] == 1e-300 && j["input"]["zeta2"] == 1e300);
+    }
+    // OI-13: the error shape of psilab_nuclear_run_job, {"error": ..., "levels": []}, for the input of
+    // the Swift fixture nuclear-error-grid-range.json: a grid reaching r(O-H) > 3.5 bohr (R-04)
+    {
+        char* raw = psilab_nuclear_run_job("{\"radialPoints\":8,\"angularPoints\":10,\"levels\":3,\"rCentre\":2.5,"
+                                           "\"rHalfWidth\":1.5,\"threads\":1}", nullptr);
+        CHECK(raw != nullptr);
+        const json n = json::parse(raw ? raw : "{}");
+        psilab_free(raw);
+        CHECK(n.size() == 2 && n["levels"].is_array() && n["levels"].empty());
+        CHECK(n["error"] == "the grid reaches r(O-H) = 4.2312 bohr, beyond the range of the CVRQD surface, r(O-H) <= 3.5 "
+                           "bohr: there the surface evaluates part of its terms at 3.5 bohr and decreases with r(O-H) "
+                           "(below its minimum beyond 7.1 bohr), which gives spurious levels localised at large r(O-H); "
+                           "lower Re + Rmax (here 2.5000 + 1.5000 bohr)");
     }
     // the fallback of psilab_run_job for an exception that is not a std::exception: decodable
     {

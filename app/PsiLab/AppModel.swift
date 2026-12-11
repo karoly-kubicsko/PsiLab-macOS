@@ -1000,12 +1000,12 @@ final class AppModel {
                 }
             }
             if output.error == "calculation cancelled" {
-                errorMessage = "Calculation cancelled."   // keep the previous result visible
+                errorMessage = output.userMessage   // "Calculation cancelled."; keep the previous result visible
                 return
             }
             result = output
             openedFile = nil   // 13.0: a result of this session (a cancelled or failed run keeps the file's)
-            errorMessage = output.error
+            errorMessage = output.userMessage   // OI-13: the backend's message itself (R-25 included)
             // UI smoke test (-psilabSaveOptimized YES): keep the optimised geometry
             if UserDefaults.standard.bool(forKey: "psilabSaveOptimized") && optimizedMolecule != nil {
                 saveOptimizedMolecule(select: false)
@@ -1085,6 +1085,42 @@ final class AppModel {
         }
     }
 
+    /// 28.0 (R-27; OI-12: a pure function, so that the unit tests pin the texts): the labels of a
+    /// potential curve, from the reference of its points and the method (27.0: "RHF" also for UHF
+    /// and ROHF points, "RHF and HF" for the method HF, "FCI min" under "RHF and Full-CI").
+    /// `pointReference`: the SCF reference of the first point that gave a result (nil if none);
+    /// `templateReference`: the reference chosen in the sidebar ("" or nil: automatic).
+    /// HeH⁺ in STO-nG (general == false): "HF" and "Full-CI" (Szabo–Ostlund).
+    nonisolated static func curveLabels(general: Bool, method: String, templateReference: String?,
+                                        pointReference: String?) -> (hf: String, correlated: String, scfOnly: Bool) {
+        let scfOnly = ["HF", "RHF", "UHF", "ROHF", "SCF"].contains(method.uppercased())
+        guard general else { return ("HF", MethodChoice.fci.title, false) }
+        let hf = pointReference ?? templateReference.flatMap { $0.isEmpty ? nil : $0.uppercased() } ?? "RHF"
+        return (hf, MethodChoice.title(of: method), scfOnly)
+    }
+
+    /// 28.0 (R-27, OI-12): the line above the potential curve: molecule, basis and level ("UHF",
+    /// "UHF and CCSD(T)") with the fixed angle (and for H₂O₂ R(O–O) and the dihedral angle); for
+    /// HeH⁺ in STO-nG the Gaussians, the exponents and the error function.
+    nonisolated static func curveInputDescription(_ template: PsiLabInput, hf: String, correlated: String,
+                                                  scfOnly: Bool) -> String {
+        guard template.isGeneral else {
+            return String(format: "STO-%ldG, ζ(He) = %.4f, ζ(H) = %.4f, %@ erf",
+                          template.nGaussians, template.zeta1, template.zeta2,
+                          template.exactErf ? "exact" : "A&S")
+        }
+        let choice = MoleculeChoice(rawValue: template.molecule)
+        var fixed = ""
+        if let label = choice?.angleLabel {
+            fixed = String(format: " · %@ %.2f°", label.lowercased(), template.angle)
+        }
+        if template.molecule == "H2O2", let roo = template.ROO, let d = template.dihedral {
+            fixed += String(format: ", R(O–O) %.4f Å, dihedral %.2f°", roo * Units.bohrToAngstrom, d)
+        }
+        return String(format: "%@ · %@ · %@%@", choice?.title ?? template.molecule, template.basis,
+                      scfOnly ? hf : hf + " and " + correlated, fixed)
+    }
+
     func startScan() {
         guard !isScanning else { return }
         scanTask = Task { await self.runScan() }
@@ -1145,29 +1181,12 @@ final class AppModel {
         }
 
         curvePoints = points
-        // 28.0 (R-27): the labels from the reference of the points and the method (27.0: "RHF" also
-        // for UHF and ROHF points, "RHF and HF" for the method HF, "FCI min" under "RHF and Full-CI")
-        let scfOnly = ["HF", "RHF", "UHF", "ROHF", "SCF"].contains(template.method.uppercased())
-        curveHFLabel = general ? (reference ?? template.reference.flatMap { $0.isEmpty ? nil : $0.uppercased() } ?? "RHF") : "HF"
-        curveCorrelatedLabel = general ? MethodChoice.title(of: template.method) : MethodChoice.fci.title
-        if general {
-            let choice = MoleculeChoice(rawValue: template.molecule)
-            var fixed = ""
-            if let label = choice?.angleLabel {
-                fixed = String(format: " · %@ %.2f°", label.lowercased(), template.angle)
-            }
-            if template.molecule == "H2O2", let roo = template.ROO, let d = template.dihedral {
-                fixed += String(format: ", R(O–O) %.4f Å, dihedral %.2f°", roo * Units.bohrToAngstrom, d)
-            }
-            curveInputDescription = String(
-                format: "%@ · %@ · %@%@", choice?.title ?? template.molecule, template.basis,
-                scfOnly ? curveHFLabel : curveHFLabel + " and " + curveCorrelatedLabel, fixed)
-        } else {
-            curveInputDescription = String(
-                format: "STO-%ldG, ζ(He) = %.4f, ζ(H) = %.4f, %@ erf",
-                template.nGaussians, template.zeta1, template.zeta2,
-                template.exactErf ? "exact" : "A&S")
-        }
+        let labels = AppModel.curveLabels(general: general, method: template.method,
+                                          templateReference: template.reference, pointReference: reference)
+        curveHFLabel = labels.hf
+        curveCorrelatedLabel = labels.correlated
+        curveInputDescription = AppModel.curveInputDescription(template, hf: labels.hf,
+                                                               correlated: labels.correlated, scfOnly: labels.scfOnly)
         if !failures.isEmpty {
             scanMessage = "\(failures.count) point(s) failed: " + failures.prefix(3).joined(separator: "; ")
         }

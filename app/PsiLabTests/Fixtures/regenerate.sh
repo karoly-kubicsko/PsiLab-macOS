@@ -6,18 +6,26 @@
 #   - build/psilab <nuclear input> <out>       a nuclear-motion run; its archive (the JSON between
 #                                              @@PSILAB-ARCHIVE-BEGIN and -END) is the fixture;
 #   - a small helper linked against build/libpsilab_core.a, written and compiled below, for the H2+
-#     results of psilab_h2plus and the internal-error fallback of psilab_run_job (R-25), which no
-#     command-line program prints.
+#     results of psilab_h2plus, the internal-error fallback of psilab_run_job (R-25) and the error
+#     JSON of psilab_nuclear_run_job (OI-13), which no command-line program prints.
 #
-# Run from anywhere:   bash app/PsiLabTests/Fixtures/regenerate.sh
+# Run from anywhere:   bash app/PsiLabTests/Fixtures/regenerate.sh [--out DIR]
 # It configures and builds the backend in build/ (Release) when the programs are missing, and
-# rewrites every *.json file of this folder. The inputs are the heredocs below; the basis-set
+# rewrites every *.json file of this folder, or writes them to DIR (28.0, OI-14: the CI check
+# writes to a temporary folder and compares with compare_fixtures.py). The inputs are the heredocs below; the basis-set
 # directory is given relative to the repository root ("basis"), so that no local path ends up in
 # the fixtures. Timings ("seconds") differ from run to run; the tests do not read them.
 set -euo pipefail
 
 FIXTURES="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$FIXTURES/../../.." && pwd)"
+if [[ $# -eq 2 && "$1" == "--out" ]]; then
+  mkdir -p "$2"
+  FIXTURES="$(cd "$2" && pwd)"
+elif [[ $# -ne 0 ]]; then
+  echo "usage: $0 [--out DIR]" >&2
+  exit 2
+fi
 cd "$ROOT"
 
 if [[ ! -x build/psilab-json || ! -x build/psilab || ! -f build/libpsilab_core.a ]]; then
@@ -106,6 +114,15 @@ cat > "$WORK/error-o2-rhf.in.json" <<'EOF'
 EOF
 psilab_json error-o2-rhf
 
+# 8b. 28.0 (OI-13): the non-finite-result error of R-25. HeH+ in STO-3G with the Slater exponents
+#     1e-300 and 1e300: the SCF orbitals become NaN, and output_to_json returns the error instead
+#     of the numbers. The report keeps the text, which glibc writes "-nan" and macOS "nan"; the
+#     fixture comes from Linux, as in the CI check (backend.yml).
+cat > "$WORK/error-non-finite.in.json" <<'EOF'
+{"molecule":"HeH+","basis":"STO-3G","R":1.4632,"zeta1":1e-300,"zeta2":1e300,"nGaussians":3,"printLevel":1}
+EOF
+psilab_json error-non-finite
+
 # 9. Estimates (estimateOnly) that the app turns into refusals: Full-CI of H2O in aug-cc-pVTZ (too
 #    large), RHF for the Li atom (three electrons), H2O as a doublet (ten electrons)
 cat > "$WORK/estimate-h2o-fci-augccpvtz.in.json" <<'EOF'
@@ -135,6 +152,13 @@ int main(int argc, char** argv) {
         std::puts(psilab::internal_error_output_json());
         return 0;
     }
+    if (argc >= 3 && !std::strcmp(argv[1], "nuclear")) {
+        char* r = psilab_nuclear_run_job(argv[2], nullptr);
+        if (!r) return 1;
+        std::puts(r);
+        psilab_free(r);
+        return 0;
+    }
     if (argc >= 3 && !std::strcmp(argv[1], "h2plus")) {
         char* r = psilab_h2plus(argv[2]);
         if (!r) return 1;
@@ -142,7 +166,7 @@ int main(int argc, char** argv) {
         psilab_free(r);
         return 0;
     }
-    std::fprintf(stderr, "usage: %s internal-error | h2plus <json>\n", argv[0]);
+    std::fprintf(stderr, "usage: %s internal-error | h2plus <json> | nuclear <json>\n", argv[0]);
     return 2;
 }
 EOF
@@ -158,6 +182,13 @@ echo "h2plus-states-r2.json"
 "$WORK/fixture_tool" h2plus '{"task":"curves","states":[{"m":0,"q":0,"k":0},{"m":0,"q":1,"k":0}],"Rmin":1.0,"Rmax":4.0,"points":13,"minima":true}' \
   > "$FIXTURES/h2plus-curves.json"
 echo "h2plus-curves.json"
+
+# 10b. 28.0 (OI-13): the error JSON of psilab_nuclear_run_job, {"error": …, "levels": []}, for an
+#      input the backend refuses: a grid that reaches r(O-H) > 3.5 bohr, beyond the range of the
+#      CVRQD surface (R-04; Re + Rmax = 2.5 + 1.5 bohr)
+"$WORK/fixture_tool" nuclear '{"radialPoints":8,"angularPoints":10,"levels":3,"rCentre":2.5,"rHalfWidth":1.5,"threads":1}' \
+  > "$FIXTURES/nuclear-error-grid-range.json"
+echo "nuclear-error-grid-range.json"
 
 # 11. Nuclear motion: H2(16)O on the CVRQD surface, Radau coordinates, a small grid; the archive
 #     of the output file (what File > Open Output File... of the app decodes)
