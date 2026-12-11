@@ -3245,8 +3245,10 @@ XcodeGen project spec in `xcode/project.yml`. See [`app/SETUP.md`](app/SETUP.md)
   files together with the backend change that caused them). Since OI-14 the Linux job of
   `backend.yml` regenerates them into a temporary folder (`regenerate.sh --out DIR`) and compares
   them with the committed ones (`compare_fixtures.py`: keys, labels and texts exactly, numbers
-  within 1e-8 + 1e-8·|x|, timings, dates and the program string ignored); a difference fails the
-  job and names the fixture and the key. `app.yml` runs the unit tests with code coverage and
+  within 1e-8 + 1e-8·|x|, orbital coefficients and normal modes up to sign and rotations within
+  degenerate levels, dihedral angles modulo 360°, a looser tolerance for three ill-conditioned
+  quantities, timings, dates and the program string ignored; the fixtures are not bit-identical
+  between GCC 13, GCC 15 and clang); a difference fails the job and names the fixture and the key. `app.yml` runs the unit tests with code coverage and
   prints the `xccov` report (OI-15; no threshold).
 - **How a release is made** (28.0; `.github/workflows/releases.yml`, job *publish*, and
   `.github/scripts/release-tags.sh`). A release is published from a tag; a push to `main` alone

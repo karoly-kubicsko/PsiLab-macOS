@@ -71,7 +71,8 @@ jobs:
       # 28.0 (OI-14): the JSON fixtures of the Swift unit tests (app/PsiLabTests/Fixtures) come from the
       # command-line programs, not from the C++ tests (R-14). Regenerate them with the build above into a
       # temporary folder and compare: keys, labels and texts exactly, numbers within 1e-8 + 1e-8 |x|
-      # (OI-37), timings, dates and the "program" string ignored. A difference names the fixture and the key.
+      # (OI-37), eigenvectors up to sign and degenerate rotations, timings, dates and the "program"
+      # string ignored (rules: compare_fixtures.py). A difference names the fixture and the key.
       - name: Swift fixtures match the command-line programs (OI-14)
         timeout-minutes: 10
         run: |

@@ -28,9 +28,12 @@ elif [[ $# -ne 0 ]]; then
 fi
 cd "$ROOT"
 
-if [[ ! -x build/psilab-json || ! -x build/psilab || ! -f build/libpsilab_core.a ]]; then
-  cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-  cmake --build build --parallel --target psilab_json_cli psilab
+# PSILAB_BUILD_DIR: the build folder of the programs (default build; e.g. a clang build, to see what
+# a different compiler changes in the fixtures)
+B="${PSILAB_BUILD_DIR:-build}"
+if [[ ! -x $B/psilab-json || ! -x $B/psilab || ! -f $B/libpsilab_core.a ]]; then
+  cmake -S . -B "$B" -DCMAKE_BUILD_TYPE=Release
+  cmake --build "$B" --parallel --target psilab_json_cli psilab
 fi
 
 WORK="$(mktemp -d)"
@@ -41,7 +44,7 @@ trap 'rm -rf "$WORK"' EXIT
 psilab_json() {
   local name="$1"
   set +e
-  ./build/psilab-json --input "$WORK/$name.in.json" --json > "$FIXTURES/$name.json"
+  "$B/psilab-json" --input "$WORK/$name.in.json" --json > "$FIXTURES/$name.json"
   local status=$?
   set -e
   if [[ $status -gt 1 ]]; then
@@ -173,7 +176,7 @@ EOF
 LIBS="-lpthread"
 if [[ "$(uname)" == "Darwin" ]]; then LIBS="$LIBS -framework Accelerate"; else LIBS="$LIBS -ldl"; fi
 # shellcheck disable=SC2086
-c++ -std=c++17 -O2 -Ibackend/include -Ithird_party "$WORK/fixture_tool.cpp" build/libpsilab_core.a $LIBS -o "$WORK/fixture_tool"
+c++ -std=c++17 -O2 -Ibackend/include -Ithird_party "$WORK/fixture_tool.cpp" "$B/libpsilab_core.a" $LIBS -o "$WORK/fixture_tool"
 
 "$WORK/fixture_tool" internal-error > "$FIXTURES/internal-error.json"
 echo "internal-error.json"
@@ -206,7 +209,7 @@ preconditioner = ilu
 gaussian_start = yes
 threads        = 1
 EOF
-./build/psilab "$WORK/h2o-nuclear-radau.inp" "$WORK/h2o-nuclear-radau.out" > /dev/null
+"$B/psilab" "$WORK/h2o-nuclear-radau.inp" "$WORK/h2o-nuclear-radau.out" > /dev/null
 python3 - "$WORK/h2o-nuclear-radau.out" "$FIXTURES/h2o-nuclear-radau.json" <<'PY'
 import json, sys
 text = open(sys.argv[1], encoding="utf-8").read()
