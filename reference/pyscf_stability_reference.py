@@ -14,8 +14,31 @@ For every case:
       ROHF -> ROHF  2 h_op of gen_g_hop_rohf (as stability.rohf_internal)
       ROHF -> UHF   2 h_op of gen_g_hop_uhf at the ROHF determinant (PySCF has no rohf_external)
   - the solutions reached by following the instabilities as ΨLab does (internal instabilities first,
-    then RHF -> UHF), each step with PySCF's mf.stability() rotation (stability.rhf_internal,
-    rhf_external, uhf_internal, rohf_internal) and an SCF converged from the rotated orbitals.
+    then RHF -> UHF or ROHF -> UHF), each step with PySCF's mf.stability() rotation (stability.rhf_internal,
+    rhf_external, uhf_internal, rohf_internal) and an SCF converged from the rotated orbitals. ROHF -> UHF
+    (no PySCF routine) rotates along the lowest eigenvector of the UHF Hessian at the ROHF determinant with
+    both signs and keeps the lower UHF solution. At a symmetry-broken ROHF solution the two signs can end at
+    different UHF solutions (NO2 at its ROMP2/STO-3G minimum: -201.3360269152 E_h, or -201.3302909584 E_h and
+    then UHF -> UHF -201.3316999193 E_h). ΨLab fixes the sign of its eigenvector by its largest element, and
+    the two largest elements there are -0.648 and +0.644, so ΨLab takes either path from run to run; the
+    second path is stored as "alternative" and the tests compare ΨLab with the path it took.
+
+The cases (28.0, batch B2 of docs/reviews/open-issues.md added the last six):
+  - the R-16 cases: NO2 UHF/STO-3G, O2 ROHF/6-31G, H2 UHF/cc-pVDZ and N2 RHF/6-31G at 4 bohr (unstable),
+    H2O RHF/cc-pVDZ, the NH2 UHF/6-31G* minimum and the N atom ROHF/6-31G* (stable);
+  - OI-09, the instabilities that CI reports, at the final geometries of the jobs (written to 10 decimals in
+    angstrom; NO2 symmetrised to C2v, a change of 2e-10 bohr): O2 UHF/6-31G at the UMP2/6-31G minimum and
+    NO2 ROHF/STO-3G at the ROMP2/STO-3G minimum (backend.yml, "Terminal version, 15.0"), O2 UHF/6-31G* at
+    the UMP2/6-31G* minimum (the app's UI smoke test, ui_smoke.sh);
+  - OI-10, the Davidson start where the lowest root lies in a small symmetry block of a large basis
+    (symmetry blocks of the rotation parameters, D2h for O2 and N2, C2v for NO2): O2 ROHF/cc-pVTZ
+    (ROHF -> ROHF in 41 of 473 parameters, ROHF -> UHF in 68 of 830), N2 RHF/cc-pVDZ at 4 bohr (RHF -> RHF
+    in 11 of 147), NO2 UHF/cc-pVDZ (UHF -> UHF in 211 of 701);
+  - OH UHF/6-31G at R = 1.37 angstrom (OI-03, the section "oh"; not a case of the list: ΨLab's SCF from its
+    SAD guess does not converge there): the UHF solution, its lowest eigenvalues (0 for the rotation of the
+    Pi hole about the axis, then +0.206 E_h, a minimum) and the search for another stationary point from the
+    ROHF orbitals (a Levenberg-Marquardt minimisation of |g|^2 with the exact Hessian), which ends at
+    max |g| = 7e-3 E_h: no second UHF solution exists near the region where DIIS stalls.
 
 Usage (needs: pip install pyscf):
   python3 reference/pyscf_stability_reference.py           # -> backend/tests/data/stability_reference.json
@@ -63,6 +86,16 @@ def geometry(name):
                 ("H", (-0.2938114563, 0.9664161324, 0.0498051185))]
     if name == "N":
         return [("N", (0.0, 0.0, 0.0))]
+    # OI-09: final geometries of the CI jobs (ΨLab 28.0 on Linux, 11 Dec 2026), as in the ΨLab inputs below
+    if name == "O2-UMP2-6-31G":  # molecule = O2, basis = 6-31G, method = UMP2, job = opt+freq (RecalcFC=2, GEDIIS)
+        return [("O", (0.0, 0.0, -0.6714037553)), ("O", (0.0, 0.0, 0.6714037553))]
+    if name == "NO2-ROMP2-STO-3G":  # molecule = NO2, basis = STO-3G, method = MP2, reference = ROHF, job = opt+freq
+        return [("N", (0.0, 0.0, 0.0834854766)), ("O", (1.1673051507, 0.0, -0.5070824409)),
+                ("O", (-1.1673051507, 0.0, -0.5070824409))]
+    if name == "O2-UMP2-6-31Gs":  # the smoke test: O2, 6-31G*, MP2 (UHF), opt+freq (RecalcFC=2, GEDIIS)
+        return [("O", (0.0, 0.0, -0.6229766330)), ("O", (0.0, 0.0, 0.6229766330))]
+    if name == "OH-1.37":  # OI-03
+        return [("O", (0.0, 0.0, 0.0)), ("H", (0.0, 0.0, 1.37))]
     raise ValueError(name)
 
 
@@ -79,6 +112,19 @@ CASES = [
      "molecule = custom\n* xyz 0 2\nN 0.0011334408 -0.0009592578 -0.0000511175\nH 1.0126780154 0.0445431254 "
      "0.0002459990\nH -0.2938114563 0.9664161324 0.0498051185\n*\nbasis = 6-31G*\nreference = UHF\n"),
     ("N ROHF/6-31G*", "N", "6-31G*", 4, "ROHF", "molecule = N\nbasis = 6-31G*\nreference = ROHF\n"),
+    # OI-09
+    ("O2 UHF/6-31G, UMP2/6-31G minimum", "O2-UMP2-6-31G", "6-31G", 3, "UHF",
+     "molecule = custom\n* xyz 0 3\nO 0 0 -0.6714037553\nO 0 0 0.6714037553\n*\nbasis = 6-31G\nreference = UHF\n"),
+    ("NO2 ROHF/STO-3G, ROMP2/STO-3G minimum", "NO2-ROMP2-STO-3G", "STO-3G", 2, "ROHF",
+     "molecule = custom\n* xyz 0 2\nN 0 0 0.0834854766\nO 1.1673051507 0 -0.5070824409\nO -1.1673051507 0 -0.5070824409\n*\n"
+     "basis = STO-3G\nreference = ROHF\n"),
+    ("O2 UHF/6-31G*, UMP2/6-31G* minimum", "O2-UMP2-6-31Gs", "6-31G*", 3, "UHF",
+     "molecule = custom\n* xyz 0 3\nO 0 0 -0.6229766330\nO 0 0 0.6229766330\n*\nbasis = 6-31G*\nreference = UHF\n"),
+    # OI-10
+    ("O2 ROHF/cc-pVTZ", "O2", "cc-pVTZ", 3, "ROHF", "molecule = O2\nbasis = cc-pVTZ\nreference = ROHF\n"),
+    ("N2 RHF/cc-pVDZ, R = 4 bohr", "N2-4bohr", "cc-pVDZ", 1, "RHF", "molecule = custom\n* xyz 0 1\nN 0 0 0\nN 0 0 %.12f\n*\n"
+     "basis = cc-pVDZ\n" % (4.0 * A)),
+    ("NO2 UHF/cc-pVDZ", "NO2", "cc-pVDZ", 2, "UHF", "molecule = NO2\nbasis = cc-pVDZ\nreference = UHF\n"),
 ]
 
 
@@ -171,15 +217,45 @@ def kind_of(mf):
     return "ROHF" if isinstance(mf, scf.rohf.ROHF) else ("UHF" if isinstance(mf, scf.uhf.UHF) else "RHF")
 
 
-def follow(mf, max_steps=4):
-    """Follow the instabilities as ΨLab does; returns the steps and the last solution."""
-    steps = []
+def rohf_external(mf):
+    """ROHF -> UHF following (PySCF has no rohf_external): the lowest eigenvector of the UHF Hessian at the
+    ROHF determinant (alpha and beta vir x occ blocks, as gen_g_hop_uhf orders them), C_s' = C exp(+-kappa_s)
+    with both signs, the UHF converged from each; returns the lower UHF solution, the energies of both and the
+    other solution."""
+    occ = (mf.mo_occ > 0, mf.mo_occ == 2)
+    f = mf.get_fock()
+    fock = numpy.array((f.focka, f.fockb))
+    ug, uhop, _ = newton_ah.gen_g_hop_uhf(scf.UHF(mf.mol), (mf.mo_coeff,) * 2, occ, fock, with_symmetry=False)
+    M = numpy.array([2.0 * uhop(e).real for e in numpy.eye(ug.size)]).T
+    v = numpy.linalg.eigh(0.5 * (M + M.T))[1][:, 0]
+    nmo = len(mf.mo_occ)
+    found = []
+    for sign in (1.0, -1.0):
+        mo, off = [], 0
+        for o in occ:
+            nv, no = int((~o).sum()), int(o.sum())
+            k = numpy.zeros((nmo, nmo))
+            k[numpy.ix_(~o, o)] = sign * v[off:off + nv * no].reshape(nv, no)
+            off += nv * no
+            mo.append(mf.mo_coeff @ newton_ah.expmat(k - k.T))
+        u = scf.UHF(mf.mol)
+        found.append(converge(u, u.make_rdm1(mo, [o.astype(float) for o in occ]), 1e-7))
+    found.sort(key=lambda x: x.e_tot)
+    return found[0], [float(x.e_tot) for x in found], found[1]
+
+
+def follow(mf, max_steps=4, ev=None):
+    """Follow the instabilities as ΨLab does; returns the steps, the last solution, its eigenvalues and the
+    alternative path (None, or the steps and the last solution when the two signs of a ROHF -> UHF step end at
+    different UHF solutions: ΨLab takes either, as the sign of its eigenvector falls). `ev`: the eigenvalues
+    of mf, if already known."""
+    steps, alternative = [], None
     for _ in range(max_steps + 1):
-        ev = eigenvalues(mf)
+        ev = eigenvalues(mf) if ev is None else ev
         ref = kind_of(mf)
         unstable = {k: v for k, v in ev.items() if v is not None and v < THRESHOLD}
         if not unstable or len(steps) == max_steps:
-            return steps, mf, ev
+            return steps, mf, ev, alternative
         internal = ref + " -> " + ref
         if internal in unstable:
             fn = {"RHF": stability.rhf_internal, "UHF": stability.uhf_internal, "ROHF": stability.rohf_internal}[ref]
@@ -192,12 +268,19 @@ def follow(mf, max_steps=4):
             new = converge(u, u.make_rdm1(mo, (mf.mo_occ > 0, mf.mo_occ > 0)), 1e-7)
             kind = "RHF -> UHF"
         else:
-            raise NotImplementedError("ROHF -> UHF following (PySCF has no rohf_external)")
+            new, both, other = rohf_external(mf)
+            kind = "ROHF -> UHF"
         if new.e_tot > mf.e_tot - 1e-8:
             raise RuntimeError("following did not lower the energy")
         steps.append(dict(kind=kind, reference_after=kind_of(new), energy_after=float(new.e_tot)))
-        mf = new
-    return steps, mf, eigenvalues(mf)
+        if kind == "ROHF -> UHF":
+            steps[-1]["energies_of_both_signs"] = both  # informational (not compared)
+            if alternative is None and abs(both[1] - both[0]) > 1e-8:
+                alt = steps[:-1] + [dict(kind=kind, reference_after="UHF", energy_after=float(other.e_tot))]
+                more, last, _, _ = follow(other, max_steps - len(alt))
+                alternative = dict(steps=alt + more, lowest_reference=kind_of(last), lowest_energy=float(last.e_tot))
+        mf, ev = new, None
+    return steps, mf, eigenvalues(mf), alternative
 
 
 def compute():
@@ -206,7 +289,7 @@ def compute():
         mol = build(name, basis, mult)
         mf = converge(getattr(scf, ref)(mol))
         ev = eigenvalues(mf)
-        steps, last, last_ev = follow(mf)
+        steps, last, last_ev, alternative = follow(mf, ev=ev)
         cases.append(dict(
             name=title, input=text, nbf=mol.nao, reference=ref, energy=float(mf.e_tot),
             eigenvalues=ev, stable=all(v is None or v >= THRESHOLD for v in ev.values()),
@@ -215,10 +298,70 @@ def compute():
             # converged to an orbital gradient of 1e-7, which leaves these eigenvalues uncertain by about 1e-7)
             lowering_mEh=(float(mf.e_tot) - float(last.e_tot)) * 1e3, lowest_eigenvalues=last_ev,
             lowest_rhf_energy=min([float(mf.e_tot)] + [s["energy_after"] for s in steps if s["reference_after"] == ref])))
+        if alternative:  # the second path of a sign-dependent ROHF -> UHF step (NO2 at its ROMP2/STO-3G minimum)
+            alternative["lowering_mEh"] = (float(mf.e_tot) - alternative["lowest_energy"]) * 1e3
+            cases[-1]["alternative"] = alternative
     return {"description": "SCF stability analysis (ΨLab 28.0, R-16): SCF energies, lowest orbital-Hessian eigenvalues "
                            "of every kind (E_h, ΨLab's normalisation) and the solutions reached by following the "
                            "instabilities, from PySCF with the same basis-set files",
-            "program": "PySCF " + pyscf.__version__, "threshold": THRESHOLD, "cases": cases}
+            "program": "PySCF " + pyscf.__version__, "threshold": THRESHOLD, "cases": cases, "oh": oh_section()}
+
+
+def dense_uhf(mf, mo_coeff, mo_occ):
+    """The UHF orbital gradient (PySCF's scale) and the dense Hessian (ΨLab's normalisation, 2 h_op)."""
+    fock = mf.get_fock(dm=mf.make_rdm1(mo_coeff, mo_occ))
+    g, hop, _ = newton_ah.gen_g_hop_uhf(mf, mo_coeff, mo_occ, fock, with_symmetry=False)
+    M = numpy.array([2.0 * hop(e).real for e in numpy.eye(g.size)]).T
+    return g, 0.5 * (M + M.T)
+
+
+def gradient_norm_search(mol, mo, occ, max_steps=400):
+    """A stationary point of the UHF energy of any index near the orbitals mo: Levenberg-Marquardt minimisation
+    of |g|^2 with the exact Hessian H (step -(H^2 + mu)^-1 H g in PySCF's rotation parameters). Ends at max |g|
+    ~ 0 if a stationary point is reached, else at a local minimum of |g| > 0."""
+    so = scf.UHF(mol).newton()
+    g, H = dense_uhf(so, mo, occ)
+    H = 0.5 * H  # h_op: the Hessian in the scale of g
+    mu = 1e-2
+    for _ in range(max_steps):
+        if numpy.max(numpy.abs(g)) < 1e-10:
+            break
+        x = -numpy.linalg.solve(H @ H + mu * numpy.eye(g.size), H @ g)
+        mo2 = so.rotate_mo(mo, so.update_rotate_matrix(x, occ))
+        g2, H2 = dense_uhf(so, mo2, occ)
+        if numpy.linalg.norm(g2) < numpy.linalg.norm(g):
+            mo, g, H, mu = mo2, g2, 0.5 * H2, max(mu / 4, 1e-14)
+        else:
+            mu *= 8
+            if mu > 1e8:
+                break
+    u = scf.UHF(mol)
+    return dict(energy=float(u.energy_tot(u.make_rdm1(mo, occ))), max_gradient=float(numpy.max(numpy.abs(g))),
+                s2=float(u.spin_square((mo[0][:, occ[0] > 0], mo[1][:, occ[1] > 0]))[0]),
+                lowest_eigenvalues=[float(x) for x in numpy.linalg.eigvalsh(2.0 * H)[:3]])
+
+
+def oh_section():
+    """OI-03: OH UHF/6-31G at R = 1.37 angstrom. The UHF solution (PySCF's default guess; also reached from the
+    SAD-like 'atom' guess) with its lowest UHF -> UHF eigenvalues, and the search for another stationary point
+    from the ROHF orbitals, where the UHF iterations of ΨLab (SAD guess) and of PySCF (huckel, 1e, sap guesses)
+    stall without converging."""
+    mol = build("OH-1.37", "6-31G", 2)
+    mf = converge(scf.UHF(mol))
+    _, M = dense_uhf(mf, mf.mo_coeff, mf.mo_occ)
+    ro = converge(scf.ROHF(mol))
+    occ = numpy.array([ro.mo_occ > 0, ro.mo_occ == 2], dtype=float)
+    search = gradient_norm_search(mol, numpy.array([ro.mo_coeff, ro.mo_coeff]), occ)
+    search["start"] = "ROHF orbitals, E = %.10f E_h" % ro.e_tot
+    return dict(
+        name="OH UHF/6-31G, R = 1.37 angstrom", nbf=mol.nao,
+        input="molecule = custom\n* xyz 0 2\nO 0 0 0\nH 0 0 1.37\n*\nbasis = 6-31G\nreference = UHF\n",
+        scan_input="molecule = custom\n* xyz 0 2\nO 0 0 0\nH 0 0 0.97\n*\nbasis = 6-31G\nreference = UHF\njob = scan\n"
+                   "scan = 1 2 S 4 0.1\n",
+        energy=float(mf.e_tot), s2=float(mf.spin_square()[0]),
+        # [0]: the rotation of the Pi hole about the axis (zero), then the lowest curvature (a minimum)
+        eigenvalues=[float(x) for x in numpy.linalg.eigvalsh(M)[:3]],
+        search=search)
 
 
 def main():
@@ -232,9 +375,22 @@ def main():
         for c in doc["cases"]:
             print(f"{c['name']:28s} E = {c['energy']:.10f}  lowest {c['lowest_reference']} {c['lowest_energy']:.10f}"
                   f"  ({c['lowering_mEh']:.3f} mE_h)  {c['eigenvalues']}")
+        oh = doc["oh"]
+        print(f"{oh['name']}: E = {oh['energy']:.10f}, <S^2> = {oh['s2']:.6f}, lowest eigenvalues {oh['eigenvalues']}; "
+              f"search from the ROHF orbitals: max |g| = {oh['search']['max_gradient']:.1e}, E = {oh['search']['energy']:.10f}")
         return 0
     stored = json.loads(OUT.read_text())
     bad = 0
+    if [c["name"] for c in doc["cases"]] != [c["name"] for c in stored["cases"]]:  # zip() would stop at the shorter list
+        print("MISMATCH case list", len(doc["cases"]), len(stored["cases"]))
+        bad += 1
+    new, old = doc["oh"], stored.get("oh")
+    if old is None or abs(new["energy"] - old["energy"]) > 1e-9 or \
+            any(abs(a - b) > 1e-8 for a, b in zip(new["eigenvalues"], old["eigenvalues"])) or \
+            not (new["search"]["max_gradient"] > 1e-3 and old["search"]["max_gradient"] > 1e-3) or \
+            abs(new["search"]["energy"] - old["search"]["energy"]) > 1e-6:
+        print("MISMATCH", new["name"], new["energy"], new["eigenvalues"], new["search"], old)
+        bad += 1
     for new, old in zip(doc["cases"], stored["cases"]):
         for key in ("energy", "lowest_energy"):
             if abs(new[key] - old[key]) > 1e-9:
@@ -246,6 +402,11 @@ def main():
                 bad += 1
         if [s["kind"] for s in new["steps"]] != [s["kind"] for s in old["steps"]]:
             print("MISMATCH", new["name"], "steps")
+            bad += 1
+        na, oa = new.get("alternative"), old.get("alternative")
+        if (na is None) != (oa is None) or (na and (abs(na["lowest_energy"] - oa["lowest_energy"]) > 1e-9 or
+                                                    [s["kind"] for s in na["steps"]] != [s["kind"] for s in oa["steps"]])):
+            print("MISMATCH", new["name"], "alternative path", na, oa)
             bad += 1
     print("stability reference: %d cases, %d mismatches" % (len(doc["cases"]), bad))
     return 1 if bad else 0
