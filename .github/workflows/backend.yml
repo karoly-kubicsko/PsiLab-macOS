@@ -324,9 +324,10 @@ jobs:
       - name: Elements beyond Kr (def2 sets with ECPs, I in 6-311G*; energies, gradients, Hessians)
         run: python3 reference/pyscf_ecp_reference.py --check
 
-      # 28.0 (OI-11): PySCF's Davidson and SCF depend on the thread count through the order of the
-      # sums, so the stored values are checked at 1, 2, 3 and 4 threads (about 3 minutes in all);
-      # every thread count is run and reported before the step fails
+      # 28.0 (OI-11): PySCF's SCF and Hessian-vector products depend on the thread count through the
+      # order of the sums, so the stored values are checked at 1, 2, 3 and 4 threads (about 15 minutes
+      # in all, two thirds of it for the dense Hessians of NO2 UHF and ROHF/cc-pVTZ); every thread
+      # count is run and reported before the step fails
       - name: SCF stability (28.0; orbital-Hessian eigenvalues and the lower solutions, R-16; 1-4 threads)
         run: |
           failed=""
