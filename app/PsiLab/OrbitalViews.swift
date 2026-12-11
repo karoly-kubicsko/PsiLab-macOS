@@ -2,9 +2,10 @@
 //  OrbitalViews.swift
 //  PsiLab
 //
-//  ΨLab 8.0: the Orbitals page of the Methods tab. The molecular orbitals of the result (RHF
-//  canonical orbitals: all occupied ones and up to ten virtual ones; Full-CI natural orbitals;
-//  the two Szabo–Ostlund orbitals of HeH⁺) as an energy-level diagram and a table, and the
+//  ΨLab 8.0: the Orbitals page of the Methods tab. The molecular orbitals of the result (the
+//  canonical orbitals of the SCF, all occupied ones and up to ten virtual ones: RHF; 28.0: UHF alpha
+//  and beta orbitals, ROHF with doubly and singly occupied orbitals; Full-CI natural orbitals; the
+//  two Szabo–Ostlund orbitals of HeH⁺) as an energy-level diagram and a table, and the
 //  chosen orbital either as isosurfaces ψ = ±c (blue: positive, red: negative; SceneKit, rotate
 //  with the mouse) or as a contour plot in a plane through the molecule. The backend computes
 //  the orbital on a grid and the surfaces (marching tetrahedra, vertices refined onto the exact
@@ -159,11 +160,19 @@ struct OrbitalExplorer: View {
                     }
                 }
                 .pickerStyle(.segmented)
-                .frame(maxWidth: 460)
+                .frame(maxWidth: orbitals.sets.count > 2 ? 640 : 460)  // 28.0: UHF alpha, beta and Full-CI
                 .accessibilityLabel("Orbital set")
             } else {
                 Text(orbitalSet.title)
                     .foregroundStyle(.secondary)
+            }
+            // 28.0 (OI-01): e.g. which canonical orbitals of ROHF these are
+            if let note = orbitalSet.note, !note.isEmpty {
+                Text(note)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: 760, alignment: .leading)
             }
         }
     }
@@ -244,7 +253,7 @@ struct OrbitalExplorer: View {
                 parts.append(String(format: "ε = %.6f E_h = %.4f eV", e, e * Units.hartreeToEV))
             }
             parts.append(orbitalSet.isNatural ? String(format: "occupation %.6f", info.occupation)
-                                       : (info.occupation > 0 ? "occupied (2 electrons)" : "virtual"))
+                                       : Self.occupationText(info.occupation, spin: orbitalSet.spin))
         }
         if display == .surface, let s = surfaces {
             parts.append("\(s.positive.triangleCount + s.negative.triangleCount) triangles")
@@ -263,6 +272,15 @@ struct OrbitalExplorer: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
+    }
+
+    /// 28.0 (OI-01): "occupied (2 electrons)" (RHF, ROHF doubly occupied), "occupied (1 electron)" (ROHF
+    /// singly occupied), "occupied (1 alpha electron)" / "occupied (1 beta electron)" (UHF), "virtual".
+    static func occupationText(_ occupation: Double, spin: String?) -> String {
+        guard occupation > 0 else { return "virtual" }
+        let n = Int(occupation.rounded())
+        let kind = spin.map { " \($0)" } ?? ""
+        return "occupied (\(n)\(kind) electron\(n == 1 ? "" : "s"))"
     }
 
     /// "Molecular plane", "Plane of N1, H2 (axes 1–3)" or "Principal axes 2–3": the nuclei within
@@ -375,8 +393,9 @@ struct OrbitalExplorer: View {
 // MARK: - Energy levels
 
 /// Orbital energies on a vertical axis (valence region: from 1.2 E_h below the HOMO to 0.8 E_h
-/// above the LUMO; lower and higher orbitals are counted at the edges). Occupied levels carry
-/// two electrons (↑↓); degenerate levels stand side by side. Click a level to draw it.
+/// above the LUMO; lower and higher orbitals are counted at the edges). Occupied levels carry their
+/// electrons: ↑↓ (two), ↑ (one; 28.0: ROHF singly occupied, UHF alpha), ↓ (UHF beta); degenerate
+/// levels stand side by side. Click a level to draw it.
 struct OrbitalLevelDiagram: View {
     var orbitalSet: PsiLabOrbitalSet
     @Binding var selected: Int
@@ -392,6 +411,12 @@ struct OrbitalLevelDiagram: View {
               let minE = energies.min(), let maxE = energies.max() else { return (-1, 1) }
         let lumo = orbitalSet.orbitals.first(where: { $0.occupation == 0 })?.energy ?? homo + 0.5
         return (max(minE, homo - 1.2) - 0.05, min(maxE, lumo + 0.8) + 0.05)
+    }
+
+    /// 28.0 (OI-01): two electrons ↑↓, one ↑ (↓ in the beta set of UHF).
+    private func electronArrows(_ occupation: Double) -> String {
+        if occupation > 1.5 { return "↑↓" }
+        return orbitalSet.spin == "beta" ? "↓" : "↑"
     }
 
     private var levels: [Level] {
@@ -445,7 +470,8 @@ struct OrbitalLevelDiagram: View {
                             let color: Color = isSelected ? Color.accentColor : (occupied ? Color.primary : Color.secondary)
                             gc.stroke(line, with: .color(color), lineWidth: isSelected ? 3.5 : 2)
                             if occupied {
-                                gc.draw(Text("↑↓").font(.caption2), at: CGPoint(x: x0 + width / 2, y: y - 7), anchor: .center)
+                                gc.draw(Text(electronArrows(orbitalSet.orbitals[k].occupation)).font(.caption2),
+                                        at: CGPoint(x: x0 + width / 2, y: y - 7), anchor: .center)
                             }
                         }
                         if let label = level.indices.map({ orbitalSet.orbitals[$0].label }).first(where: { $0 == "HOMO" || $0 == "LUMO" }) {

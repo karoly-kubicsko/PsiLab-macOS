@@ -199,17 +199,22 @@ void axpy(double alpha, const std::vector<double>& x, std::vector<double>& y) {
 // The Hamiltonian in the determinant basis (applied, never stored).
 class FCIHamiltonian {
 public:
+    // 28.0 (OI-07): n_alpha = 0 or n_beta = 0 (the H atom, triplet H2) has no opposite-spin term; the
+    // (N-1)-electron strings Ka_, Kb_ are then placeholders (0 electrons) and stay unused.
     FCIHamiltonian(const MOIntegrals& mo, int na, int nb, int threads, double memory_limit_bytes)
         : mo_(mo), n_(mo.n), threads_(threads), A_(mo.n, na), B_(mo.n, nb),
-          Ka_(mo.n, na - 1), Kb_(mo.n, nb - 1) {
+          Ka_(mo.n, std::max(na - 1, 0)), Kb_(mo.n, std::max(nb - 1, 0)) {
         same_ = (na == nb);
+        opposite_ = na >= 1 && nb >= 1;
         exA_ = single_excitations(A_);
         if (!same_) exB_ = single_excitations(B_);
         Fa_ = string_hamiltonian(A_, exA_, mo, threads);
         if (!same_) Fb_ = string_hamiltonian(B_, exB_, mo, threads);
-        creA_ = creations(Ka_, A_);
-        creB_ = creations(Kb_, B_);
-        annB_ = annihilations(B_, Kb_);
+        if (opposite_) {
+            creA_ = creations(Ka_, A_);
+            creB_ = creations(Kb_, B_);
+            annB_ = annihilations(B_, Kb_);
+        }
         // Diagonal.
         const std::size_t Na = A_.size(), Nb = B_.size();
         const std::vector<double>& Fb = same_ ? Fa_ : Fb_;
@@ -226,7 +231,7 @@ public:
         }
         // (ij|kl) as the matrix M[(i,k)][(j,l)] when the opposite-spin products are large.
         const double nn = static_cast<double>(n_) * n_;
-        dense_ = Ka_.size() * Kb_.size() > 1 && nn * nn * 8.0 <= std::min(1024.0 * 1024.0 * 1024.0, 0.5 * memory_limit_bytes);
+        dense_ = opposite_ && Ka_.size() * Kb_.size() > 1 && nn * nn * 8.0 <= std::min(1024.0 * 1024.0 * 1024.0, 0.5 * memory_limit_bytes);
         if (dense_) {
             const std::size_t N2 = static_cast<std::size_t>(n_) * n_;
             M_.assign(N2 * N2, 0.0);
@@ -255,6 +260,7 @@ public:
     const StringSpace& alpha() const { return A_; }
     const StringSpace& beta() const { return B_; }
     const Lists<Excitation>& alpha_excitations() const { return exA_; }
+    const Lists<Excitation>& beta_excitations() const { return same_ ? exA_ : exB_; }
     bool dense() const { return dense_; }
     bool same_spin_strings() const { return same_; }
 
@@ -278,7 +284,7 @@ public:
             }
         } else {
             gemm(false, false, Na, Nb, Na, 1.0, Fa_.data(), Na, C.data(), Nb, 1.0, S.data(), Nb, threads_);
-            opposite_spin(C, S);
+            if (opposite_) opposite_spin(C, S);
         }
     }
 
@@ -400,7 +406,7 @@ private:
 
     const MOIntegrals& mo_;
     int n_, threads_;
-    bool same_ = true, dense_ = false;
+    bool same_ = true, opposite_ = true, dense_ = false;
     StringSpace A_, B_, Ka_, Kb_;
     Lists<Excitation> exA_, exB_;
     Lists<Hop> creA_, creB_, annB_;
@@ -591,6 +597,17 @@ FCISize estimate_fci(int n, int N, int na, int nb, int threads, double memory_li
     s.orbitals = n;
     s.alpha = na;
     s.beta = nb;
+    // 28.0 (OI-07): electrons that do not fit into the orbitals are refused here, before the SCF (27.0:
+    // C(n, N) = 0 determinants passed, and the calculation failed after the SCF)
+    if (na < 0 || nb < 0 || na + nb < 1 || na > n || nb > n) {
+        s.feasible = false;
+        char buf[256];
+        std::snprintf(buf, sizeof buf,
+                      "Full-CI is not possible here: %d alpha and %d beta electrons do not fit into %d orbitals.", na,
+                      nb, n);
+        s.reason = buf;
+        return s;
+    }
     s.alpha_strings = binomial_count(n, na);
     s.beta_strings = binomial_count(n, nb);
     s.determinants = s.alpha_strings * s.beta_strings;
@@ -645,7 +662,9 @@ FCIResultGeneral run_fci_determinants(const MOIntegrals& mo, int na, int nb, dou
     const auto t0 = Clock::now();
     const int threads = resolve_threads(opt.threads);
     report_progress(JobStage::FullCI);
-    if (na < 1 || nb < 1 || na > mo.n || nb > mo.n) throw std::runtime_error("Full-CI: invalid number of electrons");
+    // 28.0 (OI-07): n_alpha = 0 or n_beta = 0 is allowed (27.0 required both >= 1)
+    if (na < 0 || nb < 0 || na + nb < 1 || na > mo.n || nb > mo.n)
+        throw std::runtime_error("Full-CI: invalid number of electrons");
     if (binomial_count(mo.n, na) * binomial_count(mo.n, nb) > kMaxFCIDeterminants)
         throw std::runtime_error("Full-CI: determinant space above the limit");
 
@@ -865,10 +884,25 @@ FCIResultGeneral run_fci_determinants(const MOIntegrals& mo, int na, int nb, dou
         for (const Matrix& g : parts)
             for (std::size_t p = 0; p < n; ++p)
                 for (std::size_t q = 0; q < n; ++q) gamma(p, q) += g(p, q);
-        // beta part: equal to the alpha part for a symmetric vector (n_alpha == n_beta)
+        // beta part: equal to the alpha part for a symmetric vector (n_alpha == n_beta); 28.0 (OI-01):
+        // computed for n_alpha != n_beta (27.0 took 2 gamma_alpha there, so the occupations summed to
+        // 2 n_alpha instead of the number of electrons)
+        Matrix gamma_b(n, n);
+        if (symmetric) {
+            gamma_b = gamma;
+        } else {
+            const auto& exb = H.beta_excitations();
+            for (std::size_t J = 0; J < Nb; ++J)
+                for (const Excitation* e = exb.begin(J); e != exb.end(J); ++e) {
+                    double s = 0.0;
+                    for (std::size_t a = 0; a < Na; ++a) s += x[a * Nb + e->target] * x[a * Nb + J];
+                    gamma_b(e->p, e->q) += e->sign * s;
+                }
+        }
         Matrix total(n, n);
         for (std::size_t p = 0; p < n; ++p)
-            for (std::size_t q = 0; q < n; ++q) total(p, q) = 0.5 * (gamma(p, q) + gamma(q, p)) * 2.0;
+            for (std::size_t q = 0; q < n; ++q)
+                total(p, q) = 0.5 * (gamma(p, q) + gamma(q, p)) + 0.5 * (gamma_b(p, q) + gamma_b(q, p));
         const EigenResult ne = symmetric_eigen(total);
         r.natural_occupations.assign(ne.values.rbegin(), ne.values.rend());
         r.natural_orbitals = Matrix(n, n);

@@ -1,6 +1,6 @@
 // Molecular orbitals for display (ΨLab 8.0): the atoms, the basis and sets of orbitals as AO
-// coefficients (RHF canonical orbitals; Full-CI natural orbitals; the two orbitals of the
-// Szabo-Ostlund HeH+ calculation), their values at points, on grids and in planes, and their
+// coefficients (canonical orbitals of the SCF: RHF; UHF alpha and beta (28.0); ROHF (28.0); Full-CI
+// natural orbitals; the two orbitals of the Szabo-Ostlund HeH+ calculation), their values at points, on grids and in planes, and their
 // isosurfaces psi = +c and psi = -c (marching tetrahedra).
 #pragma once
 
@@ -21,13 +21,15 @@ struct OrbitalInfo {
     int number = 0;            // 1-based number in its full set (energy order or occupation order)
     double energy = 0.0;       // E_h (canonical orbitals)
     bool has_energy = false;   // false for natural orbitals
-    double occupation = 0.0;   // 2 or 0 (RHF), the natural occupation (Full-CI)
+    double occupation = 0.0;   // electrons: RHF 2/0, UHF 1/0 per spin, ROHF 2/1/0 (28.0); the natural occupation (Full-CI)
     std::string label;         // "HOMO", "HOMO-1", "LUMO", "LUMO+2" or ""
 };
 
 struct OrbitalSet {
     std::string kind;    // "canonical" or "natural"
-    std::string title;   // e.g. "RHF canonical orbitals"
+    std::string title;   // e.g. "RHF canonical orbitals", "UHF canonical alpha orbitals"
+    std::string spin;    // 28.0 (OI-01): "alpha" or "beta" for the two sets of UHF; "" otherwise
+    std::string note;    // 28.0 (OI-01): a remark printed with the set (ROHF: the canonicalisation); "" none
     std::vector<OrbitalInfo> orbitals;
     std::vector<std::vector<double>> coefficients;  // per orbital: the AO coefficients
 };
@@ -40,9 +42,12 @@ struct OrbitalData {
     std::vector<OrbitalSet> sets;
 };
 
-// RHF canonical orbitals (all occupied ones and up to `virtuals` virtual ones) and, with a
-// Full-CI result that has natural orbitals, as many Full-CI natural orbitals (largest occupation
-// first).
+// The canonical orbitals of the SCF (all occupied ones and up to `virtuals` virtual ones) and, with
+// a Full-CI result that has natural orbitals, as many Full-CI natural orbitals (largest occupation
+// first). 28.0 (OI-01), by rhf.reference: RHF one set, occupations 2/0; UHF two sets, alpha (C,
+// orbital_energies) and beta (Cb, orbital_energies_b), occupations 1/0 and HOMO/LUMO per spin;
+// ROHF one set, occupations 2/1/0 (n_beta doubly, n_alpha - n_beta singly occupied), with a note
+// on the canonicalisation. The occupations of the canonical sets add up to the number of electrons.
 OrbitalData make_orbital_data(const Molecule& mol, const BasisSet& basis, const RHFResult& rhf,
                               const FCIResultGeneral* fci = nullptr, int virtuals = 10);
 

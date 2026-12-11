@@ -132,7 +132,8 @@ struct RHFResult {
 
     // 15.0, open shells. For RHF: reference "RHF", n_alpha = n_beta = n_occupied, Cb empty.
     // UHF: C and orbital_energies are the alpha orbitals, Cb and orbital_energies_b the beta ones;
-    // n_occupied = n_beta. ROHF: one set C, the first n_beta orbitals doubly and the next
+    // n_occupied = n_alpha (UHF and ROHF; 28.0: the comment said n_beta, the code always set n_alpha).
+    // ROHF: one set C, the first n_beta orbitals doubly and the next
     // n_alpha - n_beta singly occupied; orbital_energies are the eigenvalues of the Roothaan
     // effective Fock matrix (PySCF's choice of the blocks). P = Pa + Pb in every case.
     std::string reference = "RHF";
