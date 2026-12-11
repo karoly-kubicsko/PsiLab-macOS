@@ -291,6 +291,21 @@ calculations and optimisation or frequency jobs it is a few per cent (H₂O CCSD
 +4 %, CO₂ HF/aug-cc-pVDZ opt+freq +3.5 %). An instability adds the SCF iterations of the search
 (O₂ ROHF/cc-pVTZ 0.13 s → 0.81 s). `psilab --estimate` includes the analyses.
 
+The analysis finds saddle points (a negative eigenvalue), not higher local minima: a solution
+whose orbital Hessian is positive definite is reported as stable even if a lower solution exists
+elsewhere, and a solution reached by `follow` is lower, not necessarily the lowest. When two
+elements of the eigenvector are nearly equal in size, the sign of the rotation, and with it the
+lower solution reached, can change from run to run (NO₂ at its ROMP2/STO-3G minimum: ROHF → UHF
+leads to −201.3360269152 or −201.3316999193 E_h, both confirmed by PySCF). An SCF that does not
+converge is not analysed (OH UHF/6-31G at 1.37 Å from the default guess; the only UHF solution
+found there, −75.3034312991 E_h, is a minimum).
+
+Verification (OI-03, OI-09–OI-11): PySCF confirms the instabilities that CI reports (O₂ UHF/6-31G
+and O₂ UHF/6-31G\* at the UMP2 minima, NO₂ ROHF/STO-3G at the ROMP2 minimum; eigenvalues to
+≤ 5.3 × 10⁻⁷ E_h) and that the Davidson finds the lowest root where it lies in a small symmetry
+block of a large basis (O₂ ROHF/cc-pVTZ, N₂ RHF/cc-pVDZ and cc-pVTZ at 4 bohr, NO₂ UHF/cc-pVDZ,
+UHF and ROHF/cc-pVTZ). Six of these cases and OH are PySCF references, checked at 1–4 threads.
+
 **Work package WP2: guards against silent wrong results.**
 
 - Nuclear motion: a grid that reaches r(O–H) > 3.5 bohr is refused (R-04). The CVRQD code evaluates

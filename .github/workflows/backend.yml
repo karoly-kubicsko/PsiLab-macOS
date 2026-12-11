@@ -324,8 +324,20 @@ jobs:
       - name: Elements beyond Kr (def2 sets with ECPs, I in 6-311G*; energies, gradients, Hessians)
         run: python3 reference/pyscf_ecp_reference.py --check
 
-      - name: SCF stability (28.0; orbital-Hessian eigenvalues and the lower solutions, R-16)
-        run: python3 reference/pyscf_stability_reference.py --check
+      # 28.0 (OI-11): PySCF's Davidson and SCF depend on the thread count through the order of the
+      # sums, so the stored values are checked at 1, 2, 3 and 4 threads (about 3 minutes in all);
+      # every thread count is run and reported before the step fails
+      - name: SCF stability (28.0; orbital-Hessian eigenvalues and the lower solutions, R-16; 1-4 threads)
+        run: |
+          failed=""
+          for t in 1 2 3 4; do
+            echo "::group::OMP_NUM_THREADS=$t"
+            start=$(date +%s)
+            OMP_NUM_THREADS=$t python3 reference/pyscf_stability_reference.py --check || failed="$failed $t"
+            echo "OMP_NUM_THREADS=$t: $(( $(date +%s) - start )) s"
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then echo "::error::--check failed at OMP_NUM_THREADS =$failed"; exit 1; fi
 
       - name: MPn, CI-n, QCI-n, CC-n and (T) from their published definitions (28.0, R-06/R-07; determinant space; RHF, UHF, ROHF)
         run: python3 reference/so_brute_force.py --check
