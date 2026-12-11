@@ -17,20 +17,28 @@ structure and texts and invariant for what is defined only up to a convention:
     through the projector of each group with the same wavenumber (within DEGENERATE_CM), element by
     element within PROJECTOR_TOL; the energies, occupations, wavenumbers and the other properties of
     orbitals and modes are compared as numbers;
-  - dihedral angles modulo 360 degrees (-180 and 180 are the same geometry);
+  - dihedral angles modulo 360 degrees (-180 and 180 are the same geometry): the keys "dihedral"
+    and the "value" of a scan parameter with "angle": true;
+  - SIGNED_BY_VECTOR: numbers whose sign follows an eigenvector's sign (the gradient along the
+    followed Hessian eigenvector of a transition-state step) are compared in absolute value;
+  - NOT_COMPARED: the largest element of the SCF orbital gradient X^T(FPS - SPF)X in the iteration
+    history depends on the orthogonaliser X (eigenvectors of S, defined only up to rotations in
+    degenerate shells); the energies of the history and the converged results are compared;
   - LOOSE (path -> tolerance): quantities that are ill-conditioned by construction: the residual
     "frequencies" of the translations and rotations (numerical zero, |x| ~ 1e-3 cm-1), the
     trust-region ratio of two energy changes of ~1e-11 E_h, the R_e of an H2+ curve from a parabola
     through nearly equal energies (the 1s sigma_u minimum near 12.5 bohr);
   - ignored: timings (keys ending in "seconds"/"Seconds"), "program", "written", "exportId";
-  - texts (the report, the output file): the archive between @@PSILAB-ARCHIVE-BEGIN and -END is
-    unwrapped and compared as JSON with these rules; in the rest, dates and times, the version in
-    "ΨLab NN.N", timings ("0.03 s") and the sign of "nan" (glibc "-nan") are masked, the lines aligned
-    (difflib) and compared word for word, and the printed numbers within the tolerance or one unit
-    of their last printed digit; in the sections that print eigenvectors (TEXT_VECTOR_SECTIONS:
-    the molecular orbitals and the normal modes) only the words are compared, because signs and
-    degenerate rotations change the printed numbers; every number of those sections is also in the
-    archive and the JSON, where it is compared with the rules above.
+  - texts of one line (labels, messages): word for word, the numbers within the tolerance or one
+    unit of their last printed digit;
+  - texts of several lines (the report, the output file): the archive between
+    @@PSILAB-ARCHIVE-BEGIN and -END is unwrapped and compared as JSON with the rules above; the rest
+    word for word, with every number masked. The results printed in the text are the numbers of the
+    archive, compared there; the text also prints what the rules above exclude (eigenvector
+    components with their signs, the orbital gradient, iteration counts of the solvers, -0.000), so
+    its numbers are not compared again. The rows of the SCF iteration tables (SCF_ROW) are left out,
+    because the number of SCF iterations follows the orbital gradient and differs between builds;
+    dates, the version in "ΨLab NN.N", timings and the sign of "nan" are masked.
 On a difference the script names the fixture, the key and both values (a text: the lines), prints
 the first MAX_REPORTS differences of each fixture (all with --all) and a count by key, and exits
 with status 1.
@@ -54,15 +62,19 @@ LOOSE = [                # (path pattern, absolute tolerance, relative tolerance
     (re.compile(r"/optimization/history/\d+/ratio$"), 0.0, 1e-5),
     (re.compile(r"/curves/\d+/Re$"), 0.0, 1e-6),
 ]
+SIGNED_BY_VECTOR = [re.compile(r"/ts/followedGradient$")]
+NOT_COMPARED = [re.compile(r"/scfHistory/\d+/gradient$")]
 IGNORED_KEYS = {"program", "written", "exportId"}
 NUMBER = re.compile(r"[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eEdD][-+]?\d+)?")
+# a number with its padding: right-aligned columns move by one space when the sign changes
+PADDED_NUMBER = re.compile(r" *[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eEdD][-+]?\d+)?")
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}")
 VERSION = re.compile(r"ΨLab \d+\.\d+")
 TIMING = re.compile(r"[-+]?\d+(?:\.\d+)? s\b")
 NAN = re.compile(r" *-?nan\b")
 ARCHIVE = re.compile(r"@@PSILAB-ARCHIVE-BEGIN[^\n]*\n(.*?)\n@@PSILAB-ARCHIVE-END", re.S)
-SECTION = re.compile(r"^---- (.*?) -+$")
-TEXT_VECTOR_SECTIONS = ("Molecular orbitals", "Harmonic frequencies")
+# a row of an SCF iteration table: iteration, total energy, dE, orbital gradient, DIIS
+SCF_ROW = re.compile(r"^\s*\d+\s+-?\d+\.\d{9,}\s+[-+]?\d\.\d+e[-+]\d+\s+\d\.\d+e[-+]\d+(\s+\w+)?\s*$")
 
 
 def ignored(key):
@@ -165,8 +177,12 @@ class Comparison:
             self.report(path, f"committed {type(a).__name__} {json.dumps(a)[:80]}, "
                               f"regenerated {type(b).__name__} {json.dumps(b)[:80]}")
 
-    def number(self, a, b, path):
-        if path.endswith("/dihedral"):
+    def number(self, a, b, path, angle=False):
+        if any(p.search(path) for p in NOT_COMPARED):
+            return
+        if any(p.search(path) for p in SIGNED_BY_VECTOR):
+            a, b = abs(a), abs(b)
+        if angle or path.endswith("/dihedral"):
             d = (a - b) % 360.0
             d = min(d, 360.0 - d)
             if d > ABS_TOL + REL_TOL * 180.0:
@@ -203,6 +219,11 @@ class Comparison:
                 self.object({p: q for p, q in x.items() if p != "displacement"},
                             {p: q for p, q in y.items() if p != "displacement"}, f"{path}/modes/{k}")
             skip.add("modes")
+        # a scan parameter that is an angle: its value modulo 360 degrees
+        if a.get("angle") is True and b.get("angle") is True and isinstance(a.get("value"), (int, float)) \
+                and isinstance(b.get("value"), (int, float)):
+            self.number(float(a["value"]), float(b["value"]), f"{path}/value", angle=True)
+            skip.add("value")
         for k in sorted(set(a) | set(b)):
             if ignored(k) or k in skip:
                 continue
@@ -230,39 +251,27 @@ class Comparison:
             self.report(path, "archive in only one of the two texts")
         la, lb = masked(a).split("\n"), masked(b).split("\n")
         if len(la) == 1 and len(lb) == 1:   # a label or a message: both values on one line
-            if not self.same_line(la[0], lb[0], False):
+            if not self.same_line(la[0], lb[0]):
                 self.report(path, f"committed {json.dumps(a, ensure_ascii=False)}, "
                                   f"regenerated {json.dumps(b, ensure_ascii=False)}")
             return
-        # the section of each committed line (some sections print eigenvectors)
-        section, in_vectors = "", []
-        for x in la:
-            m = SECTION.match(x.strip())
-            if m:
-                section = m.group(1)
-            in_vectors.append(section.startswith(TEXT_VECTOR_SECTIONS))
-        # align the lines with their numbers masked, so that a number within the tolerance does not
-        # count as a changed line and an inserted line does not shift the rest
-        ka = [NUMBER.sub("<n>", x) for x in la]
-        kb = [NUMBER.sub("<n>", y) for y in lb]
+        la = [x for x in la if not SCF_ROW.match(x)]
+        lb = [y for y in lb if not SCF_ROW.match(y)]
+        # align the lines with their numbers masked (an inserted line does not shift the rest), then
+        # compare them word for word
+        ka = [PADDED_NUMBER.sub(" <n>", x) for x in la]
+        kb = [PADDED_NUMBER.sub(" <n>", y) for y in lb]
         for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, ka, kb, autojunk=False).get_opcodes():
-            if op == "equal":
-                for n, (x, y) in enumerate(zip(la[i1:i2], lb[j1:j2]), i1):
-                    if not self.same_line(x, y, in_vectors[n]):
-                        self.report(f"{path} line {n + 1}", f"a number differs beyond the tolerance\n"
-                                                            f"      - {x.strip()}\n      + {y.strip()}")
-            else:
+            if op != "equal":
                 lines = [f"      - {x.strip()}" for x in la[i1:i2]] + [f"      + {y.strip()}" for y in lb[j1:j2]]
                 self.report(f"{path} lines {i1 + 1}-{max(i2, i1 + 1)} (committed) / {j1 + 1}-{max(j2, j1 + 1)} "
-                            f"(regenerated)", "text differs\n" + "\n".join(lines))
+                            f"(regenerated, SCF iteration rows left out)", "text differs\n" + "\n".join(lines))
 
     @staticmethod
-    def same_line(x, y, vectors):
-        if NUMBER.sub("<n>", x) != NUMBER.sub("<n>", y):
+    def same_line(x, y):
+        if PADDED_NUMBER.sub(" <n>", x) != PADDED_NUMBER.sub(" <n>", y):
             return False
         for p, q in zip(NUMBER.findall(x), NUMBER.findall(y)):
-            if vectors:
-                continue
             if not close(to_float(p), to_float(q), max(unit_of(p), unit_of(q))):
                 return False
         return True
