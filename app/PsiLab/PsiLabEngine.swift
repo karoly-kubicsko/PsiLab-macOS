@@ -810,7 +810,7 @@ nonisolated struct PsiLabShell: Codable, Sendable, Equatable {
 nonisolated struct PsiLabOrbitalInfo: Codable, Sendable, Equatable, Identifiable {
     var number: Int                  // 1-based, in energy order (canonical) or occupation order (natural)
     var energy: Double?              // E_h (canonical orbitals)
-    var occupation: Double           // 2 or 0 (RHF), natural occupation (Full-CI)
+    var occupation: Double           // electrons: RHF 2/0, UHF 1/0 per spin, ROHF 2/1/0; natural occupation (Full-CI)
     var label: String                // "HOMO", "HOMO-1", "LUMO", "LUMO+2" or ""
 
     var id: Int { number }
@@ -818,16 +818,21 @@ nonisolated struct PsiLabOrbitalInfo: Codable, Sendable, Equatable, Identifiable
 
 nonisolated struct PsiLabOrbitalSet: Codable, Sendable, Equatable {
     var kind: String                 // "canonical" or "natural"
-    var title: String
+    var title: String                // e.g. "RHF canonical orbitals", "UHF canonical alpha orbitals"
     var orbitals: [PsiLabOrbitalInfo]
     var coefficients: [[Double]]     // per orbital, the AO coefficients
+    /// 28.0 (OI-01): "alpha" or "beta" for the two sets of UHF; nil otherwise (and in older results).
+    var spin: String? = nil
+    /// 28.0 (OI-01): a remark on the set (ROHF: which canonical orbitals these are); nil if none.
+    var note: String? = nil
 
     var isNatural: Bool { kind == "natural" }
 }
 
-/// The "orbitals" object of the output: atoms, basis and orbital sets (RHF canonical orbitals,
-/// all occupied and up to ten virtual ones; Full-CI natural orbitals; for HeH⁺ in STO-nG the
-/// two Szabo–Ostlund orbitals). Passed back to the backend to draw an orbital.
+/// The "orbitals" object of the output: atoms, basis and orbital sets (the canonical orbitals of
+/// the SCF, all occupied and up to ten virtual ones: RHF; 28.0: UHF alpha and beta, ROHF; Full-CI
+/// natural orbitals; for HeH⁺ in STO-nG the two Szabo–Ostlund orbitals). Passed back to the
+/// backend to draw an orbital.
 nonisolated struct PsiLabOrbitals: Codable, Sendable, Equatable {
     var basis: String
     var functions: Int

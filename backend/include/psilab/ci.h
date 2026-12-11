@@ -69,7 +69,8 @@ constexpr double kMaxFCIDeterminants = 2.0e7;
 // Size, memory and time of a Full-CI with n orbitals (N basis functions) and the
 // given electrons; `rhf_pass_seconds` is the time of one pass over all two-electron
 // integrals (from the RHF estimate). Sets feasible = false with a reason above the
-// determinant limit or the memory limit.
+// determinant limit or the memory limit, and (28.0, OI-07) when the electrons do not fit
+// (n_alpha or n_beta negative or above n, or no electron).
 FCISize estimate_fci(int n_orbitals, int n_basis, int n_alpha, int n_beta, int threads, double memory_limit_mb,
                      double eri_pass_seconds);
 
@@ -121,7 +122,8 @@ struct FCIResultGeneral {
 
 using FCIProgress = std::function<void(const FCIIteration&)>;
 
-// Full-CI in the MO basis (electronic Hamiltonian from `mo`), lowest singlet root.
+// Full-CI in the MO basis (electronic Hamiltonian from `mo`), lowest root of spin S = (n_alpha - n_beta)/2.
+// 28.0 (OI-07): n_alpha = 0 or n_beta = 0 is allowed (no opposite-spin term).
 FCIResultGeneral run_fci_determinants(const MOIntegrals& mo, int n_alpha, int n_beta, double nuclear_repulsion,
                                       double rhf_energy, const FCIOptions& options,
                                       const FCIProgress& progress = FCIProgress());

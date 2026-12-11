@@ -1,0 +1,702 @@
+{
+  "basis": {
+    "atoms": [
+      {
+        "basis": "STO-3G",
+        "contraction": "[2s1p]",
+        "ecp": null,
+        "ecpElectrons": 0,
+        "functions": 5,
+        "primitives": "(6s3p)",
+        "symbol": "O"
+      },
+      {
+        "basis": "STO-3G",
+        "contraction": "[2s1p]",
+        "ecp": null,
+        "ecpElectrons": 0,
+        "functions": 5,
+        "primitives": "(6s3p)",
+        "symbol": "O"
+      }
+    ],
+    "cartesianD": false,
+    "functionTypes": "spherical harmonics (5D, 7F)",
+    "functions": 10,
+    "maxL": 1,
+    "name": "STO-3G",
+    "shells": 6
+  },
+  "correlated": null,
+  "coupledCluster": null,
+  "error": null,
+  "estimate": {
+    "basisFunctions": 10,
+    "correlated": null,
+    "coupledCluster": null,
+    "fci": null,
+    "integralMemoryMB": 0.011749267578125,
+    "integralsStored": true,
+    "longCalculation": false,
+    "rhfSeconds": 0.00122240349,
+    "stabilitySeconds": 0.0012601334899999999,
+    "threads": 1,
+    "totalSeconds": 0.00122240349,
+    "uniqueIntegrals": 1540
+  },
+  "fci": null,
+  "frequencies": null,
+  "fullCI": null,
+  "hf": null,
+  "input": {
+    "R": 2.28188209000811,
+    "ROO": null,
+    "angle": 104.52,
+    "atoms": [],
+    "basis": "STO-3G",
+    "basisDirectory": "basis",
+    "charge": 0,
+    "dihedral": null,
+    "eigenTest": true,
+    "energyConvergence": 1e-10,
+    "estimateOnly": false,
+    "fciMemoryMB": 4096.0,
+    "gradientConvergence": 1e-07,
+    "hessian": "analytic",
+    "initialHessian": "auto",
+    "job": "energy",
+    "maxSteps": 50,
+    "memoryMB": 1024.0,
+    "method": "RHF",
+    "molecule": "custom",
+    "multiplicity": 1,
+    "optAlgorithm": "rfo",
+    "optConvergence": "normal",
+    "optHessian": "auto",
+    "pressure": 101325.0,
+    "printLevel": 2,
+    "recalcFC": 0,
+    "reference": "ROHF",
+    "scan": null,
+    "scanStart": null,
+    "scfMaxIter": 100,
+    "scfStability": "check",
+    "spBasis": "",
+    "spMethod": "",
+    "temperature": 298.15,
+    "threads": 1,
+    "title": "",
+    "tsHessian": "calcfc"
+  },
+  "job": {
+    "completed": true,
+    "estimate": {
+      "longCalculation": false,
+      "memoryMB": 0.0,
+      "notes": [
+        "SCF stability check (scf_stability = check; off skips it): lowest orbital-Hessian eigenvalues after the reported SCF — less than a second"
+      ],
+      "refusal": null,
+      "stabilitySeconds": 0.0012601334899999999,
+      "steps": [
+        {
+          "analytic": true,
+          "basis": "STO-3G",
+          "evaluationKind": "energies",
+          "evaluations": 1,
+          "how": "single point",
+          "memoryMB": 0.0,
+          "method": "RHF",
+          "name": "Energy",
+          "seconds": 0.00122240349
+        }
+      ],
+      "totalSeconds": 0.00248253698,
+      "warnings": []
+    },
+    "finalEnergy": -147.6321680099026,
+    "finalEnergyLabel": "ROHF/STO-3G",
+    "finalGeometry": {
+      "R": 2.28188209000811,
+      "angle": null,
+      "atoms": [
+        {
+          "Z": 8,
+          "position": [
+            0.0,
+            0.0,
+            -1.140941045004055
+          ],
+          "symbol": "O"
+        },
+        {
+          "Z": 8,
+          "position": [
+            0.0,
+            0.0,
+            1.140941045004055
+          ],
+          "symbol": "O"
+        }
+      ]
+    },
+    "initialGeometry": {
+      "R": 2.28188209000811,
+      "angle": null,
+      "atoms": [
+        {
+          "Z": 8,
+          "position": [
+            0.0,
+            0.0,
+            -1.140941045004055
+          ],
+          "symbol": "O"
+        },
+        {
+          "Z": 8,
+          "position": [
+            0.0,
+            0.0,
+            1.140941045004055
+          ],
+          "symbol": "O"
+        }
+      ]
+    },
+    "message": null,
+    "seconds": 0.016530244,
+    "singlePointBasis": null,
+    "singlePointMethod": null,
+    "termination": "normal",
+    "title": "Energy",
+    "type": "energy",
+    "warnings": [
+      "SCF stability: the ROHF solution (E = -147.6321680099 E_h) is unstable (ROHF -> ROHF: -0.061363 E_h; ROHF -> UHF: -0.061363 E_h; lowest eigenvalues of the orbital Hessian). A lower solution exists: ROHF, E = -147.6334986555 E_h, 1.331 mE_h below the reported energy. The reported results refer to the higher solution; scf_stability = follow continues from the lower one."
+    ]
+  },
+  "molecule": {
+    "R": 2.28188209000811,
+    "ROO": null,
+    "angle": null,
+    "atoms": [
+      {
+        "Z": 8,
+        "position": [
+          0.0,
+          0.0,
+          -1.140941045004055
+        ],
+        "symbol": "O"
+      },
+      {
+        "Z": 8,
+        "position": [
+          0.0,
+          0.0,
+          1.140941045004055
+        ],
+        "symbol": "O"
+      }
+    ],
+    "charge": 0,
+    "coreElectrons": 0,
+    "custom": true,
+    "dihedral": null,
+    "electrons": 16,
+    "formula": "O2",
+    "multiplicity": 3,
+    "name": "custom",
+    "nuclearRepulsion": 28.04702323588181,
+    "preset": "O2",
+    "reference": "ROHF",
+    "title": "O$_2$"
+  },
+  "notes": [],
+  "optimization": null,
+  "orbitals": {
+    "atoms": [
+      {
+        "Z": 8,
+        "position": [
+          0.0,
+          0.0,
+          -1.140941045004055
+        ],
+        "symbol": "O"
+      },
+      {
+        "Z": 8,
+        "position": [
+          0.0,
+          0.0,
+          1.140941045004055
+        ],
+        "symbol": "O"
+      }
+    ],
+    "basis": "STO-3G",
+    "functions": 10,
+    "sets": [
+      {
+        "coefficients": [
+          [
+            -0.7029616430356901,
+            -0.019699362983559846,
+            -2.6900193416577726e-16,
+            -0.005644347998006766,
+            -8.77880447419669e-17,
+            0.7029616430586548,
+            0.019699362983975007,
+            -2.2168576110796607e-16,
+            -0.005644347998010796,
+            -8.504620246127e-17
+          ],
+          [
+            -0.7036613809645149,
+            -0.01271854796670352,
+            -6.404775670816965e-19,
+            -0.00011378628412891945,
+            -1.172626437568955e-17,
+            -0.7036613809415732,
+            -0.012718547966059507,
+            1.2114076781102499e-19,
+            0.0001137862839447612,
+            -7.951995113161896e-18
+          ],
+          [
+            -0.16917233448056485,
+            0.573918508443096,
+            -1.4965958888536718e-18,
+            0.17168227632579935,
+            -2.0820861727953853e-16,
+            -0.16917233448056584,
+            0.5739185084431003,
+            1.947031654842763e-18,
+            -0.1716822763257967,
+            -1.96316115088409e-16
+          ],
+          [
+            -0.18521969112757963,
+            0.7762490585735106,
+            -1.370171029133321e-15,
+            -0.15826615046697112,
+            -3.503804769083611e-16,
+            0.18521969112757686,
+            -0.7762490585735023,
+            -1.3112756079718324e-15,
+            -0.1582661504669645,
+            -3.029328286143985e-16
+          ],
+          [
+            0.06568436031598719,
+            -0.33049705009810626,
+            1.1456540315990284e-15,
+            0.6150659053040308,
+            2.2594471301785524e-13,
+            0.06568436031598994,
+            -0.3304970500981191,
+            1.0228170541450983e-15,
+            -0.6150659053040262,
+            2.2626592458874995e-13
+          ],
+          [
+            -1.4141682431926843e-14,
+            7.063512637485074e-14,
+            -0.507420688268659,
+            -1.3418019606219504e-13,
+            0.4199850662866521,
+            -1.4536209435830367e-14,
+            7.338433746097526e-14,
+            -0.5074206882686702,
+            1.3338395059067425e-13,
+            0.4199850662866579
+          ],
+          [
+            -1.795821072560482e-14,
+            8.947607069483268e-14,
+            0.41998506628665033,
+            -1.631238562850583e-13,
+            0.507420688268662,
+            -1.7030058759695676e-14,
+            8.623183450430964e-14,
+            0.4199850662866593,
+            1.6331916441638126e-13,
+            0.5074206882686678
+          ],
+          [
+            1.9254852374302617e-17,
+            -2.995694965789943e-17,
+            -0.7678745592437065,
+            3.652713889227554e-17,
+            -0.01718378407036428,
+            3.2267419642571363e-18,
+            -2.93316168902062e-17,
+            0.7678745592436939,
+            -5.749551280059704e-17,
+            0.017183784070363955
+          ],
+          [
+            3.2712777004667583e-18,
+            1.0786852134539057e-16,
+            0.0171837840703643,
+            -1.72849470649593e-16,
+            -0.7678745592437038,
+            -6.088923040640641e-17,
+            4.488976551772947e-17,
+            -0.01718378407036357,
+            9.654523698203702e-17,
+            0.767874559243697
+          ],
+          [
+            0.09450021969510729,
+            -0.5826446564430406,
+            4.554168692079236e-16,
+            -0.9449785838285003,
+            -1.1625228599256742e-16,
+            -0.09450021969510695,
+            0.5826446564430392,
+            4.481320237767946e-16,
+            -0.9449785838285042,
+            -1.7863646985235263e-16
+          ]
+        ],
+        "kind": "canonical",
+        "note": "Canonical ROHF orbitals are not unique: these are the eigenvectors of the Roothaan effective Fock matrix of the SCF, (F_alpha + F_beta)/2 except F_beta between doubly and singly occupied and F_alpha between singly occupied and virtual orbitals (the canonicalisation of PySCF). The orbital energies depend on this choice; the energy and the density do not.",
+        "orbitals": [
+          {
+            "energy": -20.425521273196257,
+            "label": "HOMO-8",
+            "number": 1,
+            "occupation": 2.0
+          },
+          {
+            "energy": -20.424911056651005,
+            "label": "HOMO-7",
+            "number": 2,
+            "occupation": 2.0
+          },
+          {
+            "energy": -1.5549666417469794,
+            "label": "HOMO-6",
+            "number": 3,
+            "occupation": 2.0
+          },
+          {
+            "energy": -0.9926579304242443,
+            "label": "HOMO-5",
+            "number": 4,
+            "occupation": 2.0
+          },
+          {
+            "energy": -0.5824027355055948,
+            "label": "HOMO-4",
+            "number": 5,
+            "occupation": 2.0
+          },
+          {
+            "energy": -0.5808457657767534,
+            "label": "HOMO-3",
+            "number": 6,
+            "occupation": 2.0
+          },
+          {
+            "energy": -0.5808457657767496,
+            "label": "HOMO-2",
+            "number": 7,
+            "occupation": 2.0
+          },
+          {
+            "energy": -0.07080389616332987,
+            "label": "HOMO-1",
+            "number": 8,
+            "occupation": 1.0
+          },
+          {
+            "energy": -0.07080389616332944,
+            "label": "HOMO",
+            "number": 9,
+            "occupation": 1.0
+          },
+          {
+            "energy": 0.734491187336535,
+            "label": "LUMO",
+            "number": 10,
+            "occupation": 0.0
+          }
+        ],
+        "title": "ROHF canonical orbitals"
+      }
+    ],
+    "shells": [
+      {
+        "atom": 0,
+        "center": [
+          0.0,
+          0.0,
+          -1.140941045004055
+        ],
+        "coefficients": [
+          4.251943277787213,
+          4.11229442420408,
+          1.2816225514343584
+        ],
+        "exponents": [
+          130.7093214,
+          23.80886605,
+          6.443608313
+        ],
+        "first": 0,
+        "l": 0,
+        "pure": true
+      },
+      {
+        "atom": 0,
+        "center": [
+          0.0,
+          0.0,
+          -1.140941045004055
+        ],
+        "coefficients": [
+          -0.2394130049456894,
+          0.32023423543952656,
+          0.24168555455632082
+        ],
+        "exponents": [
+          5.033151319,
+          1.169596125,
+          0.38038896
+        ],
+        "first": 1,
+        "l": 0,
+        "pure": true
+      },
+      {
+        "atom": 0,
+        "center": [
+          0.0,
+          0.0,
+          -1.140941045004055
+        ],
+        "coefficients": [
+          1.675450196119515,
+          1.0535680440115096,
+          0.16690287908808335
+        ],
+        "exponents": [
+          5.033151319,
+          1.169596125,
+          0.38038896
+        ],
+        "first": 2,
+        "l": 1,
+        "pure": true
+      },
+      {
+        "atom": 1,
+        "center": [
+          0.0,
+          0.0,
+          1.140941045004055
+        ],
+        "coefficients": [
+          4.251943277787213,
+          4.11229442420408,
+          1.2816225514343584
+        ],
+        "exponents": [
+          130.7093214,
+          23.80886605,
+          6.443608313
+        ],
+        "first": 5,
+        "l": 0,
+        "pure": true
+      },
+      {
+        "atom": 1,
+        "center": [
+          0.0,
+          0.0,
+          1.140941045004055
+        ],
+        "coefficients": [
+          -0.2394130049456894,
+          0.32023423543952656,
+          0.24168555455632082
+        ],
+        "exponents": [
+          5.033151319,
+          1.169596125,
+          0.38038896
+        ],
+        "first": 6,
+        "l": 0,
+        "pure": true
+      },
+      {
+        "atom": 1,
+        "center": [
+          0.0,
+          0.0,
+          1.140941045004055
+        ],
+        "coefficients": [
+          1.675450196119515,
+          1.0535680440115096,
+          0.16690287908808335
+        ],
+        "exponents": [
+          5.033151319,
+          1.169596125,
+          0.38038896
+        ],
+        "first": 7,
+        "l": 1,
+        "pure": true
+      }
+    ]
+  },
+  "output": "========================================================================================\n                                       ΨLab 27.0\n  Hartree–Fock (RHF, UHF, ROHF), Møller–Plesset, CI, QCI, coupled cluster and Full-CI\n========================================================================================\n  Program      ΨLab 27.0 (C++17 backend; integrals, SCF, CC, CI, derivatives)\n  Started      2026-12-11 13:17:49\n  Job          Energy (energy)\n  Threads      1\n  Matrices     portable blocked GEMM\n\n---- Input ----------------------------------------------------------------------------\n    molecule         = custom\n    job              = energy\n    method           = RHF\n    basis            = STO-3G\n    title            = (none)\n    charge           = 0\n    multiplicity     = 1\n                       0 atoms, Cartesian coordinates (angstrom):\n    reference        = ROHF\n    scf_stability    = check (warn if a lower SCF solution exists)\n    threads          = 1\n    memory           = 1024 MB (two-electron integrals in memory up to this size)\n    fci_memory       = 4096 MB (limit of Full-CI, coupled cluster and correlated gradients)\n\n---- Molecule -------------------------------------------------------------------------\n    O2, 16 electrons, charge 0, triplet, reference ROHF\n    O$_2$ (2 atoms, Cartesian coordinates)\n    Geometry\n    Atom   Z          x (Å)          y (Å)          z (Å)      x (bohr)      y (bohr)      z (bohr)\n    O1     8     0.00000000     0.00000000    -0.60376000    0.00000000    0.00000000   -1.14094105\n    O2     8     0.00000000     0.00000000     0.60376000    0.00000000    0.00000000    1.14094105\n    R(O1–O2)       =   1.20752000 Å   (2.28188209 bohr)\n    Nuclear repulsion energy        28.0470232359 E_h\n\n---- Basis set ------------------------------------------------------------------------\n    STO-3G: spherical harmonics (5D, 7F), Gaussian94 files from basissetexchange.org\n    O   STO-3G        (6s3p)           -> [2s1p]              5 functions\n    10 basis functions, 6 shells, highest angular momentum p (l = 1)\n    two-electron integrals: 1540 unique, kept in memory (0.0 MB)\n\n---- Size, memory and time (estimates) ------------------------------------------------\n    SCF stability check (scf_stability = check; off skips it): lowest orbital-Hessian eigenvalues after the reported SCF — less than a second\n    total: less than a second on 1 threads\n\n---- Energy: ROHF/STO-3G --------------------------------------------------------------\n\n    SCF (restricted open-shell Hartree–Fock, Roothaan effective Fock matrix, DIIS)\n    iter        total energy (E_h)        dE (E_h)   orbital gradient\n       1         -147.471118531462       0.000e+00     1.568e+00\n       2         -147.621297393921      -1.502e-01     1.590e-01\n       3         -147.630853593845      -9.556e-03     4.647e-02\n       4         -147.632008857986      -1.155e-03     1.715e-02\n       5         -147.632148854738      -1.400e-04     6.009e-03  DIIS\n       6         -147.632168009902      -1.916e-05     1.362e-06  DIIS\n       7         -147.632168009903      -1.080e-12     8.706e-09\n\n  Results\n\n    SCF (ROHF) converged in 7 iterations (integrals 0.00 s, SCF 0.00 s, 1 threads)\n    overlap matrix: smallest eigenvalue 3.589e-01; no functions removed\n    9 alpha and 7 beta electrons, multiplicity 3: <S^2> = 2.000000 (S(S+1) = 2.000000, a pure spin state)\n\n    Energy components (E_h)\n      total energy (ROHF)            -147.6321680099\n      electronic energy              -175.6791912458\n      nuclear repulsion                28.0470232359\n      kinetic energy                  145.9959239903\n      nuclear attraction             -406.2470287534\n      electron repulsion               84.5719135173\n      virial ratio -V/T                 2.0112074637\n\n    ROHF orbital energies (eigenvalues of the Roothaan effective Fock matrix; 7 doubly and 2 singly occupied) (E_h), 9 occupied (*)\n      1*   -20.42552127      2*   -20.42491106      3*    -1.55496664      4*    -0.99265793\n      5*    -0.58240274      6*    -0.58084577      7*    -0.58084577      8*    -0.07080390\n      9*    -0.07080390     10      0.73449119\n    HOMO -0.07080390 E_h, LUMO 0.73449119 E_h, gap 0.80529508 E_h (21.9132 eV)\n\n    Atomic charges (SCF density)      Mulliken        Löwdin   Mulliken spin\n      O1                              -0.000000     -0.000000      1.000000\n      O2                              -0.000000     -0.000000      1.000000\n      sum                             -0.000000     -0.000000      2.000000\n\n    Dipole moment (SCF density, origin at 0)\n      x   0.00000000   y   0.00000000   z   0.00000000   |mu|   0.00000000 e bohr   (0.000000 D)\n\n    SCF stability analysis (check): lowest eigenvalues of the orbital Hessian, E_h (negative: a lower solution exists)\n      ROHF -> ROHF       -0.061363   UNSTABLE\n      ROHF -> UHF        -0.061363   UNSTABLE\n      step 1: along the ROHF -> ROHF eigenvector, ROHF -147.6321680099 E_h -> ROHF -147.6334986555 E_h\n        ROHF -> ROHF        0.000000   stable\n        ROHF -> UHF         0.000000   stable\n      Lowest solution found: ROHF, E = -147.6334986555 E_h, 1.330646 mE_h below the SCF solution (not followed: the results refer to the SCF solution)\n      Time 0.01 s (67 Hessian-vector products, 13 SCF iterations)\n    Warning: SCF stability: the ROHF solution (E = -147.6321680099 E_h) is unstable (ROHF -> ROHF: -0.061363 E_h; ROHF -> UHF: -0.061363 E_h; lowest eigenvalues of the orbital Hessian). A lower solution exists: ROHF, E = -147.6334986555 E_h, 1.331 mE_h below the reported energy. The reported results refer to the higher solution; scf_stability = follow continues from the lower one.\n\n---- Summary --------------------------------------------------------------------------\n    Hartree–Fock (ROHF) total energy:  -147.6321680099 E_h (7 iterations)\n    <S^2> = 2.000000 (S(S+1) = 2.000000)\n    Job: Energy\n    Final geometry:\n      R(O1–O2)       =   1.20752000 Å   (2.28188209 bohr)\n    Final energy (ROHF/STO-3G): -147.6321680099 E_h\n    Warning: SCF stability: the ROHF solution (E = -147.6321680099 E_h) is unstable (ROHF -> ROHF: -0.061363 E_h; ROHF -> UHF: -0.061363 E_h; lowest eigenvalues of the orbital Hessian). A lower solution exists: ROHF, E = -147.6334986555 E_h, 1.331 mE_h below the reported energy. The reported results refer to the higher solution; scf_stability = follow continues from the lower one.\n\n---- Basis set in full ----------------------------------------------------------------\n    STO-3G: 10 spherical basis functions in 6 shells (real solid harmonics, m = -l ... l)\n    exponents in bohr^-2; contraction coefficients of normalised primitives, every contracted\n    function normalised; the functions are numbered as in the molecular orbitals below\n\n    O1    functions 1-5\n      shell  functions          exponent        coefficient\n      1s     1             130.7093214000       0.1543289673\n                            23.8088660500       0.5353281423\n                             6.4436083130       0.4446345422\n      2s     2               5.0331513190      -0.0999672292\n                             1.1695961250       0.3995128261\n                             0.3803889600       0.7001154689\n      2p     3-5             5.0331513190       0.1559162750\n                             1.1695961250       0.6076837186\n                             0.3803889600       0.3919573931\n\n    O2    functions 6-10: the same as O1\n\n---- Molecular orbitals (the orbitals of the Orbitals tab) ----------------------------\n    AO coefficients of the basis functions of the basis set above\n\n  ROHF canonical orbitals (10 orbitals)\n    Canonical ROHF orbitals are not unique: these are the eigenvectors of the Roothaan effective\n    Fock matrix of the SCF, (F_alpha + F_beta)/2 except F_beta between doubly and singly occupied\n    and F_alpha between singly occupied and virtual orbitals (the canonicalisation of PySCF). The\n    orbital energies depend on this choice; the energy and the density do not.\n\n                                1           2           3           4           5\n                           HOMO-8      HOMO-7      HOMO-6      HOMO-5      HOMO-4\n    Energy (E_h)       -20.425521  -20.424911   -1.554967   -0.992658   -0.582403\n    Occupation           2.000000    2.000000    2.000000    2.000000    2.000000\n       1  O1    1s        -0.702962   -0.703661   -0.169172   -0.185220    0.065684\n       2  O1    2s        -0.019699   -0.012719    0.573919    0.776249   -0.330497\n       3  O1    2p-1      -0.000000   -0.000000   -0.000000   -0.000000    0.000000\n       4  O1    2p0       -0.005644   -0.000114    0.171682   -0.158266    0.615066\n       5  O1    2p+1      -0.000000   -0.000000   -0.000000   -0.000000    0.000000\n       6  O2    1s         0.702962   -0.703661   -0.169172    0.185220    0.065684\n       7  O2    2s         0.019699   -0.012719    0.573919   -0.776249   -0.330497\n       8  O2    2p-1      -0.000000    0.000000    0.000000   -0.000000    0.000000\n       9  O2    2p0       -0.005644    0.000114   -0.171682   -0.158266   -0.615066\n      10  O2    2p+1      -0.000000   -0.000000   -0.000000   -0.000000    0.000000\n\n                                6           7           8           9          10\n                           HOMO-3      HOMO-2      HOMO-1        HOMO        LUMO\n    Energy (E_h)        -0.580846   -0.580846   -0.070804   -0.070804    0.734491\n    Occupation           2.000000    2.000000    1.000000    1.000000    0.000000\n       1  O1    1s        -0.000000   -0.000000    0.000000    0.000000    0.094500\n       2  O1    2s         0.000000    0.000000   -0.000000    0.000000   -0.582645\n       3  O1    2p-1      -0.507421    0.419985   -0.767875    0.017184    0.000000\n       4  O1    2p0       -0.000000   -0.000000    0.000000   -0.000000   -0.944979\n       5  O1    2p+1       0.419985    0.507421   -0.017184   -0.767875   -0.000000\n       6  O2    1s        -0.000000   -0.000000    0.000000   -0.000000   -0.094500\n       7  O2    2s         0.000000    0.000000   -0.000000    0.000000    0.582645\n       8  O2    2p-1      -0.507421    0.419985    0.767875   -0.017184    0.000000\n       9  O2    2p0        0.000000    0.000000   -0.000000    0.000000   -0.944979\n      10  O2    2p+1       0.419985    0.507421    0.017184    0.767875   -0.000000\n\n---- ΨLab archive: the complete results, read by File > Open Output File… of the app --\n    JSON (format 1); the lines between the markers are joined without line breaks\n@@PSILAB-ARCHIVE-BEGIN 1\n{\"archive\":{\"format\":1,\"program\":\"\\u03a8Lab 27.0\",\"written\":\"2026-12-11 13:17:49\"},\"basis\":{\"atoms\":\n[{\"basis\":\"STO-3G\",\"contraction\":\"[2s1p]\",\"ecp\":null,\"ecpElectrons\":0,\"functions\":5,\"primitives\":\"(6\ns3p)\",\"symbol\":\"O\"},{\"basis\":\"STO-3G\",\"contraction\":\"[2s1p]\",\"ecp\":null,\"ecpElectrons\":0,\"functions\"\n:5,\"primitives\":\"(6s3p)\",\"symbol\":\"O\"}],\"cartesianD\":false,\"functionTypes\":\"spherical harmonics (5D,\n 7F)\",\"functions\":10,\"maxL\":1,\"name\":\"STO-3G\",\"shells\":6},\"correlated\":null,\"coupledCluster\":null,\"e\nrror\":null,\"estimate\":{\"basisFunctions\":10,\"correlated\":null,\"coupledCluster\":null,\"fci\":null,\"integ\nralMemoryMB\":0.011749267578125,\"integralsStored\":true,\"longCalculation\":false,\"rhfSeconds\":0.0012224\n0349,\"stabilitySeconds\":0.0012601334899999999,\"threads\":1,\"totalSeconds\":0.00122240349,\"uniqueIntegr\nals\":1540},\"fci\":null,\"frequencies\":null,\"fullCI\":null,\"hf\":null,\"input\":{\"R\":2.28188209000811,\"ROO\"\n:null,\"angle\":104.52,\"atoms\":[],\"basis\":\"STO-3G\",\"basisDirectory\":\"basis\",\"charge\":0,\"dihedral\":null\n,\"eigenTest\":true,\"energyConvergence\":1e-10,\"estimateOnly\":false,\"fciMemoryMB\":4096.0,\"gradientConve\nrgence\":1e-07,\"hessian\":\"analytic\",\"initialHessian\":\"auto\",\"job\":\"energy\",\"maxSteps\":50,\"memoryMB\":1\n024.0,\"method\":\"RHF\",\"molecule\":\"custom\",\"multiplicity\":1,\"optAlgorithm\":\"rfo\",\"optConvergence\":\"nor\nmal\",\"optHessian\":\"auto\",\"pressure\":101325.0,\"printLevel\":2,\"recalcFC\":0,\"reference\":\"ROHF\",\"scan\":n\null,\"scanStart\":null,\"scfMaxIter\":100,\"scfStability\":\"check\",\"spBasis\":\"\",\"spMethod\":\"\",\"temperature\n\":298.15,\"threads\":1,\"title\":\"\",\"tsHessian\":\"calcfc\"},\"job\":{\"completed\":true,\"estimate\":{\"longCalcu\nlation\":false,\"memoryMB\":0.0,\"notes\":[\"SCF stability check (scf_stability = check; off skips it): lo\nwest orbital-Hessian eigenvalues after the reported SCF \\u2014 less than a second\"],\"refusal\":null,\"\nstabilitySeconds\":0.0012601334899999999,\"steps\":[{\"analytic\":true,\"basis\":\"STO-3G\",\"evaluationKind\":\n\"energies\",\"evaluations\":1,\"how\":\"single point\",\"memoryMB\":0.0,\"method\":\"RHF\",\"name\":\"Energy\",\"secon\nds\":0.00122240349}],\"totalSeconds\":0.00248253698,\"warnings\":[]},\"finalEnergy\":-147.6321680099026,\"fi\nnalEnergyLabel\":\"ROHF/STO-3G\",\"finalGeometry\":{\"R\":2.28188209000811,\"angle\":null,\"atoms\":[{\"Z\":8,\"po\nsition\":[0.0,0.0,-1.140941045004055],\"symbol\":\"O\"},{\"Z\":8,\"position\":[0.0,0.0,1.140941045004055],\"sy\nmbol\":\"O\"}]},\"initialGeometry\":{\"R\":2.28188209000811,\"angle\":null,\"atoms\":[{\"Z\":8,\"position\":[0.0,0.\n0,-1.140941045004055],\"symbol\":\"O\"},{\"Z\":8,\"position\":[0.0,0.0,1.140941045004055],\"symbol\":\"O\"}]},\"m\nessage\":null,\"seconds\":0.016530244,\"singlePointBasis\":null,\"singlePointMethod\":null,\"termination\":\"n\normal\",\"title\":\"Energy\",\"type\":\"energy\",\"warnings\":[\"SCF stability: the ROHF solution (E = -147.6321\n680099 E_h) is unstable (ROHF -> ROHF: -0.061363 E_h; ROHF -> UHF: -0.061363 E_h; lowest eigenvalues\n of the orbital Hessian). A lower solution exists: ROHF, E = -147.6334986555 E_h, 1.331 mE_h below t\nhe reported energy. The reported results refer to the higher solution; scf_stability = follow contin\nues from the lower one.\"]},\"molecule\":{\"R\":2.28188209000811,\"ROO\":null,\"angle\":null,\"atoms\":[{\"Z\":8,\n\"position\":[0.0,0.0,-1.140941045004055],\"symbol\":\"O\"},{\"Z\":8,\"position\":[0.0,0.0,1.140941045004055],\n\"symbol\":\"O\"}],\"charge\":0,\"coreElectrons\":0,\"custom\":true,\"dihedral\":null,\"electrons\":16,\"formula\":\"\nO2\",\"multiplicity\":3,\"name\":\"custom\",\"nuclearRepulsion\":28.04702323588181,\"preset\":\"O2\",\"reference\":\n\"ROHF\",\"title\":\"O$_2$\"},\"notes\":[],\"optimization\":null,\"orbitals\":{\"atoms\":[{\"Z\":8,\"position\":[0.0,0\n.0,-1.140941045004055],\"symbol\":\"O\"},{\"Z\":8,\"position\":[0.0,0.0,1.140941045004055],\"symbol\":\"O\"}],\"b\nasis\":\"STO-3G\",\"functions\":10,\"sets\":[{\"coefficients\":[[-0.7029616430356901,-0.019699362983559846,-2\n.6900193416577726e-16,-0.005644347998006766,-8.77880447419669e-17,0.7029616430586548,0.0196993629839\n75007,-2.2168576110796607e-16,-0.005644347998010796,-8.504620246127e-17],[-0.7036613809645149,-0.012\n71854796670352,-6.404775670816965e-19,-0.00011378628412891945,-1.172626437568955e-17,-0.703661380941\n5732,-0.012718547966059507,1.2114076781102499e-19,0.0001137862839447612,-7.951995113161896e-18],[-0.\n16917233448056485,0.573918508443096,-1.4965958888536718e-18,0.17168227632579935,-2.0820861727953853e\n-16,-0.16917233448056584,0.5739185084431003,1.947031654842763e-18,-0.1716822763257967,-1.96316115088\n409e-16],[-0.18521969112757963,0.7762490585735106,-1.370171029133321e-15,-0.15826615046697112,-3.503\n804769083611e-16,0.18521969112757686,-0.7762490585735023,-1.3112756079718324e-15,-0.1582661504669645\n,-3.029328286143985e-16],[0.06568436031598719,-0.33049705009810626,1.1456540315990284e-15,0.61506590\n53040308,2.2594471301785524e-13,0.06568436031598994,-0.3304970500981191,1.0228170541450983e-15,-0.61\n50659053040262,2.2626592458874995e-13],[-1.4141682431926843e-14,7.063512637485074e-14,-0.50742068826\n8659,-1.3418019606219504e-13,0.4199850662866521,-1.4536209435830367e-14,7.338433746097526e-14,-0.507\n4206882686702,1.3338395059067425e-13,0.4199850662866579],[-1.795821072560482e-14,8.947607069483268e-\n14,0.41998506628665033,-1.631238562850583e-13,0.507420688268662,-1.7030058759695676e-14,8.6231834504\n30964e-14,0.4199850662866593,1.6331916441638126e-13,0.5074206882686678],[1.9254852374302617e-17,-2.9\n95694965789943e-17,-0.7678745592437065,3.652713889227554e-17,-0.01718378407036428,3.2267419642571363\ne-18,-2.93316168902062e-17,0.7678745592436939,-5.749551280059704e-17,0.017183784070363955],[3.271277\n7004667583e-18,1.0786852134539057e-16,0.0171837840703643,-1.72849470649593e-16,-0.7678745592437038,-\n6.088923040640641e-17,4.488976551772947e-17,-0.01718378407036357,9.654523698203702e-17,0.76787455924\n3697],[0.09450021969510729,-0.5826446564430406,4.554168692079236e-16,-0.9449785838285003,-1.16252285\n99256742e-16,-0.09450021969510695,0.5826446564430392,4.481320237767946e-16,-0.9449785838285042,-1.78\n63646985235263e-16]],\"kind\":\"canonical\",\"note\":\"Canonical ROHF orbitals are not unique: these are th\ne eigenvectors of the Roothaan effective Fock matrix of the SCF, (F_alpha + F_beta)/2 except F_beta \nbetween doubly and singly occupied and F_alpha between singly occupied and virtual orbitals (the can\nonicalisation of PySCF). The orbital energies depend on this choice; the energy and the density do n\not.\",\"orbitals\":[{\"energy\":-20.425521273196257,\"label\":\"HOMO-8\",\"number\":1,\"occupation\":2.0},{\"energ\ny\":-20.424911056651005,\"label\":\"HOMO-7\",\"number\":2,\"occupation\":2.0},{\"energy\":-1.5549666417469794,\"\nlabel\":\"HOMO-6\",\"number\":3,\"occupation\":2.0},{\"energy\":-0.9926579304242443,\"label\":\"HOMO-5\",\"number\"\n:4,\"occupation\":2.0},{\"energy\":-0.5824027355055948,\"label\":\"HOMO-4\",\"number\":5,\"occupation\":2.0},{\"e\nnergy\":-0.5808457657767534,\"label\":\"HOMO-3\",\"number\":6,\"occupation\":2.0},{\"energy\":-0.58084576577674\n96,\"label\":\"HOMO-2\",\"number\":7,\"occupation\":2.0},{\"energy\":-0.07080389616332987,\"label\":\"HOMO-1\",\"nu\nmber\":8,\"occupation\":1.0},{\"energy\":-0.07080389616332944,\"label\":\"HOMO\",\"number\":9,\"occupation\":1.0}\n,{\"energy\":0.734491187336535,\"label\":\"LUMO\",\"number\":10,\"occupation\":0.0}],\"title\":\"ROHF canonical o\nrbitals\"}],\"shells\":[{\"atom\":0,\"center\":[0.0,0.0,-1.140941045004055],\"coefficients\":[4.2519432777872\n13,4.11229442420408,1.2816225514343584],\"exponents\":[130.7093214,23.80886605,6.443608313],\"first\":0,\n\"l\":0,\"pure\":true},{\"atom\":0,\"center\":[0.0,0.0,-1.140941045004055],\"coefficients\":[-0.23941300494568\n94,0.32023423543952656,0.24168555455632082],\"exponents\":[5.033151319,1.169596125,0.38038896],\"first\"\n:1,\"l\":0,\"pure\":true},{\"atom\":0,\"center\":[0.0,0.0,-1.140941045004055],\"coefficients\":[1.675450196119\n515,1.0535680440115096,0.16690287908808335],\"exponents\":[5.033151319,1.169596125,0.38038896],\"first\"\n:2,\"l\":1,\"pure\":true},{\"atom\":1,\"center\":[0.0,0.0,1.140941045004055],\"coefficients\":[4.2519432777872\n13,4.11229442420408,1.2816225514343584],\"exponents\":[130.7093214,23.80886605,6.443608313],\"first\":5,\n\"l\":0,\"pure\":true},{\"atom\":1,\"center\":[0.0,0.0,1.140941045004055],\"coefficients\":[-0.239413004945689\n4,0.32023423543952656,0.24168555455632082],\"exponents\":[5.033151319,1.169596125,0.38038896],\"first\":\n6,\"l\":0,\"pure\":true},{\"atom\":1,\"center\":[0.0,0.0,1.140941045004055],\"coefficients\":[1.67545019611951\n5,1.0535680440115096,0.16690287908808335],\"exponents\":[5.033151319,1.169596125,0.38038896],\"first\":7\n,\"l\":1,\"pure\":true}]},\"reference\":\"ROHF\",\"refusal\":null,\"report\":\"\\u03a8Lab \\u2013 restricted open-s\nhell Hartree\\u2013Fock\\n============================================================================\n==\\nMolecule        O2, 16 electrons, open shell (charge 0, multiplicity 3)\\nTitle           O$_2$\\n\nGeometry        2 atoms from Cartesian coordinates\\nCartesian coordinates (bohr)\\n    O       0.0000\n000000      0.0000000000     -1.1409410450\\n    O       0.0000000000      0.0000000000      1.140941\n0450\\nNuclear repulsion energy         28.0470232359 E_h\\n\\nBasis set       STO-3G (spherical harmon\nics (5D, 7F); basissetexchange.org, Gaussian94 format)\\n    O   STO-3G        (6s3p)           -> [2\ns1p]              5 functions\\n    10 basis functions, 6 shells, highest angular momentum p (l = 1)\\\nn    two-electron integrals: 1,540 unique, kept in memory (0.0 MB)\\nWarning: SCF stability: the ROHF\n solution (E = -147.6321680099 E_h) is unstable (ROHF -> ROHF: -0.061363 E_h; ROHF -> UHF: -0.061363\n E_h; lowest eigenvalues of the orbital Hessian). A lower solution exists: ROHF, E = -147.6334986555\n E_h, 1.331 mE_h below the reported energy. The reported results refer to the higher solution; scf_s\ntability = follow continues from the lower one.\\n    overlap matrix: smallest eigenvalue 3.589e-01; \nno functions removed\\n\\nSCF             superposition of atomic densities (SAD), DIIS (up to 8 Fock \nmatrices)\\n    converged when |dE| < 1.0e-10 E_h and max |X'(FPS - SPF)X| < 1.0e-07\\n    iter       \n total energy (E_h)        dE (E_h)      gradient\\n       1         -147.471118531462       0.000e+0\n0     1.568e+00\\n       2         -147.621297393921      -1.502e-01     1.590e-01\\n       3         \n-147.630853593845      -9.556e-03     4.647e-02\\n       4         -147.632008857986      -1.155e-03 \n    1.715e-02\\n       5         -147.632148854738      -1.400e-04     6.009e-03  DIIS\\n       6     \n    -147.632168009902      -1.916e-05     1.362e-06  DIIS\\n       7         -147.632168009903      -\n1.080e-12     8.706e-09\\n    SCF converged in 7 iterations\\n    time: integrals 0.00 s, SCF 0.00 s, \n1 threads\\n\\nSpin            9 alpha, 7 beta electrons; <S^2> = 2.000000 (S(S+1) = 2.000000)\\n\\nEner\ngies (E_h)\\n    total energy (ROHF)            -147.6321680099\\n    electronic energy              -\n175.6791912458\\n    nuclear repulsion                28.0470232359\\n    kinetic energy              \n    145.9959239903\\n    nuclear attraction             -406.2470287534\\n    electron repulsion      \n         84.5719135173\\n    virial ratio -V/T                 2.0112074637\\n\\n    SCF stability anal\nysis (check): lowest eigenvalues of the orbital Hessian, E_h (negative: a lower solution exists)\\n  \n    ROHF -> ROHF       -0.061363   UNSTABLE\\n      ROHF -> UHF        -0.061363   UNSTABLE\\n      st\nep 1: along the ROHF -> ROHF eigenvector, ROHF -147.6321680099 E_h -> ROHF -147.6334986555 E_h\\n    \n    ROHF -> ROHF        0.000000   stable\\n        ROHF -> UHF         0.000000   stable\\n      Lowe\nst solution found: ROHF, E = -147.6334986555 E_h, 1.330646 mE_h below the SCF solution (not followed\n: the results refer to the SCF solution)\\n      Time 0.01 s (67 Hessian-vector products, 13 SCF iter\nations)\\n\\nROHF orbital energies (Roothaan effective Fock matrix; 7 doubly, 2 singly occupied) (E_h)\n, 9 occupied (*)\\n     1*    -20.42552127     2*    -20.42491106     3*     -1.55496664     4*     -\n0.99265793\\n     5*     -0.58240274     6*     -0.58084577     7*     -0.58084577     8*     -0.0708\n0390\\n     9*     -0.07080390    10       0.73449119\\n    HOMO -0.07080390 E_h, LUMO 0.73449119 E_h,\n gap 0.80529508 E_h\\n\",\"rhf\":{\"S2\":1.9999999999999991,\"S2Exact\":2.0,\"alphaElectrons\":9,\"betaElectron\ns\":7,\"converged\":true,\"electronRepulsionEnergy\":84.571913517294,\"electronicEnergy\":-175.679191245784\n4,\"homo\":-0.07080389616332944,\"integralSeconds\":0.004894401,\"integralsStored\":true,\"iterations\":7,\"k\nineticEnergy\":145.9959239902948,\"lumo\":0.734491187336535,\"multiplicity\":3,\"nuclearAttractionEnergy\":\n-406.2470287533732,\"nuclearRepulsion\":28.04702323588181,\"occupiedOrbitals\":9,\"orbitalEnergies\":[-20.\n425521273196257,-20.424911056651005,-1.5549666417469794,-0.9926579304242443,-0.5824027355055948,-0.5\n808457657767534,-0.5808457657767496,-0.07080389616332987,-0.07080389616332944,0.734491187336535],\"or\nbitalEnergiesBeta\":null,\"reference\":\"ROHF\",\"removedFunctions\":0,\"scfHistory\":[{\"deltaE\":0.0,\"diis\":f\nalse,\"gradient\":1.5677189474624666,\"iteration\":1,\"totalEnergy\":-147.47111853146197},{\"deltaE\":-0.150\n17886245891532,\"diis\":false,\"gradient\":0.1589673644638874,\"iteration\":2,\"totalEnergy\":-147.621297393\n92088},{\"deltaE\":-0.009556199924361408,\"diis\":false,\"gradient\":0.046472810547326285,\"iteration\":3,\"t\notalEnergy\":-147.63085359384525},{\"deltaE\":-0.0011552641406638031,\"diis\":false,\"gradient\":0.01715257\n379031962,\"iteration\":4,\"totalEnergy\":-147.6320088579859},{\"deltaE\":-0.00013999675206832762,\"diis\":t\nrue,\"gradient\":0.006008980306586535,\"iteration\":5,\"totalEnergy\":-147.63214885473798},{\"deltaE\":-1.91\n55163556661137e-05,\"diis\":true,\"gradient\":1.3619158441829849e-06,\"iteration\":6,\"totalEnergy\":-147.63\n216800990153},{\"deltaE\":-1.0800249583553523e-12,\"diis\":false,\"gradient\":8.70641343030412e-09,\"iterat\nion\":7,\"totalEnergy\":-147.6321680099026}],\"scfSeconds\":0.000546925,\"smallestOverlapEigenvalue\":0.358\n9183145803866,\"threads\":1,\"totalEnergy\":-147.6321680099026,\"uniqueIntegrals\":1540,\"virialRatio\":2.01\n12074637077986},\"scan\":null,\"scfStability\":{\"eigenvalues\":[{\"converged\":true,\"eigenvalue\":-0.0613628\n28094237765,\"kind\":\"ROHF -> ROHF\",\"parameters\":23,\"unstable\":true},{\"converged\":true,\"eigenvalue\":-0\n.06136282809045101,\"kind\":\"ROHF -> UHF\",\"parameters\":30,\"unstable\":true}],\"energy\":-147.632168009902\n6,\"energyLowering\":0.0013306455759902747,\"followed\":false,\"lowerSolutionFound\":true,\"lowestEnergy\":-\n147.6334986554786,\"lowestReference\":\"ROHF\",\"lowestSolutionStable\":true,\"mode\":\"check\",\"reference\":\"R\nOHF\",\"seconds\":0.010562773,\"stable\":false,\"steps\":[{\"converged\":true,\"eigenvalue\":-0.061362828094237\n765,\"energyAfter\":-147.6334986554786,\"energyBefore\":-147.6321680099026,\"kind\":\"ROHF -> ROHF\",\"lowere\nd\":true,\"referenceAfter\":\"ROHF\",\"referenceBefore\":\"ROHF\"}]},\"singlePoint\":null,\"thermochemistry\":nul\nl,\"warnings\":[\"SCF stability: the ROHF solution (E = -147.6321680099 E_h) is unstable (ROHF -> ROHF:\n -0.061363 E_h; ROHF -> UHF: -0.061363 E_h; lowest eigenvalues of the orbital Hessian). A lower solu\ntion exists: ROHF, E = -147.6334986555 E_h, 1.331 mE_h below the reported energy. The reported resul\nts refer to the higher solution; scf_stability = follow continues from the lower one.\"]}\n@@PSILAB-ARCHIVE-END\n\n========================================================================================\n  Normal termination of ΨLab 27.0 at 2026-12-11 13:17:49; total time 0.0 s.\n========================================================================================\n",
+  "reference": "ROHF",
+  "refusal": null,
+  "report": "ΨLab – restricted open-shell Hartree–Fock\n==============================================================================\nMolecule        O2, 16 electrons, open shell (charge 0, multiplicity 3)\nTitle           O$_2$\nGeometry        2 atoms from Cartesian coordinates\nCartesian coordinates (bohr)\n    O       0.0000000000      0.0000000000     -1.1409410450\n    O       0.0000000000      0.0000000000      1.1409410450\nNuclear repulsion energy         28.0470232359 E_h\n\nBasis set       STO-3G (spherical harmonics (5D, 7F); basissetexchange.org, Gaussian94 format)\n    O   STO-3G        (6s3p)           -> [2s1p]              5 functions\n    10 basis functions, 6 shells, highest angular momentum p (l = 1)\n    two-electron integrals: 1,540 unique, kept in memory (0.0 MB)\nWarning: SCF stability: the ROHF solution (E = -147.6321680099 E_h) is unstable (ROHF -> ROHF: -0.061363 E_h; ROHF -> UHF: -0.061363 E_h; lowest eigenvalues of the orbital Hessian). A lower solution exists: ROHF, E = -147.6334986555 E_h, 1.331 mE_h below the reported energy. The reported results refer to the higher solution; scf_stability = follow continues from the lower one.\n    overlap matrix: smallest eigenvalue 3.589e-01; no functions removed\n\nSCF             superposition of atomic densities (SAD), DIIS (up to 8 Fock matrices)\n    converged when |dE| < 1.0e-10 E_h and max |X'(FPS - SPF)X| < 1.0e-07\n    iter        total energy (E_h)        dE (E_h)      gradient\n       1         -147.471118531462       0.000e+00     1.568e+00\n       2         -147.621297393921      -1.502e-01     1.590e-01\n       3         -147.630853593845      -9.556e-03     4.647e-02\n       4         -147.632008857986      -1.155e-03     1.715e-02\n       5         -147.632148854738      -1.400e-04     6.009e-03  DIIS\n       6         -147.632168009902      -1.916e-05     1.362e-06  DIIS\n       7         -147.632168009903      -1.080e-12     8.706e-09\n    SCF converged in 7 iterations\n    time: integrals 0.00 s, SCF 0.00 s, 1 threads\n\nSpin            9 alpha, 7 beta electrons; <S^2> = 2.000000 (S(S+1) = 2.000000)\n\nEnergies (E_h)\n    total energy (ROHF)            -147.6321680099\n    electronic energy              -175.6791912458\n    nuclear repulsion                28.0470232359\n    kinetic energy                  145.9959239903\n    nuclear attraction             -406.2470287534\n    electron repulsion               84.5719135173\n    virial ratio -V/T                 2.0112074637\n\n    SCF stability analysis (check): lowest eigenvalues of the orbital Hessian, E_h (negative: a lower solution exists)\n      ROHF -> ROHF       -0.061363   UNSTABLE\n      ROHF -> UHF        -0.061363   UNSTABLE\n      step 1: along the ROHF -> ROHF eigenvector, ROHF -147.6321680099 E_h -> ROHF -147.6334986555 E_h\n        ROHF -> ROHF        0.000000   stable\n        ROHF -> UHF         0.000000   stable\n      Lowest solution found: ROHF, E = -147.6334986555 E_h, 1.330646 mE_h below the SCF solution (not followed: the results refer to the SCF solution)\n      Time 0.01 s (67 Hessian-vector products, 13 SCF iterations)\n\nROHF orbital energies (Roothaan effective Fock matrix; 7 doubly, 2 singly occupied) (E_h), 9 occupied (*)\n     1*    -20.42552127     2*    -20.42491106     3*     -1.55496664     4*     -0.99265793\n     5*     -0.58240274     6*     -0.58084577     7*     -0.58084577     8*     -0.07080390\n     9*     -0.07080390    10       0.73449119\n    HOMO -0.07080390 E_h, LUMO 0.73449119 E_h, gap 0.80529508 E_h\n",
+  "rhf": {
+    "S2": 1.9999999999999991,
+    "S2Exact": 2.0,
+    "alphaElectrons": 9,
+    "betaElectrons": 7,
+    "converged": true,
+    "electronRepulsionEnergy": 84.571913517294,
+    "electronicEnergy": -175.6791912457844,
+    "homo": -0.07080389616332944,
+    "integralSeconds": 0.004894401,
+    "integralsStored": true,
+    "iterations": 7,
+    "kineticEnergy": 145.9959239902948,
+    "lumo": 0.734491187336535,
+    "multiplicity": 3,
+    "nuclearAttractionEnergy": -406.2470287533732,
+    "nuclearRepulsion": 28.04702323588181,
+    "occupiedOrbitals": 9,
+    "orbitalEnergies": [
+      -20.425521273196257,
+      -20.424911056651005,
+      -1.5549666417469794,
+      -0.9926579304242443,
+      -0.5824027355055948,
+      -0.5808457657767534,
+      -0.5808457657767496,
+      -0.07080389616332987,
+      -0.07080389616332944,
+      0.734491187336535
+    ],
+    "orbitalEnergiesBeta": null,
+    "reference": "ROHF",
+    "removedFunctions": 0,
+    "scfHistory": [
+      {
+        "deltaE": 0.0,
+        "diis": false,
+        "gradient": 1.5677189474624666,
+        "iteration": 1,
+        "totalEnergy": -147.47111853146197
+      },
+      {
+        "deltaE": -0.15017886245891532,
+        "diis": false,
+        "gradient": 0.1589673644638874,
+        "iteration": 2,
+        "totalEnergy": -147.62129739392088
+      },
+      {
+        "deltaE": -0.009556199924361408,
+        "diis": false,
+        "gradient": 0.046472810547326285,
+        "iteration": 3,
+        "totalEnergy": -147.63085359384525
+      },
+      {
+        "deltaE": -0.0011552641406638031,
+        "diis": false,
+        "gradient": 0.01715257379031962,
+        "iteration": 4,
+        "totalEnergy": -147.6320088579859
+      },
+      {
+        "deltaE": -0.00013999675206832762,
+        "diis": true,
+        "gradient": 0.006008980306586535,
+        "iteration": 5,
+        "totalEnergy": -147.63214885473798
+      },
+      {
+        "deltaE": -1.9155163556661137e-05,
+        "diis": true,
+        "gradient": 1.3619158441829849e-06,
+        "iteration": 6,
+        "totalEnergy": -147.63216800990153
+      },
+      {
+        "deltaE": -1.0800249583553523e-12,
+        "diis": false,
+        "gradient": 8.70641343030412e-09,
+        "iteration": 7,
+        "totalEnergy": -147.6321680099026
+      }
+    ],
+    "scfSeconds": 0.000546925,
+    "smallestOverlapEigenvalue": 0.3589183145803866,
+    "threads": 1,
+    "totalEnergy": -147.6321680099026,
+    "uniqueIntegrals": 1540,
+    "virialRatio": 2.0112074637077986
+  },
+  "scan": null,
+  "scfStability": {
+    "eigenvalues": [
+      {
+        "converged": true,
+        "eigenvalue": -0.061362828094237765,
+        "kind": "ROHF -> ROHF",
+        "parameters": 23,
+        "unstable": true
+      },
+      {
+        "converged": true,
+        "eigenvalue": -0.06136282809045101,
+        "kind": "ROHF -> UHF",
+        "parameters": 30,
+        "unstable": true
+      }
+    ],
+    "energy": -147.6321680099026,
+    "energyLowering": 0.0013306455759902747,
+    "followed": false,
+    "lowerSolutionFound": true,
+    "lowestEnergy": -147.6334986554786,
+    "lowestReference": "ROHF",
+    "lowestSolutionStable": true,
+    "mode": "check",
+    "reference": "ROHF",
+    "seconds": 0.010562773,
+    "stable": false,
+    "steps": [
+      {
+        "converged": true,
+        "eigenvalue": -0.061362828094237765,
+        "energyAfter": -147.6334986554786,
+        "energyBefore": -147.6321680099026,
+        "kind": "ROHF -> ROHF",
+        "lowered": true,
+        "referenceAfter": "ROHF",
+        "referenceBefore": "ROHF"
+      }
+    ]
+  },
+  "singlePoint": null,
+  "thermochemistry": null,
+  "warnings": [
+    "SCF stability: the ROHF solution (E = -147.6321680099 E_h) is unstable (ROHF -> ROHF: -0.061363 E_h; ROHF -> UHF: -0.061363 E_h; lowest eigenvalues of the orbital Hessian). A lower solution exists: ROHF, E = -147.6334986555 E_h, 1.331 mE_h below the reported energy. The reported results refer to the higher solution; scf_stability = follow continues from the lower one."
+  ]
+}

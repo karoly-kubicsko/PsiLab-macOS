@@ -195,6 +195,21 @@ static void test_energies() {
     std::printf("largest |PsiLab - reference| over all energies: %.1e E_h (tolerance %.0e)\n", worst, kEnergyTol);
 }
 
+static FCIOptions exact_fci_options() {
+    FCIOptions fo;
+    fo.residual_tol = 1e-10;
+    fo.energy_tol = 1e-14;
+    fo.max_iter = 300;
+    return fo;
+}
+
+// 28.0 (OI-01): the natural occupations of a Full-CI add up to the number of electrons (also n_alpha != n_beta).
+static void check_natural_occupations(const std::string& label, const FCIResultGeneral& f, int electrons) {
+    double sum = 0.0;
+    for (double x : f.natural_occupations) sum += x;
+    check_near(label + "natural occupations sum", sum, electrons, 1e-10);
+}
+
 // 28.0 (R-07): CI-n and CC-n are Full-CI for n >= the number of electrons (2, 3 and 4 electrons; closed shells
 // with RHF, open shells with UHF and ROHF references), against PsiLab's determinant Full-CI and the reference's
 // Full-CI. QCI-n is not exact for n electrons (Cremer and He, Theor. Chim. Acta 88 (1994) 47, p. 63); its
@@ -217,19 +232,13 @@ static void test_exactness() {
         build_reference(r, mol, b, ref, c["multiplicity"].get<int>(), nullptr);
         const std::string label = name + " " + ref + " (" + std::to_string(nel) + " electrons) ";
         const double fci_ref = c["energies"]["Full-CI"].get<double>();
-        double fci = fci_ref;
-        // PsiLab's determinant Full-CI needs alpha and beta electrons; without beta electrons (triplet H2) the
-        // reference's Full-CI (checked against PySCF's) is the target
-        if (r.scf.n_beta >= 1) {
-            FCIOptions fo;
-            fo.residual_tol = 1e-10;
-            fo.energy_tol = 1e-14;
-            fo.max_iter = 300;
-            const FCIResultGeneral f = run_fci_determinants(r.aa, r.scf.n_alpha, r.scf.n_beta,
-                                                            r.scf.nuclear_repulsion, r.scf.total_energy, fo);
-            check_near(label + "Full-CI", f.total_energy, fci_ref, kEnergyTol);
-            fci = f.total_energy;
-        }
+        // 28.0 (OI-07, WP3 open item 5): PsiLab's determinant Full-CI also without beta electrons (triplet H2;
+        // 27.0 refused n_beta = 0 and this case was compared with the reference's Full-CI only)
+        const FCIResultGeneral f = run_fci_determinants(r.aa, r.scf.n_alpha, r.scf.n_beta, r.scf.nuclear_repulsion,
+                                                        r.scf.total_energy, exact_fci_options());
+        check_near(label + "Full-CI", f.total_energy, fci_ref, kEnergyTol);
+        check_natural_occupations(label, f, nel);
+        const double fci = f.total_energy;
         static const char* exact[5][2] = {{nullptr, nullptr}, {nullptr, nullptr}, {"CISD", "CCSD"}, {"CISDT", "CCSDT"},
                                           {"CISDTQ", "CCSDTQ"}};
         static const char* qci[5] = {nullptr, nullptr, "QCISD", "QCISDT", "QCISDTQ"};
@@ -244,6 +253,28 @@ static void test_exactness() {
     ++g_checks;
     if (cases < 8) ++g_failures;
     std::printf("%s exactness cases in so_reference.json: %d (expected 8)\n", cases >= 8 ? "ok  " : "FAIL", cases);
+
+    // 28.0 (OI-07): the H atom, one alpha and no beta electron. For one electron the SCF (UHF = ROHF) is
+    // exact in the basis: Full-CI = SCF energy. The exact energy is -1/2 E_h; every basis gives an
+    // upper bound (variational), within 1e-4 E_h in cc-pV5Z.
+    const Molecule h = molecule_from(json::array({json::array({"H", {0.0, 0.0, 0.0}})}), 0);
+    for (const char* basis : {"6-31G", "cc-pV5Z"})
+        for (const char* ref : {"UHF", "ROHF"}) {
+            BasisSet b = build_basis(h, basis, "");
+            Reference r;
+            build_reference(r, h, b, ref, 2, nullptr);
+            const std::string label = std::string("H atom ") + ref + "/" + basis + " ";
+            const FCIResultGeneral f = run_fci_determinants(r.aa, r.scf.n_alpha, r.scf.n_beta, r.scf.nuclear_repulsion,
+                                                            r.scf.total_energy, exact_fci_options());
+            check_near(label + "Full-CI = SCF", f.total_energy, r.scf.total_energy, kEnergyTol);
+            check_natural_occupations(label, f, 1);
+            ++g_checks;
+            const bool above = f.total_energy > -0.5;
+            if (!above) ++g_failures;
+            std::printf("%s %-44s %.12f > -0.5 E_h (variational)\n", above ? "ok  " : "FAIL",
+                        (label + "Full-CI above the exact energy").c_str(), f.total_energy);
+            if (std::string(basis) == "cc-pV5Z") check_near(label + "Full-CI vs exact -1/2", f.total_energy, -0.5, 1e-4);
+        }
 }
 
 // 28.0 (R-07): size consistency at 100 Å. QCISD, QCISD(T), QCISDT and QCISDTQ (all terms connected) must give

@@ -87,6 +87,12 @@ final class DecodingTests: XCTestCase {
         XCTAssertEqual(out.compositeLevel, "HF/cc-pVDZ")
         XCTAssertEqual(out.moleculeTitle, "H₂O")
         XCTAssertEqual(out.orbitals?.sets.first?.kind, "canonical")
+        // 28.0 (OI-01): the RHF set keeps the keys of 27.0 (no spin, no note)
+        XCTAssertEqual(out.orbitals?.sets.count, 1)
+        XCTAssertEqual(out.orbitals?.sets.first?.title, "RHF canonical orbitals")
+        XCTAssertNil(out.orbitals?.sets.first?.spin)
+        XCTAssertNil(out.orbitals?.sets.first?.note)
+        XCTAssertEqual(out.orbitals?.sets.first?.orbitals.reduce(0) { $0 + $1.occupation }, 10, "2 × 5 electrons")
         XCTAssertTrue(out.output?.contains("ΨLab") ?? false, "the output file")
         XCTAssertEqual(Fmt.moleculeGeometry(mol), "R(O–H) = 0.9572 Å (1.8088 bohr), angle H–O–H = 104.52°")
     }
@@ -169,6 +175,78 @@ final class DecodingTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(out.correlatedEnergy), correlated.totalEnergy)
         XCTAssertEqual(out.job?.finalEnergyLabel, "UMP2/STO-3G")
         XCTAssertEqual(out.moleculeTitle, "O₂", "a molecule of the menu by its menu title")
+    }
+
+    /// 28.0 (OI-01): the UHF orbitals of triplet O₂ (16 electrons, 9 alpha and 7 beta; STO-3G, 10
+    /// orbitals): two sets, alpha and beta, occupations 1/0, HOMO and LUMO per spin. 27.0 showed one
+    /// set "RHF canonical orbitals" with 9 × 2 = 18 electrons.
+    func testO2UHFOrbitals() throws {
+        let out = try Fixtures.output("o2-ump2-sto3g.json")
+        let orbitals = try XCTUnwrap(out.orbitals)
+        XCTAssertEqual(orbitals.sets.count, 2)
+        guard orbitals.sets.count == 2 else { return }
+        let alpha = orbitals.sets[0], beta = orbitals.sets[1]
+        XCTAssertEqual(alpha.title, "UHF canonical alpha orbitals")
+        XCTAssertEqual(beta.title, "UHF canonical beta orbitals")
+        XCTAssertEqual(alpha.spin, "alpha")
+        XCTAssertEqual(beta.spin, "beta")
+        XCTAssertNil(alpha.note)
+        XCTAssertEqual(alpha.kind, "canonical")
+        XCTAssertFalse(beta.isNatural)
+        XCTAssertEqual(alpha.orbitals.count, 10, "9 occupied + 1 virtual (all 10 orbitals)")
+        XCTAssertEqual(beta.orbitals.count, 10, "7 occupied + 3 virtual")
+        XCTAssertEqual(alpha.coefficients.count, 10)
+        XCTAssertEqual(beta.coefficients.count, 10)
+        let electrons = (alpha.orbitals + beta.orbitals).reduce(0) { $0 + $1.occupation }
+        XCTAssertEqual(electrons, 16, "the occupations add up to the electrons of O₂")
+        XCTAssertEqual(Set(alpha.orbitals.map(\.occupation) + beta.orbitals.map(\.occupation)), [0, 1])
+        XCTAssertEqual(alpha.orbitals[8].label, "HOMO")
+        XCTAssertEqual(alpha.orbitals[9].label, "LUMO")
+        XCTAssertEqual(beta.orbitals[6].label, "HOMO")
+        XCTAssertEqual(beta.orbitals[7].label, "LUMO")
+        // the energies of each spin are those of the SCF
+        let rhf = try XCTUnwrap(out.rhf)
+        XCTAssertEqual(try XCTUnwrap(alpha.orbitals[8].energy), try XCTUnwrap(rhf.homo), accuracy: 1e-12)
+        XCTAssertEqual(try XCTUnwrap(beta.orbitals[6].energy), -0.4449915226381512, accuracy: 1e-8, "the beta HOMO of the SCF")
+        // the texts of the Orbitals page
+        XCTAssertEqual(OrbitalExplorer.occupationText(1, spin: "alpha"), "occupied (1 alpha electron)")
+        XCTAssertEqual(OrbitalExplorer.occupationText(1, spin: "beta"), "occupied (1 beta electron)")
+        XCTAssertEqual(OrbitalExplorer.occupationText(0, spin: "beta"), "virtual")
+        // the orbitals go back to the backend with spin (and without a note)
+        let json = try PsiLabEngine.orbitalsJSON(orbitals)
+        XCTAssertTrue(json.contains("\"spin\":\"beta\""))
+        XCTAssertFalse(json.contains("\"note\""))
+    }
+
+    /// 28.0 (OI-01): the ROHF orbitals of triplet O₂ (STO-3G): one set, 7 doubly and 2 singly occupied
+    /// orbitals (2 × 7 + 2 = 16 electrons), with the note on the canonicalisation (the canonical ROHF
+    /// orbitals are not unique). The R-16 stability check finds this ROHF solution unstable (a warning);
+    /// that does not matter for the orbitals' format.
+    func testO2ROHFOrbitals() throws {
+        let out = try Fixtures.output("o2-rohf-sto3g.json")
+        XCTAssertNil(out.error)
+        let rhf = try XCTUnwrap(out.rhf)
+        XCTAssertEqual(rhf.reference, "ROHF")
+        XCTAssertEqual(rhf.alphaElectrons, 9)
+        XCTAssertEqual(rhf.betaElectrons, 7)
+        XCTAssertEqual(rhf.totalEnergy, -147.6321680099026, accuracy: 1e-8)
+        let orbitals = try XCTUnwrap(out.orbitals)
+        XCTAssertEqual(orbitals.sets.count, 1)
+        let set = try XCTUnwrap(orbitals.sets.first)
+        XCTAssertEqual(set.title, "ROHF canonical orbitals")
+        XCTAssertNil(set.spin)
+        let note = try XCTUnwrap(set.note)
+        XCTAssertTrue(note.hasPrefix("Canonical ROHF orbitals are not unique"))
+        XCTAssertTrue(note.contains("Roothaan effective Fock matrix"))
+        XCTAssertEqual(set.orbitals.count, 10)
+        XCTAssertEqual(set.orbitals.map(\.occupation), [2, 2, 2, 2, 2, 2, 2, 1, 1, 0])
+        XCTAssertEqual(set.orbitals.reduce(0) { $0 + $1.occupation }, 16)
+        XCTAssertEqual(set.orbitals[8].label, "HOMO", "the highest singly occupied orbital")
+        XCTAssertEqual(set.orbitals[9].label, "LUMO")
+        XCTAssertEqual(try XCTUnwrap(set.orbitals[8].energy), try XCTUnwrap(rhf.homo), accuracy: 1e-12)
+        XCTAssertEqual(OrbitalExplorer.occupationText(2, spin: nil), "occupied (2 electrons)")
+        XCTAssertEqual(OrbitalExplorer.occupationText(1, spin: nil), "occupied (1 electron)")
+        XCTAssertTrue(try PsiLabEngine.orbitalsJSON(orbitals).contains("\"note\""))
     }
 
     func testRelaxedScan() throws {

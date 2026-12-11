@@ -253,6 +253,8 @@ Maintenance release: the work packages of the review of 27.0
 - A slightly bent symmetric linear molecule (CO₂ at 179.9°) is D∞h with symmetry number 2, as
   the harmonic analysis treats it as linear (R-17).
 - Open-shell Full-CI warns when the Davidson iterations do not converge (R-22).
+- Orbitals of open shells (OI-01): UHF alpha and beta orbitals (occupations 1/0) and ROHF orbitals
+  (2/1/0) instead of "RHF canonical orbitals"; Full-CI also without beta electrons, e.g. the H atom (OI-07).
 
 **SCF stability check (R-16).** The SCF stops at any stationary point of the energy, which need
 not be a minimum: UHF from the default guess cannot break the spin symmetry of a singlet (H₂ at
