@@ -4,19 +4,21 @@
 //    unstable, H2O RHF/cc-pVDZ, the NH2 UHF/6-31G* minimum and the N atom ROHF/6-31G* are stable; batch B2
 //    added the instabilities that CI reports (O2 UHF/6-31G, NO2 ROHF/STO-3G and O2 UHF/6-31G* at the
 //    minima of the UMP2, ROMP2 and UMP2 opt+freq jobs; OI-09) and large bases in which the lowest root lies
-//    in a small symmetry block (O2 ROHF/cc-pVTZ, N2 RHF/cc-pVDZ at 4 bohr, NO2 UHF/cc-pVDZ; OI-10):
+//    in a small symmetry block (O2 ROHF/cc-pVTZ, N2 RHF/cc-pVDZ and cc-pVTZ at 4 bohr, NO2 UHF/cc-pVDZ, and the
+//    stable NO2 UHF/cc-pVTZ, NO2 ROHF/cc-pVTZ and O2 UHF/cc-pVTZ; OI-10):
 //      scf_stability = check (default): the energies are unchanged, the lowest orbital-Hessian eigenvalue of
 //        every kind agrees with PySCF (sign and value), a warning with the energy lowering appears in the
 //        output file, in the warnings of the result and in the JSON for the app; the stable cases give no warning;
 //      scf_stability = follow: the lower solutions of PySCF to 1e-8 E_h, through the same steps (N2:
 //        RHF -> RHF, RHF -> UHF, UHF -> UHF; the calculation continues as UHF);
 //      scf_stability = off: no analysis;
-//    NO2 at its ROMP2/STO-3G minimum follows ROHF -> UHF along an eigenvector whose two largest elements
-//    (-0.648, +0.644) decide its sign, so it ends at either of two UHF solutions; both are stored and ΨLab is
-//    compared with the path it took;
-//  - OH UHF/6-31G at R = 1.37 angstrom (OI-03): from the SAD guess the SCF does not converge (an error) or
-//    reaches the stable solution of PySCF, never an excited one; the stable solution of the rigid scan from
-//    0.97 angstrom has the lowest eigenvalue 0 (the rotation of the Pi hole about the axis), as in PySCF;
+//    every step converges the SCF from both signs of the eigenvector and keeps the lower solution (batch B2):
+//    NO2 at its ROMP2/STO-3G minimum reaches UHF -201.3360269152 E_h at 1, 3 and 4 threads, run after run
+//    (with one sign, ΨLab ended at either of two UHF solutions from run to run);
+//  - OH UHF/6-31G at R = 1.37 angstrom (OI-03): DIIS from the SAD guess does not converge; the second attempt
+//    of run_scf with a level shift reaches the stable solution of PySCF at 1, 2 and 4 threads (batch B2); the
+//    rigid scan from 0.97 angstrom ends at the same solution, with the lowest eigenvalue 0 (the rotation of
+//    the Pi hole about the axis), as in PySCF;
 //  - the input: the text key and its values, the refusals, the JSON key scfStability of the C API;
 //  - the jobs: every point of a scan, the reference point of a frequency job (not its displaced
 //    geometries), the final geometry and the single point of opt+freq+sp, and the following at the
@@ -71,9 +73,9 @@ struct Run {
     std::string text, error;
 };
 
-static Run run_text(const std::string& text) {
+static Run run_text(const std::string& text, int threads = 2) {
     psilab::Settings st = psilab::parse_input_text(text);
-    st.input.threads = 2;
+    st.input.threads = threads;
     const psilab::RunResult r = psilab::run_to_text(st);
     Run out;
     if (r.output) out.output = *r.output;
@@ -108,7 +110,7 @@ int main() {
     for (const auto& c : ref["cases"]) {
         const std::string name = c["name"], input = c["input"];
         const bool stable = c["stable"];
-        const double e0 = c["energy"];
+        const double e0 = c["energy"], elow = c["lowest_energy"];
 
         // check (default)
         const auto t0 = Clock::now();
@@ -141,13 +143,6 @@ int main() {
         }
         CHECK(st.analyses.front().eigenvalues.size() == c["eigenvalues"].size());
         const auto w = stability_warnings(m.warnings);
-        // a case whose following depends on the sign of an eigenvector stores the second path as "alternative"
-        // (NO2 at its ROMP2/STO-3G minimum); ΨLab is compared with the path it took, every value to 1e-8 E_h
-        auto path_of = [&c](double lowest) -> const json& {
-            if (c.contains("alternative") && std::fabs(lowest - c["alternative"]["lowest_energy"].get<double>()) < 1e-8)
-                return c["alternative"];
-            return c;
-        };
         const std::string json_out = psilab::output_to_json(r.output);
         const json j = json::parse(json_out);
         if (stable) {
@@ -158,23 +153,20 @@ int main() {
         } else {
             // the warning: the kind, the eigenvalue, the lower energy and the lowering
             CHECK(w.size() == 1);
-            const json& pc = path_of(st.lowest_energy);
-            const double elow_c = pc["lowest_energy"];
-            if (&pc != &c) std::printf("     %s: the check took the stored alternative path\n", name.c_str());
-            const std::string lowering = fmt("%.3f mE_h", (e0 - elow_c) * 1e3);
+            const std::string lowering = fmt("%.3f mE_h", (e0 - elow) * 1e3);
             if (!w.empty()) {
                 CHECK(contains(w[0], "is unstable"));
-                CHECK(contains(w[0], fmt("%.10f E_h", elow_c)));
+                CHECK(contains(w[0], fmt("%.10f E_h", elow)));
                 CHECK(contains(w[0], lowering));
-                CHECK(contains(w[0], pc["steps"][0]["kind"].get<std::string>()));
+                CHECK(contains(w[0], c["steps"][0]["kind"].get<std::string>()));
                 std::printf("     warning: %s\n", w[0].c_str());
             }
             CHECK(st.lower_found);
-            check_max(name + ": lowest solution found by the check (E_h) vs PySCF", std::fabs(st.lowest_energy - elow_c), 1e-8);
+            check_max(name + ": lowest solution found by the check (E_h) vs PySCF", std::fabs(st.lowest_energy - elow), 1e-8);
             CHECK(contains(r.text, "Warning: SCF stability"));      // output file
             CHECK(contains(r.text, "SCF stability analysis (check)"));
             CHECK(!j["scfStability"]["stable"].get<bool>());       // JSON returned to the app
-            CHECK(std::fabs(j["scfStability"]["lowestEnergy"].get<double>() - elow_c) < 1e-8);
+            CHECK(std::fabs(j["scfStability"]["lowestEnergy"].get<double>() - elow) < 1e-8);
             bool in_json = false;
             for (const auto& x : j["warnings"]) in_json = in_json || contains(x.get<std::string>(), "SCF stability");
             CHECK(in_json);
@@ -193,30 +185,27 @@ int main() {
         if (rf.output.molecular && rf.output.molecular->rhf && rf.output.molecular->stability) {
             const psilab::MolecularResult& mf = *rf.output.molecular;
             const psilab::SCFStability& sf = *mf.stability;
-            const json& pf = path_of(rf.output.job->final_energy);
-            const double elow_f = pf["lowest_energy"];
-            if (&pf != &c) std::printf("     %s: follow took the stored alternative path\n", name.c_str());
-            check_max(name + ": follow, final energy (E_h) vs PySCF", std::fabs(rf.output.job->final_energy - elow_f), 1e-8);
-            check_max(name + ": follow, SCF energy (E_h) vs PySCF", std::fabs(mf.rhf->total_energy - elow_f), 1e-8);
-            CHECK(mf.rhf->reference == pf["lowest_reference"].get<std::string>());
-            CHECK(mf.reference == pf["lowest_reference"].get<std::string>());
+            check_max(name + ": follow, final energy (E_h) vs PySCF", std::fabs(rf.output.job->final_energy - elow), 1e-8);
+            check_max(name + ": follow, SCF energy (E_h) vs PySCF", std::fabs(mf.rhf->total_energy - elow), 1e-8);
+            CHECK(mf.rhf->reference == c["lowest_reference"].get<std::string>());
+            CHECK(mf.reference == c["lowest_reference"].get<std::string>());
             CHECK(sf.followed == !stable);
             CHECK(sf.final_stable);
             std::size_t lowered = 0;
             for (const auto& s : sf.steps) lowered += s.lowered ? 1 : 0;
-            CHECK(lowered == pf["steps"].size());
-            for (std::size_t k = 0; k < std::min(sf.steps.size(), pf["steps"].size()); ++k) {
-                CHECK(sf.steps[k].kind == pf["steps"][k]["kind"].get<std::string>());
-                CHECK(sf.steps[k].reference_after == pf["steps"][k]["reference_after"].get<std::string>());
+            CHECK(lowered == c["steps"].size());
+            for (std::size_t k = 0; k < std::min(sf.steps.size(), c["steps"].size()); ++k) {
+                CHECK(sf.steps[k].kind == c["steps"][k]["kind"].get<std::string>());
+                CHECK(sf.steps[k].reference_after == c["steps"][k]["reference_after"].get<std::string>());
                 check_max(name + ": follow, step " + std::to_string(k + 1) + " " + sf.steps[k].kind + " (E_h) vs PySCF",
-                          std::fabs(sf.steps[k].energy_after - pf["steps"][k]["energy_after"].get<double>()), 1e-8);
+                          std::fabs(sf.steps[k].energy_after - c["steps"][k]["energy_after"].get<double>()), 1e-8);
             }
             const auto wf = stability_warnings(mf.warnings);
             CHECK(wf.size() == (stable ? 0u : 1u));
             if (!stable && !wf.empty()) {
                 CHECK(contains(wf[0], "was followed") || contains(wf[0], "It was followed"));
-                CHECK(contains(rf.text, fmt("%.10f", elow_f)));
-                if (pf["lowest_reference"] != c["reference"]) {
+                CHECK(contains(rf.text, fmt("%.10f", elow)));
+                if (c["lowest_reference"] != c["reference"]) {
                     CHECK(contains(wf[0], "The reference changed from " + c["reference"].get<std::string>() + " to UHF"));
                     CHECK(contains(rf.output.job->final_energy_label, "UHF"));
                 }
@@ -237,28 +226,34 @@ int main() {
     // SCF that does not converge (-75.2854572152 E_h) as an excited UHF solution. The only UHF solution found
     // there (ref["oh"], PySCF) is a minimum: its lowest orbital-Hessian eigenvalue is 0 (the rotation of the Pi
     // hole about the axis), the next +0.206 E_h; a search for another stationary point from the ROHF orbitals,
-    // where the UHF iterations stall, ends at max |g| = 7e-3 (no stationary point).
+    // where the UHF iterations stall, ends at max |g| = 7e-3 (no stationary point). DIIS from the SAD guess
+    // oscillates; since batch B2 the second attempt of run_scf (a level shift until max |g| < 1e-3, then DIIS)
+    // converges to the PySCF solution at any thread count.
     {
         const json& oh = ref["oh"];
         const double e_oh = oh["energy"], ev0 = oh["eigenvalues"][0];
         CHECK(oh["search"]["max_gradient"].get<double>() > 1e-3);
-        // from the SAD guess, check and follow: the SCF does not converge (an error, no analysis; ΨLab 28.0) or
-        // reaches the stable solution, never an excited one
-        for (const std::string mode : {"", "scf_stability = follow\n"}) {
-            const Run r = run_text(oh["input"].get<std::string>() + mode);
-            const bool converged = r.output.molecular && r.output.molecular->rhf && r.output.molecular->rhf->converged;
-            if (!converged) {
-                CHECK(contains(r.error, "SCF did not converge"));
-                CHECK(!r.output.molecular || !r.output.molecular->stability);
-                CHECK(!contains(r.text, "SCF stability analysis"));
-            } else {
-                check_max("OH UHF/6-31G at 1.37 angstrom from the SAD guess: energy (E_h) vs PySCF",
-                          std::fabs(r.output.molecular->rhf->total_energy - e_oh), 1e-8);
-                CHECK(r.output.molecular->stability && r.output.molecular->stability->stable);
+        for (int threads : {1, 2, 4})
+            for (const std::string mode : {"", "scf_stability = follow\n"}) {
+                const std::string what = "OH UHF/6-31G at 1.37 angstrom from the SAD guess, " + std::to_string(threads) +
+                                         " threads" + (mode.empty() ? "" : ", follow");
+                const Run r = run_text(oh["input"].get<std::string>() + mode, threads);
+                CHECK(r.error.empty());
+                if (!r.output.molecular || !r.output.molecular->rhf || !r.output.molecular->stability) {
+                    CHECK(false);
+                    continue;
+                }
+                const psilab::RHFResult& h = *r.output.molecular->rhf;
+                CHECK(h.converged && h.restarted && h.first_attempt_iterations == 100);
+                CHECK(contains(r.text, "DIIS did not converge in 100 iterations; second attempt"));
+                check_max(what + ": energy (E_h) vs PySCF", std::fabs(h.total_energy - e_oh), 1e-8);
+                const psilab::SCFStability& st = *r.output.molecular->stability;
+                CHECK(st.stable && !st.lower_found && !st.followed);
+                check_max(what + ": lowest eigenvalue UHF -> UHF (E_h) vs PySCF (0, the Pi hole)",
+                          std::fabs(st.analyses.front().eigenvalues.front().eigenvalue - ev0), 1e-6);
+                std::printf("     %s: %d + %d SCF iterations\n", what.c_str(), h.first_attempt_iterations,
+                            h.iterations - h.first_attempt_iterations);
             }
-            std::printf("     OH UHF/6-31G at 1.37 angstrom from the SAD guess%s: %s\n", mode.empty() ? "" : " (follow)",
-                        converged ? "converged" : ("not converged: " + r.error).c_str());
-        }
         // the stable solution, reached by the rigid scan from 0.97 angstrom (each point from the orbitals of the
         // previous one): every point is checked and stable, the last one is the PySCF solution
         const Run s = run_text(oh["scan_input"].get<std::string>());
@@ -277,6 +272,26 @@ int main() {
         } else {
             CHECK(false);
         }
+    }
+
+    // ---- batch B2: following is deterministic. NO2 ROHF/STO-3G at its ROMP2/STO-3G minimum: the two largest
+    // elements of the ROHF -> UHF eigenvector are -0.648 and +0.644, and the two signs lead to UHF -201.3360269152
+    // and -201.3302909584 E_h; with one sign ΨLab ended at either from run to run. Both signs are tried and the
+    // lower kept, at every thread count.
+    for (const auto& c : ref["cases"]) {
+        if (c["name"] != "NO2 ROHF/STO-3G, ROMP2/STO-3G minimum") continue;
+        for (int threads : {1, 3, 4, 4, 4})
+            for (int repeat = 0; repeat < 2; ++repeat) {
+                const Run r = run_text(c["input"].get<std::string>() + "scf_stability = follow\n", threads);
+                CHECK(r.error.empty() && r.output.job);
+                if (!r.output.job || !r.output.molecular || !r.output.molecular->stability) continue;
+                check_max("NO2 ROHF/STO-3G, ROMP2 minimum, follow at " + std::to_string(threads) + " threads (E_h) vs PySCF",
+                          std::fabs(r.output.job->final_energy - c["lowest_energy"].get<double>()), 1e-8);
+                const auto& steps = r.output.molecular->stability->steps;
+                CHECK(steps.size() == c["steps"].size());
+                if (steps.size() == 2) CHECK(steps[1].other_ran && steps[1].converged_other &&
+                                             steps[1].energy_other > steps[1].energy_after + 1e-3);
+            }
     }
 
     // ---- the input

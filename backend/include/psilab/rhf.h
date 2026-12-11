@@ -91,6 +91,11 @@ struct RHFOptions {
     // Open shells: a level shift (E_h) of the virtual orbitals in the first iterations, which
     // stabilises the aufbau of atoms with degenerate open shells; 0: automatic.
     double level_shift = 0.0;
+    // 28.0: the shift is applied (without DIIS) until the largest orbital-gradient element falls below
+    // level_shift_until, also for n_alpha = n_beta when level_shift_always is set (used by the second
+    // attempt of run_scf when DIIS does not converge).
+    double level_shift_until = 1.0e-2;
+    bool level_shift_always = false;
 };
 
 struct RHFIteration {
@@ -145,6 +150,12 @@ struct RHFResult {
     Matrix Fa, Fb;                      // alpha and beta Fock matrices (AO) at convergence (open shells)
     double s2 = 0.0;                    // <S^2> of the determinant
     double s2_exact = 0.0;              // S(S+1)
+    // 28.0 (batch B2): UHF and ROHF only. The iterations with DIIS did not converge in max_iter iterations, and
+    // run_scf made a second attempt from the same start with a level shift (kScfRestartShift E_h until the
+    // largest orbital-gradient element falls below kScfRestartUntil, then DIIS). iterations, history and the
+    // times count both attempts.
+    bool restarted = false;
+    int first_attempt_iterations = 0;
     bool open_shell() const { return reference != "RHF"; }
     // The beta orbitals: Cb for UHF, C otherwise.
     const Matrix& beta_orbitals() const { return Cb.rows() ? Cb : C; }
@@ -171,9 +182,18 @@ RHFResult run_uhf(const Molecule& mol, const BasisSet& basis, const RHFOptions& 
                   const RHFProgress& progress = RHFProgress());
 RHFResult run_rohf(const Molecule& mol, const BasisSet& basis, const RHFOptions& options,
                    const RHFProgress& progress = RHFProgress());
-// RHF, UHF or ROHF according to options.reference.
+// RHF, UHF or ROHF according to options.reference. 28.0 (batch B2): if the UHF or ROHF iterations do not converge
+// in options.max_iter iterations, a second attempt from the same start applies a level shift of kScfRestartShift
+// E_h to the virtual orbitals (without DIIS) until the largest orbital-gradient element falls below
+// kScfRestartUntil, then DIIS, again for up to options.max_iter iterations (OH UHF/6-31G at 1.37 angstrom from the
+// SAD guess: DIIS oscillates; the second attempt converges in about 70 iterations at any thread count). An SCF
+// that converges in the first attempt is unchanged.
+constexpr double kScfRestartShift = 1.0;
+constexpr double kScfRestartUntil = 1.0e-3;
 RHFResult run_scf(const Molecule& mol, const BasisSet& basis, const RHFOptions& options,
                   const RHFProgress& progress = RHFProgress());
+// One line for the output file about the second attempt of run_scf ("" if there was none).
+std::string scf_restart_note(const RHFResult& r);
 
 // Numbers of alpha and beta electrons for `electrons` and the multiplicity 2S + 1; throws with an
 // explanation if they do not fit (e.g. an even number of electrons in a doublet).

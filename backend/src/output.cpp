@@ -210,6 +210,7 @@ std::string scf_result_block(const RHFResult& h, const Molecule& mol, const Basi
                                  ref == "RHF" ? "" : (" (" + ref + ")").c_str(), h.iterations, h.integral_seconds,
                                  h.scf_seconds, h.threads)
                      : strprintf("    SCF NOT converged after %d iterations\n", h.iterations);
+    s += scf_restart_note(h);
     s += strprintf("    overlap matrix: smallest eigenvalue %.3e; %s\n", h.smallest_overlap_eigenvalue,
                    h.removed_functions ? strprintf("%d near-linear dependencies removed", h.removed_functions).c_str()
                                        : "no functions removed");

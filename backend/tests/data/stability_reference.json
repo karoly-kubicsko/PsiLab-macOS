@@ -17,7 +17,8 @@
     {
      "kind": "UHF -> UHF",
      "reference_after": "UHF",
-     "energy_after": -201.2864466639877
+     "energy_after": -201.2864466639877,
+     "energy_other_sign": -201.286446663988
     }
    ],
    "lowest_reference": "UHF",
@@ -43,7 +44,8 @@
     {
      "kind": "ROHF -> ROHF",
      "reference_after": "ROHF",
-     "energy_after": -149.52885862308352
+     "energy_after": -149.52885862308352,
+     "energy_other_sign": -149.5288586230837
     }
    ],
    "lowest_reference": "ROHF",
@@ -69,7 +71,8 @@
     {
      "kind": "UHF -> UHF",
      "reference_after": "UHF",
-     "energy_after": -1.001414603179812
+     "energy_after": -1.001414603179812,
+     "energy_other_sign": -1.0014146031798112
     }
    ],
    "lowest_reference": "UHF",
@@ -95,17 +98,20 @@
     {
      "kind": "RHF -> RHF",
      "reference_after": "RHF",
-     "energy_after": -108.42406423166662
+     "energy_after": -108.42406423166662,
+     "energy_other_sign": -108.42406423166662
     },
     {
      "kind": "RHF -> UHF",
      "reference_after": "UHF",
-     "energy_after": -108.49016604519535
+     "energy_after": -108.49016604519535,
+     "energy_other_sign": -108.49016604508591
     },
     {
      "kind": "UHF -> UHF",
      "reference_after": "UHF",
-     "energy_after": -108.62184266588494
+     "energy_after": -108.62184266588494,
+     "energy_other_sign": -108.62184266588567
     }
    ],
    "lowest_reference": "UHF",
@@ -191,7 +197,8 @@
     {
      "kind": "UHF -> UHF",
      "reference_after": "UHF",
-     "energy_after": -149.530048495338
+     "energy_after": -149.530048495338,
+     "energy_other_sign": -149.53004849533795
     }
    ],
    "lowest_reference": "UHF",
@@ -217,16 +224,14 @@
     {
      "kind": "ROHF -> ROHF",
      "reference_after": "ROHF",
-     "energy_after": -201.29895776689764
+     "energy_after": -201.29895776689764,
+     "energy_other_sign": -201.2989577668977
     },
     {
      "kind": "ROHF -> UHF",
      "reference_after": "UHF",
      "energy_after": -201.33602691515827,
-     "energies_of_both_signs": [
-      -201.33602691515827,
-      -201.3302909583651
-     ]
+     "energy_other_sign": -201.330290958365
     }
    ],
    "lowest_reference": "UHF",
@@ -235,29 +240,7 @@
    "lowest_eigenvalues": {
     "UHF -> UHF": 0.02498209484179727
    },
-   "lowest_rhf_energy": -201.29895776689764,
-   "alternative": {
-    "steps": [
-     {
-      "kind": "ROHF -> ROHF",
-      "reference_after": "ROHF",
-      "energy_after": -201.29895776689764
-     },
-     {
-      "kind": "ROHF -> UHF",
-      "reference_after": "UHF",
-      "energy_after": -201.3302909583651
-     },
-     {
-      "kind": "UHF -> UHF",
-      "reference_after": "UHF",
-      "energy_after": -201.3316999192991
-     }
-    ],
-    "lowest_reference": "UHF",
-    "lowest_energy": -201.3316999192991,
-    "lowering_mEh": 66.67816279764338
-   }
+   "lowest_rhf_energy": -201.29895776689764
   },
   {
    "name": "O2 UHF/6-31G*, UMP2/6-31G* minimum",
@@ -273,7 +256,8 @@
     {
      "kind": "UHF -> UHF",
      "reference_after": "UHF",
-     "energy_after": -149.60686175103885
+     "energy_after": -149.60686175103885,
+     "energy_other_sign": -149.60686175103885
     }
    ],
    "lowest_reference": "UHF",
@@ -299,16 +283,14 @@
     {
      "kind": "ROHF -> ROHF",
      "reference_after": "ROHF",
-     "energy_after": -149.65284876390655
+     "energy_after": -149.65284876390655,
+     "energy_other_sign": -149.65284876390638
     },
     {
      "kind": "ROHF -> UHF",
      "reference_after": "UHF",
      "energy_after": -149.6751654061224,
-     "energies_of_both_signs": [
-      -149.6751654061224,
-      -149.6751654061223
-     ]
+     "energy_other_sign": -149.67516540612218
     }
    ],
    "lowest_reference": "UHF",
@@ -334,17 +316,20 @@
     {
      "kind": "RHF -> RHF",
      "reference_after": "RHF",
-     "energy_after": -108.44168693982823
+     "energy_after": -108.44168693982823,
+     "energy_other_sign": -108.44168693982837
     },
     {
      "kind": "RHF -> UHF",
      "reference_after": "UHF",
-     "energy_after": -108.50934506008531
+     "energy_after": -108.50934506008531,
+     "energy_other_sign": -108.50934505995164
     },
     {
      "kind": "UHF -> UHF",
      "reference_after": "UHF",
-     "energy_after": -108.65867850500629
+     "energy_after": -108.65867850500629,
+     "energy_other_sign": -108.658678505007
     }
    ],
    "lowest_reference": "UHF",
@@ -369,7 +354,8 @@
     {
      "kind": "UHF -> UHF",
      "reference_after": "UHF",
-     "energy_after": -204.0483846456471
+     "energy_after": -204.0483846456471,
+     "energy_other_sign": -204.04838464564813
     }
    ],
    "lowest_reference": "UHF",
@@ -379,6 +365,104 @@
     "UHF -> UHF": 0.00652661695896306
    },
    "lowest_rhf_energy": -204.0483846456471
+  },
+  {
+   "name": "N2 RHF/cc-pVTZ, R = 4 bohr",
+   "input": "molecule = custom\n* xyz 0 1\nN 0 0 0\nN 0 0 2.116708843612\n*\nbasis = cc-pVTZ\n",
+   "nbf": 60,
+   "reference": "RHF",
+   "energy": -108.29819017187074,
+   "eigenvalues": {
+    "RHF -> RHF": -0.8436206258771975,
+    "RHF -> UHF": -1.7023755871359885
+   },
+   "stable": false,
+   "steps": [
+    {
+     "kind": "RHF -> RHF",
+     "reference_after": "RHF",
+     "energy_after": -108.46469962782326,
+     "energy_other_sign": -108.46469962782328
+    },
+    {
+     "kind": "RHF -> UHF",
+     "reference_after": "UHF",
+     "energy_after": -108.5335033833565,
+     "energy_other_sign": -108.53350338335653
+    },
+    {
+     "kind": "UHF -> UHF",
+     "reference_after": "UHF",
+     "energy_after": -108.68382199917087,
+     "energy_other_sign": -108.68382199917087
+    }
+   ],
+   "lowest_reference": "UHF",
+   "lowest_energy": -108.68382199917087,
+   "lowering_mEh": 385.6318273001307,
+   "lowest_eigenvalues": {
+    "UHF -> UHF": -4.0006681320784333e-10
+   },
+   "lowest_rhf_energy": -108.46469962782326
+  },
+  {
+   "name": "NO2 UHF/cc-pVTZ",
+   "input": "molecule = NO2\nbasis = cc-pVTZ\nreference = UHF\n",
+   "nbf": 90,
+   "reference": "UHF",
+   "energy": -204.11012807642413,
+   "eigenvalues": {
+    "UHF -> UHF": 0.001338219699468913
+   },
+   "stable": true,
+   "steps": [],
+   "lowest_reference": "UHF",
+   "lowest_energy": -204.11012807642413,
+   "lowering_mEh": 0.0,
+   "lowest_eigenvalues": {
+    "UHF -> UHF": 0.001338219699468913
+   },
+   "lowest_rhf_energy": -204.11012807642413
+  },
+  {
+   "name": "NO2 ROHF/cc-pVTZ",
+   "input": "molecule = NO2\nbasis = cc-pVTZ\nreference = ROHF\n",
+   "nbf": 90,
+   "reference": "ROHF",
+   "energy": -204.1010101235425,
+   "eigenvalues": {
+    "ROHF -> ROHF": 0.128171971408218,
+    "ROHF -> UHF": 0.0003575228750999181
+   },
+   "stable": true,
+   "steps": [],
+   "lowest_reference": "ROHF",
+   "lowest_energy": -204.1010101235425,
+   "lowering_mEh": 0.0,
+   "lowest_eigenvalues": {
+    "ROHF -> ROHF": 0.128171971408218,
+    "ROHF -> UHF": 0.0003575228750999181
+   },
+   "lowest_rhf_energy": -204.1010101235425
+  },
+  {
+   "name": "O2 UHF/cc-pVTZ",
+   "input": "molecule = O2\nbasis = cc-pVTZ\nreference = UHF\n",
+   "nbf": 60,
+   "reference": "UHF",
+   "energy": -149.67516540612212,
+   "eigenvalues": {
+    "UHF -> UHF": 0.04977016199899282
+   },
+   "stable": true,
+   "steps": [],
+   "lowest_reference": "UHF",
+   "lowest_energy": -149.67516540612212,
+   "lowering_mEh": 0.0,
+   "lowest_eigenvalues": {
+    "UHF -> UHF": 0.04977016199899282
+   },
+   "lowest_rhf_energy": -149.67516540612212
   }
  ],
  "oh": {
