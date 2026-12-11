@@ -70,6 +70,13 @@ cat > "$WORK/o2-ump2-sto3g.in.json" <<'EOF'
 EOF
 psilab_json o2-ump2-sto3g
 
+# 4b. 28.0 (OI-01): O2 ROHF/STO-3G, the canonical ROHF orbitals (occupations 2/1/0 and the note)
+cat > "$WORK/o2-rohf-sto3g.in.json" <<'EOF'
+{"molecule":"O2","R":0,"basis":"STO-3G","method":"HF","reference":"ROHF","basisDirectory":"basis",
+ "job":"energy","printLevel":2,"threads":1}
+EOF
+psilab_json o2-rohf-sto3g
+
 # 5. H2O2 HF/STO-3G relaxed scan of the dihedral angle, 60 ... 180 degrees in steps of 30
 cat > "$WORK/h2o2-scan-dihedral-hf-sto3g.in.json" <<'EOF'
 {"molecule":"H2O2","R":1.8274,"angle":102.32,"ROO":2.7507,"dihedral":113.7,"basis":"STO-3G","method":"HF",

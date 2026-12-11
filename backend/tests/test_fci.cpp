@@ -316,6 +316,37 @@ static void test_limits_and_api() {
     CHECK(estimate_fci(82, 82, 2, 2, 4, 4096, 1.0).feasible);     // LiH aug-cc-pCVTZ
     CHECK(estimate_fci(160, 160, 1, 1, 4, 4096, 1.0).feasible);   // H2 aug-cc-pV5Z
     CHECK(!estimate_fci(82, 82, 2, 2, 4, 512, 1.0).feasible);     // memory limit
+    // 28.0 (OI-07): no beta electrons is possible; electrons that do not fit are refused by the estimate
+    CHECK(estimate_fci(4, 4, 2, 0, 4, 4096, 1.0).feasible && estimate_fci(4, 4, 2, 0, 4, 4096, 1.0).determinants == 6.0);
+    CHECK(estimate_fci(4, 4, 1, 0, 4, 4096, 1.0).feasible);
+    {
+        const FCISize no_fit = estimate_fci(1, 1, 2, 0, 4, 4096, 1.0);
+        CHECK(!no_fit.feasible && no_fit.reason.find("do not fit") != std::string::npos);
+        CHECK(!estimate_fci(4, 4, 0, 0, 4, 4096, 1.0).feasible && !estimate_fci(4, 4, -1, 1, 4, 4096, 1.0).feasible);
+    }
+
+    // 28.0 (OI-07): the H atom (one alpha electron, no beta electron) runs; Full-CI = SCF for one electron.
+    // 27.0 failed after the SCF ("Full-CI: invalid number of electrons").
+    {
+        const json h = run_json(R"({"molecule":"H","basis":"6-31G","method":"FCI","printLevel":1})");
+        CHECK(h["error"].is_null() && h["refusal"].is_null());
+        if (h["error"].is_null() && h["fullCI"].is_object()) {
+            CHECK(h["rhf"]["alphaElectrons"] == 1 && h["rhf"]["betaElectrons"] == 0);
+            CHECK(h["fullCI"]["converged"].get<bool>());
+            check_near("api H atom Full-CI = SCF (one electron)", h["fullCI"]["totalEnergy"].get<double>(),
+                       h["rhf"]["totalEnergy"].get<double>(), 1e-10);
+            double sum = 0.0;
+            for (double x : h["fullCI"]["naturalOccupations"].get<std::vector<double>>()) sum += x;
+            check_near("api H atom natural occupations sum", sum, 1.0, 1e-10);
+        }
+        // the triplet He atom does not fit into STO-3G (one orbital): refused by the estimate, before any SCF
+        const json he = run_json(R"({"molecule":"He","basis":"STO-3G","method":"FCI","multiplicity":3,"reference":"UHF","estimateOnly":true})");
+        CHECK(he["refusal"].is_string() && he["refusal"].get<std::string>().find("do not fit") != std::string::npos);
+        CHECK(he["rhf"].is_null());
+        const json he_run = run_json(R"({"molecule":"He","basis":"STO-3G","method":"FCI","multiplicity":3,"reference":"UHF"})");
+        CHECK(he_run["error"].is_string() && he_run["error"].get<std::string>().find("do not fit") != std::string::npos);
+        CHECK(he_run["rhf"].is_null());
+    }
 
     const json ok = run_json(R"({"molecule":"LiH","basis":"aug-cc-pVDZ","method":"FCI","printLevel":1})");
     CHECK(ok["error"].is_null() && ok["refusal"].is_null());

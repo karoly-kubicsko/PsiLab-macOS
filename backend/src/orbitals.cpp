@@ -5,6 +5,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <stdexcept>
 #include <unordered_map>
@@ -46,6 +47,36 @@ void cartesian_monomials(int l, double x, double y, double z, double* out) {
         }
 }
 
+// The canonical set of the orbitals C (columns) with energies eps: the first nocc occupied (the
+// occupation of orbital k from `occupation`) and up to `last` orbitals in all.
+OrbitalSet canonical_set(const Matrix& C, const std::vector<double>& eps, int nocc, int last,
+                         const std::function<double(int)>& occupation) {
+    OrbitalSet set;
+    set.kind = "canonical";
+    const std::size_t nbf = C.rows();
+    for (int k = 0; k < last; ++k) {
+        OrbitalInfo o;
+        o.number = k + 1;
+        o.energy = k < static_cast<int>(eps.size()) ? eps[static_cast<std::size_t>(k)] : 0.0;
+        o.has_energy = k < static_cast<int>(eps.size());
+        o.occupation = occupation(k);
+        o.label = frontier_label(k, nocc - 1);
+        set.orbitals.push_back(o);
+        std::vector<double> c(nbf);
+        for (std::size_t mu = 0; mu < nbf; ++mu) c[mu] = C(mu, static_cast<std::size_t>(k));
+        set.coefficients.push_back(std::move(c));
+    }
+    return set;
+}
+
+// 28.0 (OI-01): the canonical ROHF orbitals are not unique (any choice of the diagonal blocks of the
+// effective Fock matrix gives the same determinant); the note says which ones these are.
+const char* const kROHFCanonicalNote =
+    "Canonical ROHF orbitals are not unique: these are the eigenvectors of the Roothaan effective Fock "
+    "matrix of the SCF, (F_alpha + F_beta)/2 except F_beta between doubly and singly occupied and F_alpha "
+    "between singly occupied and virtual orbitals (the canonicalisation of PySCF). The orbital energies "
+    "depend on this choice; the energy and the density do not.";
+
 }  // namespace
 
 OrbitalData make_orbital_data(const Molecule& mol, const BasisSet& basis, const RHFResult& rhf,
@@ -57,26 +88,38 @@ OrbitalData make_orbital_data(const Molecule& mol, const BasisSet& basis, const 
     d.shells = basis.shells;
     const std::size_t nbf = rhf.C.rows(), nmo = rhf.C.cols();
     if (nbf != static_cast<std::size_t>(basis.n_functions) || nmo == 0) return d;
+    const int nvir = std::max(0, virtuals);
+    auto count = [&](int nocc) { return std::min<int>(static_cast<int>(nmo), nocc + nvir); };
     const int nocc = rhf.n_occupied;
-    const int last = std::min<int>(static_cast<int>(nmo), nocc + std::max(0, virtuals));
-    OrbitalSet can;
-    can.kind = "canonical";
-    can.title = "RHF canonical orbitals";
-    for (int k = 0; k < last; ++k) {
-        OrbitalInfo o;
-        o.number = k + 1;
-        o.energy = k < static_cast<int>(rhf.orbital_energies.size()) ? rhf.orbital_energies[k] : 0.0;
-        o.has_energy = k < static_cast<int>(rhf.orbital_energies.size());
-        o.occupation = k < nocc ? 2.0 : 0.0;
-        o.label = frontier_label(k, nocc - 1);
-        can.orbitals.push_back(o);
-        std::vector<double> c(nbf);
-        for (std::size_t mu = 0; mu < nbf; ++mu) c[mu] = rhf.C(mu, static_cast<std::size_t>(k));
-        can.coefficients.push_back(std::move(c));
+    int last = count(nocc);
+    if (rhf.reference == "UHF") {
+        const int na = rhf.n_alpha, nb = rhf.n_beta;
+        if (rhf.Cb.rows() != nbf || rhf.Cb.cols() != nmo) throw std::runtime_error("UHF orbitals: no beta orbitals");
+        OrbitalSet a = canonical_set(rhf.C, rhf.orbital_energies, na, count(na), [&](int k) { return k < na ? 1.0 : 0.0; });
+        a.title = "UHF canonical alpha orbitals";
+        a.spin = "alpha";
+        OrbitalSet b = canonical_set(rhf.Cb, rhf.orbital_energies_b, nb, count(nb), [&](int k) { return k < nb ? 1.0 : 0.0; });
+        b.title = "UHF canonical beta orbitals";
+        b.spin = "beta";
+        d.sets.push_back(std::move(a));
+        d.sets.push_back(std::move(b));
+        last = count(na);
+    } else if (rhf.reference == "ROHF") {
+        const int na = rhf.n_alpha, nb = rhf.n_beta;
+        OrbitalSet s = canonical_set(rhf.C, rhf.orbital_energies, na, count(na),
+                                     [&](int k) { return k < nb ? 2.0 : (k < na ? 1.0 : 0.0); });
+        s.title = "ROHF canonical orbitals";
+        s.note = kROHFCanonicalNote;
+        d.sets.push_back(std::move(s));
+        last = count(na);
+    } else {
+        OrbitalSet can = canonical_set(rhf.C, rhf.orbital_energies, nocc, last, [&](int k) { return k < nocc ? 2.0 : 0.0; });
+        can.title = "RHF canonical orbitals";
+        d.sets.push_back(std::move(can));
     }
-    d.sets.push_back(std::move(can));
     if (fci && fci->natural_orbitals.rows() == nmo && fci->natural_orbitals.cols() > 0) {
-        const Matrix& U = fci->natural_orbitals;  // MO x NO
+        // MO x NO, in the orbitals C of the Full-CI (UHF: the alpha orbitals, as gradient.cpp)
+        const Matrix& U = fci->natural_orbitals;
         OrbitalSet nat;
         nat.kind = "natural";
         nat.title = "Full-CI natural orbitals";

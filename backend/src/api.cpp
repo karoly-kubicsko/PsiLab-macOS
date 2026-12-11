@@ -892,7 +892,12 @@ json orbitals_json(const OrbitalData& d) {
                                 {"energy", o.has_energy ? json(o.energy) : json(nullptr)},
                                 {"occupation", o.occupation},
                                 {"label", o.label}});
-        sets.push_back({{"kind", set.kind}, {"title", set.title}, {"orbitals", orbitals}, {"coefficients", set.coefficients}});
+        json js = {{"kind", set.kind}, {"title", set.title}, {"orbitals", orbitals}, {"coefficients", set.coefficients}};
+        // 28.0 (OI-01): "spin" ("alpha"/"beta", the two sets of UHF) and "note" (ROHF) only where they
+        // apply, so the RHF sets keep the keys of 27.0
+        if (!set.spin.empty()) js["spin"] = set.spin;
+        if (!set.note.empty()) js["note"] = set.note;
+        sets.push_back(std::move(js));
     }
     j["sets"] = sets;
     return j;
@@ -929,6 +934,8 @@ OrbitalData parse_orbitals_json(const std::string& text) {
         OrbitalSet set;
         set.kind = s.value("kind", std::string());
         set.title = s.value("title", std::string());
+        set.spin = s.value("spin", std::string());  // 28.0 (OI-01)
+        set.note = s.value("note", std::string());
         for (const auto& o : s.at("orbitals")) {
             OrbitalInfo info;
             info.number = o.value("number", 0);
@@ -1359,6 +1366,22 @@ std::string orbitals_text(const OrbitalData& d) {
     const std::vector<std::string> labels = basis_function_labels(d);
     for (const OrbitalSet& set : d.sets) {
         w.line(strprintf("\n  %s (%zu orbitals)", set.title.c_str(), set.orbitals.size()));
+        if (!set.note.empty()) {  // 28.0 (OI-01): ROHF canonicalisation, wrapped at 100 columns
+            std::string row = "   ";
+            std::size_t pos = 0;
+            while (pos < set.note.size()) {
+                std::size_t end = set.note.find(' ', pos);
+                if (end == std::string::npos) end = set.note.size();
+                const std::string word = set.note.substr(pos, end - pos);
+                if (row.size() > 3 && row.size() + 1 + word.size() > 100) {
+                    w.line(row);
+                    row = "   ";
+                }
+                row += " " + word;
+                pos = end + 1;
+            }
+            w.line(row);
+        }
         for (std::size_t first = 0; first < set.orbitals.size(); first += 5) {
             const std::size_t last = std::min(first + 5, set.orbitals.size());
             std::string number = "\n                     ", label = "                     ",

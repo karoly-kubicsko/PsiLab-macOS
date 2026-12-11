@@ -757,6 +757,9 @@ int main() {
         long long offset = 0;
         int pieces = 0;
         std::set<std::string> progress;
+        // 28.0 (OI-08): every read must return all output written so far (offset == total). Checked once
+        // after the loop, so that the number of checks does not depend on how often the loop polls.
+        bool offsets_consistent = true;
         while (true) {
             const bool finished = done.load();
             long long total = 0;
@@ -766,7 +769,7 @@ int main() {
             if (!piece.empty()) ++pieces;
             streamed += piece;
             offset += static_cast<long long>(piece.size());
-            CHECK(offset == total);
+            offsets_consistent = offsets_consistent && offset == total;
             char* p = psilab_job_progress_text(job);
             if (p && *p) progress.insert(std::string(p).substr(0, 18));
             psilab_free(p);
@@ -774,6 +777,7 @@ int main() {
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
         }
         worker.join();
+        CHECK(offsets_consistent);
         const json r = json::parse(result);
         CHECK(r["error"].is_null());
         CHECK(streamed == r["output"].get<std::string>());
@@ -828,10 +832,15 @@ int main() {
             const std::string a = psilab::archive_from_output_text(text);
             return a.empty() ? json() : json::parse(a);
         };
+        // 28.0 (OI-01): open shells. UHF: alpha and beta orbitals, occupations 1/0; ROHF: 2/1/0 and a note
+        // on the canonicalisation; the occupations of every set add up to the number of electrons.
         const std::vector<std::pair<std::string, json>> jobs = {
             {"H2O RHF opt+freq", {{"molecule", "H2O"}, {"method", "RHF"}, {"job", "opt+freq"}, {"R", 1.0}, {"angle", 110.0}}},
             {"LiH Full-CI energy", {{"molecule", "LiH"}, {"method", "FCI"}}},
             {"H2O CCSD energy", {{"molecule", "H2O"}, {"method", "CCSD"}}},
+            {"O2 UHF energy", {{"molecule", "O2"}, {"method", "HF"}, {"reference", "UHF"}, {"basis", "STO-3G"}}},
+            {"O2 ROHF energy", {{"molecule", "O2"}, {"method", "HF"}, {"reference", "ROHF"}, {"basis", "STO-3G"}}},
+            {"Li ROHF Full-CI energy", {{"molecule", "Li"}, {"method", "FCI"}, {"reference", "ROHF"}, {"basis", "6-31G"}}},
         };
         for (const auto& [label, input] : jobs) {
             const json r = run_logged("13.0 archive: " + label, input);
@@ -852,8 +861,82 @@ int main() {
             const std::size_t basis = text.find("---- Basis set in full"), mos = text.find("---- Molecular orbitals"),
                               arch = text.find("@@PSILAB-ARCHIVE-BEGIN 1"), term = text.find("Normal termination");
             CHECK(basis != std::string::npos && mos > basis && arch > mos && term > arch);
-            CHECK(contains(text, "RHF canonical orbitals"));
             if (input["method"] == "FCI") CHECK(contains(text, "natural orbitals"));
+            // the orbital sets (OI-01)
+            const std::string ref = r["rhf"]["reference"].get<std::string>();
+            const int na = r["rhf"]["alphaElectrons"].get<int>(), nb = r["rhf"]["betaElectrons"].get<int>();
+            const int nmo = static_cast<int>(r["rhf"]["orbitalEnergies"].size());
+            const int electrons = r["molecule"]["electrons"].get<int>();
+            CHECK(na + nb == electrons);
+            const json& sets = r["orbitals"]["sets"];
+            const std::size_t n_canonical = ref == "UHF" ? 2 : 1;
+            CHECK(sets.size() == n_canonical + (input["method"] == "FCI" ? 1 : 0));
+            if (sets.size() < n_canonical) continue;
+            auto occupation_sum = [](const json& set) {
+                double s = 0.0;
+                for (const auto& o : set["orbitals"]) s += o["occupation"].get<double>();
+                return s;
+            };
+            // HOMO at the last occupied orbital n_occ - 1; n_occ + up to ten virtual orbitals
+            auto check_frontier = [&](const json& set, int nocc) {
+                CHECK(static_cast<int>(set["orbitals"].size()) == std::min(nmo, nocc + 10));
+                if (nocc >= 1) CHECK(set["orbitals"][nocc - 1]["label"] == "HOMO");
+                if (nocc < nmo) CHECK(set["orbitals"][nocc]["label"] == "LUMO");
+            };
+            double canonical_sum = 0.0;
+            for (std::size_t k = 0; k < n_canonical; ++k) {
+                CHECK(sets[k]["kind"] == "canonical");
+                canonical_sum += occupation_sum(sets[k]);
+            }
+            check_max("  " + label + ": canonical occupations - electrons", std::fabs(canonical_sum - electrons), 1e-12);
+            if (ref == "RHF") {
+                CHECK(contains(text, "RHF canonical orbitals") && !contains(text, "alpha orbitals"));
+                CHECK(sets[0]["title"] == "RHF canonical orbitals");
+                // 27.0's keys only (the RHF output is unchanged)
+                CHECK(sets[0].size() == 4 && !sets[0].contains("spin") && !sets[0].contains("note"));
+                check_frontier(sets[0], na);
+                for (const auto& o : sets[0]["orbitals"]) {
+                    const double occ = o["occupation"].get<double>();
+                    CHECK(occ == (o["number"].get<int>() <= na ? 2.0 : 0.0));
+                }
+            } else if (ref == "UHF") {
+                CHECK(contains(text, "UHF canonical alpha orbitals") && contains(text, "UHF canonical beta orbitals"));
+                CHECK(!contains(text, "RHF canonical orbitals"));
+                const int nocc[2] = {na, nb};
+                const char* spin[2] = {"alpha", "beta"};
+                for (int k = 0; k < 2; ++k) {
+                    const json& set = sets[static_cast<std::size_t>(k)];
+                    CHECK(set["title"] == std::string("UHF canonical ") + spin[k] + " orbitals");
+                    CHECK(set["spin"] == spin[k] && !set.contains("note"));
+                    check_frontier(set, nocc[k]);
+                    for (const auto& o : set["orbitals"])
+                        CHECK(o["occupation"].get<double>() == (o["number"].get<int>() <= nocc[k] ? 1.0 : 0.0));
+                    std::printf("     %s %s orbitals: %zu, occupations %.0f\n", label.c_str(), spin[k],
+                                set["orbitals"].size(), occupation_sum(set));
+                }
+                // the beta energies are those of the SCF (not the alpha ones)
+                CHECK(sets[1]["orbitals"][0]["energy"].get<double>() == r["rhf"]["orbitalEnergiesBeta"][0].get<double>());
+            } else {
+                CHECK(ref == "ROHF");
+                CHECK(contains(text, "ROHF canonical orbitals") && !contains(text, "RHF canonical orbitals"));
+                CHECK(contains(text, "    Canonical ROHF orbitals are not unique"));  // the note, in the appendix
+                const json& set = sets[0];
+                CHECK(set["title"] == "ROHF canonical orbitals" && !set.contains("spin"));
+                CHECK(set.contains("note") && contains(set["note"].get<std::string>(), "not unique"));
+                check_frontier(set, na);
+                for (const auto& o : set["orbitals"]) {
+                    const int k = o["number"].get<int>();
+                    CHECK(o["occupation"].get<double>() == (k <= nb ? 2.0 : (k <= na ? 1.0 : 0.0)));
+                }
+            }
+            if (input["method"] == "FCI") {
+                // natural orbitals: the occupations sum to the number of electrons (open shells too)
+                const json& nat = sets.back();
+                CHECK(nat["kind"] == "natural");
+                double s = 0.0;
+                for (double x : r["fullCI"]["naturalOccupations"].get<std::vector<double>>()) s += x;
+                check_max("  " + label + ": Full-CI natural occupations - electrons", std::fabs(s - electrons), 1e-10);
+            }
             // ASCII only between the markers (the JSON escapes non-ASCII characters)
             bool ascii = true;
             for (std::size_t k = arch; k < term; ++k) ascii = ascii && static_cast<unsigned char>(text[k]) < 128;
