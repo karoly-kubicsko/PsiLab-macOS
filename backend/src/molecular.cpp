@@ -806,6 +806,7 @@ std::string molecular_report(const MolecularResult& r) {
     }
     s += h.converged ? strprintf_cut(1024, "    SCF converged in %d iterations\n", h.iterations)
                      : strprintf_cut(1024, "    SCF NOT converged after %d iterations\n", h.iterations);
+    s += scf_restart_note(h);
     s += strprintf_cut(1024, "    time: integrals %.2f s, SCF %.2f s, %d threads\n\n", h.integral_seconds, h.scf_seconds, h.threads);
 
     if (h.open_shell())

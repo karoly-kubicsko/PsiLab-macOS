@@ -291,22 +291,34 @@ solution takes about as long as 20–25 SCF iterations, i.e. 1.5–2 times the S
 0.27 s → 0.67 s; H₂CO RHF/aug-cc-pVTZ, integral-direct, 7.5 s → 20.5 s); in correlated
 calculations and optimisation or frequency jobs it is a few per cent (H₂O CCSD(T)/aug-cc-pVTZ
 +4 %, CO₂ HF/aug-cc-pVDZ opt+freq +3.5 %). An instability adds the SCF iterations of the search
-(O₂ ROHF/cc-pVTZ 0.13 s → 0.81 s). `psilab --estimate` includes the analyses.
+(O₂ ROHF/cc-pVTZ 0.13 s → 0.81 s); since every step converges the SCF from both signs of the
+eigenvector (below), the search costs about 40 % more (Linux, 4 threads: O₂ ROHF/cc-pVTZ
+0.94 s → 1.32 s, N₂ RHF/cc-pVTZ at 4 bohr 1.10 s → 1.57 s; stable solutions unchanged).
+`psilab --estimate` includes the analyses.
 
 The analysis finds saddle points (a negative eigenvalue), not higher local minima: a solution
 whose orbital Hessian is positive definite is reported as stable even if a lower solution exists
-elsewhere, and a solution reached by `follow` is lower, not necessarily the lowest. When two
-elements of the eigenvector are nearly equal in size, the sign of the rotation, and with it the
-lower solution reached, can change from run to run (NO₂ at its ROMP2/STO-3G minimum: ROHF → UHF
-leads to −201.3360269152 or −201.3316999193 E_h, both confirmed by PySCF). An SCF that does not
-converge is not analysed (OH UHF/6-31G at 1.37 Å from the default guess; the only UHF solution
-found there, −75.3034312991 E_h, is a minimum).
+elsewhere, and a solution reached by `follow` is lower, not necessarily the lowest. The sign of an
+eigenvector is arbitrary, and the two signs can lead to different lower solutions, so every step
+converges the SCF from C exp(+κ) and from C exp(−κ) and keeps the lower one; the output file gives
+both energies (NO₂ at its ROMP2/STO-3G minimum, ROHF → UHF: −201.3360269152 or
+−201.3302909584 E_h; with one sign the path changed from run to run, ending at −201.3360269152 or
+−201.3316999193 E_h). An SCF that does not converge is not analysed.
+
+**SCF convergence (batch B2).** If the UHF or ROHF iterations with DIIS do not converge in the
+maximum number of iterations, a second attempt starts from the same guess with a level shift of
+1.0 E_h on the virtual orbitals (no DIIS) until the largest orbital-gradient element falls below
+10⁻³, then continues with DIIS, again up to the maximum; the output file says so, and the
+iterations of both attempts are counted. OH UHF/6-31G at 1.37 Å from the SAD guess, whose DIIS
+oscillates, now converges in 100 + 68–70 iterations at 1–4 threads to −75.3034312991 E_h, the
+only UHF solution found there (a minimum; PySCF). An SCF that converges with DIIS is unchanged.
 
 Verification (OI-03, OI-09–OI-11): PySCF confirms the instabilities that CI reports (O₂ UHF/6-31G
 and O₂ UHF/6-31G\* at the UMP2 minima, NO₂ ROHF/STO-3G at the ROMP2 minimum; eigenvalues to
 ≤ 5.3 × 10⁻⁷ E_h) and that the Davidson finds the lowest root where it lies in a small symmetry
 block of a large basis (O₂ ROHF/cc-pVTZ, N₂ RHF/cc-pVDZ and cc-pVTZ at 4 bohr, NO₂ UHF/cc-pVDZ,
-UHF and ROHF/cc-pVTZ). Six of these cases and OH are PySCF references, checked at 1–4 threads.
+UHF and ROHF/cc-pVTZ, O₂ UHF/cc-pVTZ). These ten cases and OH are PySCF references, checked at
+1–4 threads.
 
 **Work package WP2: guards against silent wrong results.**
 

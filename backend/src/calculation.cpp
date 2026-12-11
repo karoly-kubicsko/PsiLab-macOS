@@ -151,7 +151,10 @@ void set_energy_result(Output& out, JobResult jr) {
     out.report = m.report;
     const RHFResult& h = *m.rhf;
     if (!h.converged)
-        out.error = "SCF did not converge in " + std::to_string(h.iterations) + " iterations";
+        out.error = "SCF did not converge in " + std::to_string(h.iterations) + " iterations" +
+                    (h.restarted ? " (" + std::to_string(h.first_attempt_iterations) + " with DIIS, then " +
+                                       std::to_string(h.iterations - h.first_attempt_iterations) + " with a level shift)"
+                                 : std::string());
     else if (!std::isfinite(h.total_energy))
         out.error = "SCF produced non-finite energies";
     else if (m.fci && !m.fci->converged)

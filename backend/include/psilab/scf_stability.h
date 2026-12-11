@@ -67,7 +67,12 @@ struct StabilityStep {
     double energy_before = 0.0, energy_after = 0.0;
     bool converged = false;
     bool lowered = false;      // converged and lower than before
-    int iterations = 0;        // SCF iterations
+    int iterations = 0;        // SCF iterations (of both signs)
+    // 28.0 (batch B2): the SCF is converged from both signs of the eigenvector and the lower solution kept
+    int sign = 1;              // +1: C exp(+kappa) (the eigenvector with its largest element positive), -1: C exp(-kappa)
+    bool other_ran = false;    // the SCF of the other sign ran (it did not throw)
+    double energy_other = 0.0;
+    bool converged_other = false;
 };
 
 struct SCFStability {

@@ -602,25 +602,54 @@ SCFStability scf_stability(const Molecule& mol, const BasisSet& basis, RHFResult
         s.reference_before = current.reference;
         s.reference_after = pick->internal ? current.reference : "UHF";
         s.energy_before = current.total_energy;
-        const Matrix Ca = mul(current.C, false, exp_antisymmetric(pick->kappa_a), false, 1);
+        // 28.0 (batch B2): the SCF is converged from C exp(+kappa) and from C exp(-kappa), and the lower solution
+        // is kept. The sign of an eigenvector is arbitrary (finish() of the Davidson makes its largest element
+        // positive), and the two signs can lead to different solutions: NO2 ROHF/STO-3G at its ROMP2/STO-3G
+        // minimum reaches UHF -201.3360269152 or -201.3302909584 E_h, and with one sign ΨLab took either path from
+        // run to run. A tie (within 1e-8 E_h) keeps +kappa.
+        const Matrix Ea = exp_antisymmetric(pick->kappa_a), Eb = exp_antisymmetric(pick->kappa_b);
         const Matrix& Cb0 = current.reference == "UHF" ? current.Cb : current.C;
-        const Matrix Cb = mul(Cb0, false, exp_antisymmetric(pick->kappa_b), false, 1);
-        RHFOptions o = options;
-        o.reference = s.reference_after;
-        o.guess_orbitals = &Ca;
-        o.guess_orbitals_b = s.reference_after == "UHF" ? &Cb : nullptr;
-        RHFResult next;
-        try {
-            next = run_scf(mol, basis, o);
-        } catch (const std::exception&) {
+        RHFResult tried[2];
+        bool ok[2] = {false, false};
+        for (int k = 0; k < 2; ++k) {
+            const bool minus = k == 1;  // exp(-kappa) = exp(kappa)^T
+            const Matrix Ca = mul(current.C, false, Ea, minus, 1);
+            const Matrix Cb = mul(Cb0, false, Eb, minus, 1);
+            RHFOptions o = options;
+            o.reference = s.reference_after;
+            o.guess_orbitals = &Ca;
+            o.guess_orbitals_b = s.reference_after == "UHF" ? &Cb : nullptr;
+            try {
+                tried[k] = run_scf(mol, basis, o);
+                ok[k] = true;
+                s.iterations += tried[k].iterations;
+            } catch (const std::exception&) {
+            }
+        }
+        st.scf_iterations += s.iterations;
+        auto lower = [&](int k) { return ok[k] && tried[k].converged && tried[k].total_energy < current.total_energy - 1.0e-8; };
+        auto conv = [&](int k) { return ok[k] && tried[k].converged; };
+        // the lower of two lower solutions (+kappa in a tie), else the one that lowers the energy, else a converged
+        // one, else one that ran
+        int keep = 0;
+        if (lower(0) && lower(1)) keep = tried[1].total_energy < tried[0].total_energy - 1.0e-8 ? 1 : 0;
+        else if (lower(0) || lower(1)) keep = lower(1) ? 1 : 0;
+        else if (conv(0) || conv(1)) keep = conv(0) ? 0 : 1;
+        else keep = ok[0] ? 0 : 1;
+        if (!ok[keep]) {  // no SCF ran (both threw)
             st.steps.push_back(s);
             break;
         }
+        s.lowered = lower(keep);
+        RHFResult next = std::move(tried[keep]);
+        s.sign = keep == 0 ? 1 : -1;
+        s.other_ran = ok[1 - keep];
+        if (s.other_ran) {
+            s.energy_other = tried[1 - keep].total_energy;
+            s.converged_other = tried[1 - keep].converged;
+        }
         s.converged = next.converged;
         s.energy_after = next.total_energy;
-        s.iterations = next.iterations;
-        st.scf_iterations += next.iterations;
-        s.lowered = next.converged && next.total_energy < current.total_energy - 1.0e-8;
         st.steps.push_back(s);
         if (!s.lowered) break;
         current = std::move(next);
@@ -682,9 +711,12 @@ SCFStability scf_stability(const Molecule& mol, const BasisSet& basis, RHFResult
     table(first, "      ");
     for (std::size_t k = 0; k < st.steps.size(); ++k) {
         const StabilityStep& s = st.steps[k];
-        t += strprintf_cut(2048, "      step %zu: along the %s eigenvector, %s %.10f E_h -> %s %.10f E_h%s\n", k + 1, s.kind.c_str(),
-                    s.reference_before.c_str(), s.energy_before, s.reference_after.c_str(), s.energy_after,
-                    !s.converged ? " (SCF not converged)" : s.lowered ? "" : " (not lower; stopped)");
+        t += strprintf_cut(2048, "      step %zu: along the %s eigenvector (%s sign), %s %.10f E_h -> %s %.10f E_h%s\n", k + 1,
+                    s.kind.c_str(), s.sign > 0 ? "+" : "-", s.reference_before.c_str(), s.energy_before, s.reference_after.c_str(),
+                    s.energy_after, !s.converged ? " (SCF not converged)" : s.lowered ? "" : " (not lower; stopped)");
+        if (s.other_ran)
+            t += strprintf_cut(2048, "        the other sign: %s %.10f E_h%s\n", s.reference_after.c_str(), s.energy_other,
+                        s.converged_other ? "" : " (SCF not converged)");
         if (s.lowered && k + 1 < st.analyses.size()) table(st.analyses[k + 1], "        ");
     }
     if (st.stable) {

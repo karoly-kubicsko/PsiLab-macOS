@@ -241,8 +241,9 @@ static void test_open_shell_and_linear() {
     // R-01: rigid scan of a diatomic doublet (each point from the orbitals of the previous one);
     // 27.0 stopped at the last point ("did not converge"). Reference: PySCF 2.15.1 UHF/6-31G with
     // stability following (the stable UHF solution at each point). An energy job at 1.37 angstrom
-    // from the SAD guess converges to a higher UHF solution, -75.2854572152 E_h (no stability
-    // analysis, review of 27.0, R-16), so it is not the reference here.
+    // from the SAD guess: DIIS does not converge (WP1 read its last iterate, -75.2854572152 E_h, as a
+    // higher UHF solution; no such solution exists, batch B2); the second attempt of run_scf (28.0) reaches
+    // the PySCF solution below (test_scf_stability.cpp).
     {
         const json r = run_logged("OH UHF/6-31G rigid scan 0.97-1.37 angstrom",
                                   {{"molecule", "custom"}, {"atoms", atoms_json({{"O", {0.0, 0.0, 0.0}}, {"H", {0.0, 0.0, 0.97}}})},

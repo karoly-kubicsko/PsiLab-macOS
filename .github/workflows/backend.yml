@@ -260,7 +260,8 @@ jobs:
   pyscf-reference:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
-    # 28.0 (R-31): about 27 minutes (run 47734523594)
+    # 28.0 (R-31): about 27 minutes (run 47734523594; 41 minutes with the SCF stability check of the
+    # four cc-pVTZ cases, run 48855485015, which therefore runs in its own job, pyscf-stability)
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -324,9 +325,30 @@ jobs:
       - name: Elements beyond Kr (def2 sets with ECPs, I in 6-311G*; energies, gradients, Hessians)
         run: python3 reference/pyscf_ecp_reference.py --check
 
-      # 28.0 (OI-11): PySCF's Davidson and SCF depend on the thread count through the order of the
-      # sums, so the stored values are checked at 1, 2, 3 and 4 threads (about 3 minutes in all);
-      # every thread count is run and reported before the step fails
+      - name: MPn, CI-n, QCI-n, CC-n and (T) from their published definitions (28.0, R-06/R-07; determinant space; RHF, UHF, ROHF)
+        run: python3 reference/so_brute_force.py --check
+
+  # 28.0 (B2 follow-up, OI-11): the SCF stability references at 1-4 threads, in a job of their own that
+  # runs in parallel with pyscf-reference (about 15 minutes; in pyscf-reference they took it to 41 of
+  # its 60 minutes, run 48855485015). The same pinned Python packages as pyscf-reference.
+  pyscf-stability:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PySCF
+        run: python3 -m pip install -r reference/requirements-ci.txt
+
+      # 28.0 (OI-11): PySCF's SCF and Hessian-vector products depend on the thread count through the
+      # order of the sums, so the stored values are checked at 1, 2, 3 and 4 threads (about 15 minutes
+      # in all, two thirds of it for the dense Hessians of NO2 UHF and ROHF/cc-pVTZ); every thread
+      # count is run and reported before the step fails
       - name: SCF stability (28.0; orbital-Hessian eigenvalues and the lower solutions, R-16; 1-4 threads)
         run: |
           failed=""
@@ -338,9 +360,6 @@ jobs:
             echo "::endgroup::"
           done
           if [ -n "$failed" ]; then echo "::error::--check failed at OMP_NUM_THREADS =$failed"; exit 1; fi
-
-      - name: MPn, CI-n, QCI-n, CC-n and (T) from their published definitions (28.0, R-06/R-07; determinant space; RHF, UHF, ROHF)
-        run: python3 reference/so_brute_force.py --check
 
   # On request only: every RHF reference case, including H2O/aug-cc-pCV5Z (341 functions), and
   # every Full-CI case, including LiH/aug-cc-pCVTZ (11 million determinants).

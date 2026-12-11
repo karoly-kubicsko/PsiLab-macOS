@@ -332,7 +332,7 @@ RHFResult run_uhf(const Molecule& mol, const BasisSet& basis, const RHFOptions& 
     std::vector<std::vector<Matrix>> hist_e;
     double e_prev = 0.0;
     Matrix Fa, Fb;
-    bool shifting = na != nb;
+    bool shifting = na != nb || opt.level_shift_always;
     for (int it = 1; it <= opt.max_iter; ++it) {
         check_cancelled();
         std::vector<Matrix> J, K;
@@ -364,7 +364,7 @@ RHFResult run_uhf(const Molecule& mol, const BasisSet& basis, const RHFOptions& 
             if (progress) progress(rec);
             break;
         }
-        if (gmax < 1.0e-2) shifting = false;
+        if (gmax < opt.level_shift_until) shifting = false;
 
         Matrix Fxa = Fa, Fxb = Fb;
         hist_fa.push_back(Fa);
@@ -516,7 +516,7 @@ RHFResult run_rohf(const Molecule& mol, const BasisSet& basis, const RHFOptions&
     std::vector<std::vector<Matrix>> hist_e;
     double e_prev = 0.0;
     Matrix Fa, Fb, Feff_mo;
-    bool shifting = na != nb;
+    bool shifting = na != nb || opt.level_shift_always;
     for (int it = 1; it <= opt.max_iter; ++it) {
         check_cancelled();
         std::vector<Matrix> J, K;
@@ -549,7 +549,7 @@ RHFResult run_rohf(const Molecule& mol, const BasisSet& basis, const RHFOptions&
             if (progress) progress(rec);
             break;
         }
-        if (gmax < 1.0e-2) shifting = false;
+        if (gmax < opt.level_shift_until) shifting = false;
         Matrix Fx = Feff;
         hist_f.push_back(Feff);
         hist_e.push_back({err});
@@ -596,13 +596,38 @@ RHFResult run_rohf(const Molecule& mol, const BasisSet& basis, const RHFOptions&
 
 RHFResult run_scf(const Molecule& mol, const BasisSet& basis, const RHFOptions& opt, const RHFProgress& progress) {
     const std::string ref = canonical_reference_name(opt.reference.empty() ? "RHF" : opt.reference);
-    if (ref == "UHF") return run_uhf(mol, basis, opt, progress);
-    if (ref == "ROHF") return run_rohf(mol, basis, opt, progress);
+    if (ref == "UHF" || ref == "ROHF") {
+        auto run = [&](const RHFOptions& o) { return ref == "UHF" ? run_uhf(mol, basis, o, progress) : run_rohf(mol, basis, o, progress); };
+        RHFResult first = run(opt);
+        if (first.converged) return first;
+        // the second attempt (see rhf.h): from the same start, a level shift until the gradient is small, then DIIS
+        RHFOptions o = opt;
+        o.level_shift = kScfRestartShift;
+        o.level_shift_until = kScfRestartUntil;
+        o.level_shift_always = true;
+        RHFResult r = run(o);
+        r.restarted = true;
+        r.first_attempt_iterations = first.iterations;
+        for (auto& it : r.history) it.iteration += first.iterations;
+        r.history.insert(r.history.begin(), first.history.begin(), first.history.end());
+        r.iterations += first.iterations;
+        r.integral_seconds += first.integral_seconds;
+        r.scf_seconds += first.scf_seconds;
+        return r;
+    }
     if (ref != "RHF") throw std::invalid_argument("unknown reference '" + opt.reference + "' (RHF, UHF or ROHF)");
     if (opt.multiplicity != 1)
         throw std::runtime_error("restricted Hartree–Fock (RHF) needs a closed-shell singlet; use UHF or ROHF for "
                                  "multiplicity " + std::to_string(opt.multiplicity));
     return run_rhf(mol, basis, opt, progress);
+}
+
+std::string scf_restart_note(const RHFResult& r) {
+    if (!r.restarted) return "";
+    return strprintf_cut(1024, "    DIIS did not converge in %d iterations; second attempt from the same start with a level shift of "
+                         "%.1f E_h until max |gradient| < %.0e, then DIIS: %s in %d iterations\n",
+                         r.first_attempt_iterations, kScfRestartShift, kScfRestartUntil, r.converged ? "converged" : "NOT converged",
+                         r.iterations - r.first_attempt_iterations);
 }
 
 }  // namespace psilab
