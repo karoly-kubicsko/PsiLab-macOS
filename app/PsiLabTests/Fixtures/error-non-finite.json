@@ -1,0 +1,19 @@
+{
+  "error": "the calculation gave a non-finite number (NaN or infinity) at /hf/C/0/0, /hf/C/0/1, /hf/C/1/0 and 109 more: it failed numerically, and no result is reported; SCF did not converge in 25 iterations",
+  "fci": null,
+  "hf": null,
+  "input": {
+    "R": 1.4632,
+    "ZA": 2.0,
+    "ZB": 1.0,
+    "convergence": 0.0001,
+    "exactErf": false,
+    "maxIter": 25,
+    "nGaussians": 3,
+    "printLevel": 1,
+    "zeta1": 1e-300,
+    "zeta2": 1e+300
+  },
+  "orbitals": null,
+  "report": "   STO-3G FOR ATOMIC NUMBERS  2.00 AND  1.00\n\n\n   R          ZETA1      ZETA2      S12        T11\n\n   1.463200   0.0000001000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160.000000       -nan       -nan\n\n\n   T12        T22        V11A       V12A       V22A\n\n       -nan       -nan        nan        nan        nan\n\n\n   V11B       V12B       V22B       V1111      V2111\n\n        nan        nan        nan       -nan       -nan\n\n\n   V2121      V2211      V2221      V2222\n\n       -nan       -nan       -nan       -nan\n\n\n\n    THE S    ARRAY\n                           1                  2\n         1        0.1000000000D+01   -nanD-2147483647\n         2        -nanD-2147483647   0.1000000000D+01\n\n\n\n    THE X    ARRAY\n                           1                  2\n         1        -nanD-2147483647   -nanD-2147483647\n         2        -nanD-2147483647    nanD-2147483647\n\n\n\n    THE H    ARRAY\n                           1                  2\n         1        -nanD-2147483647   -nanD-2147483647\n         2        -nanD-2147483647   -nanD-2147483647\n\n\n\n   ( 1 1 1 1 )      -nan\n   ( 1 1 1 2 )      -nan\n   ( 1 1 2 1 )      -nan\n   ( 1 1 2 2 )      -nan\n   ( 1 2 1 1 )      -nan\n   ( 1 2 1 2 )      -nan\n   ( 1 2 2 1 )      -nan\n   ( 1 2 2 2 )      -nan\n   ( 2 1 1 1 )      -nan\n   ( 2 1 1 2 )      -nan\n   ( 2 1 2 1 )      -nan\n   ( 2 1 2 2 )      -nan\n   ( 2 2 1 1 )      -nan\n   ( 2 2 1 2 )      -nan\n   ( 2 2 2 1 )      -nan\n   ( 2 2 2 2 )      -nan\n\n    DELTA(CONVERGENCE OF DENSITY MATRIX) =       -nan\n\n\n    DELTA(CONVERGENCE OF DENSITY MATRIX) =       -nan\n\n\n    DELTA(CONVERGENCE OF DENSITY MATRIX) =       -nan\n\n\n    DELTA(CONVERGENCE OF DENSITY MATRIX) =       -nan\n\n\n    DELTA(CONVERGENCE OF DENSITY MATRIX) =       -nan\n\n\n    DELTA(CONVERGENCE OF DENSITY MATRIX) =       -nan\n\n\n    DELTA(CONVERGENCE OF DENSITY MATRIX) =       -nan\n\n\n    DELTA(CONVERGENCE OF DENSITY MATRIX) =       -nan\n\n\n    DELTA(CONVERGENCE OF DENSITY MATRIX) =       -nan\n\n\n    DELTA(CONVERGENCE OF DENSITY MATRIX) =       -nan\n\n\n    DELTA(CONVERGENCE OF DENSITY MATRIX) =       -nan\n\n\n    DELTA(CONVERGENCE OF DENSITY MATRIX) =       -nan\n\n\n    DELTA(CONVERGENCE OF DENSITY MATRIX) =       -nan\n\n\n    DELTA(CONVERGENCE OF DENSITY MATRIX) =       -nan\n\n\n    DELTA(CONVERGENCE OF DENSITY MATRIX) =       -nan\n\n\n    DELTA(CONVERGENCE OF DENSITY MATRIX) =       -nan\n\n\n    DELTA(CONVERGENCE OF DENSITY MATRIX) =       -nan\n\n\n    DELTA(CONVERGENCE OF DENSITY MATRIX) =       -nan\n\n\n    DELTA(CONVERGENCE OF DENSITY MATRIX) =       -nan\n\n\n    DELTA(CONVERGENCE OF DENSITY MATRIX) =       -nan\n\n\n    DELTA(CONVERGENCE OF DENSITY MATRIX) =       -nan\n\n\n    DELTA(CONVERGENCE OF DENSITY MATRIX) =       -nan\n\n\n    DELTA(CONVERGENCE OF DENSITY MATRIX) =       -nan\n\n\n    DELTA(CONVERGENCE OF DENSITY MATRIX) =       -nan\n\n\n    DELTA(CONVERGENCE OF DENSITY MATRIX) =       -nan\n\n    NO CONVERGENCE IN SCF\n"
+}

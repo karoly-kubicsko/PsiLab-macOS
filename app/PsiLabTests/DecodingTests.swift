@@ -350,6 +350,59 @@ final class DecodingTests: XCTestCase {
         XCTAssertFalse(out.isGeneral)
     }
 
+    /// OI-13 (R-25): a calculation that gives a non-finite number returns an error instead of the
+    /// numbers (27.0 showed a NaN energy as 0). The fixture is a real run of psilab-json: HeH⁺ in
+    /// STO-3G with the Slater exponents 1e-300 and 1e300, whose SCF orbitals become NaN. The app must
+    /// show the backend's message itself, not a generic error.
+    func testNonFiniteResultError() throws {
+        let out = try Fixtures.output("error-non-finite.json")
+        let message = "the calculation gave a non-finite number (NaN or infinity) at /hf/C/0/0, /hf/C/0/1, /hf/C/1/0 "
+            + "and 109 more: it failed numerically, and no result is reported; SCF did not converge in 25 iterations"
+        XCTAssertEqual(out.error, message)
+        XCTAssertEqual(out.userMessage, message, "the message shown to the user is the backend's")
+        XCTAssertNil(out.hf)
+        XCTAssertNil(out.rhf)
+        XCTAssertNil(out.fci)
+        XCTAssertNil(out.job)
+        XCTAssertEqual(out.input.molecule, "HeH+")
+        XCTAssertEqual(out.input.zeta1, 1e-300)
+        XCTAssertEqual(out.input.zeta2, 1e300)
+        XCTAssertFalse(out.isGeneral)
+        XCTAssertFalse(out.report.isEmpty, "the text written before the failure is kept")
+    }
+
+    /// OI-13: the error shape of psilab_nuclear_run_job, {"error": …, "levels": []}, here for a grid
+    /// that reaches r(O–H) > 3.5 bohr (R-04). It decodes, and the nuclear-motion view shows the message.
+    func testNuclearErrorShape() throws {
+        let r = try Fixtures.decode(NuclearResult.self, "nuclear-error-grid-range.json")
+        let message = "the grid reaches r(O-H) = 4.2312 bohr, beyond the range of the CVRQD surface, r(O-H) <= 3.5 bohr: "
+            + "there the surface evaluates part of its terms at 3.5 bohr and decreases with r(O-H) (below its minimum "
+            + "beyond 7.1 bohr), which gives spurious levels localised at large r(O-H); lower Re + Rmax (here 2.5000 + 1.5000 bohr)"
+        XCTAssertEqual(r.error, message)
+        XCTAssertEqual(r.userMessage, message, "the message shown to the user is the backend's")
+        XCTAssertTrue(r.levels.isEmpty)
+        XCTAssertNil(r.input)
+        XCTAssertNil(r.output)
+        XCTAssertNil(r.exportId)
+    }
+
+    /// OI-13: what the two decoders show: nil for a result, "Calculation cancelled." for a cancelled
+    /// run, else the backend's text as it is.
+    func testMessagesShownForBackendErrors() throws {
+        var out = try Fixtures.output("error-o2-rhf.json")
+        XCTAssertEqual(out.userMessage, "restricted Hartree–Fock (RHF) needs a closed-shell singlet; multiplicity 3 needs UHF or ROHF")
+        out.error = "calculation cancelled"
+        XCTAssertEqual(out.userMessage, "Calculation cancelled.")
+        XCTAssertNil(try Fixtures.output("h2o-rhf-ccpvdz.json").userMessage)
+        var r = try Fixtures.decode(NuclearResult.self, "h2o-nuclear-radau.json")
+        XCTAssertNil(r.userMessage)
+        r.error = "calculation cancelled"
+        XCTAssertEqual(r.userMessage, "Calculation cancelled.")
+        let fallback = try Fixtures.text("internal-error.json")
+        let internalError = try JSONDecoder().decode(PsiLabOutput.self, from: Data(fallback.utf8))
+        XCTAssertEqual(internalError.userMessage, "internal error")
+    }
+
     func testFullCIEstimateRefusal() throws {
         let out = try Fixtures.output("estimate-h2o-fci-augccpvtz.json")
         XCTAssertNil(out.error)

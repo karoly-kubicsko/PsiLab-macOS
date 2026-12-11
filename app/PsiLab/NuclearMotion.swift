@@ -346,6 +346,16 @@ nonisolated struct NuclearResult: Codable, Sendable, Equatable {
     var exportId: String?                   // 21.0: psilab_nuclear_export of this result
 }
 
+extension NuclearResult {
+    /// 28.0 (OI-13): what the app shows for this result: nil for a result, "Calculation cancelled."
+    /// for a cancelled run, else the backend's message as it is ({"error": …, "levels": []}: a refused
+    /// input such as a grid beyond the range of the surface (R-04), or a non-finite number (R-25)).
+    nonisolated var userMessage: String? {
+        guard let e = error else { return nil }
+        return e == "calculation cancelled" ? "Calculation cancelled." : e
+    }
+}
+
 nonisolated struct NuclearEstimate: Codable, Sendable, Equatable {
     var error: String?
     var dimension: Int?
@@ -529,12 +539,8 @@ final class NuclearModel {
                 outputText = full
                 outputGeneration += 1
             }
-            if r.error == "calculation cancelled" {
-                errorMessage = "Calculation cancelled."
-                return
-            }
-            if let e = r.error {
-                errorMessage = e
+            if let message = r.userMessage {   // OI-13: the backend's message (R-04, R-25, cancelled)
+                errorMessage = message
                 return
             }
             result = r

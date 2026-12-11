@@ -1020,7 +1020,7 @@ struct ThermochemistryPage: View {
                     }
                 }
                 .dataPanel()
-                Text("Constants: CODATA 2018; masses of the most abundant isotopes (AME 2020); electronic ground state a closed-shell singlet (q_el = 1).")
+                Text(ThermoNotes.footnote)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -1217,4 +1217,14 @@ struct JobSummaryPanel: View {
             .dataPanel()
         }
     }
+}
+
+/// 28.0 (OI-02): the footnote of the thermochemistry view. Since R-03 the backend uses
+/// q_el = 2S + 1 (frequencies.cpp; 27.0 and this footnote until 28.0: q_el = 1, "closed-shell
+/// singlet"), which the same view shows in the electronic row of its table.
+nonisolated enum ThermoNotes {
+    static let footnote = "Constants: CODATA 2018; masses of the most abundant isotopes (AME 2020). "
+        + "Electronic partition function q_el = 2S + 1, the spin degeneracy of the electronic ground state; "
+        + "spatial degeneracy (e.g. the ²Π ground state of OH), spin–orbit splitting and excited electronic "
+        + "states are neglected."
 }

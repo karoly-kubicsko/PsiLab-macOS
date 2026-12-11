@@ -184,6 +184,106 @@ final class FormattingTests: XCTestCase {
         XCTAssertTrue(text.contains("\nFull-CI\n"), "the summary part writes Full-CI")
     }
 
+    // MARK: Thermochemistry footnote (28.0, OI-02)
+
+    /// OI-02: the footnote said "closed-shell singlet (q_el = 1)" while the backend uses q_el = 2S + 1
+    /// since R-03 and the same view shows that value. It must be true for every reference.
+    func testThermochemistryFootnote() {
+        XCTAssertEqual(ThermoNotes.footnote,
+                       "Constants: CODATA 2018; masses of the most abundant isotopes (AME 2020). "
+                       + "Electronic partition function q_el = 2S + 1, the spin degeneracy of the electronic ground state; "
+                       + "spatial degeneracy (e.g. the ²Π ground state of OH), spin–orbit splitting and excited electronic "
+                       + "states are neglected.")
+        XCTAssertFalse(ThermoNotes.footnote.contains("q_el = 1"))
+        XCTAssertFalse(ThermoNotes.footnote.contains("closed-shell"))
+    }
+
+    // MARK: Potential-curve labels (28.0, R-27; OI-12)
+
+    /// OI-12: the labels of the curve for points of each reference and for SCF-only and correlated
+    /// methods (27.0: "RHF" also for UHF and ROHF points, "RHF and HF" for the method HF).
+    func testCurveLabelsForEveryReferenceAndMethod() {
+        func labels(_ method: String, point: String?, template: String? = nil) -> [String] {
+            let l = AppModel.curveLabels(general: true, method: method, templateReference: template, pointReference: point)
+            return [l.hf, l.correlated, l.scfOnly ? "SCF only" : "correlated",
+                    l.scfOnly ? l.hf : l.hf + " and " + l.correlated]
+        }
+        // SCF-only methods: the curve is the reference itself
+        XCTAssertEqual(labels("HF", point: "RHF"), ["RHF", "HF", "SCF only", "RHF"])
+        XCTAssertEqual(labels("HF", point: "UHF"), ["UHF", "HF", "SCF only", "UHF"])
+        XCTAssertEqual(labels("HF", point: "ROHF"), ["ROHF", "HF", "SCF only", "ROHF"])
+        XCTAssertEqual(labels("RHF", point: "RHF"), ["RHF", "HF", "SCF only", "RHF"])
+        XCTAssertEqual(labels("uhf", point: "UHF"), ["UHF", "uhf", "SCF only", "UHF"])
+        // correlated methods: the reference and the method
+        XCTAssertEqual(labels("MP2", point: "RHF"), ["RHF", "MP2", "correlated", "RHF and MP2"])
+        XCTAssertEqual(labels("MP2", point: "UHF"), ["UHF", "MP2", "correlated", "UHF and MP2"])
+        XCTAssertEqual(labels("CCSD(T)", point: "UHF"), ["UHF", "CCSD(T)", "correlated", "UHF and CCSD(T)"])
+        XCTAssertEqual(labels("CCSD(T)", point: "ROHF"), ["ROHF", "CCSD(T)", "correlated", "ROHF and CCSD(T)"])
+        XCTAssertEqual(labels("FCI", point: "RHF"), ["RHF", "Full-CI", "correlated", "RHF and Full-CI"])
+        XCTAssertEqual(labels("FCI", point: "ROHF"), ["ROHF", "Full-CI", "correlated", "ROHF and Full-CI"])
+        // no point gave a result: the reference of the sidebar (upper case), else RHF
+        XCTAssertEqual(labels("MP2", point: nil, template: "uhf"), ["UHF", "MP2", "correlated", "UHF and MP2"])
+        XCTAssertEqual(labels("HF", point: nil, template: "ROHF"), ["ROHF", "HF", "SCF only", "ROHF"])
+        XCTAssertEqual(labels("MP2", point: nil, template: ""), ["RHF", "MP2", "correlated", "RHF and MP2"])
+        XCTAssertEqual(labels("MP2", point: nil, template: nil), ["RHF", "MP2", "correlated", "RHF and MP2"])
+        XCTAssertEqual(labels("MP2", point: "UHF", template: "ROHF")[0], "UHF", "the points' reference wins")
+        // HeH⁺ in STO-nG (Szabo–Ostlund): HF and Full-CI, whatever the method field says
+        let heh = AppModel.curveLabels(general: false, method: "HF", templateReference: "UHF", pointReference: nil)
+        XCTAssertEqual(heh.hf, "HF")
+        XCTAssertEqual(heh.correlated, "Full-CI")
+        XCTAssertFalse(heh.scfOnly)
+    }
+
+    /// OI-12: the line above the curve, from the template of the scan and the labels.
+    func testCurveInputDescriptions() {
+        var h2o = PsiLabInput()
+        h2o.molecule = "H2O"
+        h2o.basis = "cc-pVDZ"
+        h2o.angle = 104.52
+        XCTAssertEqual(AppModel.curveInputDescription(h2o, hf: "UHF", correlated: "CCSD(T)", scfOnly: false),
+                       "H₂O · cc-pVDZ · UHF and CCSD(T) · angle h–o–h 104.52°")
+        XCTAssertEqual(AppModel.curveInputDescription(h2o, hf: "ROHF", correlated: "HF", scfOnly: true),
+                       "H₂O · cc-pVDZ · ROHF · angle h–o–h 104.52°")
+        var h2 = PsiLabInput()
+        h2.molecule = "H2"
+        h2.basis = "cc-pVDZ"
+        XCTAssertEqual(AppModel.curveInputDescription(h2, hf: "RHF", correlated: "Full-CI", scfOnly: false),
+                       "H₂ · cc-pVDZ · RHF and Full-CI")
+        var h2o2 = PsiLabInput()
+        h2o2.molecule = "H2O2"
+        h2o2.basis = "STO-3G"
+        h2o2.angle = 102.32
+        h2o2.ROO = 2.7507
+        h2o2.dihedral = 113.7
+        XCTAssertEqual(AppModel.curveInputDescription(h2o2, hf: "RHF", correlated: "MP2", scfOnly: false),
+                       "H₂O₂ · STO-3G · RHF and MP2 · angle o–o–h 102.32°, R(O–O) 1.4556 Å, dihedral 113.70°")
+        var heh = PsiLabInput()
+        heh.molecule = "HeH+"
+        heh.basis = "STO-3G"
+        XCTAssertFalse(heh.isGeneral)
+        XCTAssertEqual(AppModel.curveInputDescription(heh, hf: "HF", correlated: "Full-CI", scfOnly: false),
+                       "STO-3G, ζ(He) = 2.0925, ζ(H) = 1.2400, A&S erf")
+        heh.exactErf = true
+        heh.nGaussians = 2
+        XCTAssertEqual(AppModel.curveInputDescription(heh, hf: "HF", correlated: "Full-CI", scfOnly: false),
+                       "STO-2G, ζ(He) = 2.0925, ζ(H) = 1.2400, exact erf")
+    }
+
+    /// OI-12: the column titles of the curve table name the reference (E_UHF) and the method.
+    func testCurveTableHeadersOfOpenShells() throws {
+        let m = TestModels.fresh()
+        m.curveHFLabel = "UHF"
+        m.curveCorrelatedLabel = "CCSD(T)"
+        m.curveInputDescription = nil
+        m.curvePoints = [CurvePoint(R: 1.8, hf: -75.4, correlated: -75.6)]
+        var lines = try XCTUnwrap(m.curveTableText()).components(separatedBy: "\n")
+        XCTAssertEqual(lines[2], "    R (bohr)       R (Å)     E_UHF (E_h)      E_CCSD(T) (E_h)")
+        m.curveHFLabel = "ROHF"
+        m.curvePoints = [CurvePoint(R: 1.8, hf: -75.4, correlated: nil)]
+        lines = try XCTUnwrap(m.curveTableText()).components(separatedBy: "\n")
+        XCTAssertEqual(lines[2], "    R (bohr)       R (Å)     E_ROHF (E_h)")
+    }
+
     // MARK: The potential-curve table
 
     func testCurveTableAndParabolicMinimum() throws {

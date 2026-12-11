@@ -255,6 +255,11 @@ Maintenance release: the work packages of the review of 27.0
 - Open-shell Full-CI warns when the Davidson iterations do not converge (R-22).
 - Orbitals of open shells (OI-01): UHF alpha and beta orbitals (occupations 1/0) and ROHF orbitals
   (2/1/0) instead of "RHF canonical orbitals"; Full-CI also without beta electrons, e.g. the H atom (OI-07).
+- App texts and tests (batch B3): the thermochemistry footnote states q_el = 2S + 1 and what it
+  neglects (OI-02; it said "closed-shell singlet (q_el = 1)"); unit tests pin the curve labels and
+  the menu-molecule reason (OI-12) and decode the non-finite-result and nuclear-motion errors
+  (OI-13); CI compares the fixtures with the command-line programs (OI-14) and prints the code
+  coverage of the unit tests (OI-15).
 
 **SCF stability check (R-16).** The SCF stops at any stationary point of the energy, which need
 not be a minimum: UHF from the default guess cannot break the spin symmetry of a singlet (H₂ at
@@ -2406,7 +2411,9 @@ Verification (`backend/tests/test_optimizer.cpp`; references from
   curvature of the translations and rotations is printed as a check.
 - **Thermochemistry** (CODATA 2018): ideal-gas translation at the chosen pressure (Sackur–Tetrode),
   rigid rotor (linear for H₂ and LiH, nonlinear for H₂O; σ(H₂) = 2, σ(LiH) = 1, σ(H₂O) = 2), harmonic
-  oscillators with the zero-point energy, closed-shell singlet (q_el = 1; 28.0: q_el = 2S + 1). Reported: zero-point
+  oscillators with the zero-point energy, electronic partition function q_el = 2S + 1, the spin degeneracy of the
+  electronic ground state (27.0: q_el = 1); spatial degeneracy (e.g. the ²Π ground state of OH), spin–orbit
+  splitting and excited electronic states are neglected. Reported: zero-point
   energy; thermal corrections and totals of U, H = U + pV (pV = RT per mole of ideal gas), S (total and its electronic,
   translational, rotational and vibrational parts), A = U − TS, G = H − TS; C_V; moments of
   inertia, rotational constants (GHz, cm⁻¹), rotational and vibrational temperatures; in hartree,
@@ -3235,7 +3242,15 @@ XcodeGen project spec in `xcode/project.yml`. See [`app/SETUP.md`](app/SETUP.md)
   formatting of numbers, units and Full-CI labels, and the exact energies (reduced mass, Dirac
   Ar¹⁷⁺). The backend JSON fixtures in `app/PsiLabTests/Fixtures` are made with the CLI:
   `bash app/PsiLabTests/Fixtures/regenerate.sh` (builds `psilab-json` if needed; commit the changed
-  files together with the backend change that caused them).
+  files together with the backend change that caused them). Since OI-14 the Linux job of
+  `backend.yml` regenerates them into a temporary folder (`regenerate.sh --out DIR`) and compares
+  them with the committed ones (`compare_fixtures.py`: keys and labels exactly, numbers within
+  1e-8 + 1e-8·|x|, orbital coefficients and normal modes up to sign and rotations within degenerate
+  levels, angles modulo 360°, a stated tolerance for three ill-conditioned quantities; the report
+  and output texts word for word, their numbers through the archive; timings, dates and the program
+  string ignored. The fixtures are not bit-identical between GCC 13, GCC 15 and clang). A difference
+  fails the job and names the fixture and the key. `app.yml` runs the unit tests with code coverage and
+  prints the `xccov` report (OI-15; no threshold).
 - **How a release is made** (28.0; `.github/workflows/releases.yml`, job *publish*, and
   `.github/scripts/release-tags.sh`). A release is published from a tag; a push to `main` alone
   publishes nothing.
