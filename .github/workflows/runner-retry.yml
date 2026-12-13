@@ -3,10 +3,11 @@ name: runner-retry
 # 28.0 (review of 27.0, R-13): GitHub cancels a macOS job that finds no runner ("The job was not
 # acquired by Runner of type hosted even after multiple attempts"; 35 jobs between 13 November and
 # 2 December 2026, among them app run 378 of v27.0). When a backend or app run of a push to main
-# ends so, this workflow waits about 30 minutes and re-runs its cancelled jobs once
-# (.github/scripts/runner-retry.sh, which explains how the cause is told apart). A run cancelled by
-# a person or by a newer run, a run with any other failure, attempt 2 and later, and an older run
-# of main when a newer one exists are not re-run. When the re-run passes, the releases workflow
+# ends so, this workflow waits about 30 minutes and re-runs its cancelled jobs
+# (.github/scripts/runner-retry.sh, which explains how the cause is told apart). 28.0 (B4, OI-20):
+# attempts 1 and 2 are retried, so a run gets at most two retries (until B4: one); attempt 3 is
+# never re-run. Pull-request runs are not retried. A run cancelled by a person or by a newer run, a
+# run with any other failure, and an older run of main when a newer one exists are not re-run. When the re-run passes, the releases workflow
 # publishes a tag at that commit. GitHub runs workflow_run workflows from the file on the default
 # branch.
 #
@@ -42,11 +43,12 @@ permissions: {}
 
 jobs:
   retry:
-    # a push run of main, attempt 1, that did not pass (a runner cancellation ends as "failure")
+    # a push run of main, attempt 1 or 2 (B4, OI-20; until B4 attempt 1 only), that did not pass
+    # (a runner cancellation ends as "failure"); attempt 3 is never re-run
     if: >-
       github.event_name == 'workflow_dispatch'
       || (github.event.workflow_run.event == 'push'
-          && github.event.workflow_run.run_attempt == 1
+          && (github.event.workflow_run.run_attempt == 1 || github.event.workflow_run.run_attempt == 2)
           && (github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'cancelled'))
     runs-on: ubuntu-latest
     # the wait of 30 minutes and a few REST calls
@@ -56,12 +58,12 @@ jobs:
       actions: write    # re-run the cancelled jobs
       checks: read      # the annotations that name the cause of a cancellation
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: .github/scripts
           persist-credentials: false
 
-      - name: Re-run once after 30 minutes if no runner was found
+      - name: Re-run after 30 minutes if no runner was found (attempts 1 and 2 only)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}

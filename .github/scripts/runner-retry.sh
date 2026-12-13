@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 28.0 (review of 27.0, R-13): re-runs, once and after a delay, a backend or app run of main whose
+# 28.0 (review of 27.0, R-13): re-runs, at most twice (B4, OI-20) and after a delay, a backend or app run of main whose
 # macOS job was cancelled because GitHub found no runner for it. Called by
 # .github/workflows/runner-retry.yml; also usable by hand:
 #   .github/scripts/runner-retry.sh classify <run id> <attempt>     (read only)
@@ -23,7 +23,9 @@
 # skipped) carries the no-runner text, has no runner and ran no step, and no job carries the
 # text of a person's or a newer run's cancellation. Anything else - including an annotation
 # text that GitHub might change - is left alone. Further conditions:
-#   - a push run of main, attempt 1 (one retry: a re-run that is cancelled again stays so);
+#   - a push run of main, attempt 1 or 2 (28.0, B4, OI-20: at most two retries; until B4 only
+#     attempt 1). Attempt 3 is never re-run, and after the wait an attempt that has been re-run
+#     meanwhile is left alone, so each attempt starts at most one re-run and nothing loops;
 #   - no newer run of the same workflow on main (re-running an older run would take the place
 #     of a newer pending run of the concurrency group, which GitHub would then cancel);
 #   - after the delay the same conditions are checked again (a person may have re-run it).
@@ -65,10 +67,13 @@ classify() { # run attempt
     elif [[ $MSGS == *"$NO_RUNNER"* ]] && [ -z "$RUNNER" ] && [ "$STEPS" = 0 ]; then
       KIND="no runner"
       NORUNNER=$((NORUNNER + 1))
+    elif [ -z "$CONCL" ]; then
+      # 28.0 (OI-21): a job still queued or running has no conclusion yet ("other ()" until B4)
+      KIND="not finished"
     else
       KIND="other ($CONCL)"
     fi
-    echo "  job $NAME (id $ID): $CONCL, runner '${RUNNER:-none}', $STEPS steps, $CREATED -> ${COMPLETED:-?}: $KIND${MSGS:+; annotations: $MSGS}"
+    echo "  job $NAME (id $ID): ${CONCL:-not finished}, runner '${RUNNER:-none}', $STEPS steps, $CREATED -> ${COMPLETED:-?}: $KIND${MSGS:+; annotations: $MSGS}"
     [ "$KIND" = "no runner" ] || OTHER+=("$NAME: $KIND")
   done < <(gh api "repos/$GH_REPO/actions/runs/$RUN/attempts/$ATT/jobs?per_page=100" \
            --jq '.jobs[] | [.id, .name, (.conclusion // ""), (.runner_name // ""), (.steps | length), .created_at, (.completed_at // "")] | map(tostring) | join("\u001f")')
@@ -107,8 +112,8 @@ check_run() {
     --jq '{name, run_number, event, head_branch, head_sha, run_attempt, status, conclusion, workflow_id, created_at, html_url} | tojson')
   if [ "$(f event)" != push ] || [ "$(f head_branch)" != main ]; then
     NOGO="not a push run of main"
-  elif [ "$ATTEMPT" != 1 ]; then
-    NOGO="attempt $ATTEMPT: only attempt 1 is retried (one automatic retry)"
+  elif [ "$ATTEMPT" != 1 ] && [ "$ATTEMPT" != 2 ]; then
+    NOGO="attempt $ATTEMPT: only attempts 1 and 2 are retried (at most two automatic retries; attempt 3 is never re-run)"
   elif [ "$(f run_attempt)" != "$ATTEMPT" ]; then
     NOGO="the run has been re-run meanwhile (attempt $(f run_attempt))"
   elif [ "$(f status)" != completed ]; then
@@ -144,4 +149,4 @@ if [ "$DRY_RUN" = 1 ]; then
   exit 0
 fi
 gh api -X POST "repos/$GH_REPO/actions/runs/$RUN_ID/rerun-failed-jobs" > /dev/null
-say "Re-run requested: $(f html_url) (attempt 2). When it has passed, the releases workflow publishes a tag at $(f head_sha) (workflow_run)."
+say "Re-run requested: $(f html_url) (attempt $((ATTEMPT + 1))). When it has passed, the releases workflow publishes a tag at $(f head_sha) (workflow_run)."
