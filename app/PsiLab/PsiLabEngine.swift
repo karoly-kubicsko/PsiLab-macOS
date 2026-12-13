@@ -889,6 +889,14 @@ nonisolated struct PsiLabOutput: Codable, Sendable, Equatable {
     /// 15.0: the reference of the SCF ("RHF", "UHF", "ROHF").
     var referenceLabel: String { rhf?.reference ?? reference ?? "RHF" }
 
+    /// 28.0 (OI-13): what the app shows for this output: nil without an error, "Calculation
+    /// cancelled." for a cancelled run, else the backend's message as it is (a refusal, a failed
+    /// calculation, the non-finite-result error of R-25, "internal error").
+    var userMessage: String? {
+        guard let e = error else { return nil }
+        return e == "calculation cancelled" ? "Calculation cancelled." : e
+    }
+
     /// Title of the method of this result: "HF", "CCSD(T)", "Full-CI", …
     var methodTitle: String { MethodChoice.title(of: input.method) }
 

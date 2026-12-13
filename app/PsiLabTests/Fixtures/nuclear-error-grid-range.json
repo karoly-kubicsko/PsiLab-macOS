@@ -1,0 +1,1 @@
+{"error":"the grid reaches r(O-H) = 4.2312 bohr, beyond the range of the CVRQD surface, r(O-H) <= 3.5 bohr: there the surface evaluates part of its terms at 3.5 bohr and decreases with r(O-H) (below its minimum beyond 7.1 bohr), which gives spurious levels localised at large r(O-H); lower Re + Rmax (here 2.5000 + 1.5000 bohr)","levels":[]}

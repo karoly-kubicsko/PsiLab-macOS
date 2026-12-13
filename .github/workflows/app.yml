@@ -93,6 +93,7 @@ jobs:
             -configuration Debug \
             -destination 'platform=macOS' \
             -derivedDataPath "$RUNNER_TEMP/tests-derived" \
+            -enableCodeCoverage YES \
             ENABLE_HARDENED_RUNTIME=NO \
             2>&1 | tee tests-build.log | grep -E "error:|warning: .*PsiLabTests|BUILD (SUCCEEDED|FAILED)|\*\* " || true
           grep -q "TEST BUILD SUCCEEDED" tests-build.log
@@ -110,6 +111,7 @@ jobs:
             -destination 'platform=macOS' \
             -derivedDataPath "$RUNNER_TEMP/tests-derived" \
             -resultBundlePath "$RUNNER_TEMP/PsiLabTests.xcresult" \
+            -enableCodeCoverage YES \
             -parallel-testing-enabled NO \
             2>&1 | tee tests.log || status=$?
           end=$(date +%s)
@@ -125,6 +127,27 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           echo "${totals:-no test summary found}; step duration $((end - start)) s"
           exit $status
+
+      # 28.0 (OI-15): the code coverage of the unit tests (no threshold; informational only)
+      - name: Code coverage of the unit tests
+        if: always()
+        timeout-minutes: 5
+        run: |
+          bundle="$RUNNER_TEMP/PsiLabTests.xcresult"
+          if ! xcrun xccov view --report --only-targets "$bundle" > coverage.txt 2>&1; then
+            echo "no coverage report in $bundle:"
+            cat coverage.txt
+            exit 0
+          fi
+          cat coverage.txt
+          xcrun xccov view --report "$bundle" > coverage-files.txt 2>&1 || true
+          {
+            echo "### Code coverage of the unit tests (xccov; no threshold)"
+            echo ""
+            echo '```'
+            cat coverage.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build (universal, Release)
         run: |
@@ -273,5 +296,7 @@ jobs:
           path: |
             tests-build.log
             tests.log
+            coverage.txt
+            coverage-files.txt
             ${{ runner.temp }}/PsiLabTests.xcresult
           if-no-files-found: warn

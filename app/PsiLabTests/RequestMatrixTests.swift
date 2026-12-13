@@ -344,6 +344,9 @@ final class RequestMatrixTests: XCTestCase {
     /// R-05: the potential curve of a molecule of the menu ignored R and was flat in 27.0. Every
     /// molecule and atom of the menu must refuse the curve, and no request may carry R ≠ 0 for it,
     /// whatever the job, method, reference or geometry.
+    /// R-05 (OI-12): the reason shown for a molecule of the menu, word for word.
+    static let presetCurveReason = "The potential curve stretches the bond of H₂, LiH and HeH⁺ and the X–H bonds of H₂O, H₂O₂ and NH₃. A molecule of the menu has a fixed geometry: use the job Relaxed scan (any bond, angle or dihedral angle)."
+
     func testNoPresetHasAPotentialCurveOrSendsR() throws {
         let m = TestModels.fresh()
         let jobs: [JobChoice] = [.energy, .opt, .freq, .optFreqSP, .scan, .tsFreq]
@@ -351,7 +354,9 @@ final class RequestMatrixTests: XCTestCase {
         for preset in MoleculePresets.all {
             m.presetKey = preset.key
             m.molecule = .preset
-            XCTAssertNotNil(m.curveUnavailableReason, "\(preset.key): the potential curve must be unavailable (R-05)")
+            // OI-12: the exact text for every molecule and atom of the menu (WP6 checked it for CH₄ only)
+            XCTAssertEqual(m.curveUnavailableReason, RequestMatrixTests.presetCurveReason,
+                           "\(preset.key): the potential curve must be unavailable (R-05)")
             for job in jobs {
                 for reference in references {
                     m.job = job
@@ -402,7 +407,9 @@ final class RequestMatrixTests: XCTestCase {
         XCTAssertEqual(atoms.map { $0["symbol"] as? String }, ["O", "H", "H"])
         XCTAssertEqual((atoms[1]["y"] as? NSNumber)?.doubleValue ?? .nan, 0.7572, accuracy: 1e-12, "Å, as in the file")
         XCTAssertEqual(json["method"] as? String, "CCSD")
-        XCTAssertNotNil(m.curveUnavailableReason, "a custom molecule has no potential curve")
+        XCTAssertEqual(m.curveUnavailableReason,
+                       "The potential curve stretches the X–H bonds of the built-in molecules. For a custom molecule use the job Relaxed scan (any bond, angle or dihedral angle).",
+                       "a custom molecule has no potential curve (OI-12: the text)")
         XCTAssertEqual(m.electronCount, 9)
     }
 
