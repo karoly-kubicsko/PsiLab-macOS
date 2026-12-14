@@ -331,11 +331,16 @@ UHF and ROHF/cc-pVTZ, O₂ UHF/cc-pVTZ). These ten cases and OH are PySCF refere
   part of its terms at min(r, 3.5 bohr), and beyond 3.5 bohr the surface falls with r(O–H) (below its
   minimum beyond 7.1 bohr); 27.0 reported spurious "converged" levels on such grids (Radau, ns1 = 40,
   np = 16, Re = 4.0, Rmax = 2.8 bohr: 547 cm⁻¹ instead of ν₂ ≈ 1595 cm⁻¹). The default grids
-  (Re ± Rmax = 2.0 ± 0.8 bohr) reach 2.97 bohr (Jacobi and Radau).
+  (Re ± Rmax = 2.0 ± 0.8 bohr) reach 2.97 bohr (Jacobi and Radau). ⟨r⟩ of every level is in the
+  table of the expectation values (Geometry tab; "Expectation values" in the output file); a run
+  with the eigenvalues only has no eigenvectors and so no ⟨r⟩. The level table gets no ⟨r⟩ column
+  (maintainer decision, December 2026).
 - Nuclear motion (R-19): Lanczos needs max_iterations ≥ levels, (Jacobi-)Davidson subspace_size = 0
   or ≥ levels + 1; Rayleigh-quotient iteration ends with a Rayleigh–Ritz step over all levels; the
   dense diagonalisation (up to 4000 functions, about 10 min on one thread) can be cancelled; the
   memory estimates of Lanczos, Davidson and the dense diagonalisation follow the measured peaks.
+  The dense limit stays at 4000 functions (maintainer decision, December 2026); revisit it if the
+  dense path becomes multithreaded.
 - A bond length R for a molecule of the menu (N₂, CO, CH₄, …) is refused by the JSON input instead
   of ignored, and the app offers no potential curve for these molecules (R-05). The curve's labels
   name the reference of its points (RHF, UHF or ROHF) and the method (R-27).
@@ -352,9 +357,12 @@ UHF and ROHF/cc-pVTZ, O₂ UHF/cc-pVTZ). These ten cases and OH are PySCF refere
 - QCISDTQ (R-06): the quadruples equation no longer contains ½(H T₂²)_C. Its quadratic term is
   (H T₂T₄)_C alone, as in Cremer and He, Theor. Chim. Acta 88, 47 (1994), Eq. (83), and Chem.
   Phys. Lett. 222, 40 (1994), Eq. (13); 15.0–27.0 had both terms. H₂O/STO-3G (O 0 0 0;
-  H 0.77 0.05 0.59; H −0.72 −0.03 0.64 Å; RHF, all electrons): QCISDTQ −75.016203683701 →
-  −75.016166414162 E_h (the term was −3.727 × 10⁻⁵ E_h); Full-CI −75.016182853416 E_h, so
-  QCISDTQ lies 1.64 × 10⁻⁵ E_h above Full-CI instead of 2.08 × 10⁻⁵ E_h below. No other energy
+  H 0.77 0.05 0.59; H −0.72 −0.03 0.64 Å; RHF, all electrons): QCISDTQ −75.016203683701 (27.0) →
+  −75.016166414010 E_h (the term was −3.727 × 10⁻⁵ E_h); Full-CI −75.016182853264 E_h, so
+  QCISDTQ lies 1.64 × 10⁻⁵ E_h above Full-CI instead of 2.08 × 10⁻⁵ E_h below. The 28.0 values are
+  those stored in `backend/tests/data/so_reference.json` with the CODATA 2018 bohr (WP7); with
+  27.0's bohr every energy of this case was 1.2–1.5 × 10⁻¹⁰ E_h lower, which leaves the term and
+  both differences unchanged in the digits given. No other energy
   changes: QCISD and QCISD(T) (Pople, Head-Gordon and Raghavachari 1987), QCISDT (Cremer and He,
   Eqs. (79)–(82)) and CISD(T) are as in 27.0.
 - Reference program (R-07): `reference/so_brute_force.py` evaluates MPn (Rayleigh–Schrödinger
@@ -396,8 +404,9 @@ UHF and ROHF/cc-pVTZ, O₂ UHF/cc-pVTZ). These ten cases and OH are PySCF refere
   System Events request per element; a control without a title or description is found by its label
   (the text in the same row or the section header above it). Every dump fails, naming its tab, when
   it is killed, empty or its tab is missing; the Summary and main result tabs are checked against
-  expected strings (in WP4: 64 `expect`, 42 `expect_line`, 7 `expect_re`, 1 `expect_absent` and 8
-  `frames` calls; 327 assertions in a run). A text that cannot be scrolled into view fails; each
+  expected strings (the `expect`, `expect_line`, `expect_re`, `expect_absent` and `frames` calls of
+  `xcode/ci/ui_smoke.sh`; the job summary gives the assertions passed and failed per shard). A text
+  that cannot be scrolled into view fails; each
   fallback (the pane's scroll bar, scroll-wheel events, partly in view as far as the pane scrolls)
   is named in the log. The NO₂ ROMP2 energy is compared to 10⁻⁸ E_h, as its last digit differs
   between runners. Screenshot names and the UI strings the script matches are unchanged; the 17.0
@@ -528,12 +537,26 @@ UHF and ROHF/cc-pVTZ, O₂ UHF/cc-pVTZ). These ten cases and OH are PySCF refere
   with the CODATA 2022 bohr (0.529177210544 Å, 6.8·10⁻¹⁰ relative smaller) and the nuclear-motion
   module used m_u/m_e = 1822.8883 of the original program (1.0·10⁻⁷ relative smaller). Effects: the
   built-in and Å-given geometries are 6.8·10⁻¹⁰ relative shorter in bohr, which moves the total
-  energies of the reference cases by ≤ 5·10⁻¹¹ E_h (their nuclear repulsion by up to 6·10⁻⁹ E_h);
-  the vibration–rotation levels fall by 2–6·10⁻⁴ cm⁻¹ (H₂¹⁶O zero-point level
+  energies of the reference cases at fixed geometries by up to 5.9·10⁻¹⁰ E_h and their nuclear
+  repulsion by up to 6·10⁻⁹ E_h. Largest change of a total energy per file of `backend/tests/data`
+  (27.0 → 28.0, E_h): `so_reference.json` 5.9·10⁻¹⁰ (SCF of stretched H₂O),
+  `stability_reference.json` 5.3·10⁻¹⁰, `ecp_reference.json` 2.9·10⁻¹⁰, `molecules_reference.json`
+  1.5·10⁻¹⁰, `orbitals_reference.json` 1.4·10⁻¹⁰, `custom_reference.json` 1.3·10⁻¹⁰,
+  `basis_sets_reference.json` 8.1·10⁻¹¹, `rhf_reference.json` 4.6·10⁻¹¹,
+  `cc_molecules_reference.json` 4.1·10⁻¹¹, `fci_reference.json` 1.4·10⁻¹¹. Energies at optimised
+  geometries or at geometries given in bohr (`optimization`, `scan`, `ts`, `gradient`,
+  `correlated_gradient`) changed by ≤ 7.1·10⁻¹² E_h, except H₂ RHF/aug-cc-pVTZ in
+  `frequency_reference.json` (4.8·10⁻⁹ E_h; its optimised H positions moved by 3.8·10⁻⁷ bohr).
+  The vibration–rotation levels fall by 2–6·10⁻⁴ cm⁻¹ (H₂¹⁶O zero-point level
   4638.305505 → 4638.305272 cm⁻¹; ν₂, ν₁, ν₃ 1595.075112, 3657.048242, 3755.727332 cm⁻¹). The PySCF
-  reference data in `backend/tests/data` were recomputed with the CODATA 2018 bohr (all but the Full-CI
-  case LiH aug-cc-pVTZ, which no test or CI run reaches; its change would be about 10⁻¹¹ E_h), and the
-  nuclear-motion test references with the original program's amtoau set to 1822.888486209.
+  reference data in `backend/tests/data` were recomputed with the CODATA 2018 bohr, all but the
+  Full-CI case LiH aug-cc-pVTZ (5.50·10⁶ determinants), which is still stored at the 27.0 geometry
+  (`R_bohr` 3.0139241982103218 in `fci_reference.json`; the other LiH cases 3.013924196165641). The
+  test computes it at the stored R, so the comparison stays consistent. It is skipped by the default
+  limit (`PSILAB_TEST_MAX_DET` = 5·10⁵) but run by the manual job *rhf-full*, which sets the limit to
+  2·10⁷. Its change would be about 10⁻¹¹ E_h (the other two LiH Full-CI energies moved by 3.0 and
+  5.6·10⁻¹² E_h). LiH aug-cc-pCVTZ was never stored. The nuclear-motion test references were
+  recomputed with the original program's amtoau set to 1822.888486209.
 - **¹⁸O (R-18)**: the H₂¹⁸O kinetic energy uses the nuclear mass of ¹⁸O, 17.9947710 u (the AME 2020
   atomic mass 17.999159612 u less 8 mₑ), like ¹⁶O and ¹⁷O; 27.0 used the atomic mass 17.999161 u. The
   levels rise by 0.029 (zero-point level) to 0.075 cm⁻¹ ((0 4 0)); band origins by 0.013 ((0 1 0)) to
@@ -572,7 +595,7 @@ UHF and ROHF/cc-pVTZ, O₂ UHF/cc-pVTZ). These ten cases and OH are PySCF refere
   could not be computed: …" instead of "The orbital could not be drawn: …" for those errors; unused
   Swift code removed; the nuclear-motion input refuses integers beyond the range of `int`
   (`ns1 = 4294967316` became 20) and length units on tolerances; the README section "Version 5.0
-  (next version)" is now "Version 5.0 in detail".
+  (next version)" is now "Version 5.0 in detail (historical)".
 - `examples/outputs/water-radau-small.out` was recomputed (levels −2 to −6·10⁻⁴ cm⁻¹, assignments
   added); `h216o-j10-radau-ns1-50-np-50.out` (10 h on 12 threads) was not and remains the output of
   27.0.
@@ -741,6 +764,9 @@ key contained the old name.
   the pull request. Until 25.0 every push to a pull-request branch queued two macOS builds (push and
   pull_request); the macOS runner takes one at a time, and the waiting duplicates ended as cancelled
   runs (shown as failures, without a step run). Pull requests from forks are still built.
+  *Note (28.0):* this entry records 26.0. Since 28.0 a release is published only from a tag
+  `v<version>` (28.0, WP5), and the workflows run as described under
+  [Continuous integration](#continuous-integration).
 
 **About ΨLab** shows Version 26.0 (26); psilab --version prints 26.0.
 
@@ -1436,7 +1462,10 @@ equation), with E = ⟨0|F T₁ + V T₂|0⟩ (Pople, Head-Gordon and Raghavacha
 5968 (1987), for QCISD and QCISD(T); Cremer and He, Theor. Chim. Acta 88, 47 (1994), Eqs.
 (79)–(83), for QCISDT and QCISDTQ; before 28.0 the quadruples equation also had ½(T₂²)_C, see
 28.0); (T) is E = (1/36) Σ t₃ X + f (1/36) Σ t₃ Y with f = 1 for CCSD(T) and f = 2 for QCISD(T)
-and CISD(T) (as in Psi4's fnocc). **Verified** (`psilab_so_tests`, references from
+(the same factors of the singles term as Psi4's fnocc, `psi4/src/psi4/fnocc/triples.cc`). CISD(T)
+is ΨLab's own definition, with no primary source: the QCISD(T) triples formula (f = 2) evaluated
+with the CISD coefficients in intermediate normalisation; Psi4's fnocc has no CISD(T).
+**Verified** (`psilab_so_tests`, references from
 `reference/so_brute_force.py`, which evaluates every method from its definition with sparse matrices
 over all determinants, independently of the generated equations): all 16 methods for H₂O (RHF),
 OH and CH₂ (UHF) in STO-3G and LiH/6-31G agree within 1e-11 Eₕ; MP2, CISD, CCSD and CCSD(T) with
@@ -1696,7 +1725,7 @@ amplitude, arrows). The calculations and their results are those of 5.0; the out
 Geometry optimisation, harmonic frequencies, IR intensities and thermochemistry, five job types,
 analytic gradients (RHF, CCSD, CCSD(T), Full-CI) and the analytic RHF Hessian, and a complete
 output file written while the job runs — see
-[Version 5.0 in detail](#version-50-in-detail) at the end of this file.
+[Version 5.0 in detail (historical)](#version-50-in-detail-historical) at the end of this file.
 
 ### 4.0
 - **Coupled cluster**: CCSD, CCSD(T), CCSDT and CCSDTQ for H₂, LiH and H₂O, all electrons
@@ -2988,17 +3017,12 @@ How the backend is wired into the ΨLab Xcode target (the full step-by-step guid
 1. Copy or reference this repository's folders in the Xcode project (*File ▸ Add Files to …*,
    "Create folder references" or groups; do **not** tick "Copy items" if you want to keep a single
    source of truth).
-2. In the app target's **Build Phases ▸ Compile Sources** add exactly these files:
-   `backend/src/linalg.cpp`, `integrals.cpp`, `report.cpp`, `scf.cpp`, `fci.cpp`,
-   `molecule.cpp`, `basis.cpp`, `gto_integrals.cpp`, `rhf.cpp`, `molecular.cpp`, `gemm.cpp`,
-   `mo_integrals.cpp`, `ci.cpp`, `cc_general.cpp`, `cc_closed_shell.cpp`, `cc_estimate.cpp`,
-   `gto_derivatives.cpp`, `rhf_derivatives.cpp`, `tensor.cpp`, `correlated_gradient.cpp`,
-   `cc_gradient.cpp`, `gradient.cpp`, `internal_coordinates.cpp`, `optimizer.cpp`, `constants.cpp`,
-   `frequencies.cpp`, `hessian.cpp`, `output.cpp`, `jobs.cpp`, `job.cpp`,
-   `calculation.cpp`, `api.cpp`; add the folder `basis/`
+2. In the app target's **Build Phases ▸ Compile Sources** add every `.cpp` file in `backend/src/`
+   (the files of the library `psilab_core` in `CMakeLists.txt`; `xcode/project.yml` adds the whole
+   folder, so a new source file needs no list updated); add the folder `basis/`
    as a folder reference to *Copy Bundle Resources* (the app passes its path as `basisDirectory`). Do **not** add `backend/cli/main.cpp` or anything in
-   `backend/tests/` (they have their own `main`). Headers (`backend/include/psilab/*.h` and
-   `third_party/nlohmann/json.hpp`) need no compile phase but should be in the project.
+   `backend/tests/` (they have their own `main`). Headers (every file in `backend/include/psilab/`,
+   the `.h` headers and the `.inc` tables, and `third_party/nlohmann/json.hpp`) need no compile phase but should be in the project.
 3. **Build Settings ▸ Header Search Paths** (`HEADER_SEARCH_PATHS`): add
    `$(SRCROOT)/backend/include` and `$(SRCROOT)/third_party` (adjust the prefix to where the folders
    live relative to the `.xcodeproj`).
@@ -3343,7 +3367,10 @@ XcodeGen project spec in `xcode/project.yml`. See [`app/SETUP.md`](app/SETUP.md)
   scans, transition states, H₂O₂, NH₃ and HeH⁺ of stages 7.1–7.4 (commit `c11b1d7`), without
   the orbital viewer.
 
-## Version 5.0 in detail
+## Version 5.0 in detail (historical)
+
+*A historical record of version 5.0 as released; later versions changed much of it (see
+[Versions](#versions)).*
 
 ΨLab 5.0, the version after 4.0, added geometry optimisation,
 harmonic frequencies, IR intensities and thermochemistry for H₂, LiH and H₂O, five job types and a

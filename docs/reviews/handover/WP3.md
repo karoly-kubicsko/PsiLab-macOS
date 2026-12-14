@@ -5,6 +5,12 @@ Reference: [`docs/reviews/2026-12-review-v27.0.md`](../2026-12-review-v27.0.md) 
 
 This document describes `main` at d8cae55 (10 December 2026, 22:15 GMT+1, Budapest).
 
+> **Note added 14 December 2026 (B5 of [`open-issues.md`](../open-issues.md)):** the statements below that
+> macOS CI on `main` is unconfirmed after WP9 (Results, and open item 1) are superseded. Backend
+> run 561 (48647095973, commit 5894939, which contains the WP9 merge e615342) passed
+> build-and-test, build-and-test-macos and pyscf-reference (10 December 2026, 22:04–22:54 CET).
+> The rest of this report is unchanged.
+
 File and test names below are those on `main` after WP9 (PR #83, MacQC → PsiLab). WP3 itself was merged before that rename, under the old names:
 
 | Old name (as merged) | Current name |

@@ -43,20 +43,22 @@ Use *File ▸ Add Files to "PsiLab"…* (or drag from Finder). Always: **"Copy i
 
 | What | Files | Target membership |
 | --- | --- | --- |
-| App | everything in `app/PsiLab/` (18 `.swift` files, `PsiLab-Bridging-Header.h` and `Assets.xcassets`) | `.swift`: PsiLab; header: none needed |
-| Backend sources | `backend/src/linalg.cpp`, `integrals.cpp`, `report.cpp`, `scf.cpp`, `fci.cpp`, `molecule.cpp`, `structure_file.cpp`, `basis.cpp`, `gto_integrals.cpp`, `ecp.cpp`, `rhf.cpp`, `molecular.cpp`, `gemm.cpp`, `mo_integrals.cpp`, `ci.cpp`, `cc_general.cpp`, `cc_closed_shell.cpp`, `cc_estimate.cpp`, `gto_derivatives.cpp`, `rhf_derivatives.cpp`, `tensor.cpp`, `correlated_gradient.cpp`, `cc_gradient.cpp`, `gradient.cpp`, `internal_coordinates.cpp`, `optimizer.cpp`, `constants.cpp`, `frequencies.cpp`, `hessian.cpp`, `job.cpp`, `output.cpp`, `jobs.cpp`, `calculation.cpp`, `api.cpp` | PsiLab |
+| App | everything in `app/PsiLab/`: every `.swift` file, `PsiLab-Bridging-Header.h`, `Assets.xcassets` and the folder `Fonts/` (the math font `latinmodern-math.otf` with its licence files) | `.swift`: PsiLab; `Fonts/`: PsiLab (Copy Bundle Resources); header: none needed |
+| Backend sources | every `.cpp` file in `backend/src/` (the files of the library `psilab_core` in `CMakeLists.txt`; `xcode/project.yml` adds the whole folder) | PsiLab |
 | Basis sets | the folder `basis/` — add it as a **folder reference** ("Create folder references"), so it is copied as `Contents/Resources/basis` | PsiLab (Copy Bundle Resources) |
 | Startup example (17.0) | `examples/outputs/h2-fullci-aug-cc-pcv5z-opt-aug-cc-pcvqz-optfreqsp.out` — the results the app opens with (H₂, Full-CI/aug-cc-pCV5Z//Full-CI/aug-cc-pCVQZ) | PsiLab (Copy Bundle Resources) |
 | Startup example of the nuclear-motion interface (23.0) | `examples/outputs/h216o-j10-radau-ns1-50-np-50.out` — the results that interface opens with (H₂¹⁶O, J = 10, ns1 = np = 50, 100 levels) | PsiLab (Copy Bundle Resources) |
-| Backend headers | `backend/include/psilab/*.h` and `cc_diagrams.inc` (the generated diagram table) | (headers only) |
+| Backend headers | every file in `backend/include/psilab/` (the `.h` headers and the `.inc` tables) | (headers only) |
 | Framework | `Accelerate.framework` (*General ▸ Frameworks and Libraries*, "Do Not Embed") | PsiLab |
 | JSON library | `third_party/nlohmann/json.hpp` | (header only) |
 
 **Do not add** `backend/cli/main.cpp`, anything in `backend/tests/`, or `reference/` (the CLI and
 the test program have their own `main`, which would clash with the app's).
 
-Check *PsiLab target ▸ Build Phases ▸ Compile Sources*: exactly 19 Swift files + 32 C++ files, and
-*Copy Bundle Resources*: `Assets.xcassets`, the blue folder `basis` and the startup examples
+Check *PsiLab target ▸ Build Phases ▸ Compile Sources*: one entry for each `.swift` file of
+`app/PsiLab/` and each `.cpp` file of `backend/src/`, and nothing else (`ls app/PsiLab/*.swift
+backend/src/*.cpp | wc -l` gives the number), and *Copy Bundle Resources*: `Assets.xcassets`, the
+files of `Fonts/`, the blue folder `basis` and the startup examples
 `h2-fullci-aug-cc-pcv5z-opt-aug-cc-pcvqz-optfreqsp.out` and (23.0) `h216o-j10-radau-ns1-50-np-50.out`.
 
 **App icon at full size.** Xcode 26 writes `Contents/Resources/AppIcon.icns` with the 16, 32, 128
