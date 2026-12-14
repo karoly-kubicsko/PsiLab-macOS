@@ -236,9 +236,42 @@ same calculations run in the terminal on Linux and macOS
 
 ## Versions
 
-### 28.0 (in preparation)
+### 28.0 (DATE)
 Maintenance release: the work packages of the review of 27.0
 ([`docs/reviews/2026-12-review-v27.0.md`](docs/reviews/2026-12-review-v27.0.md)).
+
+**Overview.** The corrections of the review's findings R-01 to R-34 in nine work packages and the SCF
+stability check, and the batches B1–B5 of the issues that remained after them
+([`docs/reviews/open-issues.md`](docs/reviews/open-issues.md)):
+
+- WP1, open shells and linear molecules: UHF restarts from the alpha *and* beta orbitals (R-01),
+  3N − 5 vibrations for nearly linear molecules (R-02), q_el = 2S + 1 in the thermochemistry (R-03);
+  B1: UHF and ROHF orbitals in the orbital appendix (OI-01), Full-CI without beta electrons (OI-07);
+  B3: the app's thermochemistry footnote and its unit tests (OI-02, OI-12–OI-15).
+- R-16, SCF stability: every reported SCF solution is checked for a lower solution (`scf_stability`
+  check, follow or off); B2: PySCF confirmation of the instabilities and of large bases, and a second
+  SCF attempt with a level shift when UHF or ROHF does not converge (OI-03, OI-09–OI-11).
+- WP2, guards against silent wrong results (R-04, R-05, R-19, R-24, R-25, R-27); WP3, the QCISDTQ
+  quadruples equation and an independent reference program (R-06, R-07, R-32); WP4, CI that fails
+  when it should (R-08–R-11, R-31), and B4, the CI workflows (OI-17–OI-21, OI-34); WP5, releases from
+  a tag (R-12, R-13); WP6, Swift unit tests (R-14, R-23); WP7, terminology, constants, masses and
+  nuclear-motion assignments (R-18, R-20, R-28, R-29, R-33, R-34); WP8, shared helpers and the thread
+  count of the tensor products (R-26, R-30); WP9, one name for the program; B5, the developer
+  documentation (OI-22–OI-29).
+
+**Behaviour changes.** Inputs that 27.0 accepted and 28.0 refuses, and results that change:
+
+- **Element symbols in structure files (R-24):** two-letter element symbols are read only as written
+  in the periodic table ("Br", "Ho"). All-caps "BR", which 27.0 read as bromine, is now refused, and
+  so is "HO", which 27.0 read as holmium. Write the second letter in lower case.
+- A bond length R for a molecule of the menu such as N₂, CO or CH₄ is refused by the JSON input
+  instead of being ignored (R-05); a nuclear-motion grid that reaches r(O–H) > 3.5 bohr is refused
+  (R-04).
+- Results that change: UHF jobs that restart from earlier orbitals (R-01), the vibrations of nearly
+  linear molecules (R-02), S and G of open-shell molecules by R ln(2S + 1) and −RT ln(2S + 1) (R-03),
+  QCISDTQ energies (R-06), and the last digits of values that depend on the bohr and the masses
+  (CODATA 2018, WP7). Output files carry the SCF stability analysis and, where a lower solution
+  exists, a warning; the reported results are unchanged unless `scf_stability = follow` (R-16).
 
 **Work package WP1: open-shell and linear-molecule correctness.**
 
@@ -254,7 +287,8 @@ Maintenance release: the work packages of the review of 27.0
   the harmonic analysis treats it as linear (R-17).
 - Open-shell Full-CI warns when the Davidson iterations do not converge (R-22).
 - Orbitals of open shells (OI-01): UHF alpha and beta orbitals (occupations 1/0) and ROHF orbitals
-  (2/1/0) instead of "RHF canonical orbitals"; Full-CI also without beta electrons, e.g. the H atom (OI-07).
+  (2/1/0) instead of "RHF canonical orbitals"; Full-CI also without beta electrons, e.g. the H atom (OI-07);
+  the number of checks of a job test no longer depends on timing (OI-08; batch B1).
 - App texts and tests (batch B3): the thermochemistry footnote states q_el = 2S + 1 and what it
   neglects (OI-02; it said "closed-shell singlet (q_el = 1)"); unit tests pin the curve labels and
   the menu-molecule reason (OI-12) and decode the non-finite-result and nuclear-motion errors
@@ -637,6 +671,19 @@ behaviour changes. The developer names follow the program name ΨLab:
 
 Saved data are not affected: the molecules stay in `Application Support/ΨLab/`, and no settings
 key contained the old name.
+
+**Developer documentation (batch B5).** No code or number changes:
+
+- The H₂O/STO-3G QCISDTQ and Full-CI values in the WP3 entry are the stored CODATA 2018 values, and
+  the largest change of the stored reference energies through the new bohr is given per file (OI-22).
+- CISD(T) is stated as ΨLab's own definition (the QCISD(T) triples formula with CISD coefficients in
+  intermediate normalisation, f = 2); the comparison with Psi4's fnocc covers QCISD(T) only (OI-23).
+- The manual Xcode set-up (`app/SETUP.md`, "Adding to Xcode") names every Swift and every backend
+  source instead of stale lists (OI-24); the 26.0 entry, the 5.0 chapter (now "historical") and the
+  UI smoke counts are updated (OI-25); a dated note corrects the WP3 handover on macOS CI (OI-26).
+- The LiH aug-cc-pVTZ Full-CI reference is stored at the 27.0 geometry and is reached by *rhf-full*
+  (OI-27); the decisions on ⟨r⟩ in the level table and on the dense nuclear-motion limit are recorded
+  in the WP2 entry (OI-28, OI-29).
 
 ### 27.0
 **Exact solutions for every one-electron system of the menus: the hydrogen-like ions He⁺ … Ar¹⁷⁺ (an atom with the charge that leaves one electron) and the hydrogen molecule ion H₂⁺ in prolate spheroidal (elliptic) coordinates (lecture notes, pp. 60–67), with the job "Exact solution of the Schrödinger equation" and the method "Analytical solution".**
