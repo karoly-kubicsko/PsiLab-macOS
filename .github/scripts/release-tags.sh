@@ -6,10 +6,14 @@
 #   - the latest run of the backend workflow and the latest run of the app workflow both passed,
 #   - the app run still has its artifact ΨLab-app (CI artifacts are kept 90 days).
 # Runs considered: the push runs of main and the runs started by hand (workflow_dispatch, on any
-# ref); pull-request runs skip their jobs and other branches can cancel theirs.
+# ref); not pull-request runs (since B4, OI-19, they build, but they test the merge of a branch with
+# main, not a commit of main) and not the weekly scheduled run (rhf-full only).
 # A tag with a suffix (v28.0-rc1) becomes a prerelease and is never marked as the latest release;
 # a tag without one is marked as the latest unless a higher version is already released.
 # A release that exists is left unchanged. The script never creates, moves or deletes a tag.
+# 28.0 (B6, OI-06): the notes are a paragraph on the build (commit, app and backend runs, how to open
+# the unsigned app) followed by the section "### <numeric version>" of README.md of the tagged commit
+# (release-notes.sh); a tag whose README has no such section is not published.
 #
 # Environment:
 #   GH_REPO, GH_TOKEN  repository (owner/name) and token (contents: write, actions: read)
@@ -35,6 +39,7 @@ DRY_RUN=${DRY_RUN:-0}
 SUMMARY=${GITHUB_STEP_SUMMARY:-/dev/null}
 SERVER=${GITHUB_SERVER_URL:-https://github.com}
 APP_ARTIFACT="ΨLab-app"
+SCRIPTS=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ERRORS=0
 
 say() { echo "$1"; echo "- $1" >> "$SUMMARY"; }
@@ -126,6 +131,18 @@ publish() { # tag strict
   elif [ -n "$NUM" ] && [ "$NUM" != "$MV" ]; then
     REASONS+=("the tag names version $NUM, but MARKETING_VERSION of $SHA is $MV (xcode/project.yml); tag a commit whose version is $NUM, or name the tag v$MV")
   fi
+  # 28.0 (B6): the notes come from the section "### $NUM" of README.md of the commit (looked up only
+  # when the name, the commit and the version are right)
+  local README_FILE ENTRY=""
+  if [ ${#REASONS[@]} -eq 0 ]; then
+    README_FILE=$(mktemp)
+    if ! gh api -H "Accept: application/vnd.github.raw" "repos/$GH_REPO/contents/README.md?ref=$SHA" > "$README_FILE" 2> /dev/null; then
+      REASONS+=("README.md of $SHA cannot be read")
+    elif ! ENTRY=$(bash "$SCRIPTS/release-notes.sh" "$NUM" "$README_FILE" "$GH_REPO" "$TAG" 2> /dev/null); then
+      REASONS+=("README.md of $SHA has no section \"### $NUM\" (section Versions), from which the release notes are taken")
+    fi
+    rm -f "$README_FILE"
+  fi
   if [ ${#REASONS[@]} -gt 0 ]; then
     problem "$STRICT" "$TAG: not published: $(join "${REASONS[@]}"). Delete the tag (git push origin :refs/tags/$TAG) and push a correct one."
     return 0
@@ -200,11 +217,19 @@ publish() { # tag strict
       KIND="release, not marked as the latest (v$HIGHEST is higher)"
     fi
   fi
-  NOTES="ΨLab $VERSION for macOS 14 and later (Apple Silicon and Intel), built from $SHA by app run $(field run_number "$APP_RUN") (id $APP_ID); backend run $(field run_number "$BACKEND_RUN") (id $(field id "$BACKEND_RUN")) passed for the same commit. Unzip $ASSET; the app is not notarized: right-click ΨLab.app ▸ Open the first time, or run xattr -dr com.apple.quarantine ΨLab.app. What is new: README, section Versions."
+  NOTES="ΨLab $VERSION for macOS 14 and later (Apple Silicon and Intel), built from $SHA by app run $(field run_number "$APP_RUN") (id $APP_ID); backend run $(field run_number "$BACKEND_RUN") (id $(field id "$BACKEND_RUN")) passed for the same commit. Unzip $ASSET; the app is not notarized: right-click ΨLab.app ▸ Open the first time, or run xattr -dr com.apple.quarantine ΨLab.app."
   if [ -n "$SUFFIX" ]; then
     NOTES="Prerelease $VERSION (a test build of version $NUM, not the release). $NOTES"
   fi
+  local LINK="$SERVER/$GH_REPO/blob/$TAG/README.md#versions"
+  NOTES+=$'\n\n'"## What is new in $NUM"$'\n\n'"From README.md, section [Versions]($LINK)."$'\n\n'"$ENTRY"
+  # GitHub accepts at most 125000 characters
+  if [ "${#NOTES}" -gt 120000 ]; then
+    echo "::notice::$TAG: the README section of $NUM has ${#ENTRY} characters, too long for the release notes; they link to it instead"
+    NOTES="${NOTES%%"## What is new in $NUM"*}## What is new in $NUM"$'\n\n'"See README.md, section [Versions]($LINK)."
+  fi
   WORK=$(mktemp -d)
+  printf '%s\n' "$NOTES" > "$WORK/notes.md"
   gh api "repos/$GH_REPO/actions/artifacts/$(field id "$LIVE")/zip" > "$WORK/artifact.zip"
   unzip -q "$WORK/artifact.zip" -d "$WORK/artifact"
   if [ ! -f "$WORK/artifact/ΨLab.app.zip" ]; then
@@ -220,9 +245,10 @@ publish() { # tag strict
   fi
   if [ "$DRY_RUN" = 1 ]; then
     say "$TAG: DRY RUN, would publish \"$TITLE\" as a $KIND: gh release create $TAG $ASSET --verify-tag ${FLAGS[*]}"
+    echo "---- notes ($(wc -c < "$WORK/notes.md") bytes) ----"; cat "$WORK/notes.md"; echo "---- end of notes ----"
     return 0
   fi
-  gh release create "$TAG" "$WORK/$ASSET" --verify-tag --title "$TITLE" --notes "$NOTES" "${FLAGS[@]}"
+  gh release create "$TAG" "$WORK/$ASSET" --verify-tag --title "$TITLE" --notes-file "$WORK/notes.md" "${FLAGS[@]}"
   [ -n "$SUFFIX" ] || RELEASED+=("$VERSION")
   HAS_RELEASE["$TAG"]=1
   say "$TAG: published \"$TITLE\" as a $KIND: $SERVER/$GH_REPO/releases/tag/$TAG"

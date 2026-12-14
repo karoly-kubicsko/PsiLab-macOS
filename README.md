@@ -3304,7 +3304,9 @@ XcodeGen project spec in `xcode/project.yml`. See [`app/SETUP.md`](app/SETUP.md)
   `.github/scripts/release-tags.sh`). A release is published from a tag; a push to `main` alone
   publishes nothing.
   1. Set the version on `main`: `MARKETING_VERSION` in `xcode/project.yml` and `kProgramVersion`
-     in `backend/include/psilab/jobs.h` (the backend workflow fails when they differ).
+     in `backend/include/psilab/jobs.h` (the backend workflow fails when they differ), and the
+     build number `CURRENT_PROJECT_VERSION` in `xcode/project.yml` to its major number (28.0 → 28;
+     checked since 28.0, OI-06). Write the version's entry under *Versions* as `### <version>`.
   2. Push a tag `v<version>` on that commit of `main` or a later one, e.g.
      `git tag v28.0 <commit> && git push origin v28.0`. The tag may be pushed before the builds of
      the commit have finished.
@@ -3313,7 +3315,11 @@ XcodeGen project spec in `xcode/project.yml`. See [`app/SETUP.md`](app/SETUP.md)
      runs of `main` and runs started by hand) have both passed. It runs on the tag push and again
      whenever a backend or app run completes, so a tag waits for builds still going. The release
      holds the build of that app run (`PsiLab-<version>.app.zip`, title *ΨLab <version>*) and is
-     marked as the latest unless a higher version is already released.
+     marked as the latest unless a higher version is already released. Its notes are a paragraph
+     on the build (commit, app and backend runs) followed by the section `### <version>` of this
+     README at the tagged commit, with relative links made absolute
+     (`.github/scripts/release-notes.sh`; 28.0, B6; until 27.0 they only pointed to this section);
+     a tag whose README has no such section is refused.
   4. A tag with a suffix, e.g. `v28.0-rc1`, is published the same way as a **prerelease** and is
      never marked as the latest; only its numeric part is compared with `MARKETING_VERSION`.
   5. Otherwise the run fails with a message naming the cause, and nothing is published: a tag
