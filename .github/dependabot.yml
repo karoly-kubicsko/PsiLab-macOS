@@ -1,0 +1,16 @@
+# 28.0 (B4, OI-18): the actions of .github/workflows are pinned by commit SHA with the version as a
+# comment (e.g. `@<sha> # v7.0.1`); Dependabot proposes newer releases once a week, Monday 06:00
+# Europe/Budapest, all actions in one pull request (each pull request costs a backend run with a
+# macOS job, and an app run when app.yml changes).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Budapest
+    groups:
+      actions:
+        patterns: ["*"]

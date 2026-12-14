@@ -4,8 +4,17 @@ on:
   push:
     # 28.0 (R-12): branches only. A tag push (a release tag v*) would build the tagged commit a second
     # time (path filters are not evaluated for tags); releases.yml takes the push run of main.
-    branches: ["**"]
+    # 28.0 (B4, OI-19): main only (until B4 every branch, "**"); a branch is built through its pull
+    # request to main, so a branch with a pull request is no longer built twice.
+    branches: [main]
   pull_request:
+    branches: [main]
+  schedule:
+    # 28.0 (B4, OI-04): the job rhf-full once a week on main (schedules run on the default branch):
+    # Monday 00:17 UTC = 01:17 CET (winter) / 02:17 CEST (summer), Europe/Budapest; minute 17 avoids
+    # the load at the full hour. GitHub notifies the user who last changed this cron line; it
+    # disables the schedule after 60 days without activity in the (public) repository.
+    - cron: "17 0 * * 1"
   workflow_dispatch:
     inputs:
       full:
@@ -20,9 +29,11 @@ on:
 # most one pending run per group, so a third push while one run is going and one is waiting cancels
 # the waiting one ("Canceling since a higher priority waiting request ... exists"). Since 28.0 only
 # a tagged commit becomes a release; releases.yml names such a cancelled run, and
-# `gh workflow run <this file> --ref <tag>` builds the commit. A pull_request run from a branch of
-# this repository skips its jobs: the push run of the same commit already checks it, and its result
-# is shown on the pull request. Pull requests from forks are still built.
+# `gh workflow run <this file> --ref <tag>` builds the commit. 28.0 (B4, OI-19): a pull request to
+# main is built (it tests the merge with main); until B4 a pull_request run from a branch of this
+# repository skipped its jobs, because the push run of the branch checked the commit. The weekly
+# scheduled run has its own group (backend-schedule-main), so it never cancels a waiting push run
+# of main.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -33,12 +44,14 @@ permissions:
 
 jobs:
   build-and-test:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    # 28.0 (B4): every event but the weekly schedule, which runs rhf-full only (this job ran for the
+    # same commit on its push to main); pull requests are built (OI-19)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     # 28.0 (R-31): about 47 minutes (run 47734523594)
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # 28.0 (review of 27.0, R-12): MARKETING_VERSION (xcode/project.yml) is the version; the copy
       # kProgramVersion (jobs.h) must agree with it, and `psilab --version` is compared with it below
@@ -47,7 +60,7 @@ jobs:
 
       # 28.0 (R-31): Python 3.12 and the pinned NumPy of reference/requirements-ci.txt ("3.x" would
       # select 3.13 or later, on which geomeTRIC does not build)
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -67,6 +80,17 @@ jobs:
 
       - name: Test
         run: ctest --test-dir build --output-on-failure
+
+      # 28.0 (B4, OI-34): the largest deviation of the SO engine (MPn, CI-n, QCI-n, CC-n) from its
+      # brute-force reference energies, which psilab_so_tests prints also when it passes, but which
+      # --output-on-failure shows only on failure; taken from the ctest log (LastTest.log holds the
+      # output of passed tests too), the tests are not run again. Whether the margin to 1e-11 E_h suffices is B9.
+      - name: SO-engine deviation from the reference energies (OI-34)
+        run: |
+          line=$(grep -F 'largest |PsiLab - reference|' build/Testing/Temporary/LastTest.log | tail -n 1 || true)
+          if [ -z "$line" ]; then echo "::error::no 'largest |PsiLab - reference|' line in the ctest log"; exit 1; fi
+          echo "::notice title=SO engine (Linux)::$line"
+          echo "- SO engine (Linux): $line" >> "$GITHUB_STEP_SUMMARY"
 
       # 28.0 (OI-14): the JSON fixtures of the Swift unit tests (app/PsiLabTests/Fixtures) come from the
       # command-line programs, not from the C++ tests (R-14). Regenerate them with the build above into a
@@ -236,11 +260,11 @@ jobs:
   # Accelerate), and the installed terminal version: psilab must find its basis-set files in
   # <prefix>/share/psilab/basis through the executable's path, without the source tree.
   build-and-test-macos:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    if: github.event_name != 'schedule'
     runs-on: macos-26
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Configure (Apple clang, Accelerate)
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -250,6 +274,14 @@ jobs:
 
       - name: Test
         run: ctest --test-dir build --output-on-failure
+
+      # 28.0 (B4, OI-34): as on Linux
+      - name: SO-engine deviation from the reference energies (OI-34)
+        run: |
+          line=$(grep -F 'largest |PsiLab - reference|' build/Testing/Temporary/LastTest.log | tail -n 1 || true)
+          if [ -z "$line" ]; then echo "::error::no 'largest |PsiLab - reference|' line in the ctest log"; exit 1; fi
+          echo "::notice title=SO engine (macOS)::$line"
+          echo "- SO engine (macOS): $line" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Installed terminal version (job types, basis files from the installed copy)
         run: |
@@ -269,15 +301,15 @@ jobs:
   # Recomputes the stored reference values with PySCF (an independent program), so the
   # numbers the C++ tests compare with are reproducible.
   pyscf-reference:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     # 28.0 (R-31): about 27 minutes (run 47734523594; 41 minutes with the SCF stability check of the
     # four cc-pVTZ cases, run 48855485015, which therefore runs in its own job, pyscf-stability)
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -343,13 +375,13 @@ jobs:
   # runs in parallel with pyscf-reference (about 15 minutes; in pyscf-reference they took it to 41 of
   # its 60 minutes, run 48855485015). The same pinned Python packages as pyscf-reference.
   pyscf-stability:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -372,14 +404,15 @@ jobs:
           done
           if [ -n "$failed" ]; then echo "::error::--check failed at OMP_NUM_THREADS =$failed"; exit 1; fi
 
-  # On request only: every RHF reference case, including H2O/aug-cc-pCV5Z (341 functions), and
-  # every Full-CI case, including LiH/aug-cc-pCVTZ (11 million determinants).
+  # Every RHF reference case, including H2O/aug-cc-pCV5Z (341 functions), and every Full-CI case,
+  # including LiH/aug-cc-pCVTZ (11 million determinants). By hand with the input full, and (28.0, B4,
+  # OI-04) on the weekly schedule above, on main; until B4 by hand only.
   rhf-full:
-    if: github.event_name == 'workflow_dispatch' && inputs.full
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full)
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Build
         run: |

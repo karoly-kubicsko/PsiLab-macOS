@@ -70,8 +70,8 @@ same calculations run in the terminal on Linux and macOS
 ## Using the app
 
 - **Download**: the repository's **Releases** page has every version, 1.0 to the current one
-  (`PsiLab-<version>.app.zip`, built by CI from `main`); the newest build of a branch or pull
-  request is under *Actions* ▸ *app* ▸ the run ▸ *Artifacts* ▸ **ΨLab-app** (kept 90 days; it
+  (`PsiLab-<version>.app.zip`, built by CI from `main`); the newest build of a pull request is
+  under *Actions* ▸ *app* ▸ the run ▸ *Artifacts* ▸ **ΨLab-app** (kept 90 days; it
   contains `ΨLab.app.zip`). Unzip it; the app is not notarized: right-click `ΨLab.app` ▸ *Open*
   once, or run `xattr -dr com.apple.quarantine` on it.
 - **Sidebar**: the **molecule** (HeH⁺, H₂, LiH, H₂O, H₂O₂, NH₃; 9.0: the kept custom molecules by
@@ -422,6 +422,12 @@ UHF and ROHF/cc-pVTZ, O₂ UHF/cc-pVTZ). These ten cases and OH are PySCF refere
   3.16.0, PySCF 2.15.1, geomeTRIC 1.1.1); time limits for every job (build-and-test 90 min,
   pyscf-reference 60 min, the app job 280 min, 325 min since the unit tests of WP6); `.gitignore`
   covers `Testing/`, `build-*/`, `ui-smoke/`, `.venv/`, `.vscode/` and `.idea/`.
+- CI workflows (batch B4, PR #99): the actions run on Node 24 (checkout v7.0.1, setup-python v7.1.0,
+  upload-artifact v7.0.2), pinned by commit SHA and updated by Dependabot (OI-17, OI-18); backend
+  and app run on a push to `main`, on a pull request to `main` and by hand, no longer on a push to
+  any branch (OI-19); *rhf-full* runs weekly, Monday 01:17 CET / 02:17 CEST (OI-04); the runner
+  retry re-runs attempts 1 and 2 (OI-20) and names unfinished jobs (OI-21); both build-and-test
+  jobs print the largest SO-engine deviation (OI-34).
 
 **Work package WP5: the release pipeline (R-12, R-13).**
 
@@ -3200,13 +3206,32 @@ XcodeGen project spec in `xcode/project.yml`. See [`app/SETUP.md`](app/SETUP.md)
 
 ## Continuous integration
 
+- **When the workflows run** (28.0, B4): `backend.yml` and `app.yml` run on a push to `main`, on a
+  pull request to `main` (it builds the merge with `main`) and by hand (*Run workflow*); a push to
+  another branch starts nothing, and a tag push neither. `app.yml` runs only when `app/`,
+  `backend/`, `third_party/`, `xcode/` or `app.yml` changed. A newer push to a pull request cancels
+  its running build; on `main` a running build is not cancelled.
+- **Actions** are pinned by commit SHA, with the version as a comment (`@<sha> # v7.0.1`), and run
+  on Node 24. `.github/dependabot.yml` proposes newer versions once a week (Monday 06:00,
+  Europe/Budapest) in one pull request.
 - `.github/workflows/backend.yml` builds the C++ backend and runs its tests on `ubuntu-latest`
   (Python 3 + NumPy regenerate the expected reports and verify they are unchanged). A second job
-  installs PySCF and recomputes the stored integral and RHF reference values; run manually with
-  the input *full*, a third job checks every RHF case up to 341 basis functions. A macOS job
-  (`macos-26`, Apple clang, Accelerate) builds the backend and `psilab`, runs all tests, installs
-  `psilab` and runs an optimisation + frequencies + single-point job with it, with the basis-set
-  files taken from the installed copy.
+  installs PySCF and recomputes the stored integral and RHF reference values (a third, in
+  parallel, the SCF stability references at 1–4 threads). A macOS job (`macos-26`, Apple clang,
+  Accelerate) builds the backend and `psilab`, runs all tests, installs `psilab` and runs an
+  optimisation + frequencies + single-point job with it, with the basis-set files taken from the
+  installed copy. After the tests, the Linux and the macOS job print the largest deviation of the
+  SO engine from its brute-force reference energies (`largest |PsiLab - reference|`, from
+  `psilab_so_tests`; a notice on the run and a line in the job summary).
+- **rhf-full**, the job with every RHF case up to 341 basis functions, every Full-CI case and the
+  large gradient and job cases (about 1.7 h), runs by hand with the input *full* and **once a
+  week on `main`**: Monday 00:17 UTC, i.e. 01:17 CET in winter and 02:17 CEST in summer
+  (Europe/Budapest). The scheduled run runs only this job; the other jobs ran for the same commit
+  on its push to `main`. A failed scheduled run is shown under *Actions* ▸ *backend*; GitHub
+  notifies the user who last changed the `cron` line of `backend.yml` (or who re-enabled the
+  schedule), by e-mail if *Settings* ▸ *Notifications* ▸ *Actions* asks for failed workflows.
+  GitHub disables the schedule of a public repository after 60 days without activity in it;
+  *Actions* ▸ *backend* ▸ *Enable workflow* turns it on again.
 - `.github/workflows/app.yml` builds the universal ΨLab app on a `macos-26` runner (XcodeGen +
   Xcode), checks that the basis-set files are inside the bundle, runs a UI smoke test (launch, all
   tabs, potential-curve scans, menus, light and dark appearance; H₂O RHF, LiH Full-CI, an H₂ curve,
@@ -3280,8 +3305,9 @@ XcodeGen project spec in `xcode/project.yml`. See [`app/SETUP.md`](app/SETUP.md)
      `app.yml` changed).
   7. *Actions* ▸ *releases* ▸ *Run workflow* with a tag runs the same check by hand (without a
      tag it runs the job *repair* below).
-  A macOS job cancelled because no runner was found is re-run once, after 30 minutes, by
-  `.github/workflows/runner-retry.yml` (push runs of `main`; not a run cancelled by a person or by
+  A macOS job cancelled because no runner was found is re-run after 30 minutes, at most twice
+  (attempts 1 and 2; since B4, before once), by
+  `.github/workflows/runner-retry.yml` (push runs of `main`, not pull requests; not a run cancelled by a person or by
   a newer run). 23.0–27.0 published instead the first successful app build of `main` with a new
   `MARKETING_VERSION`, without the backend tests, and created its tag; each of those runs is
   listed on the workflow's page (*Publish the build of app run …*). Until 22.0 the app workflow

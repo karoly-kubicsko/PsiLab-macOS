@@ -8,7 +8,9 @@ on:
   push:
     # 28.0 (R-12): branches only. A tag push (a release tag v*) would build the tagged commit a second
     # time (path filters are not evaluated for tags); releases.yml takes the push run of main.
-    branches: ["**"]
+    # 28.0 (B4, OI-19): main only (until B4 every branch, "**"); a branch is built through its pull
+    # request to main. The path filters below apply to both events.
+    branches: [main]
     paths:
       - "app/**"
       - "backend/**"
@@ -16,6 +18,7 @@ on:
       - "xcode/**"
       - ".github/workflows/app.yml"
   pull_request:
+    branches: [main]
     paths:
       - "app/**"
       - "backend/**"
@@ -31,9 +34,9 @@ on:
 # most one pending run per group, so a third push while one run is going and one is waiting cancels
 # the waiting one ("Canceling since a higher priority waiting request ... exists"). Since 28.0 only
 # a tagged commit becomes a release; releases.yml names such a cancelled run, and
-# `gh workflow run <this file> --ref <tag>` builds the commit. A pull_request run from a branch of
-# this repository skips its jobs: the push run of the same commit already checks it, and its result
-# is shown on the pull request. Pull requests from forks are still built.
+# `gh workflow run <this file> --ref <tag>` builds the commit. 28.0 (B4, OI-19): a pull request to
+# main is built (it tests the merge with main); until B4 a pull_request run from a branch of this
+# repository skipped its job, because the push run of the branch checked the commit.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -45,7 +48,6 @@ permissions:
 
 jobs:
   build-app:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: macos-26
     # 28.0 (review of 27.0, R-08): build about 6 min, the four UI smoke shards at most 60 min each;
     # (R-14) the unit tests at most 30 min to build and 15 min to run
@@ -53,7 +55,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # 28.0 (R-09): the accessibility helper of the UI smoke test, compiled first so that an error
       # in it stops the job before the app build; `trusted` says whether the runner lets it read
@@ -202,7 +204,7 @@ jobs:
       - name: Package
         run: ditto -c -k --keepParent "build/app/ΨLab.app" "ΨLab.app.zip"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ΨLab-app
           path: ΨLab.app.zip
@@ -275,21 +277,21 @@ jobs:
           pkill -x "ΨLab" || true
           bash xcode/ci/ui_smoke_crashes.sh ui-smoke
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: ui-smoke
           path: ui-smoke
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: build-log
           path: build.log
 
       # 28.0 (R-14): the log and the result bundle of the unit tests
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: unit-tests
