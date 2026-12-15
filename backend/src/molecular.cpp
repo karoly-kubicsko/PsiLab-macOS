@@ -65,8 +65,14 @@ ClassCost class_cost(int la, int lb, int lc, int ld) {
 // with H2O and LiH in aug-cc-pV5Z on a 2.1 GHz x86-64 core (Apple silicon cores are faster).
 constexpr double kSecondsPerUnit = 1.14e-9;
 constexpr double kSecondsPerStoredIntegral = 3.5e-9;
-// 28.0 (R-16): Fock builds of one SCF stability analysis (see prepare_molecular)
-constexpr int kStabilityFockBuilds = 25;
+// 28.0 (R-16): Fock builds of one SCF stability analysis (estimate_stability_seconds). Batch B7 (OI-31): recalibrated
+// with the analysis reusing the SCF's builder, on an Intel Xeon at 2.10 GHz with 4 threads (median of 5), where the
+// cost model above predicts the RHF of integral-direct H2CO/aug-cc-pVTZ as 10.9 s against 10.8 s measured: its
+// analysis takes 18.2 s, 30 builds (25 gave 15 s against 13.1 s on the machine of R-16). With stored integrals one
+// Davidson pass over them contracts several trial densities and costs more than one Fock build: H2O/aug-cc-pVTZ,
+// H2CO/cc-pVTZ and NH2 UHF/aug-cc-pVTZ take 50, 39 and 55 builds (0.40, 0.26, 0.44 s; predicted 0.24, 0.20, 0.24 s,
+// within the factor 2 of the model).
+constexpr int kStabilityFockBuilds = 30;
 
 std::string angstrom_bohr(double bohr) {
     return strprintf_cut(1024, "%.6f \xC3\x85 (%.6f bohr)", bohr * kBohrInAngstrom, bohr);
@@ -417,6 +423,13 @@ double estimate_rhf_seconds(const BasisSet& basis, bool eri_stored, int threads,
     return iterations * one_pass;
 }
 
+double estimate_stability_seconds(const BasisSet& basis, bool eri_stored, int threads, bool reuse) {
+    const double with_integrals = estimate_rhf_seconds(basis, eri_stored, threads, kStabilityFockBuilds);
+    if (!eri_stored || !reuse) return with_integrals;
+    // stored integrals of the SCF reused: the builds only (estimate_rhf_seconds less its one integral pass)
+    return with_integrals - estimate_rhf_seconds(basis, true, threads, 0);
+}
+
 MolecularResult prepare_molecular(const MolecularInput& input) {
     const std::string problem = validate_molecular(input);
     if (!problem.empty()) throw std::runtime_error(problem);
@@ -487,10 +500,13 @@ MolecularResult prepare_molecular(const MolecularInput& input) {
         estimate_rhf_seconds(r.basis, e.eri_stored, e.threads, expected_scf_iterations(r.molecule.name));
     e.total_seconds = e.rhf_seconds;
     // 28.0 (R-16): the stability analysis of a stable solution costs about as much as kStabilityFockBuilds SCF
-    // iterations (measured 20-25: the Davidson iterations, whose kinds share one pass over the integrals) plus,
-    // with stored integrals, their computation once more; an instability adds the SCF iterations of the search
-    if (r.input.scf_stability != "off")
-        e.stability_seconds = estimate_rhf_seconds(r.basis, e.eri_stored, e.threads, kStabilityFockBuilds);
+    // iterations (the Davidson iterations, whose kinds share one pass over the integrals); an instability adds the
+    // SCF iterations of the search. Batch B7 (OI-31): a single point reuses the SCF's stored integrals; where no
+    // builder is at hand (jobs) they are computed once more
+    if (r.input.scf_stability != "off") {
+        e.stability_seconds = estimate_stability_seconds(r.basis, e.eri_stored, e.threads, true);
+        e.stability_new_builder_seconds = estimate_stability_seconds(r.basis, e.eri_stored, e.threads, false);
+    }
     const auto ab = alpha_beta_electrons(r.molecule.electrons(), r.input.multiplicity);
     if (uses_so_engine(r.input.method, r.reference)) {
         const int nbf = r.basis.n_functions;
