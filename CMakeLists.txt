@@ -336,6 +336,11 @@ target_compile_definitions(psilab_so_tests PRIVATE
 add_test(NAME psilab_so_tests COMMAND psilab_so_tests)
 set_tests_properties(psilab_so_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 3600)
+# 28.0 (B9, OI-35): the quadruples of LiH/6-31G (CISDTQ, CCSDTQ, QCISDTQ; LONG_TIME_NOTE). Label long: the
+# push and pull-request jobs run ctest -LE long, the weekly job rhf-full runs ctest -L long.
+add_test(NAME psilab_so_long_tests COMMAND psilab_so_tests long)
+set_tests_properties(psilab_so_long_tests PROPERTIES LABELS long
+  ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 7200)
 
 # ΨLab 28.0 (review of 27.0, R-16): SCF stability analysis (RHF, UHF, ROHF; check, follow, off) against
 # PySCF, its warnings in the output file, the result and the JSON, and the jobs that run it.

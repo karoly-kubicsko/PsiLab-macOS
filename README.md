@@ -385,7 +385,12 @@ UHF and ROHF/cc-pVTZ, O₂ UHF/cc-pVTZ). These ten cases and OH are PySCF refere
   QCISD, QCISD(T), QCISDT and QCISDTQ to 1 × 10⁻¹⁰ E_h (largest error 1.7 × 10⁻¹¹ E_h, that of the
   SCF); the errors of CISD and CISD(T) are printed.
 - Tolerances (R-32): the spin-orbital methods agree with the reference within 1 × 10⁻¹¹ E_h
-  (largest deviation 2.2 × 10⁻¹² E_h; 27.0 tested 2 × 10⁻⁸ and claimed 10⁻¹²); the RHF test
+  (largest deviation 2.2 × 10⁻¹² E_h; 27.0 tested 2 × 10⁻⁸ and claimed 10⁻¹²). B9 (OI-34): the
+  2.2 × 10⁻¹² E_h (Linux and macOS, every CI run) is LiH/6-31G MP2 and an error of the stored
+  reference: MP2 is not stationary in the orbital rotations, and `so_brute_force.py` stops PySCF's
+  SCF at an orbital gradient of 10⁻¹⁰; with PySCF at 10⁻¹² ΨLab's MP2 agrees within 2.4 × 10⁻¹³
+  E_h. Each case now prints SCF − reference and its largest deviations of E and of E − E_SCF;
+  the methods with single excitations agree within 8.1 × 10⁻¹³ E_h. The RHF test
   compares the kinetic energy with PySCF (1 × 10⁻⁸ E_h; largest deviation 7.3 × 10⁻⁹ E_h) instead
   of the virial ratio (2 ± 5 × 10⁻³); the `psilab_example*` tests compare key values of their
   output files with stored values (`backend/tests/data/example_values.txt`) instead of the exit
@@ -1474,8 +1479,9 @@ with the CISD coefficients in intermediate normalisation; Psi4's fnocc has no CI
 **Verified** (`psilab_so_tests`, references from
 `reference/so_brute_force.py`, which evaluates every method from its definition with sparse matrices
 over all determinants, independently of the generated equations): all 16 methods for H₂O (RHF),
-OH and CH₂ (UHF) in STO-3G and LiH/6-31G agree within 1e-11 Eₕ; MP2, CISD, CCSD and CCSD(T) with
-RHF and UHF agree with PySCF within 1e-11 Eₕ.
+OH and CH₂ (UHF) in STO-3G and LiH/6-31G agree within 1e-11 Eₕ (28.0, B9: the quadruples of
+LiH/6-31G, skipped until B9, run in the weekly test `psilab_so_long_tests`, ctest label `long`);
+MP2, CISD, CCSD and CCSD(T) with RHF and UHF agree with PySCF within 1e-11 Eₕ.
 
 **Analytic gradients and Hessians.** The engine differentiates the Lagrangian L = E + Σ λ R
 (Λ equations by reverse mode), builds relaxed one- and two-particle densities, and solves the
