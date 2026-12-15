@@ -35,8 +35,42 @@
 #  - Each shard writes OUT/assertions-<shard>.txt (PASS/FAIL lines) and, as its last line,
 #    OUT/sentinel-<shard>.txt; the check step of app.yml fails the job when a sentinel is missing.
 #    Crash reports are collected by a separate step (xcode/ci/ui_smoke_crashes.sh).
-# Every UI string the script matches is that of 27.0; 28.0 (WP7, R-28) also writes Full-CI in the
+# Every UI string the script matched until B8 is that of 27.0; 28.0 (WP7, R-28) also writes Full-CI in the
 # output files and reports, where 27.0 wrote the name with a space, which the script never matched.
+#
+# 28.0 (B8: OI-32, OI-33, and end-to-end checks of B1 and B3). The expected texts are those of the Swift
+# source, the numbers those of the terminal version for the same input.
+#  - The app's own texts (OI-32):
+#    - the alert "Saved molecules" (R-23): a damaged Molecules.json is put into the app's container
+#      before a launch; the alert's title and message (the file, the reason "invalid data", its copy
+#      Molecules-unreadable-<time>.json), the file left byte for byte, the copy's bytes; afterwards the
+#      files are restored; OK closes the alert (read from every window) (shard 3, 6a-6c);
+#    - RHF for the triplet O2 (WP6b, D2): the red message under Reference, the backend's refusal, the
+#      Run bar (the app's message: the launch task called run()), Run disabled (AXEnabled, `axtool
+#      enabled`); UHF chosen in the Reference menu: Run enabled, the red message under Reference and the
+#      refusal gone (shard 4, a1f-a1g). The app's message of the launch stays in the Run bar and the
+#      detail pane after UHF is chosen: an app defect, reported (a warning), not asserted;
+#    - the OH radical (78, shard 3): besides the backend's message from the estimate, the app's own
+#      message under Multiplicity (spinProblem), the line of the Run bar and Run disabled.
+#  - The orbitals of an open shell (B1, OI-01): O2 UHF, the sets "UHF canonical alpha orbitals" and
+#    "... beta orbitals" (segments of the set picker, in the accessibility tree), the HOMO of each with
+#    its energy and "occupied (1 alpha electron)" / "(1 beta electron)", no "RHF canonical orbitals"
+#    (shard 4, a1h-a1i).
+#  - The thermochemistry footnote (B3, OI-02): q_el = 3 and the entropy R ln 3 in the electronic row of
+#    triplet O2 (a1e, shard 4), q_el = 1 for the closed shell LiH (34, shard 2); the footnote of 28.0
+#    (q_el = 2S + 1) and not the closed-shell footnote of 27.0.
+#  - scroll_shot (OI-33) passes only if the text is verified fully in view: its frame inside the visible
+#    part of the content pane and the element on top at the text in the pane. Until B8 a text partly in
+#    view (half under the controls above the pane) passed. axtool's "diag:" lines show what each attempt
+#    (AXScrollToVisible, the scroll bar, the scroll wheel) did. AXScrollToVisible does nothing on the
+#    runners: SwiftUI's static texts offer no actions, their parent is the scroll area itself, and the
+#    call answers success (run 49561977262); the scroll bar, set in steps toward the goal, does the work.
+#    The H2+ Analytic screenshots (x10-x12) are taken with the sidebar hidden: their headings lie partly
+#    under the sidebar on the runner's 1024-pt screen.
+#  - The molecule menu (76, a1c) is opened by its pop-up button; until B8 the press hit the heading
+#    "Atom/Molecule", and the screenshots showed no menu.
+#  New helpers: expect_after (a cell of a table row), expect_enabled (AXEnabled), check (files on the
+#  runner); `axtool text --all-windows` (an alert as a sheet or as a window of its own).
 #
 # Usage: ui_smoke.sh path/to/ΨLab.app output-dir [shard]
 #   shard 1, 2, 3 or 4; "all" (the default) runs the four one after the other.
@@ -67,6 +101,7 @@ rm -f "$OUT/sentinel-$SHARD.txt"
 PASSED=0
 FAILED=0
 CURRENT=""   # the dump whose tab is still on screen (an expectation that misses reads it again)
+READ_ALL=""  # 28.0 (B8): "--all-windows" while CURRENT is a dump of every window (the alert of Molecules.json)
 echo "== UI smoke test, shard $SHARD of 4, started $(date -u '+%Y-%m-%d %H:%M:%S') UTC"
 
 # ---- results ----------------------------------------------------------------------------------
@@ -465,9 +500,9 @@ print_shot() {   # $1 = screenshot name
 }
 
 # ---- reading the window ---------------------------------------------------------------------------
-read_window() {   # $1 = output file, $2 = control to press first ("" = none)
+read_window() {   # $1 = output file, $2 = control to press first ("" = none); READ_ALL: every window
     if [ -n "$AX" ]; then
-        if [ -n "$2" ]; then with_timeout 60 "$AX" text --press "$2" > "$1"; else with_timeout 60 "$AX" text > "$1"; fi
+        if [ -n "$2" ]; then with_timeout 60 "$AX" text --press "$2" ${READ_ALL:+"$READ_ALL"} > "$1"; else with_timeout 60 "$AX" text ${READ_ALL:+"$READ_ALL"} > "$1"; fi
     else
         with_timeout 90 osascript "$OUT/tab.applescript" "$2" > "$1"
     fi
@@ -497,8 +532,9 @@ ax_tree() {   # $1 = file prefix
 
 # 28.0: a dump that is empty, was killed by its time limit or could not click its target fails,
 # with the dump's and the tab's name.
-dump_tab() {   # $1 = file prefix, $2 = element to click ("" = none), $3 = the tab (for messages)
+dump_tab() {   # $1 = file prefix, $2 = element to click ("" = none), $3 = the tab (for messages), $4 = --all-windows (B8)
     local name="$1" what="${3:-${2:-the window}}" rc
+    READ_ALL="${4:-}"
     echo "::group::UI text: $name"
     read_window "$OUT/$name.txt" "$2"
     rc=$?
@@ -539,6 +575,10 @@ view_shot() {   # $1 = file prefix, $2 = View menu item
 # and tries AXScrollToVisible, then the pane's scroll bar, then scroll-wheel events; it says which
 # worked (an AXScrollToVisible error is printed, not swallowed). A text that is not found or not
 # brought into view fails; the 27.0 fallback "every scroll bar to the end" is gone.
+# 28.0 (B8, OI-33): whichever way it scrolled, the step passes only if the text is verified fully in view
+# (its frame inside the visible part of the pane, and the element on top at the text is in the pane);
+# "partly in view, as far as the pane scrolls" is no longer accepted. The "diag:" lines of axtool are
+# the evidence of what each attempt did.
 scroll_shot() {   # $1 = screenshot name, $2 = static text to scroll to
     local r rc
     CURRENT=""
@@ -597,6 +637,54 @@ expect_absent() {   # $1 = dump, $2 ... = texts that must not occur
         if grep -qF -- "$p" "$OUT/$name.txt" 2>/dev/null; then fail "$name" "unexpected text \"$p\""; else pass "$name" "no \"$p\""; fi
     done
 }
+# 28.0 (B8): a cell of a table row. The cells of a row are consecutive lines of the text dump: line N
+# after the first line that is exactly ANCHOR must be exactly TEXT (read again as expect_mode does).
+expect_after() {   # $1 = dump, $2 = anchor line, $3 = N, $4 = text
+    local name="$1" anchor="$2" n="$3" want="$4" got tries=0
+    while :; do
+        got=$(awk -v n="$n" -v a="$anchor" 'f { k++; if (k == n) { print; exit } } !f && $0 == a { f = 1 }' "$OUT/$name.txt" 2>/dev/null)
+        if [ "$got" = "$want" ] || [ "$CURRENT" != "$name" ] || [ "$tries" -ge 2 ]; then break; fi
+        tries=$((tries + 1))
+        sleep 5
+        echo "reading $name again (line $n after \"$anchor\" is \"$got\", not yet \"$want\")"
+        read_window "$OUT/$name.txt" ""
+    done
+    if [ "$got" = "$want" ]; then
+        pass "$name" "line $n after \"$anchor\": \"$want\""
+    else
+        fail "$name" "expected line $n after \"$anchor\" to be \"$want\", found \"${got:-no such line}\""
+    fi
+}
+# 28.0 (B8, OI-32): whether a control is enabled (AXEnabled, read by `axtool enabled`). "yes" is read up
+# to three times 5 s apart: the Run button follows the estimate of the new inputs, which the backend
+# computes after a change; "no" is read once.
+expect_enabled() {   # $1 = label, $2 = control, $3 = yes or no, $4 ... = roles
+    local label="$1" control="$2" want="$3" r tries=0
+    shift 3
+    CURRENT=""
+    while :; do
+        if [ -n "$AX" ]; then r=$(with_timeout 60 "$AX" enabled "$control" "$@"); else r="no axtool: AXEnabled cannot be read"; fi
+        echo "$r"
+        case "$r" in "ENABLED $want "*|"ENABLED $want") break ;; ENABLED*) ;; *) break ;; esac
+        if [ "$want" != yes ] || [ "$tries" -ge 2 ]; then break; fi
+        tries=$((tries + 1))
+        sleep 5
+    done
+    case "$r" in
+        "ENABLED $want "*|"ENABLED $want") pass "$label" "$control enabled: $want ($(head -n 1 <<< "$r"))" ;;
+        *) fail "$label" "expected $control enabled: $want; $(head -n 1 <<< "$r")" ;;
+    esac
+}
+# 28.0 (B8): a check of the files on the runner (Molecules.json and its copy): PASS if the command succeeds.
+check() {   # $1 = label, $2 = what is checked, $3 ... = the command
+    local label="$1" what="$2"
+    shift 2
+    if "$@"; then pass "$label" "$what"; else fail "$label" "not so: $what"; fi
+}
+# 28.0 (B3, OI-02; B8): the footnote of the thermochemistry view (JobViews.swift, ThermoNotes.footnote)
+THERMO_FOOTNOTE="Constants: CODATA 2018; masses of the most abundant isotopes (AME 2020). Electronic partition function q_el = 2S + 1, the spin degeneracy of the electronic ground state; spatial degeneracy (e.g. the ²Π ground state of OH), spin–orbit splitting and excited electronic states are neglected."
+# the app's own messages of WP6b (D1, D2): the line of the Run bar (SidebarView.swift, runBar)
+RUN_BAR_INPUT_PROBLEM="Not possible with these settings (see Charge, Multiplicity and Reference)."
 
 # ---- actions -------------------------------------------------------------------------------------
 relaunch() {   # $@ = launch arguments
@@ -743,12 +831,22 @@ shard_1() {
     view_tab "x9-h2plus-analytic" "Analytic"
     sleep 8
     print_shot "x9-h2plus-analytic"
+    # 28.0 (B8, OI-33): on the 1024-pt screen of the runner the content of Methods ▸ Analytic of H₂⁺ is wider
+    # than the detail column (scroll area x 275 w 823, the window 1024 wide) and lies partly under the
+    # sidebar: the headings at x 295 were covered up to x ≈ 330 (run 49561977262: the element on top at
+    # (325, 190) was the sidebar's scroll area). Until B8 they passed as "in view" (only the vertical
+    # position was checked). The sidebar is hidden for these three screenshots and shown again afterwards.
+    press_control "Hide Sidebar" AXButton
+    sleep 2
     scroll_shot "x10-h2plus-analytic-functions" "Separated functions X(ξ), Y(η) and Φ along the axis"
     scroll_shot "x11-h2plus-analytic-plane" "Φ in the plane through the nuclei"
     scroll_shot "x12-h2plus-analytic-density" "Probability density |Φ|²"
     sleep 6
     shot "x12b-h2plus-analytic-density"
     print_shot "x12b-h2plus-analytic-density"
+    press_control "Show Sidebar" AXButton
+    sleep 2
+    shot "x12c-h2plus-sidebar-shown"
     pkill -x "ΨLab" || true
     sleep 3
     open -n "$APP" --args -appearanceChoice dark -psilabMolecule H2 -psilabCharge 1 -psilabMultiplicity 2 -psilabR 1.3 -psilabExact YES
@@ -1087,6 +1185,13 @@ shard_2() {
     expect "33-lih-ccsd-t-frequencies" "1449.12 cm⁻¹"
     view_tab "34-lih-ccsd-t-thermochemistry" "Thermochemistry"
     expect_line "34-lih-ccsd-t-thermochemistry" "-8.0179055926"
+    # 28.0 (B8; B3, OI-02): a closed-shell singlet keeps q_el = 1 in the electronic row (cells: E, C_V, S in
+    # cal and J, q; terminal version: "Electronic 0.0000 0.0000 0.0000 0.0000 1.000000e+00", "(q_el = 1)"),
+    # under the footnote of 28.0 (q_el = 2S + 1), without the footnote of 27.0
+    expect_after "34-lih-ccsd-t-thermochemistry" "Electronic" 3 "0.0000"
+    expect_after "34-lih-ccsd-t-thermochemistry" "Electronic" 5 "1.000000e+00"
+    expect_line "34-lih-ccsd-t-thermochemistry" "$THERMO_FOOTNOTE"
+    expect_absent "34-lih-ccsd-t-thermochemistry" "closed-shell singlet (q_el = 1)"
 
     echo "== H2O opt+freq+SP: RHF/aug-cc-pVDZ geometry and frequencies, CCSD(T)/aug-cc-pVTZ single point"
     relaunch -appearanceChoice light -psilabMolecule H2O -psilabBasis aug-cc-pVDZ -psilabMethod RHF -psilabJob opt+freq+sp -psilabSPMethod "CCSD(T)" -psilabSPBasis aug-cc-pVTZ -psilabR 1.0 -psilabAngle 110 -psilabAutoRun YES
@@ -1193,6 +1298,62 @@ shard_3() {
     view_tab "69-orbitals-view-menu" "Orbitals"
     expect_line "69-orbitals-view-menu" "-1.597448"
 
+    # --- 28.0 (B8, OI-32; R-23): a Molecules.json that cannot be read -----------------------------------
+    # The app (sandboxed) keeps its molecules in Application Support/ΨLab/Molecules.json of its container
+    # (CustomMolecules.swift, MoleculeStore.fileURL). A damaged file (cut off: not valid JSON) is put there
+    # before a launch: the alert "Saved molecules" names the file, the reason and a copy next to it
+    # (MoleculeStore.load; reason "invalid data" for data that is not JSON), and the file is left as it
+    # is. Afterwards the files are restored, so that the custom molecules below start as before.
+    echo "== 28.0 (B8): a damaged Molecules.json: the alert \"Saved molecules\", the file kept, a copy next to it"
+    local store_dir="$HOME/Library/Containers/org.psilab.PsiLab/Data/Library/Application Support/ΨLab"
+    local store kept="" damaged copies ncopies backup f
+    store="$store_dir/Molecules.json"
+    damaged="$OUT/Molecules-damaged.json"
+    pkill -x "ΨLab" || true
+    sleep 3
+    mkdir -p "$store_dir"
+    if [ -e "$store" ]; then kept="$OUT/Molecules-before-b8.json"; mv "$store" "$kept"; fi
+    find "$store_dir" -maxdepth 1 -name 'Molecules-unreadable-*.json' | sort > "$OUT/molecules-copies-before.txt"
+    # shellcheck disable=SC2016  # CO$_2$ is the LaTeX name of a kept molecule, not an expansion
+    printf '[\n  {\n    "title" : "CO$_2$",\n    "atoms" : [\n' > "$damaged"
+    cp "$damaged" "$store"
+    relaunch -appearanceChoice light -psilabMolecule H2O -psilabBasis STO-3G -psilabMethod RHF
+    dump_tab "6a-molecules-json-alert" "" "the windows (alert of Molecules.json)" --all-windows
+    print_shot "6a-molecules-json-alert"
+    copies=$(find "$store_dir" -maxdepth 1 -name 'Molecules-unreadable-*.json' | sort | comm -13 "$OUT/molecules-copies-before.txt" -)
+    ncopies=$(printf '%s' "$copies" | grep -c .)
+    check "6a-molecules-json-file" "Molecules.json is left as it is (the same bytes as the damaged file)" cmp -s "$damaged" "$store"
+    if [ "$ncopies" -eq 1 ]; then
+        backup="$copies"
+        pass "6a-molecules-json-copy" "one copy next to it: $(basename "$backup")"
+        check "6a-molecules-json-copy" "the copy holds the bytes of the damaged file" cmp -s "$damaged" "$backup"
+        expect_line "6a-molecules-json-alert" "Saved molecules" \
+            "The kept molecules in $store could not be read (invalid data). The file was copied to $backup; the molecule menu starts empty. Molecules.json is replaced only when a molecule is kept, changed or removed."
+    else
+        fail "6a-molecules-json-copy" "expected one new Molecules-unreadable-*.json next to Molecules.json, found $ncopies: $(printf '%s' "${copies:-none}" | paste -sd ';' -)"
+        expect_line "6a-molecules-json-alert" "Saved molecules"
+        expect "6a-molecules-json-alert" "The kept molecules in $store could not be read (invalid data). The file was copied to "
+    fi
+    # The OK button closes the alert, but AXPress answers AXError -25205 (run 49561977262: the sheet is gone
+    # in the screenshot): the verdict is whether the alert is gone, read from every window.
+    if [ -n "$AX" ]; then with_timeout 60 "$AX" press "OK" AXButton; fi
+    sleep 2
+    dump_tab "6b-molecules-json-alert-closed" "" "the windows after OK" --all-windows
+    expect_absent "6b-molecules-json-alert-closed" "Saved molecules" "could not be read"
+    pkill -x "ΨLab" || true
+    sleep 3
+    # restore: the damaged file and its copies go (into the artifact), the earlier Molecules.json comes back
+    while IFS= read -r f; do [ -n "$f" ] && mv "$f" "$OUT/"; done <<< "$copies"
+    rm -f "$store"
+    if [ -n "$kept" ]; then mv "$kept" "$store"; fi
+    if [ -n "$kept" ]; then
+        check "6c-molecules-json-restored" "Molecules.json of the earlier steps is back" test -s "$store"
+    else
+        check "6c-molecules-json-restored" "no Molecules.json, as before the step" test ! -e "$store"
+    fi
+    check "6c-molecules-json-restored" "no copy of the damaged file is left next to Molecules.json" \
+        cmp -s "$OUT/molecules-copies-before.txt" <(find "$store_dir" -maxdepth 1 -name 'Molecules-unreadable-*.json' | sort)
+
     # --- ΨLab 9.0: custom molecules ------------------------------------------------------------------
     # The sandboxed app reads files only through the file panel, so the structures are passed as text
     # (-psilabStructure); the molecule is kept in the molecule menu by its name (CO$_2$ drawn as CO₂).
@@ -1203,6 +1364,7 @@ shard_3() {
     view_tab "70-co2-custom-summary" "Summary"
     print_shot "70-co2-custom-summary"
     expect "70-co2-custom-summary" "CO₂ · 3 atoms · 22 electrons · from co2.xyz"
+    expect_absent "70-co2-custom-summary" "could not be read"   # 28.0 (B8): Molecules.json restored above
     expect_line "70-co2-custom-summary" "-187.6643575695"
     view_tab "71-co2-custom-optimisation" "Optimisation"
     print_shot "71-co2-custom-optimisation"
@@ -1221,7 +1383,8 @@ shard_3() {
     view_tab "75-ch4-custom-frequencies" "Frequencies"
     print_shot "75-ch4-custom-frequencies"
     expect "75-ch4-custom-frequencies" "1424.19 cm⁻¹"
-    press_control "Atom/Molecule"
+    # 28.0 (B8): the pop-up itself (until B8 the heading "Atom/Molecule" was pressed: no menu was open)
+    press_control "Atom/Molecule" AXPopUpButton AXMenuButton
     sleep 2
     shot "76-molecule-menu-with-custom-molecules"
     print_shot "76-molecule-menu-with-custom-molecules"
@@ -1237,6 +1400,13 @@ shard_3() {
     relaunch -appearanceChoice light -psilabStructure $'2\nOH\nO 0 0 0\nH 0 0 0.97\n' -psilabStructureName oh.xyz -psilabBasis aug-cc-pVDZ -psilabMethod RHF
     dump_tab "78-oh-radical-refused" ""
     expect "78-oh-radical-refused" "9 electrons cannot have spin multiplicity 1"
+    # 28.0 (B8, OI-32): the line above is the backend's (scf_open.cpp, alpha_beta_electrons), from the
+    # estimate: a custom molecule sends its own multiplicity (1 for an .xyz file), and the estimate is asked
+    # also when the inputs have a problem. The app shows its own check as well (WP6b, D1): the message under
+    # Multiplicity (AppModel.spinProblem), the line of the Run bar, and Run disabled.
+    expect_line "78-oh-radical-refused" "9 electrons and multiplicity 1 do not fit: an odd number of electrons needs an even multiplicity." \
+        "$RUN_BAR_INPUT_PROBLEM"
+    expect_enabled "78-oh-run-disabled" "Run" no AXButton
     relaunch -appearanceChoice light -psilabStructure $'2\nRbH\nRb 0 0 0\nH 0 0 2.37\n' -psilabStructureName rbh.xyz -psilabBasis aug-cc-pVDZ -psilabMethod RHF
     dump_tab "79-rbh-refused" ""
     expect "79-rbh-refused" "aug-cc-pVDZ is not available for Rb"
@@ -1377,17 +1547,94 @@ shard_4() {
     view_tab "a1b-o2-ump2-frequencies" "Frequencies"
     print_shot "a1b-o2-ump2-frequencies"
     expect "a1b-o2-ump2-frequencies" "1412.71 cm⁻¹"
+    # 28.0 (B8; B3, OI-02): the thermochemistry of the triplet: q_el = 2S + 1 = 3 in the electronic row, and
+    # its entropy R ln 3 (terminal version: "Electronic 0.0000 0.0000 2.1832 9.1344 3.000000e+00",
+    # "triplet (q_el = 3)"), with the footnote of 28.0 and without the closed-shell footnote of 27.0
+    view_tab "a1e-o2-ump2-thermochemistry" "Thermochemistry"
+    print_shot "a1e-o2-ump2-thermochemistry"
+    expect_after "a1e-o2-ump2-thermochemistry" "Electronic" 3 "2.1832"
+    expect_after "a1e-o2-ump2-thermochemistry" "Electronic" 4 "9.1344"
+    expect_after "a1e-o2-ump2-thermochemistry" "Electronic" 5 "3.000000e+00"
+    expect_line "a1e-o2-ump2-thermochemistry" "$THERMO_FOOTNOTE"
+    expect_absent "a1e-o2-ump2-thermochemistry" "closed-shell singlet (q_el = 1)"
     # 16.0: the segmented controls of the sidebar (Hessian: Initial | CalcFC | CalcAll | RecalcFC) lie
     # inside the 340-pt panel
     layout "a1d-sidebar-controls"
     expect_re "layout-a1d-sidebar-controls" "Initial|CalcFC|RecalcFC"
     # the molecule menu of 15.0: the molecules (built in and with fixed geometries) and the atoms
-    press_control "Atom/Molecule"
+    # 28.0 (B8): the pop-up itself (until B8 the heading "Atom/Molecule" was pressed: no menu was open)
+    press_control "Atom/Molecule" AXPopUpButton AXMenuButton
     sleep 2
     shot "a1c-molecule-menu-15"
     print_shot "a1c-molecule-menu-15"
     escape_key
     sleep 1
+
+    # --- 28.0 (B8, OI-32; WP6b, D2): RHF for the triplet O2. The app's own check (AppModel.referenceProblem):
+    # the red message under Reference, Run disabled; the backend refuses the estimate as well
+    # (molecular.cpp, effective_reference; terminal version: the same text): the banner "Not possible with
+    # these settings" of the detail pane with the backend's text. The Run bar (run 49561977262): the launch
+    # task of ContentView called run(), which sets errorMessage = inputProblem (AppModel.run, "such inputs
+    # never reach the backend"), so the Run bar shows that message (SidebarView, runBar: errorMessage first)
+    # and the detail pane shows it too: the app's text three times. The line "Not possible with these
+    # settings (see Charge, Multiplicity and Reference)." is the Run bar's when errorMessage is nil (step 78).
+    # Then UHF, chosen in the Reference menu: Run is enabled, the red message under Reference and the
+    # refusal go.
+    echo "== 28.0 (B8): O2 HF/6-31G* with RHF (refused), then UHF chosen in the sidebar"
+    local refmsg="Restricted Hartree–Fock (RHF) needs a closed-shell singlet; multiplicity 3 (triplet) needs UHF or ROHF."
+    local backmsg="restricted Hartree–Fock (RHF) needs a closed-shell singlet; multiplicity 3 needs UHF or ROHF"
+    local nref
+    relaunch -appearanceChoice light -psilabMolecule O2 -psilabBasis "6-31G*" -psilabMethod HF -psilabReference RHF
+    dump_tab "a1f-o2-rhf-refused" ""
+    print_shot "a1f-o2-rhf-refused"
+    expect_after "a1f-o2-rhf-refused" "Reference" 2 "$refmsg"
+    expect_line "a1f-o2-rhf-refused" "$backmsg" "Not possible with these settings"
+    nref=$(grep -cxF -- "$refmsg" "$OUT/a1f-o2-rhf-refused.txt")
+    if grep -qxF -- "$RUN_BAR_INPUT_PROBLEM" "$OUT/a1f-o2-rhf-refused.txt"; then
+        pass "a1f-o2-rhf-refused" "Run bar: \"$RUN_BAR_INPUT_PROBLEM\" (errorMessage nil)"
+    elif [ "$nref" -eq 3 ]; then
+        pass "a1f-o2-rhf-refused" "Run bar and detail pane: the app's message (errorMessage = inputProblem): 3 times in all"
+    else
+        fail "a1f-o2-rhf-refused" "expected the Run bar to show \"$RUN_BAR_INPUT_PROBLEM\" or the app's message (3 times in all with the Reference section and the detail pane); the app's message occurs $nref times"
+    fi
+    expect_enabled "a1f-o2-rhf-run-disabled" "Run" no AXButton
+    popup "Reference" "UHF"
+    expect_enabled "a1g-o2-uhf-run-enabled" "Run" yes AXButton
+    dump_tab "a1g-o2-uhf-chosen" ""
+    print_shot "a1g-o2-uhf-chosen"
+    expect_after "a1g-o2-uhf-chosen" "Reference" 1 "Unrestricted Hartree–Fock: separate α and β orbitals; ⟨S²⟩ shows the spin contamination."
+    expect_after "a1g-o2-uhf-chosen" "Reference" 2 "Basis set"
+    expect_absent "a1g-o2-uhf-chosen" "$RUN_BAR_INPUT_PROBLEM" "Not possible with these settings" "$backmsg"
+    # App defect found by B8 (run 49561977262; app code is outside B8): the errorMessage set at launch stays
+    # after the reference is corrected (no run since), in the Run bar and the detail pane. Reported, not
+    # asserted: a warning while it is so.
+    nref=$(grep -cxF -- "$refmsg" "$OUT/a1g-o2-uhf-chosen.txt")
+    if [ "$nref" -gt 0 ]; then
+        echo "::warning::UI smoke $SHARD/4, a1g-o2-uhf-chosen: the app's RHF message is still shown $nref times after UHF was chosen (errorMessage of the launch is not cleared; app defect, reported in B8)"
+    fi
+
+    # --- 28.0 (B8; B1, OI-01): the orbitals of an open shell: the UHF alpha and beta orbitals of O2, each
+    # set with its own energies and occupations 1/0 (terminal version: "UHF canonical alpha orbitals",
+    # HOMO 9 at -0.55186522 E_h; "UHF canonical beta orbitals", HOMO 7 at -0.57621614 E_h). The two sets are
+    # the segments of the picker "Orbital set" (in the accessibility tree, not in the text dump); the
+    # caption names the electron of the chosen orbital (OrbitalExplorer.occupationText); the alpha set is
+    # shown first (-psilabOrbitalSet chooses only the natural orbitals), the beta set by its segment.
+    echo "== 28.0 (B8): O2 UHF/6-31G* orbitals: the alpha and the beta set"
+    relaunch -appearanceChoice light -psilabMolecule O2 -psilabBasis "6-31G*" -psilabMethod HF -psilabReference UHF -psilabTab orbitals
+    sleep 8
+    dump_tab "a1h-o2-uhf-orbitals-alpha" ""
+    print_shot "a1h-o2-uhf-orbitals-alpha"
+    expect_line "a1h-o2-uhf-orbitals-alpha" "O₂ · 6-31G* · molecular orbitals" "-0.551865"
+    expect "a1h-o2-uhf-orbitals-alpha" "Orbital 9 (HOMO) · ε = -0.551865 E_h = -15.0170 eV · occupied (1 alpha electron)"
+    expect_absent "a1h-o2-uhf-orbitals-alpha" "RHF canonical orbitals" "occupied (2 electrons)" "-0.576216"   # (the beta HOMO)
+    ax_tree "a1h-o2-uhf-orbitals-tree"
+    expect_line "a1h-o2-uhf-orbitals-tree" "AXRadioButton |  | UHF canonical alpha orbitals" "AXRadioButton |  | UHF canonical beta orbitals"
+    expect_absent "a1h-o2-uhf-orbitals-tree" "RHF canonical orbitals"
+    dump_tab "a1i-o2-uhf-orbitals-beta" "UHF canonical beta orbitals"
+    print_shot "a1i-o2-uhf-orbitals-beta"
+    expect_line "a1i-o2-uhf-orbitals-beta" "-0.576216"
+    expect "a1i-o2-uhf-orbitals-beta" "Orbital 7 (HOMO) · ε = -0.576216 E_h = -15.6796 eV · occupied (1 beta electron)"
+    expect_absent "a1i-o2-uhf-orbitals-beta" "RHF canonical orbitals" "occupied (2 electrons)" "occupied (1 alpha electron)" "-0.551865"
     relaunch -appearanceChoice dark -psilabMolecule N -psilabBasis "6-31G*" -psilabMethod HF -psilabReference ROHF -psilabAutoRun YES -psilabTab output
     sleep 10
     view_tab "a2-n-rohf-output" "Output"
