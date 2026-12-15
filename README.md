@@ -1884,6 +1884,7 @@ sp_basis = aug-cc-pVTZ       # opt+freq+sp: its basis set (default: basis)
 temperature = 298.15 K       # frequency jobs: thermochemistry temperature
 pressure = 101325 Pa         # and pressure (Pa, kPa, MPa, bar, atm or Torr)
 opt_convergence = normal     # normal | tight (optimisation criteria, see below)
+scf_convergence = normal     # normal | tight (28.0: SCF orbital gradient 1e-7 or 1e-9; |dE| < 1e-10 E_h)
 max_steps = 50               # optimisation steps
 ```
 

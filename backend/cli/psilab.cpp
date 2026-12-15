@@ -102,6 +102,7 @@ void usage(const char* prog) {
                  "  sp_method = <method>   sp_basis = <basis>    (opt+freq+sp, ts+freq+sp; default: method, basis)\n"
                  "  temperature = <K> (298.15)   pressure = <number> [Pa | kPa | bar | atm] (101325 Pa)\n"
                  "  opt_convergence = normal | tight   max_steps = <n> (50, per point of a scan)\n"
+                 "  scf_convergence = normal | tight   (SCF: |dE| < 1e-10 E_h and orbital gradient < 1e-7; tight: 1e-9)\n"
                  "  scan = N1 N2 [N3 [N4]] S <steps> <step>   relaxed scan (job = scan), Gaussian ModRedundant line:\n"
                  "        2 atoms: bond (step in angstrom), 3: angle, 4: dihedral (degrees); nsteps + 1 points\n"
                  "  scan_start = <angstrom | degrees>     first point (default: the input geometry)\n"
