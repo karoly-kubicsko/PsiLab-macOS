@@ -455,6 +455,7 @@ StabilityAnalysis analyze_scf_stability(const Molecule& mol, const BasisSet& bas
     out.reference = scf.reference;
     out.energy = scf.total_energy;
     FockBuilder fock(basis, options.threads, options.memory_limit_mb);
+    out.integral_seconds = fock.setup_seconds();
     const int threads = fock.threads();
     const std::size_t nmo = scf.C.cols();
     Space a, b;
@@ -585,6 +586,7 @@ SCFStability scf_stability(const Molecule& mol, const BasisSet& basis, RHFResult
     for (int step = 0;; ++step) {
         StabilityAnalysis an = analyze_scf_stability(mol, basis, current, options);
         st.hessian_products += an.hessian_products;
+        if (!an.reused_builder) ++st.fock_builds;
         st.analyses.push_back(an);
         if (step == 0) st.stable = an.stable();
         st.final_stable = an.stable();
@@ -620,7 +622,9 @@ SCFStability scf_stability(const Molecule& mol, const BasisSet& basis, RHFResult
             o.guess_orbitals = &Ca;
             o.guess_orbitals_b = s.reference_after == "UHF" ? &Cb : nullptr;
             try {
+                ++st.fock_builds;
                 tried[k] = run_scf(mol, basis, o);
+                if (tried[k].restarted) ++st.fock_builds;
                 ok[k] = true;
                 s.iterations += tried[k].iterations;
             } catch (const std::exception&) {

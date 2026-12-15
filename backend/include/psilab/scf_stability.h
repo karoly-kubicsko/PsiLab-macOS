@@ -52,6 +52,12 @@ struct StabilityAnalysis {
     std::vector<StabilityEigenvalue> eigenvalues;
     int hessian_products = 0;  // Hessian-vector products (each one trial density pair)
     double seconds = 0.0;
+    // 28.0 (batch B7, OI-31): whether the analysis used a FockBuilder it was given (that of the SCF of the solution,
+    // or the one shared by the analyses of scf_stability()) instead of building one; integral_seconds is the setup
+    // time (Schwarz bounds and, with stored integrals, the two-electron integrals) of a builder of its own, 0 if
+    // reused. Not part of the output text or the JSON.
+    bool reused_builder = false;
+    double integral_seconds = 0.0;
     bool stable() const {
         for (const auto& e : eigenvalues)
             if (e.unstable) return false;
@@ -88,6 +94,9 @@ struct SCFStability {
     double seconds = 0.0;
     int hessian_products = 0;
     int scf_iterations = 0;                 // of the re-converged SCFs
+    // 28.0 (batch B7, OI-31): FockBuilders constructed by the analyses and the SCFs of the steps (0 when they all
+    // reuse the builder of the SCF of the solution). Not part of the output text or the JSON.
+    int fock_builds = 0;
     std::vector<std::string> warnings;
     std::string text;                       // block for the output file (4-space indent)
 };

@@ -91,6 +91,14 @@ static std::vector<std::string> stability_warnings(const std::vector<std::string
     return out;
 }
 
+// 28.0 (batch B7, OI-31): the analyses and the SCFs of the steps reused the FockBuilder of the SCF of the solution:
+// no FockBuilder of their own, no integral time of their own
+static bool reused(const psilab::SCFStability& st) {
+    bool all = st.fock_builds == 0 && !st.analyses.empty();
+    for (const auto& a : st.analyses) all = all && a.reused_builder && a.integral_seconds == 0.0;
+    return all;
+}
+
 static std::string fmt(const char* f, double v) {
     char b[64];
     std::snprintf(b, sizeof b, f, v);
@@ -126,6 +134,8 @@ int main() {
         check_max(name + ": SCF energy unchanged by the check (E_h)", std::fabs(m.rhf->total_energy - e0), 1e-8);
         check_max(name + ": final energy of the job (E_h)", std::fabs(r.output.job->final_energy - e0), 1e-8);
         CHECK(st.mode == "check");
+        CHECK(m.rhf->eri_stored);
+        CHECK(reused(st));  // batch B7 (OI-31)
         CHECK(st.stable == stable);
         CHECK(!st.followed);
         for (const auto& [kind, value] : c["eigenvalues"].items()) {
@@ -190,6 +200,7 @@ int main() {
             CHECK(mf.rhf->reference == c["lowest_reference"].get<std::string>());
             CHECK(mf.reference == c["lowest_reference"].get<std::string>());
             CHECK(sf.followed == !stable);
+            CHECK(reused(sf));  // batch B7 (OI-31): also the SCFs of the steps
             CHECK(sf.final_stable);
             std::size_t lowered = 0;
             for (const auto& s : sf.steps) lowered += s.lowered ? 1 : 0;
@@ -292,6 +303,63 @@ int main() {
                 if (steps.size() == 2) CHECK(steps[1].other_ran && steps[1].converged_other &&
                                              steps[1].energy_other > steps[1].energy_after + 1e-3);
             }
+    }
+
+    // ---- batch B7 (OI-31): the analysis reuses the FockBuilder of the SCF it follows. With stored integrals it
+    // computes no two-electron integral of its own (until 28.0 it built its own builder, and every SCF of a step
+    // another one). Where no builder is at hand (check_scf_stability: the final geometry of an optimisation, the
+    // reference point of a frequency job, the points of a relaxed scan) one builder is built and shared by the
+    // analyses and the SCFs of the steps.
+    {
+        // closed shell (run_molecular), open shell (run_single_point), integral-direct (memory = 0)
+        for (const std::string& in : {std::string("molecule = H2O\nbasis = cc-pVDZ\n"),
+                                      ref["cases"][5]["input"].get<std::string>(),
+                                      std::string("molecule = H2O\nbasis = aug-cc-pVDZ\nmemory = 0\n"),
+                                      std::string("molecule = H2O\nbasis = aug-cc-pVDZ\nmemory = 0\nscf_stability = follow\n")})
+            for (int threads : {1, 4}) {
+                const Run r = run_text(in, threads);
+                CHECK(r.error.empty());
+                if (!r.output.molecular || !r.output.molecular->rhf || !r.output.molecular->stability) {
+                    CHECK(false);
+                    continue;
+                }
+                CHECK(r.output.molecular->rhf->eri_stored == !contains(in, "memory = 0"));
+                CHECK(reused(*r.output.molecular->stability));
+            }
+        // unstable, followed: O2 ROHF/6-31G (ROHF -> ROHF step) and N2 RHF/6-31G at 4 bohr (RHF -> UHF steps)
+        for (const int k : {1, 3}) {
+            const Run r = run_text(ref["cases"][k]["input"].get<std::string>() + "scf_stability = follow\n", 1);
+            CHECK(r.error.empty());
+            if (r.output.molecular && r.output.molecular->stability) {
+                const psilab::SCFStability& st = *r.output.molecular->stability;
+                CHECK(!st.steps.empty() && st.followed && reused(st));
+            } else {
+                CHECK(false);
+            }
+        }
+        // a rigid scan: every point is a single point (run_single_point) and reuses its builder
+        const Run s = run_text("molecule = H2\nbasis = cc-pVDZ\nreference = UHF\njob = scan\nscan = 1 2 S 2 0.5\n"
+                               "scan_start = 1.5 angstrom\n");
+        CHECK(s.error.empty() && s.output.job && s.output.job->point && s.output.job->point->stability &&
+              reused(*s.output.job->point->stability));
+        // opt+freq+sp: the optimised geometry has no builder at hand (one is built), the single point reuses its own
+        const Run o = run_text("molecule = H2O\nbasis = STO-3G\nmethod = HF\njob = opt+freq+sp\nsp_method = MP2\n");
+        CHECK(o.error.empty());
+        CHECK(o.output.job && o.output.job->point && o.output.job->point->stability &&
+              o.output.job->point->stability->fock_builds == 1 && !o.output.job->point->stability->analyses[0].reused_builder);
+        CHECK(o.output.job && o.output.job->single_point && o.output.job->single_point->stability &&
+              reused(*o.output.job->single_point->stability));
+        // the reference point of a frequency job, unstable: one builder for the analyses and the SCFs of the step
+        const Run f = run_text(ref["cases"][1]["input"].get<std::string>() + "job = freq\n", 2);
+        CHECK(f.error.empty());
+        if (f.output.job && f.output.job->point && f.output.job->point->stability) {
+            const psilab::SCFStability& st = *f.output.job->point->stability;
+            CHECK(!st.stable && !st.steps.empty() && st.fock_builds == 1);
+            CHECK(!st.analyses.front().reused_builder && st.analyses.front().integral_seconds > 0.0);
+            for (std::size_t k = 1; k < st.analyses.size(); ++k) CHECK(st.analyses[k].reused_builder);
+        } else {
+            CHECK(false);
+        }
     }
 
     // ---- the input
