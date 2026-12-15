@@ -646,7 +646,10 @@ void run_molecular(MolecularResult& r, const RHFProgress& progress, const FCIPro
     opt.gradient_tol = r.input.gradient_tol;
     opt.threads = r.input.threads;
     opt.memory_limit_mb = r.input.memory_mb;
-    r.rhf = run_rhf(r.molecule, r.basis, opt, progress);
+    // 28.0 (batch B7, OI-31): the SCF's FockBuilder is kept for the stability analysis, which then computes no
+    // two-electron integral again; it is freed after the analysis, before the transformations below build their own
+    FockSlot fock;
+    r.rhf = run_rhf(r.molecule, r.basis, opt, progress, r.input.scf_stability == "check" ? &fock : nullptr);
     if (r.rhf->removed_functions > 0)
         r.warnings.push_back(strprintf_cut(1024, "%d near-linearly dependent combination(s) of basis functions removed "
                                     "(overlap eigenvalues below %.0e).",
@@ -654,9 +657,10 @@ void run_molecular(MolecularResult& r, const RHFProgress& progress, const FCIPro
     if (!r.rhf->converged)
         r.warnings.push_back(strprintf_cut(1024, "The SCF did not converge in %d iterations.", r.rhf->iterations));
     if (r.rhf->converged && r.input.scf_stability == "check") {  // 28.0 (R-16)
-        r.stability = scf_stability(r.molecule, r.basis, *r.rhf, opt, "check");
+        r.stability = scf_stability(r.molecule, r.basis, *r.rhf, opt, "check", 4, fock.get());
         for (const auto& w : r.stability->warnings) r.warnings.push_back(w);
     }
+    fock.reset();
     if (r.input.method == "FCI" && r.rhf->converged) {
         const auto t0 = std::chrono::steady_clock::now();
         const MOIntegrals mo = transform_to_mo(r.basis, r.rhf->H, r.rhf->C, r.input.threads);

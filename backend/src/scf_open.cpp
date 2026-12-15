@@ -272,7 +272,8 @@ std::string canonical_reference_name(const std::string& name) {
     return "";
 }
 
-RHFResult run_uhf(const Molecule& mol, const BasisSet& basis, const RHFOptions& opt, const RHFProgress& progress) {
+RHFResult run_uhf(const Molecule& mol, const BasisSet& basis, const RHFOptions& opt, const RHFProgress& progress,
+                  FockSlot* slot, const FockBuilder* shared) {
     check_ecps(mol, basis);
     const auto ab = alpha_beta_electrons(mol.electrons(), opt.multiplicity);
     const int na = ab.first, nb = ab.second;
@@ -289,7 +290,8 @@ RHFResult run_uhf(const Molecule& mol, const BasisSet& basis, const RHFOptions& 
     const auto t0 = Clock::now();
     const OpenSetup s = setup_integrals(mol, basis, opt, r, na);
     const std::size_t n = s.n, nmo = s.nmo;
-    FockBuilder fock(basis, opt.threads, opt.memory_limit_mb);
+    FockSlot local;  // 28.0 (batch B7, OI-31): or the builder of the caller (rhf.h, FockSlot)
+    const FockBuilder& fock = scf_fock_builder(basis, opt, slot, shared, local);
     r.eri_stored = fock.stored();
     r.unique_integrals = fock.unique_integrals();
     r.threads = fock.threads();
@@ -424,7 +426,8 @@ RHFResult run_uhf(const Molecule& mol, const BasisSet& basis, const RHFOptions& 
     return r;
 }
 
-RHFResult run_rohf(const Molecule& mol, const BasisSet& basis, const RHFOptions& opt, const RHFProgress& progress) {
+RHFResult run_rohf(const Molecule& mol, const BasisSet& basis, const RHFOptions& opt, const RHFProgress& progress,
+                   FockSlot* slot, const FockBuilder* shared) {
     check_ecps(mol, basis);
     const auto ab = alpha_beta_electrons(mol.electrons(), opt.multiplicity);
     const int na = ab.first, nb = ab.second;
@@ -441,7 +444,8 @@ RHFResult run_rohf(const Molecule& mol, const BasisSet& basis, const RHFOptions&
     const auto t0 = Clock::now();
     const OpenSetup s = setup_integrals(mol, basis, opt, r, na);
     const std::size_t n = s.n, nmo = s.nmo;
-    FockBuilder fock(basis, opt.threads, opt.memory_limit_mb);
+    FockSlot local;  // 28.0 (batch B7, OI-31): or the builder of the caller (rhf.h, FockSlot)
+    const FockBuilder& fock = scf_fock_builder(basis, opt, slot, shared, local);
     r.eri_stored = fock.stored();
     r.unique_integrals = fock.unique_integrals();
     r.threads = fock.threads();
@@ -594,10 +598,16 @@ RHFResult run_rohf(const Molecule& mol, const BasisSet& basis, const RHFOptions&
     return r;
 }
 
-RHFResult run_scf(const Molecule& mol, const BasisSet& basis, const RHFOptions& opt, const RHFProgress& progress) {
+RHFResult run_scf(const Molecule& mol, const BasisSet& basis, const RHFOptions& opt, const RHFProgress& progress, FockSlot* slot,
+                  const FockBuilder* shared) {
     const std::string ref = canonical_reference_name(opt.reference.empty() ? "RHF" : opt.reference);
     if (ref == "UHF" || ref == "ROHF") {
-        auto run = [&](const RHFOptions& o) { return ref == "UHF" ? run_uhf(mol, basis, o, progress) : run_rohf(mol, basis, o, progress); };
+        // 28.0 (batch B7, OI-31): the second attempt uses the builder of the first (the caller's slot, or one kept here)
+        FockSlot keep;
+        FockSlot* s = slot ? slot : &keep;
+        auto run = [&](const RHFOptions& o) {
+            return ref == "UHF" ? run_uhf(mol, basis, o, progress, s, shared) : run_rohf(mol, basis, o, progress, s, shared);
+        };
         RHFResult first = run(opt);
         if (first.converged) return first;
         // the second attempt (see rhf.h): from the same start, a level shift until the gradient is small, then DIIS
@@ -619,7 +629,7 @@ RHFResult run_scf(const Molecule& mol, const BasisSet& basis, const RHFOptions& 
     if (opt.multiplicity != 1)
         throw std::runtime_error("restricted Hartree–Fock (RHF) needs a closed-shell singlet; use UHF or ROHF for "
                                  "multiplicity " + std::to_string(opt.multiplicity));
-    return run_rhf(mol, basis, opt, progress);
+    return run_rhf(mol, basis, opt, progress, slot, shared);
 }
 
 std::string scf_restart_note(const RHFResult& r) {
