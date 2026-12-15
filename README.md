@@ -260,6 +260,9 @@ Maintenance release: the work packages of the review of 27.0
   the menu-molecule reason (OI-12) and decode the non-finite-result and nuclear-motion errors
   (OI-13); CI compares the fixtures with the command-line programs (OI-14) and prints the code
   coverage of the unit tests (OI-15).
+- Stability cost (batch B7, OI-31): the SCF stability analysis and the SCFs of its steps reuse the
+  two-electron integrals of the SCF instead of computing them again; results unchanged, the analysis
+  30–55 % faster with stored integrals (H₂CO RHF/cc-pVTZ 0.58 s → 0.26 s).
 
 **SCF stability check (R-16).** The SCF stops at any stationary point of the energy, which need
 not be a minimum: UHF from the default guess cannot break the spin symmetry of a singlet (H₂ at
@@ -291,12 +294,14 @@ known. The input key `scf_stability` (JSON `scfStability`; also `psilab FILE scf
 The eigenvalues are second derivatives of the energy with respect to real orbital rotations
 C' = C exp(κ), in E_h; they agree with PySCF's `stability()` for RHF → RHF, UHF → UHF and
 ROHF → ROHF, and are 4 times PySCF's value for RHF → UHF. ROHF → UHF is the UHF Hessian at the
-ROHF determinant (PySCF has no such analysis). Cost (4 threads): the analysis of a stable
-solution takes about as long as 20–25 SCF iterations, i.e. 1.5–2 times the SCF (H₂O RHF/aug-cc-pVTZ
-0.27 s → 0.67 s; H₂CO RHF/aug-cc-pVTZ, integral-direct, 7.5 s → 20.5 s); in correlated
-calculations and optimisation or frequency jobs it is a few per cent (H₂O CCSD(T)/aug-cc-pVTZ
-+4 %, CO₂ HF/aug-cc-pVDZ opt+freq +3.5 %). An instability adds the SCF iterations of the search
-(O₂ ROHF/cc-pVTZ 0.13 s → 0.81 s); since every step converges the SCF from both signs of the
+ROHF determinant (PySCF has no such analysis). Cost (Intel Xeon 2.1 GHz, 4 threads, whole run
+with `off` → `check`): the analysis reuses the two-electron integrals of the SCF, so with stored
+integrals it costs 0.5–1 times the SCF (H₂O RHF/aug-cc-pVTZ 0.38 s → 0.77 s, H₂CO RHF/cc-pVTZ
+0.50 s → 0.76 s, NH₂ UHF/aug-cc-pVTZ 0.72 s → 1.17 s); integral-direct it takes about as long as
+30 SCF iterations (H₂CO RHF/aug-cc-pVTZ 10.8 s → 29 s); in correlated calculations and
+optimisation or frequency jobs it is a few per cent (H₂O CCSD(T)/aug-cc-pVTZ +5 %, CO₂
+HF/aug-cc-pVDZ opt+freq +2 %). An instability adds the SCF iterations of the search
+(O₂ ROHF/cc-pVTZ, `follow`, 0.20 s → 0.94 s); since every step converges the SCF from both signs of the
 eigenvector (below), the search costs about 40 % more (Linux, 4 threads: O₂ ROHF/cc-pVTZ
 0.94 s → 1.32 s, N₂ RHF/cc-pVTZ at 4 bohr 1.10 s → 1.57 s; stable solutions unchanged).
 `psilab --estimate` includes the analyses.

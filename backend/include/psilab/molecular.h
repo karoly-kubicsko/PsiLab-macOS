@@ -80,6 +80,9 @@ struct CostEstimate {
     // 28.0 (R-16): one SCF stability analysis (scf_stability = check or follow; 0 for off). Not part of
     // total_seconds, which is also the cost of one energy at a numerical-derivative displacement (no analysis).
     double stability_seconds = 0.0;
+    // 28.0 (batch B7, OI-31): the same where no FockBuilder of the SCF is at hand (check_scf_stability); with stored
+    // integrals it includes their computation. Used by the job estimate; not part of the JSON.
+    double stability_new_builder_seconds = 0.0;
 };
 
 struct MolecularResult {
@@ -134,6 +137,13 @@ MolecularResult prepare_molecular(const MolecularInput& in);
 // integral work per shell quartet, times the expected number of SCF iterations when the
 // integrals are recomputed (integral-direct). Typically within a factor of 2.
 double estimate_rhf_seconds(const BasisSet& basis, bool eri_stored, int threads, int iterations);
+
+// 28.0 (R-16; batch B7, OI-31): wall-time estimate of one SCF stability analysis of a stable solution, about
+// kStabilityFockBuilds Fock builds (molecular.cpp). `reuse`: the analysis uses the FockBuilder of the SCF (single
+// points, scan points and the single point of opt+freq+sp), so stored integrals are not computed again; otherwise
+// (the final geometry of an optimisation, the reference point of a frequency job, relaxed-scan points) the stored
+// integrals are computed once more.
+double estimate_stability_seconds(const BasisSet& basis, bool eri_stored, int threads, bool reuse);
 
 // Typical number of SCF iterations for the molecule near its equilibrium geometry.
 int expected_scf_iterations(const std::string& molecule);

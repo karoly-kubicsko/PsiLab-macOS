@@ -226,6 +226,23 @@ FockBuilder::FockBuilder(const BasisSet& basis, int threads, double memory_limit
     setup_seconds_ = seconds_since(t0);
 }
 
+bool FockBuilder::compatible(const BasisSet& basis, int threads, double memory_limit_mb) const {
+    const double mb = static_cast<double>(unique_eri_count(static_cast<std::size_t>(basis.n_functions))) * 8.0 / (1024.0 * 1024.0);
+    return &basis == &basis_ && threads_ == resolve_threads(threads) && stored_ == (memory_limit_mb > 0.0 && mb <= memory_limit_mb);
+}
+
+const FockBuilder& scf_fock_builder(const BasisSet& basis, const RHFOptions& opt, FockSlot* slot, const FockBuilder* shared,
+                                    FockSlot& local, bool* built) {
+    if (built) *built = false;
+    if (shared && shared->compatible(basis, opt.threads, opt.memory_limit_mb)) return *shared;
+    if (slot && *slot && (*slot)->compatible(basis, opt.threads, opt.memory_limit_mb)) return **slot;
+    FockSlot& target = slot ? *slot : local;
+    target.reset();  // free an incompatible builder first: at most one copy of the stored integrals
+    target = std::make_unique<FockBuilder>(basis, opt.threads, opt.memory_limit_mb);
+    if (built) *built = true;
+    return *target;
+}
+
 Matrix FockBuilder::build(const Matrix& P) const { return stored_ ? build_stored(P) : build_direct(P); }
 
 Matrix FockBuilder::build_stored(const Matrix& D) const {
@@ -600,7 +617,8 @@ Matrix sad_guess_density(const Molecule& mol, const BasisSet& basis, int threads
     return sad_density(mol, basis, threads, memory_mb);
 }
 
-RHFResult run_rhf(const Molecule& mol, const BasisSet& basis, const RHFOptions& opt, const RHFProgress& progress) {
+RHFResult run_rhf(const Molecule& mol, const BasisSet& basis, const RHFOptions& opt, const RHFProgress& progress, FockSlot* slot,
+                  const FockBuilder* shared) {
     check_ecps(mol, basis);  // 14.0: the molecule carries the ECPs of the basis set
     const int nel = mol.electrons();
     if (nel <= 0 || nel % 2 != 0)
@@ -649,7 +667,8 @@ RHFResult run_rhf(const Molecule& mol, const BasisSet& basis, const RHFOptions& 
         for (std::size_t i = 0; i < n; ++i) X(i, k) = se.vectors(i, keep[k]) * f;
     }
 
-    FockBuilder fock(basis, opt.threads, opt.memory_limit_mb);
+    FockSlot local;  // 28.0 (batch B7, OI-31): or the builder of the caller (rhf.h, FockSlot)
+    const FockBuilder& fock = scf_fock_builder(basis, opt, slot, shared, local);
     r.eri_stored = fock.stored();
     r.unique_integrals = fock.unique_integrals();
     r.threads = fock.threads();
