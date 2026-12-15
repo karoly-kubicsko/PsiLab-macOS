@@ -825,12 +825,22 @@ shard_1() {
     view_tab "x9-h2plus-analytic" "Analytic"
     sleep 8
     print_shot "x9-h2plus-analytic"
+    # 28.0 (B8, OI-33): on the 1024-pt screen of the runner the content of Methods ▸ Analytic of H₂⁺ is wider
+    # than the detail column (scroll area x 275 w 823, the window 1024 wide) and lies partly under the
+    # sidebar: the headings at x 295 were covered up to x ≈ 330 (run 49561977262: the element on top at
+    # (325, 190) was the sidebar's scroll area). Until B8 they passed as "in view" (only the vertical
+    # position was checked). The sidebar is hidden for these three screenshots and shown again afterwards.
+    press_control "Hide Sidebar" AXButton
+    sleep 2
     scroll_shot "x10-h2plus-analytic-functions" "Separated functions X(ξ), Y(η) and Φ along the axis"
     scroll_shot "x11-h2plus-analytic-plane" "Φ in the plane through the nuclei"
     scroll_shot "x12-h2plus-analytic-density" "Probability density |Φ|²"
     sleep 6
     shot "x12b-h2plus-analytic-density"
     print_shot "x12b-h2plus-analytic-density"
+    press_control "Show Sidebar" AXButton
+    sleep 2
+    shot "x12c-h2plus-sidebar-shown"
     pkill -x "ΨLab" || true
     sleep 3
     open -n "$APP" --args -appearanceChoice dark -psilabMolecule H2 -psilabCharge 1 -psilabMultiplicity 2 -psilabR 1.3 -psilabExact YES
