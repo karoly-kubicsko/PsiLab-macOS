@@ -749,7 +749,7 @@ LegendreDvr legendre_dvr(int np, int K) {
         }
     // 21.0: t(0, k) = s_k w_k^1/2 phi_0(q_k), phi_0 the normalised P_K^K = (1 - x^2)^(K/2) / N_K^1/2,
     // N_K = 2^(2K+1) (K!)^2 / (2K+1)!, positive inside (-1, 1)
-    const double log_norm = (2.0 * K + 1.0) * std::log(2.0) + 2.0 * std::lgamma(K + 1.0) - std::lgamma(2.0 * K + 2.0);
+    const double log_norm = (2.0 * K + 1.0) * std::log(2.0) + 2.0 * log_gamma(K + 1.0) - log_gamma(2.0 * K + 2.0);
     d.w.resize(static_cast<std::size_t>(np));
     d.s.resize(static_cast<std::size_t>(np));
     for (int k = 0; k < np; ++k) {

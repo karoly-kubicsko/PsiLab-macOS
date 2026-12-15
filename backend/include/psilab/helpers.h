@@ -24,6 +24,13 @@ inline double seconds_since(std::chrono::steady_clock::time_point t0) {
     return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
 }
 
+// 28.0 (B9, OI-39): ln Gamma(x), the value of std::lgamma, without writing the global signgam.
+// std::lgamma (POSIX lgamma) stores the sign of Gamma(x) in signgam, a data race when two jobs, or the
+// threads of one job, call it at the same time (ThreadSanitizer, psilab_concurrent_jobs_tests: H2+ at
+// h2plus.cpp:447 and :455); lgamma_r computes the same value (bit for bit, glibc and Apple's libm) and
+// stores the sign in its argument.
+double log_gamma(double x);
+
 // printf into a std::string of any length.
 std::string strprintf(const char* fmt, ...) PSILAB_PRINTF_FORMAT(1, 2);
 

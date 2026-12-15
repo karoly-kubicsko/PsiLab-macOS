@@ -9,6 +9,7 @@
 #include <string>
 
 #include "psilab/gto_integrals.h"
+#include "psilab/helpers.h"
 #include "psilab/parallel.h"
 
 namespace psilab {
@@ -18,7 +19,7 @@ namespace {
 
 constexpr double kPi = 3.14159265358979323846;
 
-double log_factorial(int k) { return std::lgamma(static_cast<double>(k) + 1.0); }
+double log_factorial(int k) { return log_gamma(static_cast<double>(k) + 1.0); }
 
 // L_k^{(α)}(x) by the three-term recurrence
 double laguerre(int k, double alpha, double x) {

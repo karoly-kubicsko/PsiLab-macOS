@@ -2,6 +2,7 @@
 // spheroidal coordinates; see h2plus.h for the equations and the method.
 #include "psilab/h2plus.h"
 #include "psilab/constants.h"
+#include "psilab/helpers.h"
 
 #include <algorithm>
 #include <array>
@@ -75,7 +76,7 @@ Quadrature make_gauss_laguerre(int n, double alpha) {
     Quadrature q;
     q.t.resize(static_cast<std::size_t>(n));
     q.w.resize(static_cast<std::size_t>(n));
-    const double log_c = std::lgamma(n + alpha + 1.0) - std::lgamma(n + 1.0) - 2.0 * std::log(n + 1.0);
+    const double log_c = log_gamma(n + alpha + 1.0) - log_gamma(n + 1.0) - 2.0 * std::log(n + 1.0);
     for (int i = 0; i < n; ++i) {
         double x = e.values[static_cast<std::size_t>(i)];
         // Newton on L_n^{(α)}: L_n' = (n L_n - (n+α) L_{n-1})/x
@@ -119,7 +120,7 @@ const XiTables& xi_tables(int m, int n) {
     T.dL.assign(static_cast<std::size_t>(n * T.nq), 0.0);
     T.scale.resize(static_cast<std::size_t>(n));
     for (int j = 0; j < n; ++j)
-        T.scale[static_cast<std::size_t>(j)] = std::exp(0.5 * (std::lgamma(j + 1.0) - std::lgamma(j + m + 1.0)));
+        T.scale[static_cast<std::size_t>(j)] = std::exp(0.5 * (log_gamma(j + 1.0) - log_gamma(j + m + 1.0)));
     for (int i = 0; i < T.nq; ++i) {
         const double t = T.q.t[static_cast<std::size_t>(i)];
         // L_j^{(m)} and L_{j-1}^{(m+1)} (dL_j^{(m)}/dt = -L_{j-1}^{(m+1)})
@@ -372,8 +373,8 @@ double brent_root(F f, double a, double b, double fa, double fb, double tol) {
 void legendre_normalised(int m, int n, double x, double* out) {
     const double s2 = std::max(0.0, (1.0 - x) * (1.0 + x));
     // P̄_m^m = √((2m+1)/2 / (2m)!) (2m-1)!! (1-x²)^{m/2}
-    const double log_dfact = std::lgamma(2.0 * m + 1.0) - m * std::log(2.0) - std::lgamma(m + 1.0);
-    double pmm = std::exp(0.5 * (std::log((2.0 * m + 1.0) / 2.0) - std::lgamma(2.0 * m + 1.0)) + log_dfact);
+    const double log_dfact = log_gamma(2.0 * m + 1.0) - m * std::log(2.0) - log_gamma(m + 1.0);
+    double pmm = std::exp(0.5 * (std::log((2.0 * m + 1.0) / 2.0) - log_gamma(2.0 * m + 1.0)) + log_dfact);
     if (m > 0) pmm *= std::pow(s2, 0.5 * m);
     out[0] = pmm;
     if (n == 1) return;
@@ -444,7 +445,7 @@ Solution solve_hint(double R, const StateId& s, double ZA, double ZB, int n_xi, 
         double sx = 0.0;
         for (int j = 0; j < nx; ++j)
             sx += out.xi_coefficients[static_cast<std::size_t>(j)] * T.scale[static_cast<std::size_t>(j)] *
-                  std::exp(std::lgamma(j + s.m + 1.0) - std::lgamma(j + 1.0) - std::lgamma(s.m + 1.0));
+                  std::exp(log_gamma(j + s.m + 1.0) - log_gamma(j + 1.0) - log_gamma(s.m + 1.0));
         if (sx < 0)
             for (double& c : out.xi_coefficients) c = -c;
         double sy = 0.0;
@@ -452,7 +453,7 @@ Solution solve_hint(double R, const StateId& s, double ZA, double ZB, int n_xi, 
             const double l = s.m + static_cast<double>(i);
             // P̄_l^m ~ √((2l+1)/2 (l+m)!/(l-m)!)/(2^m m!) (1-η²)^{m/2} near η = 1
             sy += out.eta_coefficients[i] *
-                  std::exp(0.5 * (std::log((2 * l + 1) / 2) + std::lgamma(l + s.m + 1) - std::lgamma(l - s.m + 1)));
+                  std::exp(0.5 * (std::log((2 * l + 1) / 2) + log_gamma(l + s.m + 1) - log_gamma(l - s.m + 1)));
         }
         if (sy < 0)
             for (double& c : out.eta_coefficients) c = -c;
@@ -599,7 +600,7 @@ double xi_function(const Solution& s, double xi) {
     const double t = 2.0 * s.p * (xi - 1.0);
     if (t > 1400.0) return 0.0;
     double a0 = 1.0, a1 = 1.0 + m - t, sum = 0.0;
-    double scale = std::exp(-0.5 * std::lgamma(m + 1.0));
+    double scale = std::exp(-0.5 * log_gamma(m + 1.0));
     const std::size_t n = s.xi_coefficients.size();
     for (std::size_t j = 0; j < n; ++j) {
         double Lj;
