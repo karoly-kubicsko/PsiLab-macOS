@@ -59,7 +59,7 @@
     "integralsStored": true,
     "longCalculation": true,
     "rhfSeconds": 0.86820076953,
-    "stabilitySeconds": 1.22058283803,
+    "stabilitySeconds": 0.9610420049999999,
     "threads": 1,
     "totalSeconds": 556309252253890.2,
     "uniqueIntegrals": 9152781
@@ -110,10 +110,10 @@
       "longCalculation": true,
       "memoryMB": 0.0,
       "notes": [
-        "SCF stability check (scf_stability = check; off skips it): lowest orbital-Hessian eigenvalues after the reported SCF — about 1 s"
+        "SCF stability check (scf_stability = check; off skips it): lowest orbital-Hessian eigenvalues after the reported SCF — less than a second"
       ],
       "refusal": "Full-CI is not possible here: 10 electrons (5 alpha, 5 beta) in 92 orbitals give 2.42e+15 determinants (49,177,128 alpha x 49,177,128 beta strings); one CI vector alone would need 17.2 PB. ΨLab's limit is 20,000,000 determinants. Full-CI for H2O is impossible in every basis set offered; use RHF.",
-      "stabilitySeconds": 1.22058283803,
+      "stabilitySeconds": 0.9610420049999999,
       "steps": [
         {
           "analytic": true,
@@ -127,7 +127,7 @@
           "seconds": 556309252253890.2
         }
       ],
-      "totalSeconds": 556309252253891.44,
+      "totalSeconds": 556309252253891.1,
       "warnings": []
     },
     "finalEnergy": null,
