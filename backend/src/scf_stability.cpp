@@ -448,13 +448,18 @@ std::string canonical_stability_mode(const std::string& text) {
 }
 
 StabilityAnalysis analyze_scf_stability(const Molecule& mol, const BasisSet& basis, const RHFResult& scf,
-                                        const RHFOptions& options) {
+                                        const RHFOptions& options, const FockBuilder* given) {
     (void)mol;
     const auto t0 = Clock::now();
     StabilityAnalysis out;
     out.reference = scf.reference;
     out.energy = scf.total_energy;
-    FockBuilder fock(basis, options.threads, options.memory_limit_mb);
+    // 28.0 (batch B7, OI-31): the given builder (that of the SCF), else one of its own (until 28.0 always)
+    FockSlot local;
+    bool built = false;
+    const FockBuilder& fock = scf_fock_builder(basis, options, nullptr, given, local, &built);
+    out.reused_builder = !built;
+    out.integral_seconds = built ? fock.setup_seconds() : 0.0;
     const int threads = fock.threads();
     const std::size_t nmo = scf.C.cols();
     Space a, b;
@@ -575,16 +580,24 @@ StabilityAnalysis analyze_scf_stability(const Molecule& mol, const BasisSet& bas
 }
 
 SCFStability scf_stability(const Molecule& mol, const BasisSet& basis, RHFResult& scf, const RHFOptions& options,
-                           const std::string& mode, int max_steps) {
+                           const std::string& mode, int max_steps, const FockBuilder* given) {
     const auto t0 = Clock::now();
     SCFStability st;
     st.mode = mode;
+    // 28.0 (batch B7, OI-31): one builder for every analysis and every SCF of the steps: the given one (that of the SCF of
+    // `scf`), else one built here and freed on return. At most one copy of the stored integrals exists at a time, as
+    // before (until 28.0 each analysis and each SCF of a step built its own, after the previous one was freed).
+    FockSlot own;
+    bool built = false;
+    const FockBuilder& fock = scf_fock_builder(basis, options, nullptr, given, own, &built);
+    if (built) st.fock_builds = 1;
     st.initial_reference = st.lowest_reference = scf.reference;
     st.initial_energy = st.lowest_energy = scf.total_energy;
     RHFResult current = scf;
     for (int step = 0;; ++step) {
-        StabilityAnalysis an = analyze_scf_stability(mol, basis, current, options);
+        StabilityAnalysis an = analyze_scf_stability(mol, basis, current, options, &fock);
         st.hessian_products += an.hessian_products;
+        if (!an.reused_builder) ++st.fock_builds;
         st.analyses.push_back(an);
         if (step == 0) st.stable = an.stable();
         st.final_stable = an.stable();
@@ -620,7 +633,7 @@ SCFStability scf_stability(const Molecule& mol, const BasisSet& basis, RHFResult
             o.guess_orbitals = &Ca;
             o.guess_orbitals_b = s.reference_after == "UHF" ? &Cb : nullptr;
             try {
-                tried[k] = run_scf(mol, basis, o);
+                tried[k] = run_scf(mol, basis, o, RHFProgress(), nullptr, &fock);
                 ok[k] = true;
                 s.iterations += tried[k].iterations;
             } catch (const std::exception&) {

@@ -19,6 +19,10 @@
 //    of run_scf with a level shift reaches the stable solution of PySCF at 1, 2 and 4 threads (batch B2); the
 //    rigid scan from 0.97 angstrom ends at the same solution, with the lowest eigenvalue 0 (the rotation of
 //    the Pi hole about the axis), as in PySCF;
+//  - batch B7 (OI-31): the analysis and the SCFs of its steps reuse the FockBuilder of the SCF of the solution (no
+//    two-electron integral of their own) in single points, scan points and the single point of opt+freq+sp; where
+//    no builder is at hand (final geometry, reference point of a frequency job) one is built for the whole search;
+//    a reused and a fresh builder give bit-identical eigenvalues, products, steps and texts with one thread;
 //  - the input: the text key and its values, the refusals, the JSON key scfStability of the C API;
 //  - the jobs: every point of a scan, the reference point of a frequency job (not its displaced
 //    geometries), the final geometry and the single point of opt+freq+sp, and the following at the
@@ -34,6 +38,8 @@
 
 #include "psilab/calculation.h"
 #include "psilab/helpers.h"
+#include "psilab/molecular.h"
+#include "psilab/scf_stability.h"
 #include "psilab/psilab_api.h"
 #include "nlohmann/json.hpp"
 #include "psilab_text.h"
@@ -91,6 +97,14 @@ static std::vector<std::string> stability_warnings(const std::vector<std::string
     return out;
 }
 
+// 28.0 (batch B7, OI-31): the analyses and the SCFs of the steps reused the FockBuilder of the SCF of the solution:
+// no FockBuilder of their own, no integral time of their own
+static bool reused(const psilab::SCFStability& st) {
+    bool all = st.fock_builds == 0 && !st.analyses.empty();
+    for (const auto& a : st.analyses) all = all && a.reused_builder && a.integral_seconds == 0.0;
+    return all;
+}
+
 static std::string fmt(const char* f, double v) {
     char b[64];
     std::snprintf(b, sizeof b, f, v);
@@ -126,6 +140,8 @@ int main() {
         check_max(name + ": SCF energy unchanged by the check (E_h)", std::fabs(m.rhf->total_energy - e0), 1e-8);
         check_max(name + ": final energy of the job (E_h)", std::fabs(r.output.job->final_energy - e0), 1e-8);
         CHECK(st.mode == "check");
+        CHECK(m.rhf->eri_stored);
+        CHECK(reused(st));  // batch B7 (OI-31)
         CHECK(st.stable == stable);
         CHECK(!st.followed);
         for (const auto& [kind, value] : c["eigenvalues"].items()) {
@@ -190,6 +206,7 @@ int main() {
             CHECK(mf.rhf->reference == c["lowest_reference"].get<std::string>());
             CHECK(mf.reference == c["lowest_reference"].get<std::string>());
             CHECK(sf.followed == !stable);
+            CHECK(reused(sf));  // batch B7 (OI-31): also the SCFs of the steps
             CHECK(sf.final_stable);
             std::size_t lowered = 0;
             for (const auto& s : sf.steps) lowered += s.lowered ? 1 : 0;
@@ -292,6 +309,145 @@ int main() {
                 if (steps.size() == 2) CHECK(steps[1].other_ran && steps[1].converged_other &&
                                              steps[1].energy_other > steps[1].energy_after + 1e-3);
             }
+    }
+
+    // ---- batch B7 (OI-31): the analysis reuses the FockBuilder of the SCF it follows. With stored integrals it
+    // computes no two-electron integral of its own (until 28.0 it built its own builder, and every SCF of a step
+    // another one). Where no builder is at hand (check_scf_stability: the final geometry of an optimisation, the
+    // reference point of a frequency job, the points of a relaxed scan) one builder is built and shared by the
+    // analyses and the SCFs of the steps.
+    {
+        // closed shell (run_molecular), open shell (run_single_point), integral-direct (memory = 0)
+        for (const std::string& in : {std::string("molecule = H2O\nbasis = cc-pVDZ\n"),
+                                      ref["cases"][5]["input"].get<std::string>(),
+                                      std::string("molecule = H2O\nbasis = aug-cc-pVDZ\nmemory = 0\n"),
+                                      std::string("molecule = H2O\nbasis = aug-cc-pVDZ\nmemory = 0\nscf_stability = follow\n")})
+            for (int threads : {1, 4}) {
+                const Run r = run_text(in, threads);
+                CHECK(r.error.empty());
+                if (!r.output.molecular || !r.output.molecular->rhf || !r.output.molecular->stability) {
+                    CHECK(false);
+                    continue;
+                }
+                CHECK(r.output.molecular->rhf->eri_stored == !contains(in, "memory = 0"));
+                CHECK(reused(*r.output.molecular->stability));
+            }
+        // unstable, followed: O2 ROHF/6-31G (ROHF -> ROHF step) and N2 RHF/6-31G at 4 bohr (RHF -> UHF steps)
+        for (const int k : {1, 3}) {
+            const Run r = run_text(ref["cases"][k]["input"].get<std::string>() + "scf_stability = follow\n", 1);
+            CHECK(r.error.empty());
+            if (r.output.molecular && r.output.molecular->stability) {
+                const psilab::SCFStability& st = *r.output.molecular->stability;
+                CHECK(!st.steps.empty() && st.followed && reused(st));
+            } else {
+                CHECK(false);
+            }
+        }
+        // a rigid scan: every point is a single point (run_single_point) and reuses its builder
+        const Run s = run_text("molecule = H2\nbasis = cc-pVDZ\nreference = UHF\njob = scan\nscan = 1 2 S 2 0.5\n"
+                               "scan_start = 1.5 angstrom\n");
+        CHECK(s.error.empty() && s.output.job && s.output.job->point && s.output.job->point->stability &&
+              reused(*s.output.job->point->stability));
+        // opt+freq+sp: the optimised geometry has no builder at hand (one is built), the single point reuses its own
+        const Run o = run_text("molecule = H2O\nbasis = STO-3G\nmethod = HF\njob = opt+freq+sp\nsp_method = MP2\n");
+        CHECK(o.error.empty());
+        CHECK(o.output.job && o.output.job->point && o.output.job->point->stability &&
+              o.output.job->point->stability->fock_builds == 1);
+        CHECK(o.output.job && o.output.job->single_point && o.output.job->single_point->stability &&
+              reused(*o.output.job->single_point->stability));
+        // the reference point of a frequency job, unstable: one builder for the analyses and the SCFs of the step
+        const Run f = run_text(ref["cases"][1]["input"].get<std::string>() + "job = freq\n", 2);
+        CHECK(f.error.empty());
+        if (f.output.job && f.output.job->point && f.output.job->point->stability) {
+            const psilab::SCFStability& st = *f.output.job->point->stability;
+            CHECK(!st.stable && !st.steps.empty() && st.analyses.size() >= 2 && st.fock_builds == 1);
+            for (const auto& a : st.analyses) CHECK(a.reused_builder && a.integral_seconds == 0.0);
+        } else {
+            CHECK(false);
+        }
+    }
+
+    // ---- batch B7 (OI-31): a reused builder and a builder of the analysis's own give bit-identical results with one
+    // thread: the eigenvalues, the Davidson iterations, the Hessian-vector products, the eigenvectors, and the steps,
+    // energies and texts of follow. N2 RHF/6-31G at 4 bohr (RHF -> RHF and RHF -> UHF, then UHF -> UHF), NO2 UHF/STO-3G,
+    // O2 ROHF/6-31G (ROHF -> ROHF and ROHF -> UHF), and H2O RHF/aug-cc-pVDZ integral-direct.
+    {
+        auto molecular_input = [](const std::string& text) {
+            const psilab::Input in = psilab::parse_input_text(text).input;
+            psilab::MolecularInput m;
+            m.molecule = in.molecule;
+            m.R = in.R;
+            m.angle = in.angle;
+            m.atoms = in.atoms;
+            m.charge = in.charge;
+            m.multiplicity = in.multiplicity;
+            m.charge_given = in.chargeGiven || in.molecule == "custom";
+            m.multiplicity_given = in.multiplicityGiven || in.molecule == "custom";
+            m.reference = in.reference;
+            m.basis = in.basis;
+            m.method = in.method;
+            m.basis_directory = in.basisDirectory;
+            m.threads = 1;
+            m.memory_mb = in.memoryMB;
+            return m;
+        };
+        auto same_matrix = [](const psilab::Matrix& a, const psilab::Matrix& b) {
+            if (a.rows() != b.rows() || a.cols() != b.cols()) return false;
+            for (std::size_t i = 0; i < a.rows(); ++i)
+                for (std::size_t j = 0; j < a.cols(); ++j)
+                    if (a(i, j) != b(i, j)) return false;
+            return true;
+        };
+        auto same_analysis = [&](const psilab::StabilityAnalysis& a, const psilab::StabilityAnalysis& b) {
+            bool same = a.eigenvalues.size() == b.eigenvalues.size() && a.hessian_products == b.hessian_products &&
+                        a.reference == b.reference && a.energy == b.energy;
+            for (std::size_t k = 0; same && k < a.eigenvalues.size(); ++k) {
+                const auto &x = a.eigenvalues[k], &y = b.eigenvalues[k];
+                same = x.kind == y.kind && x.eigenvalue == y.eigenvalue && x.iterations == y.iterations &&
+                       x.converged == y.converged && x.parameters == y.parameters && same_matrix(x.kappa_a, y.kappa_a) &&
+                       same_matrix(x.kappa_b, y.kappa_b);
+            }
+            return same;
+        };
+        for (const std::string& text : {ref["cases"][3]["input"].get<std::string>(), ref["cases"][0]["input"].get<std::string>(),
+                                        ref["cases"][1]["input"].get<std::string>(),
+                                        std::string("molecule = H2O\nbasis = aug-cc-pVDZ\nmemory = 0\n")}) {
+            const psilab::MolecularResult p = psilab::prepare_molecular(molecular_input(text));
+            psilab::RHFOptions o;
+            o.threads = 1;
+            o.memory_limit_mb = p.input.memory_mb;
+            o.reference = p.reference;
+            o.multiplicity = p.input.multiplicity;
+            psilab::FockSlot fock;
+            const psilab::RHFResult scf = psilab::run_scf(p.molecule, p.basis, o, psilab::RHFProgress(), &fock);
+            CHECK(scf.converged && fock && fock->stored() == (p.input.memory_mb > 0.0));
+            if (!scf.converged || !fock) continue;
+            const psilab::StabilityAnalysis fresh = psilab::analyze_scf_stability(p.molecule, p.basis, scf, o);
+            const psilab::StabilityAnalysis reuse = psilab::analyze_scf_stability(p.molecule, p.basis, scf, o, fock.get());
+            CHECK(!fresh.reused_builder && reuse.reused_builder && reuse.integral_seconds == 0.0);
+            CHECK(same_analysis(fresh, reuse));
+            // the whole search (follow): with the SCF's builder, and with one of its own
+            psilab::RHFResult a = scf, b = scf;
+            const psilab::SCFStability sa = psilab::scf_stability(p.molecule, p.basis, a, o, "follow", 4, fock.get());
+            const psilab::SCFStability sb = psilab::scf_stability(p.molecule, p.basis, b, o, "follow");
+            CHECK(sa.fock_builds == 0 && sb.fock_builds == 1);
+            bool same = sa.analyses.size() == sb.analyses.size() && sa.steps.size() == sb.steps.size() &&
+                        sa.warnings == sb.warnings && sa.hessian_products == sb.hessian_products &&
+                        sa.scf_iterations == sb.scf_iterations && sa.lowest_energy == sb.lowest_energy &&
+                        a.total_energy == b.total_energy && same_matrix(a.C, b.C) && same_matrix(a.Cb, b.Cb);
+            for (std::size_t k = 0; same && k < sa.analyses.size(); ++k) same = same_analysis(sa.analyses[k], sb.analyses[k]);
+            for (std::size_t k = 0; same && k < sa.steps.size(); ++k) {
+                const auto &x = sa.steps[k], &y = sb.steps[k];
+                same = x.kind == y.kind && x.eigenvalue == y.eigenvalue && x.energy_after == y.energy_after &&
+                       x.energy_other == y.energy_other && x.sign == y.sign && x.iterations == y.iterations &&
+                       x.reference_after == y.reference_after;
+            }
+            // the texts, with the time masked
+            auto masked = [](std::string t) { return t.substr(0, t.rfind("      Time ")); };
+            CHECK(same && masked(sa.text) == masked(sb.text));
+            std::printf("     %s: reused and fresh builder identical (1 thread): %s; %zu analyses, %zu steps\n",
+                        p.basis.name.c_str(), same ? "yes" : "NO", sa.analyses.size(), sa.steps.size());
+        }
     }
 
     // ---- the input

@@ -52,6 +52,12 @@ struct StabilityAnalysis {
     std::vector<StabilityEigenvalue> eigenvalues;
     int hessian_products = 0;  // Hessian-vector products (each one trial density pair)
     double seconds = 0.0;
+    // 28.0 (batch B7, OI-31): whether the analysis used a FockBuilder it was given (that of the SCF of the solution,
+    // or the one shared by the analyses of scf_stability()) instead of building one; integral_seconds is the setup
+    // time (Schwarz bounds and, with stored integrals, the two-electron integrals) of a builder of its own, 0 if
+    // reused. Not part of the output text or the JSON.
+    bool reused_builder = false;
+    double integral_seconds = 0.0;
     bool stable() const {
         for (const auto& e : eigenvalues)
             if (e.unstable) return false;
@@ -88,6 +94,9 @@ struct SCFStability {
     double seconds = 0.0;
     int hessian_products = 0;
     int scf_iterations = 0;                 // of the re-converged SCFs
+    // 28.0 (batch B7, OI-31): FockBuilders constructed by the analyses and the SCFs of the steps (0 when they all
+    // reuse the builder of the SCF of the solution). Not part of the output text or the JSON.
+    int fock_builds = 0;
     std::vector<std::string> warnings;
     std::string text;                       // block for the output file (4-space indent)
 };
@@ -95,14 +104,20 @@ struct SCFStability {
 // "check", "follow" or "off" for any accepted spelling (also yes/no, on); "" if unknown.
 std::string canonical_stability_mode(const std::string& text);
 
-// The lowest Hessian eigenvalue of every kind that applies to the reference of `scf`.
+// The lowest Hessian eigenvalue of every kind that applies to the reference of `scf`. 28.0 (batch B7, OI-31): `fock`, if
+// given and compatible with `basis` and `options` (FockBuilder::compatible), is used for the Fock and the Hessian-vector
+// builds instead of a builder of the analysis's own (with stored integrals: no two-electron integral is computed again);
+// the results are the same.
 StabilityAnalysis analyze_scf_stability(const Molecule& mol, const BasisSet& basis, const RHFResult& scf,
-                                        const RHFOptions& options);
+                                        const RHFOptions& options, const FockBuilder* fock = nullptr);
 
 // Analysis and, if unstable, the search for the lower solution (up to `max_steps` steps). Mode
 // "follow" replaces `scf` by the lowest solution found; mode "check" leaves it unchanged. `options`
-// are those of the SCF of `scf` (thresholds, threads, memory, field, multiplicity).
+// are those of the SCF of `scf` (thresholds, threads, memory, field, multiplicity). 28.0 (batch B7, OI-31): `fock`, the
+// FockBuilder of the SCF of `scf` (run_scf with a FockSlot), is used by every analysis and every SCF of the steps; without
+// it (or if it is not compatible) one builder is built at the start, shared by them and freed on return. The caller
+// keeps `fock` and frees it afterwards.
 SCFStability scf_stability(const Molecule& mol, const BasisSet& basis, RHFResult& scf, const RHFOptions& options,
-                           const std::string& mode, int max_steps = 4);
+                           const std::string& mode, int max_steps = 4, const FockBuilder* fock = nullptr);
 
 }  // namespace psilab

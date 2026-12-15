@@ -299,9 +299,12 @@ static bool fewer_than_two_atoms(const MolecularResult& p) { return p.molecule.a
 namespace {
 // 28.0 (R-16): the SCF stability analyses (`checks` with the job's method and basis, one more for the single-point
 // step `sp`; none for scf_stability = off): a note and est.stability_seconds, which the total includes (no step of
-// its own: the steps are the derivative and energy evaluations)
-void add_stability_estimate(JobEstimate& est, const MolecularResult& p, int checks, const MolecularResult* sp) {
-    const double one = p.estimate.stability_seconds, extra = sp ? sp->estimate.stability_seconds : 0.0;
+// its own: the steps are the derivative and energy evaluations). Batch B7 (OI-31): `reuse`, the checks follow their
+// SCF and reuse its integrals (single points, rigid-scan points); otherwise (final geometry, reference point of a
+// frequency job, relaxed-scan points) the stored integrals are computed once more. The single point reuses.
+void add_stability_estimate(JobEstimate& est, const MolecularResult& p, int checks, bool reuse, const MolecularResult* sp) {
+    const double one = reuse ? p.estimate.stability_seconds : p.estimate.stability_new_builder_seconds;
+    const double extra = sp ? sp->estimate.stability_seconds : 0.0;
     if (!(one > 0.0) && !(extra > 0.0)) return;
     const int n = (one > 0.0 ? checks : 0) + (extra > 0.0 ? 1 : 0);
     est.stability_seconds = (one > 0.0 ? checks * one : 0.0) + extra;
@@ -334,7 +337,7 @@ JobEstimate estimate_job(const MolecularResult& p, const JobSettings& s, const M
     if (t == "energy") {
         JobStepEstimate st{"Energy", m, p.input.basis, "single point", true, 1, "energies", e.total_seconds, 0.0};
         est.steps.push_back(st);
-        add_stability_estimate(est, p, 1, nullptr);
+        add_stability_estimate(est, p, 1, true, nullptr);
         est.total_seconds = e.total_seconds + est.stability_seconds;
         return est;
     }
@@ -527,7 +530,9 @@ JobEstimate estimate_job(const MolecularResult& p, const JobSettings& s, const M
     {
         int checks = 1;
         if (job_has_scan(t)) checks = std::max(1, s.scan_steps + 1);
-        add_stability_estimate(est, p, checks, job_has_single_point(t) ? sp : nullptr);
+        // the points of a rigid scan (a diatomic, run_scan) are single points; every other check has no builder at hand
+        const bool reuse = job_has_scan(t) && p.molecule.atoms.size() <= 2;
+        add_stability_estimate(est, p, checks, reuse, job_has_single_point(t) ? sp : nullptr);
     }
     for (const auto& st : est.steps) est.total_seconds += st.seconds;
     est.total_seconds += est.stability_seconds;

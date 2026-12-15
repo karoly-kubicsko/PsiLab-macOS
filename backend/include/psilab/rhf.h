@@ -5,6 +5,7 @@
 #include <array>
 #include <cstddef>
 #include <functional>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -35,6 +36,11 @@ public:
     std::size_t significant_shell_quartets() const { return quartets_; }
     double setup_seconds() const { return setup_seconds_; }
     int threads() const { return threads_; }
+    const BasisSet& basis() const { return basis_; }
+    // 28.0 (batch B7, OI-31): whether this builder is the one FockBuilder(basis, threads, memory_limit_mb) would
+    // build: the same basis-set object (the builder refers to it), the same thread count and the same decision
+    // between stored and integral-direct.
+    bool compatible(const BasisSet& basis, int threads, double memory_limit_mb) const;
 
     // Packed unique (ij|kl), i >= j, k >= l, ij >= kl (stored mode only).
     const std::vector<double>& packed() const { return eri_; }
@@ -167,10 +173,25 @@ struct RHFResult {
 // Progress callback: called after each SCF iteration (may be empty).
 using RHFProgress = std::function<void(const RHFIteration&)>;
 
+// 28.0 (batch B7, OI-31): the FockBuilder of an SCF, kept for the stability analysis that follows it, so that the
+// analysis and the SCFs of its steps do not compute the two-electron integrals again. The SCF routines take an
+// optional FockSlot*:
+//   nullptr      the SCF builds its own builder and frees it on return (as before);
+//   empty slot   the SCF builds its builder into the slot and leaves it to the caller, who frees it (reset())
+//                before any later step that builds one of its own, so that at most one copy of the stored
+//                integrals exists at a time;
+//   filled slot  the SCF uses that builder if it is compatible() with the basis set and the options (else, and
+//                in that case only, it builds its own, as before).
+// They also take an optional `shared` builder that the caller keeps (not owned; used if compatible, before the
+// slot): the SCFs of the steps of the stability analysis (scf_stability.cpp).
+// The SCF itself is unchanged: a FockBuilder holds no state that a build changes (build and build_jk are const).
+using FockSlot = std::unique_ptr<FockBuilder>;
+
 // Throws std::runtime_error for impossible input (e.g. odd electron count).
 // Non-convergence is reported through RHFResult::converged.
 RHFResult run_rhf(const Molecule& mol, const BasisSet& basis, const RHFOptions& options,
-                  const RHFProgress& progress = RHFProgress());
+                  const RHFProgress& progress = RHFProgress(), FockSlot* fock = nullptr,
+                  const FockBuilder* shared = nullptr);
 
 // 15.0: unrestricted Hartree-Fock (Pople-Nesbet equations; DIIS on both Fock matrices with one
 // set of coefficients) and restricted open-shell Hartree-Fock (one set of orbitals; the Roothaan
@@ -179,9 +200,11 @@ RHFResult run_rhf(const Molecule& mol, const BasisSet& basis, const RHFOptions& 
 // the SAD density split evenly into alpha and beta, from given orbitals, or from the core
 // Hamiltonian, and report <S^2>. Throws for impossible electron counts and multiplicities.
 RHFResult run_uhf(const Molecule& mol, const BasisSet& basis, const RHFOptions& options,
-                  const RHFProgress& progress = RHFProgress());
+                  const RHFProgress& progress = RHFProgress(), FockSlot* fock = nullptr,
+                  const FockBuilder* shared = nullptr);
 RHFResult run_rohf(const Molecule& mol, const BasisSet& basis, const RHFOptions& options,
-                   const RHFProgress& progress = RHFProgress());
+                   const RHFProgress& progress = RHFProgress(), FockSlot* fock = nullptr,
+                   const FockBuilder* shared = nullptr);
 // RHF, UHF or ROHF according to options.reference. 28.0 (batch B2): if the UHF or ROHF iterations do not converge
 // in options.max_iter iterations, a second attempt from the same start applies a level shift of kScfRestartShift
 // E_h to the virtual orbitals (without DIIS) until the largest orbital-gradient element falls below
@@ -191,7 +214,12 @@ RHFResult run_rohf(const Molecule& mol, const BasisSet& basis, const RHFOptions&
 constexpr double kScfRestartShift = 1.0;
 constexpr double kScfRestartUntil = 1.0e-3;
 RHFResult run_scf(const Molecule& mol, const BasisSet& basis, const RHFOptions& options,
-                  const RHFProgress& progress = RHFProgress());
+                  const RHFProgress& progress = RHFProgress(), FockSlot* fock = nullptr,
+                  const FockBuilder* shared = nullptr);
+// The builder an SCF works with: `shared` if compatible; else the builder in *slot if compatible; else a new one,
+// put into *slot if slot is given (the caller keeps it), else into `local`. Sets *built to whether a new one was built.
+const FockBuilder& scf_fock_builder(const BasisSet& basis, const RHFOptions& options, FockSlot* slot,
+                                    const FockBuilder* shared, FockSlot& local, bool* built = nullptr);
 // One line for the output file about the second attempt of run_scf ("" if there was none).
 std::string scf_restart_note(const RHFResult& r);
 
