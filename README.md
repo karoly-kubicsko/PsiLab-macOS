@@ -632,7 +632,8 @@ UHF and ROHF/cc-pVTZ, O₂ UHF/cc-pVTZ). These ten cases and OH are PySCF refere
   the block K = 1 … J with the original and the union of both blocks with the known levels.
 - **Smaller items (R-34)**: the optimiser names the SCF reference of its initial analytic Hessian
   ("analytic UHF Hessian"; 27.0: "RHF" for UHF and ROHF jobs); the single point's coupled-cluster
-  threshold max |Δt| < 10⁻⁸ (10⁻⁹ in derivative jobs) is documented where it is set; the comment on
+  threshold max |Δt| < 10⁻⁸ (10⁻⁹ in derivative jobs) is documented where it is set (B10, OI-45:
+  10⁻⁹ in every job); the comment on
   the Cartesian d shells of the 6-31G family names Gaussian's convention (not the Basis Set
   Exchange's markings); the app says "The H₂⁺ calculation failed: …" and "The hydrogen-like atom
   could not be computed: …" instead of "The orbital could not be drawn: …" for those errors; unused
@@ -2197,7 +2198,7 @@ all electrons correlated (no frozen core); the Fock matrix is used in full.
   matrix product per spin case (gather, product, signed scatter); diagrams that begin alike share
   their intermediates. The engine also runs CCSD (used for cross-checks).
 - Both engines: Jacobi updates with DIIS, converged when the largest amplitude change is below
-  1e-8 and |ΔE| below 1e-10 Eₕ. The report lists the energies, the (T) correction, the T1
+  1e-9 (28.0, B10, OI-45; until then 1e-8 in energy jobs) and |ΔE| below 1e-10 Eₕ. The report lists the energies, the (T) correction, the T1
   diagnostic, the amplitude norms per rank and the largest amplitudes.
 - **Limits** (`cc_estimate.cpp`): memory and time are estimated before running; a calculation is
   refused above `fciMemoryMB` (60 % of the RAM in the app, at most 48 GB) or above three days.
@@ -2616,8 +2617,8 @@ Verification (`backend/tests/test_jobs.cpp`, `backend/tests/test_psilab.cpp`):
   same geometry within 0.01 cm⁻¹, at ΨLab's own optimised geometry within 0.05 cm⁻¹; ZPE, S and G
   against PySCF's `thermo`;
 - job 5 (H₂O, RHF/aug-cc-pVDZ geometry and frequencies, CCSD(T)/aug-cc-pVTZ single point): the
-  single point equals an energy job at the optimised geometry (8e-10 Eₕ; the energy job converges
-  the amplitudes to 1e-8, the job to 1e-9), and E + ZPE,
+  single point equals an energy job at the optimised geometry (both converge the amplitudes to 1e-9;
+  until B10 the energy job to 1e-8, 8e-10 Eₕ apart), and E + ZPE,
   U, H, G, A equal the single-point energy plus the thermal corrections (1e-10 Eₕ);
 - correlated methods (aug-cc-pVDZ): `opt+freq` with CCSD, CCSD(T), CCSDT, CCSDTQ and Full-CI for
   H₂, where CCSD = CCSDT = CCSDTQ = Full-CI exactly (two electrons): R_e, the wavenumber and the

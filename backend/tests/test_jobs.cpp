@@ -539,7 +539,7 @@ int main() {
         CHECK(r["job"]["finalEnergyLabel"] == "CCSD(T)/aug-cc-pVTZ");
         const json& g = r["optimization"]["finalGeometry"];
         const json e = run({{"molecule", "H2O"}, {"basis", "aug-cc-pVTZ"}, {"method", "CCSD(T)"}, {"R", g["R"]}, {"angle", g["angle"]}});
-        // the energy job converges the amplitudes to 1e-8, the job's single point to 1e-9
+        // both converge the amplitudes to 1e-9 (28.0, B10, OI-45; until B10 the energy job to 1e-8)
         check_max("  single point = CCSD(T)/aug-cc-pVTZ energy job at the optimised geometry (E_h)",
                   std::fabs(r["singlePoint"]["energy"].get<double>() - e["coupledCluster"]["totalEnergy"].get<double>()), 5e-9);
         const json& t = r["thermochemistry"];
