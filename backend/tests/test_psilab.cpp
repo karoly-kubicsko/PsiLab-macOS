@@ -395,6 +395,24 @@ int main() {
         std::remove("wp2_noroute.gjf");
     }
 
+    // 28.0 (B9, OI-40): scf_convergence = normal | tight. normal keeps the defaults (|dE| < 1e-10 E_h, max
+    // |X'(FPS - SPF)X| < 1e-7); tight sets the orbital gradient to 1e-9, as the SCF of the derivative jobs
+    // (jobs.cpp) and of the RHF tests
+    {
+        const psilab::Settings d = psilab::parse_input_text("molecule = H2O\n");
+        const psilab::Settings n = psilab::parse_input_text("molecule = H2O\nscf_convergence = normal\n");
+        const psilab::Settings t = psilab::parse_input_text("molecule = H2O\nscf_convergence = TIGHT\n");
+        CHECK(n.input.energyConvergence == d.input.energyConvergence && n.input.gradientConvergence == d.input.gradientConvergence);
+        CHECK(d.input.energyConvergence == 1e-10 && d.input.gradientConvergence == 1e-7);
+        CHECK(t.input.energyConvergence == 1e-10 && t.input.gradientConvergence == 1e-9);
+        CHECK(psilab::parse_input_text("molecule = H2O\nscfconvergence = tight\n").input.gradientConvergence == 1e-9);
+        CHECK(rejects("molecule = H2O\nscf_convergence = loose\n", "scf_convergence must be normal or tight"));
+        CHECK(rejects("molecule = HeH+\nscf_convergence = tight\n", "scf_convergence"));
+        // the settings block of the output names the tight threshold; the default adds no line
+        CHECK(contains(psilab::input_echo_text(t), "scf_convergence") && contains(psilab::input_echo_text(t), "1e-09"));
+        CHECK(!contains(psilab::input_echo_text(d), "scf_convergence"));
+    }
+
     std::printf("%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

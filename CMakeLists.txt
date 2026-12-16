@@ -159,8 +159,10 @@ set(PSILAB_EXAMPLE_VALUES -DVALUES=${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/dat
 add_test(NAME psilab_example
   COMMAND ${CMAKE_COMMAND} "-DARGS=$<TARGET_FILE:psilab>|${CMAKE_CURRENT_SOURCE_DIR}/examples/heh.inp|${CMAKE_CURRENT_BINARY_DIR}/heh.out"
           -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/heh.out -DNAME=heh ${PSILAB_EXAMPLE_VALUES})
+# 28.0 (B9, OI-40): with scf_convergence=tight (orbital gradient 1e-9), so that the kinetic energy can be compared
+# to 2e-8 E_h (default threshold 1e-7: 1e-7 E_h); examples/h2o.inp itself is unchanged
 add_test(NAME psilab_example_h2o
-  COMMAND ${CMAKE_COMMAND} "-DARGS=$<TARGET_FILE:psilab>|${CMAKE_CURRENT_SOURCE_DIR}/examples/h2o.inp|${CMAKE_CURRENT_BINARY_DIR}/h2o.out"
+  COMMAND ${CMAKE_COMMAND} "-DARGS=$<TARGET_FILE:psilab>|${CMAKE_CURRENT_SOURCE_DIR}/examples/h2o.inp|${CMAKE_CURRENT_BINARY_DIR}/h2o.out|scf_convergence=tight"
           -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/h2o.out -DNAME=h2o ${PSILAB_EXAMPLE_VALUES})
 # 22.0: a nuclear-motion input file (the vibrational levels of H2(16)O)
 add_test(NAME psilab_example_nuclear
@@ -191,6 +193,10 @@ add_test(NAME psilab_unwritable_output_nuclear
           -DEXPECT=2 "-DERROR_REGEX=error: cannot write wp2-no-such-directory/w.out" -DONCE=1 -DNO_OUTPUT=1 -P ${PSILAB_CLI_STATUS})
 set_tests_properties(psilab_unwritable_output psilab_unwritable_output_nuclear PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis")
+# 28.0 (B9, OI-40): scf_convergence on the command line; a value other than normal or tight is refused
+add_test(NAME psilab_scf_convergence_invalid
+  COMMAND ${CMAKE_COMMAND} "-DARGS=$<TARGET_FILE:psilab>|--estimate|${CMAKE_CURRENT_SOURCE_DIR}/examples/h2o.inp|scf_convergence=loose"
+          -DEXPECT=2 "-DERROR_REGEX=scf_convergence must be normal or tight" -DONCE=1 -DNO_OUTPUT=1 -P ${PSILAB_CLI_STATUS})
 # ΨLab 5.0: derivative integrals, RHF gradient and Hessian (finite differences, PySCF).
 add_executable(psilab_gradient_tests backend/tests/test_gradients.cpp)
 target_link_libraries(psilab_gradient_tests PRIVATE psilab_core)
@@ -330,6 +336,11 @@ target_compile_definitions(psilab_so_tests PRIVATE
 add_test(NAME psilab_so_tests COMMAND psilab_so_tests)
 set_tests_properties(psilab_so_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 3600)
+# 28.0 (B9, OI-35): the quadruples of LiH/6-31G (CISDTQ, CCSDTQ, QCISDTQ; LONG_TIME_NOTE). Label long: the
+# push and pull-request jobs run ctest -LE long, the weekly job rhf-full runs ctest -L long.
+add_test(NAME psilab_so_long_tests COMMAND psilab_so_tests long)
+set_tests_properties(psilab_so_long_tests PROPERTIES LABELS long
+  ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 7200)
 
 # ΨLab 28.0 (review of 27.0, R-16): SCF stability analysis (RHF, UHF, ROHF; check, follow, off) against
 # PySCF, its warnings in the output file, the result and the JSON, and the jobs that run it.

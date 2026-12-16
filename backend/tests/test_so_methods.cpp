@@ -141,35 +141,47 @@ static Molecule molecule_from(const json& atoms, int charge) {
 // kEnergyTol, and the Moller-Plesset orders E(2) ... E(5) of MP5 (ROMPn for ROHF) one by one.
 // kEnergyTol: the largest deviation measured (Linux, GCC, all 16 cases and the MP orders) is 2.2e-12 E_h; the
 // tolerance leaves a factor of about 5 for other compilers and BLAS libraries (27.0: 2e-8).
+// 28.0 (B9, OI-34): 2.2e-12 E_h on Linux (GCC, portable GEMM) and on macOS (Apple clang, Accelerate) in every
+// CI run since B4 (backend runs 630-642): LiH/6-31G RHF MP2 and its E(2) (next: CH2 UHF MP2, 1.2e-12). It is not
+// the SCF energy (LiH: 3.6e-15) but an error of the stored reference. MP2 is not stationary in the orbital
+// rotations, so the residual orbital gradient of an SCF enters E(2) linearly; so_brute_force.py stops PySCF's SCF
+// at conv_tol_grad = 1e-10. Measured (B9): PsiLab's own SCF threshold 1e-9 ... 1e-13 changes the LiH MP2
+// deviation by < 3e-13 (1e-7: 6e-11); PySCF 2.15.1 at conv_tol_grad 1e-11 or 1e-12 gives MP2 within 2.4e-13 of
+// PsiLab (LiH) and 1.6e-13 (CH2) and 2.0e-12 and 1.1e-12 away from the stored values. The methods with single
+// excitations (CI, QCI, CC) absorb the orbital error in T1/C1 and agree within 8.1e-13. The tolerance stays
+// 1e-11 (a factor of 4.5); a regenerated reference (conv_tol_grad 1e-12) is a maintainer decision (B9 PR).
+// Each case prints SCF - reference and its largest deviations of E and of the correlation energy E - E_SCF.
 static const double kEnergyTol = 1e-11;
 
-static void test_energies() {
+static void test_energies(bool long_group) {
     const json data = json::parse(read_file(std::string(PSILAB_TEST_DATA_DIR) + "/so_reference.json"));
-    double worst = 0.0;
+    double worst = 0.0, worst_corr = 0.0;
+    std::string worst_name, worst_corr_name;
     for (const auto& c : data["cases"]) {
         const std::string name = c["name"].get<std::string>();
         const std::string ref = c["reference"].get<std::string>();
+        if (long_group && name != "LiH") continue;
         const int mult = c["multiplicity"].get<int>();
         Molecule mol = molecule_from(c["atoms"], c["charge"].get<int>());
         BasisSet b = build_basis(mol, basis_name(c["basis_file"].get<std::string>()), "");
         mol = attach_ecps(mol, b);
         Reference r;
         build_reference(r, mol, b, ref, mult, nullptr);
-        check_near(name + " " + ref + " SCF", r.scf.total_energy, c["scf"].get<double>(), 1e-9);
+        const double scf_ref = c["scf"].get<double>();
+        const double dscf = r.scf.total_energy - scf_ref;
+        check_near(name + " " + ref + " SCF", r.scf.total_energy, scf_ref, 1e-9);
+        double case_worst = 0.0, case_worst_corr = 0.0;
         for (auto it = c["energies"].begin(); it != c["energies"].end(); ++it) {
             const std::string key = it.key();
             if (key == "Full-CI") continue;  // test_exactness
-            // the quadruples of LiH/6-31G take minutes in the dense spin-orbital engine (o^4 v^6 per
-            // iteration); the other cases test them
-            if (name == "LiH" && key.size() > 2 && key.compare(key.size() - 2, 2, "TQ") == 0) {
-                std::printf("skip %s %s (the quadruples are tested on the other cases)\n", name.c_str(), key.c_str());
-                continue;
-            }
-            // 28.0: CCSDTQ takes about 2 min for each 10-electron case in STO-3G; it is tested for H2O-C1 (RHF),
-            // OH and CH2 (UHF), OH (ROHF) and the 4-electron cases, not for the stretched H2O, CH2 (ROHF) and H2O+
-            if (key == "CCSDTQ" && (name == "H2O" || (ref == "ROHF" && (name == "CH2" || name == "H2O+")))) {
-                std::printf("skip %s %s %s (CCSDTQ is tested on the other cases)\n", name.c_str(), ref.c_str(),
-                            key.c_str());
+            // 28.0 (B9, OI-35): CCSDTQ of the stretched H2O, CH2 (ROHF) and H2O+ (ROHF) (skipped in WP3 for the
+            // 60-min CI limit of the time) runs again, in every run. The quadruples of LiH/6-31G (CISDTQ, CCSDTQ,
+            // QCISDTQ; skipped since before WP3) form the group "long" (ctest psilab_so_long_tests, label long),
+            // which the weekly job rhf-full runs (LONG_GROUP_NOTE).
+            const bool is_long = name == "LiH" && (key == "CISDTQ" || key == "CCSDTQ" || key == "QCISDTQ");
+            if (is_long != long_group) {
+                if (is_long) std::printf("skip %s %s %s (group long: ctest psilab_so_long_tests, label long, weekly)\n",
+                                         name.c_str(), ref.c_str(), key.c_str());
                 continue;
             }
             // CI-n and CC-n of the cases with n <= 4 electrons are Full-CI: test_exactness runs them
@@ -180,19 +192,34 @@ static void test_energies() {
             SOResult res = run_so_method(key, r.H, ref, tight());
             if (res.seconds > 5.0) std::printf("time %s %s %s %.1f s\n", name.c_str(), ref.c_str(), key.c_str(), res.seconds);
             const double want = it.value().get<double>();
-            check_near(name + " " + ref + " " + key, res.total_energy, want, kEnergyTol);
-            worst = std::max(worst, std::fabs(res.total_energy - want));
+            const std::string label = name + " " + ref + " " + key;
+            check_near(label, res.total_energy, want, kEnergyTol);
+            const double d = std::fabs(res.total_energy - want);
+            // the correlation energy E - E_SCF of PsiLab against that of the reference (printed, not asserted)
+            const double dc = std::fabs((res.total_energy - r.scf.total_energy) - (want - scf_ref));
+            if (d > worst) worst = d, worst_name = label;
+            if (dc > worst_corr) worst_corr = dc, worst_corr_name = label;
+            case_worst = std::max(case_worst, d);
+            case_worst_corr = std::max(case_worst_corr, dc);
             if (key == "MP5" && c.contains("mp_orders")) {
                 for (const SOEnergyTerm& t : res.terms) {
                     if (!c["mp_orders"].contains(t.label)) continue;
                     const double w = c["mp_orders"][t.label].get<double>();
+                    // the orders are parts of the correlation energy: no SCF energy in them
                     check_near(name + " " + ref + " MP " + t.label, t.value, w, kEnergyTol);
-                    worst = std::max(worst, std::fabs(t.value - w));
+                    const double dm = std::fabs(t.value - w);
+                    if (dm > worst_corr) worst_corr = dm, worst_corr_name = name + " " + ref + " MP " + t.label;
+                    case_worst_corr = std::max(case_worst_corr, dm);
                 }
             }
         }
+        std::printf("info %-12s %-4s SCF - reference %+.3e E_h; largest |E - reference| %.3e, |E_corr - reference| %.3e E_h\n",
+                    name.c_str(), ref.c_str(), dscf, case_worst, case_worst_corr);
     }
-    std::printf("largest |PsiLab - reference| over all energies: %.1e E_h (tolerance %.0e)\n", worst, kEnergyTol);
+    std::printf("largest |PsiLab - reference| over all energies: %.1e E_h (tolerance %.0e; %.3e, %s)\n", worst,
+                kEnergyTol, worst, worst_name.c_str());
+    std::printf("largest |PsiLab - reference| over the correlation energies E - E_SCF: %.1e E_h (printed only; %.3e, %s)\n",
+                worst_corr, worst_corr, worst_corr_name.c_str());
 }
 
 static FCIOptions exact_fci_options() {
@@ -279,7 +306,8 @@ static void test_exactness() {
 
 // 28.0 (R-07): size consistency at 100 Å. QCISD, QCISD(T), QCISDT and QCISDTQ (all terms connected) must give
 // E(A...B) = E(A) + E(B); CISD and CISD(T) are not size-consistent, their errors are printed only.
-// A = FH (RHF; H2O...H2 takes 2 min for QCISDTQ) or OH (UHF, ROHF), B = H2; STO-3G.
+// A = H2O (RHF; 28.0, B9, OI-35: WP3 used FH, because QCISDTQ of H2O...H2 takes about 2 min) or OH (UHF, ROHF),
+// B = H2; STO-3G.
 static void test_size_consistency() {
     auto atom = [](const char* s, double x, double y, double z) {
         Atom a;
@@ -296,7 +324,7 @@ static void test_size_consistency() {
     };
     const std::vector<Atom> h2 = {atom("H", far, 0, 0), atom("H", far, 0.1, 0.73)};
     const std::vector<Pair> pairs = {
-        {"FH...H2", {atom("F", 0, 0, 0), atom("H", 0.05, 0.03, 0.92)}, h2, "RHF", 1},
+        {"H2O...H2", {atom("O", 0, 0, 0), atom("H", 0.77, 0.05, 0.59), atom("H", -0.72, -0.03, 0.64)}, h2, "RHF", 1},
         {"OH...H2", {atom("O", 0, 0, 0), atom("H", 0.1, 0.05, 0.98)}, h2, "UHF", 2},
         {"OH...H2", {atom("O", 0, 0, 0), atom("H", 0.1, 0.05, 0.98)}, h2, "ROHF", 2},
     };
@@ -656,16 +684,18 @@ static void test_open_shell_fci() {
     }
 }
 
-// Arguments (optional): the groups to run (energies, exact, size, closed, uhf, open, fci); none: all.
+// Arguments (optional): the groups to run (energies, exact, size, closed, uhf, open, fci, long); none: all but
+// long (28.0, B9, OI-35: the quadruples of LiH/6-31G; ctest psilab_so_long_tests, label long).
 int main(int argc, char** argv) {
     auto run = [&](const char* group) {
-        if (argc < 2) return true;
+        if (argc < 2) return std::string(group) != "long";
         for (int i = 1; i < argc; ++i)
             if (std::string(argv[i]) == group) return true;
         return false;
     };
     try {
-        if (run("energies")) test_energies();
+        if (run("energies")) test_energies(false);
+        if (run("long")) test_energies(true);
         if (run("exact")) test_exactness();
         if (run("size")) test_size_consistency();
         if (run("closed")) test_closed_shell_derivatives();

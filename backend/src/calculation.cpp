@@ -342,6 +342,12 @@ std::string input_echo(const Input& in) {
     kv("scf_stability", in.scfStability == "follow" ? "follow (continue from a lower SCF solution if one exists)"
                         : in.scfStability == "off"  ? "off (no stability analysis)"
                                                      : "check (warn if a lower SCF solution exists)");
+    // 28.0 (B9, OI-40): the SCF thresholds, only when they are not the defaults (scf_convergence = tight; the
+    // JSON keys energyConvergence and gradientConvergence), so that the echo of every other input is unchanged
+    if (in.energyConvergence != 1.0e-10 || in.gradientConvergence != 1.0e-7)
+        kv("scf_convergence", strprintf("%s (|dE| < %.0e E_h, max |X'(FPS - SPF)X| < %.0e)",
+                                        in.energyConvergence == 1.0e-10 && in.gradientConvergence == 1.0e-9 ? "tight" : "as given",
+                                        in.energyConvergence, in.gradientConvergence));
     kv("threads", in.threads == 0 ? "all cores" : std::to_string(in.threads));
     kv("memory", strprintf("%.0f MB (two-electron integrals in memory up to this size)", in.memoryMB));
     kv("fci_memory", strprintf("%.0f MB (limit of Full-CI, coupled cluster and correlated gradients)", in.fciMemoryMB));

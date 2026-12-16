@@ -79,18 +79,24 @@ jobs:
         run: cmake --build build --parallel
 
       - name: Test
-        run: ctest --test-dir build --output-on-failure
+        # 28.0 (B9, OI-35): without the label long (the quadruples of LiH/6-31G, psilab_so_long_tests),
+        # which the weekly job rhf-full runs
+        run: ctest --test-dir build --output-on-failure -LE long
 
       # 28.0 (B4, OI-34): the largest deviation of the SO engine (MPn, CI-n, QCI-n, CC-n) from its
       # brute-force reference energies, which psilab_so_tests prints also when it passes, but which
       # --output-on-failure shows only on failure; taken from the ctest log (LastTest.log holds the
-      # output of passed tests too), the tests are not run again. Whether the margin to 1e-11 E_h suffices is B9.
+      # output of passed tests too), the tests are not run again. 28.0 (B9, OI-34): two lines, the total
+      # energies (tolerance 1e-11 E_h) and the correlation energies E - E_SCF, each with its worst case;
+      # every such line of the log is printed (until B9 the last one).
       - name: SO-engine deviation from the reference energies (OI-34)
         run: |
-          line=$(grep -F 'largest |PsiLab - reference|' build/Testing/Temporary/LastTest.log | tail -n 1 || true)
-          if [ -z "$line" ]; then echo "::error::no 'largest |PsiLab - reference|' line in the ctest log"; exit 1; fi
-          echo "::notice title=SO engine (Linux)::$line"
-          echo "- SO engine (Linux): $line" >> "$GITHUB_STEP_SUMMARY"
+          lines=$(grep -F 'largest |PsiLab - reference|' build/Testing/Temporary/LastTest.log || true)
+          if [ -z "$lines" ]; then echo "::error::no 'largest |PsiLab - reference|' line in the ctest log"; exit 1; fi
+          while IFS= read -r line; do
+            echo "::notice title=SO engine (Linux)::$line"
+            echo "- SO engine (Linux): $line" >> "$GITHUB_STEP_SUMMARY"
+          done <<< "$lines"
 
       # 28.0 (OI-14): the JSON fixtures of the Swift unit tests (app/PsiLabTests/Fixtures) come from the
       # command-line programs, not from the C++ tests (R-14). Regenerate them with the build above into a
@@ -262,7 +268,8 @@ jobs:
   build-and-test-macos:
     if: github.event_name != 'schedule'
     runs-on: macos-26
-    timeout-minutes: 60
+    # 28.0 (B9, OI-35): 75 (until B9: 60) for the CCSDTQ cases run again (stretched H2O, CH2 and H2O+ ROHF)
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -273,15 +280,19 @@ jobs:
         run: cmake --build build --parallel
 
       - name: Test
-        run: ctest --test-dir build --output-on-failure
+        # 28.0 (B9, OI-35): without the label long (the quadruples of LiH/6-31G, psilab_so_long_tests),
+        # which the weekly job rhf-full runs
+        run: ctest --test-dir build --output-on-failure -LE long
 
       # 28.0 (B4, OI-34): as on Linux
       - name: SO-engine deviation from the reference energies (OI-34)
         run: |
-          line=$(grep -F 'largest |PsiLab - reference|' build/Testing/Temporary/LastTest.log | tail -n 1 || true)
-          if [ -z "$line" ]; then echo "::error::no 'largest |PsiLab - reference|' line in the ctest log"; exit 1; fi
-          echo "::notice title=SO engine (macOS)::$line"
-          echo "- SO engine (macOS): $line" >> "$GITHUB_STEP_SUMMARY"
+          lines=$(grep -F 'largest |PsiLab - reference|' build/Testing/Temporary/LastTest.log || true)
+          if [ -z "$lines" ]; then echo "::error::no 'largest |PsiLab - reference|' line in the ctest log"; exit 1; fi
+          while IFS= read -r line; do
+            echo "::notice title=SO engine (macOS)::$line"
+            echo "- SO engine (macOS): $line" >> "$GITHUB_STEP_SUMMARY"
+          done <<< "$lines"
 
       - name: Installed terminal version (job types, basis files from the installed copy)
         run: |
@@ -418,7 +429,7 @@ jobs:
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
           # 28.0 (review of 27.0, R-10): psilab_job_tests too; 27.0 ran it in the last step without building it
-          cmake --build build --parallel --target psilab_rhf_tests psilab_fci_tests psilab_gradient_tests psilab_correlated_gradient_tests psilab_job_tests
+          cmake --build build --parallel --target psilab_rhf_tests psilab_fci_tests psilab_gradient_tests psilab_correlated_gradient_tests psilab_job_tests psilab_so_tests
 
       - name: All RHF cases against PySCF
         env:
@@ -449,3 +460,8 @@ jobs:
           PSILAB_TEST_MAX_NBF: "400"
           PSILAB_BASIS_DIR: ${{ github.workspace }}/basis
         run: ./build/psilab_job_tests
+
+      # 28.0 (B9, OI-35): the tests with the ctest label long, which the push and pull-request jobs leave out:
+      # the quadruples of LiH/6-31G (CISDTQ, CCSDTQ, QCISDTQ) against so_reference.json (psilab_so_long_tests)
+      - name: Long tests (ctest label long)
+        run: ctest --test-dir build --output-on-failure -L long

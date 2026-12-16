@@ -227,6 +227,7 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
         if (k == "recalcfc" || k == "recalc") return "recalc_fc";
         if (k == "optalgorithm" || k == "algorithm" || k == "optstep") return "opt_algorithm";
         if (k == "scfstability" || k == "stability") return "scf_stability";  // 28.0 (R-16)
+        if (k == "scfconvergence") return "scf_convergence";                 // 28.0 (B9, OI-40)
         return "";
     };
     std::map<std::string, Entry> entries;
@@ -306,7 +307,7 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
                            "' (known: molecule, basis, R, angle, R_OO, dihedral, method, job, sp_method, sp_basis, temperature, "
                            "pressure, opt_convergence, max_steps, scan, scan_start, ts_hessian, opt_hessian, recalc_fc, opt_algorithm, eigen_test, "
                            "hessian, initial_hessian, zeta_He, zeta_H, exact_erf, scan_step, szabo_ostlund, threads, memory, "
-                           "fci_memory, basis_dir, geometry, charge, multiplicity, reference, title, scf_stability)");
+                           "fci_memory, basis_dir, geometry, charge, multiplicity, reference, title, scf_stability, scf_convergence)");
         if (entries.count(k) && inlineLine && (k == "geometry" || k == "charge" || k == "multiplicity"))
             fail(line, "'" + key + "' is already set by the geometry block on line " + std::to_string(inlineLine));
         if (entries.count(k)) fail(line, "'" + key + "' is given twice");
@@ -430,6 +431,7 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
     only("fci_memory", !heh, general);
     only("basis_dir", !heh, general);
     only("scf_stability", !heh, general);
+    only("scf_convergence", !heh, general);
     for (const char* k : {"job", "sp_method", "sp_basis", "temperature", "pressure", "opt_convergence", "max_steps",
                           "ts_hessian", "eigen_test", "hessian", "initial_hessian", "opt_hessian", "recalc_fc",
                           "opt_algorithm"})
@@ -650,6 +652,13 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
             const std::string mode = psilab::canonical_stability_mode(value);
             if (mode.empty()) fail(ln, "scf_stability must be check, follow or off, got '" + value + "'");
             s.input.scfStability = mode;
+        } else if (k == "scf_convergence") {
+            // 28.0 (B9, OI-40): normal (default: |dE| < 1e-10 E_h, max |X'(FPS - SPF)X| < 1e-7) or tight (orbital
+            // gradient 1e-9, as the SCF of the derivative jobs, jobs.cpp, and of the RHF tests)
+            const std::string c = lower(value);
+            if (c != "normal" && c != "tight") fail(ln, "scf_convergence must be normal or tight, got '" + value + "'");
+            s.input.energyConvergence = 1.0e-10;
+            s.input.gradientConvergence = c == "tight" ? 1.0e-9 : 1.0e-7;
         }
     }
     if (!heh) {
