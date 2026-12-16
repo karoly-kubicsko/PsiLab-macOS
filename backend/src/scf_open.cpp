@@ -634,7 +634,7 @@ RHFResult run_scf(const Molecule& mol, const BasisSet& basis, const RHFOptions& 
 
 std::string scf_restart_note(const RHFResult& r) {
     if (!r.restarted) return "";
-    return strprintf_cut(1024, "    DIIS did not converge in %d iterations; second attempt from the same start with a level shift of "
+    return strprintf("    DIIS did not converge in %d iterations; second attempt from the same start with a level shift of "
                          "%.1f E_h until max |gradient| < %.0e, then DIIS: %s in %d iterations\n",
                          r.first_attempt_iterations, kScfRestartShift, kScfRestartUntil, r.converged ? "converged" : "NOT converged",
                          r.iterations - r.first_attempt_iterations);
