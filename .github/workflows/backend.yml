@@ -518,11 +518,13 @@ jobs:
 
   # 28.0 (B9, OI-39): ThreadSanitizer (-DPSILAB_SANITIZE=thread) on the multithreaded tests: the concurrent
   # jobs through the C API (coupled cluster; SCF/MP2, scan, nuclear motion with export, H2+) and the
-  # engines that run on several threads. Weekly and by hand, as above.
+  # engines that run on several threads (RHF, Full-CI, coupled cluster, orbitals, hydrogen, H2+, SCF
+  # stability, nuclear motion). Weekly and by hand, as above. Local (B9, 4 cores, GCC 13, one test at a
+  # time): 97 min, of which cc 40 min and nuclear motion 32 min.
   sanitize-thread:
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.sanitizers)
     runs-on: ubuntu-latest
-    timeout-minutes: TSAN_LIMIT
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -530,11 +532,18 @@ jobs:
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DPSILAB_SANITIZE=thread
 
       - name: Build
-        run: cmake --build build --parallel --target TSAN_TARGETS
+        run: cmake --build build --parallel --target psilab_concurrent_jobs_tests psilab_rhf_tests psilab_fci_tests psilab_cc_tests psilab_orbital_tests psilab_hydrogen_tests psilab_h2plus_tests psilab_stability_tests psilab_nuclear_motion_tests
 
       # halt_on_error: a data race fails its test (TSan's exit code)
       - name: Test (multithreaded tests)
         env:
           TSAN_OPTIONS: halt_on_error=1:second_deadlock_stack=1
-        run: ctest --test-dir build --output-on-failure --timeout 10800 -R 'TSAN_REGEX'
+        run: ctest --test-dir build --output-on-failure -R '^psilab_(concurrent_jobs|rhf|fci|cc|orbital|hydrogen|h2plus|stability)_tests$'
+
+      # the nuclear-motion tests take 32 min under TSan (local), beyond their ctest TIMEOUT of 1800 s: run directly
+      - name: Test (nuclear motion, multithreaded)
+        env:
+          TSAN_OPTIONS: halt_on_error=1:second_deadlock_stack=1
+          PSILAB_BASIS_DIR: ${{ github.workspace }}/basis
+        run: ./build/psilab_nuclear_motion_tests
 
