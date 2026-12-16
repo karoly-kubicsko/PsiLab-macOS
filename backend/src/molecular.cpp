@@ -680,7 +680,7 @@ void run_molecular(MolecularResult& r, const RHFProgress& progress, const FCIPro
     if (r.input.method == "FCI" && r.rhf->converged) {
         const auto t0 = std::chrono::steady_clock::now();
         const MOIntegrals mo = transform_to_mo(r.basis, r.rhf->H, r.rhf->C, r.input.threads);
-        const double transform = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        const double transform = seconds_since(t0);
         FCIOptions fo;
         fo.threads = r.input.threads;
         fo.memory_limit_mb = r.input.fci_memory_mb;
@@ -701,12 +701,12 @@ void run_molecular(MolecularResult& r, const RHFProgress& progress, const FCIPro
         if (cc_max_rank(ccm) == 2) {
             const CCIntegrals ints = cc_integrals_from_ao(r.basis, r.rhf->H, r.rhf->C, nocc, r.input.threads);
             auto ladder = make_ao_ladder(r.basis, r.rhf->C, nocc, r.input.threads, r.input.memory_mb);
-            const double transform = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+            const double transform = seconds_since(t0);
             r.cc = run_ccsd_closed_shell(ints, *ladder, r.rhf->total_energy, ccm == CCMethod::CCSD_T, co, cc_progress);
             r.cc->transform_seconds = transform;
         } else {
             const MOIntegrals mo = transform_to_mo(r.basis, r.rhf->H, r.rhf->C, r.input.threads);
-            const double transform = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+            const double transform = seconds_since(t0);
             r.cc = run_cc_spin_orbital(mo, nocc, cc_max_rank(ccm), r.rhf->nuclear_repulsion, co, cc_progress);
             r.cc->transform_seconds = transform;
             // Report against the SCF energy (the same determinant; equal to ~1e-10 E_h).

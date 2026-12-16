@@ -36,6 +36,7 @@
 
 #include "psilab/cc.h"
 #include "psilab/gto_integrals.h"
+#include "psilab/helpers.h"
 #include "psilab/job.h"
 #include "psilab/linalg.h"
 #include "psilab/parallel.h"
@@ -1118,7 +1119,7 @@ CCResult run_cc_spin_orbital(const MOIntegrals& mo, int nocc, int max_rank, doub
         for (auto& p : parts) a.virtuals.push_back(p.first + 1);
         res.leading.push_back(a);
     }
-    res.cc_seconds = std::chrono::duration<double>(Clock::now() - t_start).count();
+    res.cc_seconds = seconds_since(t_start);
     return res;
 }
 

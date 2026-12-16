@@ -24,6 +24,7 @@
 #include <vector>
 
 #include "psilab/cvrqd.h"
+#include "psilab/helpers.h"
 #include "psilab/job.h"
 #include "psilab/psilab_api.h"
 #include "psilab/nuclear_motion.h"
@@ -1189,13 +1190,13 @@ int main() {
             });
             const auto t0 = std::chrono::steady_clock::now();
             while (job.progress_text().find("Dense diagonalisation") == std::string::npos &&
-                   std::chrono::steady_clock::now() - t0 < std::chrono::seconds(60))
+                   psilab::seconds_since(t0) < 60.0)
                 std::this_thread::sleep_for(std::chrono::milliseconds(20));
             std::this_thread::sleep_for(std::chrono::milliseconds(500));
             const auto t1 = std::chrono::steady_clock::now();
             job.cancelled.store(true);
             worker.join();
-            const double wait = std::chrono::duration<double>(std::chrono::steady_clock::now() - t1).count();
+            const double wait = psilab::seconds_since(t1);
             check(cancelled && !finished && wait < 5.0,
                   "R-19: dense diagonalisation cancelled within 5 s (" + std::to_string(wait) + " s)");
         }
