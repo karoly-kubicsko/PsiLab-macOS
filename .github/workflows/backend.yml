@@ -273,6 +273,40 @@ jobs:
   # The same build and tests on macOS (Apple clang, libc++, matrix products through Apple's
   # Accelerate), and the installed terminal version: psilab must find its basis-set files in
   # <prefix>/share/psilab/basis through the executable's path, without the source tree.
+  # TEMPORARY (B9, OI-36 diagnosis; reverted before review): peak resident memory against peak memory
+  # footprint on macOS (/usr/bin/time -l), one thread, the cases of nuclear_memory_check.py
+  memory-diagnostic-macos:
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build psilab
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --parallel --target psilab
+      - name: Peak resident memory and peak footprint
+        run: |
+          sysctl hw.pagesize hw.memsize machdep.cpu.brand_string || true
+          d=$(mktemp -d)
+          run() {  # tag ns1 np levels solver [env]
+            printf 'calculation = nuclear\nmolecule = H2(16)O\ncoordinates = radau\nns1 = %s\nnp = %s\nlevels = %s\neigensolver = %s\nthreads = 1\n' "$2" "$3" "$4" "$5" > $d/$1.inp
+            est=$(./build/psilab --estimate $d/$1.inp | grep -Eo 'memory +[0-9.]+ MB' | grep -Eo '[0-9.]+')
+            env $6 /usr/bin/time -l ./build/psilab $d/$1.inp $d/$1.out > /dev/null 2> $d/$1.time
+            rss=$(awk '/maximum resident set size/ {print $1/1048576}' $d/$1.time)
+            fp=$(awk '/peak memory footprint/ {print $1/1048576}' $d/$1.time)
+            echo "| $1 | ${6:-} | $est | $rss | $fp |" | tee -a "$GITHUB_STEP_SUMMARY"
+          }
+          echo "| case | env | estimate (MB) | max RSS (MB) | peak footprint (MB) |" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|---|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          run baseline 4 6 1 dense
+          run lanczos-10 24 30 10 lanczos
+          run lanczos-40 24 30 40 lanczos
+          run davidson-10 24 30 10 davidson
+          run davidson-40 24 30 40 davidson
+          run rqi-10 24 30 10 rayleigh-quotient
+          run dense-10 12 16 10 dense
+          run lanczos-10b 24 30 10 lanczos MallocNanoZone=0
+          run rqi-10b 24 30 10 rayleigh-quotient VECLIB_MAXIMUM_THREADS=1
+
   build-and-test-macos:
     if: github.event_name != 'schedule'
     runs-on: macos-26
