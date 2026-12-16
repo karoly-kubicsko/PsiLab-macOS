@@ -487,11 +487,18 @@ jobs:
 
   # 28.0 (B9, OI-38): the whole ctest suite built with AddressSanitizer and UndefinedBehaviorSanitizer
   # (-DPSILAB_SANITIZE=address,undefined; an undefined-behaviour report stops the test, so it fails). Weekly on
-  # main with rhf-full, and by hand (input sanitizers), not on every push: about ASAN_MINUTES min.
+  # main with rhf-full, and by hand (input sanitizers), not on every push. Local (B9, 4 cores, GCC 13) the tests
+  # take about 10 h one after the other under ASan, more than the 6 h of a GitHub job: two parts in parallel,
+  # the suite without psilab_so_tests (4 tests at a time; longest test molecule, 101 min) and the groups of
+  # psilab_so_tests as 4 processes (energies more than 2 h). Without the label long, as the push jobs.
   sanitize-address-undefined:
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.sanitizers)
     runs-on: ubuntu-latest
-    timeout-minutes: ASAN_LIMIT
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [suite, so]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -499,18 +506,35 @@ jobs:
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DPSILAB_SANITIZE=address,undefined
 
       - name: Build
-        run: cmake --build build --parallel
+        run: |
+          if [ "${{ matrix.part }}" = so ]; then cmake --build build --parallel --target psilab_so_tests
+          else cmake --build build --parallel; fi
 
       # detect_leaks: LeakSanitizer is part of ASan on Linux; halt_on_error and print_stacktrace make a
       # report fail its test with a stack
-      - name: Test (every test)
+      - name: Test (every test but psilab_so_tests and the label long)
+        if: matrix.part == 'suite'
         env:
           ASAN_OPTIONS: detect_leaks=1:halt_on_error=1:abort_on_error=0
           UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
-        run: ctest --test-dir build --output-on-failure --timeout 10800
+        run: ctest --test-dir build --output-on-failure -j4 -LE long -E '^psilab_so_tests$'
+
+      - name: Test (psilab_so_tests, its groups as 4 processes)
+        if: matrix.part == 'so'
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1:abort_on_error=0
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+          PSILAB_BASIS_DIR: ${{ github.workspace }}/basis
+        run: |
+          mkdir -p so-logs
+          printf '%s\n' energies size exact closed open fci uhf | xargs -P4 -I{} sh -c \
+            './build/psilab_so_tests {} > so-logs/{}.log 2>&1; s=$?; echo "{}: exit $s, $(tail -n 1 so-logs/{}.log)"; exit $s'
+          if grep -l -E 'runtime error|ERROR: (Address|Leak)Sanitizer' so-logs/*.log; then cat so-logs/*.log; exit 1; fi
+          echo "- ASan + UBSan, psilab_so_tests: every group passed, no sanitizer report" >> "$GITHUB_STEP_SUMMARY"
 
       # OI-38: the overflow path of psilab_hydrogen_angular (l = INT_MAX) ran under UBSan without a report
       - name: UBSan, psilab_hydrogen_angular with l = INT_MAX (OI-38)
+        if: matrix.part == 'suite'
         run: |
           grep -F 'l = INT_MAX' build/Testing/Temporary/LastTest.log || true
           if grep -E 'runtime error|ERROR: AddressSanitizer|ERROR: LeakSanitizer' build/Testing/Temporary/LastTest.log; then exit 1; fi
@@ -540,10 +564,9 @@ jobs:
           TSAN_OPTIONS: halt_on_error=1:second_deadlock_stack=1
         run: ctest --test-dir build --output-on-failure -R '^psilab_(concurrent_jobs|rhf|fci|cc|orbital|hydrogen|h2plus|stability)_tests$'
 
-      # the nuclear-motion tests take 32 min under TSan (local), beyond their ctest TIMEOUT of 1800 s: run directly
+      # the nuclear-motion tests take 32 min under TSan (local), beyond their usual ctest TIMEOUT of 1800 s
       - name: Test (nuclear motion, multithreaded)
         env:
           TSAN_OPTIONS: halt_on_error=1:second_deadlock_stack=1
-          PSILAB_BASIS_DIR: ${{ github.workspace }}/basis
-        run: ./build/psilab_nuclear_motion_tests
+        run: ctest --test-dir build --output-on-failure -R '^psilab_nuclear_motion_tests$'
 

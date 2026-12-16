@@ -393,3 +393,11 @@ target_include_directories(psilab_concurrent_jobs_tests PRIVATE third_party)
 add_test(NAME psilab_concurrent_jobs_tests COMMAND psilab_concurrent_jobs_tests)
 set_tests_properties(psilab_concurrent_jobs_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 600)
+
+# 28.0 (B9, OI-38): under a sanitizer the tests run 2-10 x longer (ASan + UBSan, local, 4 cores: molecule
+# 6075 s, correlated Hessian 2924 s, the energies of psilab_so_tests more than 2 h): every test gets 6 h, the
+# limit of a GitHub job
+if(PSILAB_SANITIZE)
+  get_property(psilab_all_tests DIRECTORY PROPERTY TESTS)
+  set_tests_properties(${psilab_all_tests} PROPERTIES TIMEOUT 21600)
+endif()
