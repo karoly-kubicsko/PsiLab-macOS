@@ -98,6 +98,14 @@ jobs:
             echo "- SO engine (Linux): $line" >> "$GITHUB_STEP_SUMMARY"
           done <<< "$lines"
 
+      # 28.0 (B9, OI-36): the memory estimates of the nuclear-motion module (R-19) against the peak resident
+      # memory of the terminal version: Lanczos, Davidson and Rayleigh-quotient iteration at 1, 2 and 4 threads,
+      # dense (single-threaded) at 1 (about 7 min on a local 4-core Linux machine); fails if a measurement exceeds its estimate or an estimate is more than twice its measurement
+      # (maintainer decision D6); the table goes to the job summary.
+      - name: Nuclear-motion memory estimates (OI-36)
+        timeout-minutes: 20
+        run: python3 backend/tools/nuclear_memory_check.py build/psilab
+
       # 28.0 (OI-14): the JSON fixtures of the Swift unit tests (app/PsiLabTests/Fixtures) come from the
       # command-line programs, not from the C++ tests (R-14). Regenerate them with the build above into a
       # temporary folder and compare: keys, labels and texts exactly, numbers within 1e-8 + 1e-8 |x|
@@ -293,6 +301,11 @@ jobs:
             echo "::notice title=SO engine (macOS)::$line"
             echo "- SO engine (macOS): $line" >> "$GITHUB_STEP_SUMMARY"
           done <<< "$lines"
+
+      # 28.0 (B9, OI-36): as on Linux (Apple clang, libc++, Accelerate; ru_maxrss in bytes)
+      - name: Nuclear-motion memory estimates (OI-36)
+        timeout-minutes: 20
+        run: python3 backend/tools/nuclear_memory_check.py build/psilab
 
       - name: Installed terminal version (job types, basis files from the installed copy)
         run: |
