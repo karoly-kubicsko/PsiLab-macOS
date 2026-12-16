@@ -280,6 +280,12 @@ int main() {
         const NuclearMotionResult c1 = run_nuclear_motion(c);
         std::vector<const NuclearLevel*> both = {&c0.levels[0], &c0.levels[1], &c1.levels[0]};
         std::sort(both.begin(), both.end(), [](const NuclearLevel* x, const NuclearLevel* y) { return x->energy < y->energy; });
+        // Source (B9): the JPL catalogue entry 018003 (H2O, laboratory lines; Pickett et al. 1998,
+        // JQSRT 60, 883), with 1 cm-1 = 29979.2458 MHz: 1_11 = the line 0_00 -> 1_11 (1113343.0070 MHz)
+        // = 37.137125, 1_01 = the catalogue's lower-state energy of the line 1_01 -> 1_10, 23.7944,
+        // 1_10 = 1_01 + that line (556935.9877 MHz) = 42.371785 cm-1. The three-decimal values below
+        // (from 28.0, no source given then) differ from these by +6e-4, -1e-4 and +2e-4 cm-1, within the
+        // 1e-3 tolerance; they are kept unchanged.
         const double known[3] = {23.795, 37.137, 42.372};
         const char* labels[3] = {"1_01", "1_11", "1_10"};
         const char* spins[3] = {"ortho", "para", "ortho"};
