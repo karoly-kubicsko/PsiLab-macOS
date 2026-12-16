@@ -302,7 +302,8 @@ jobs:
             echo "- SO engine (macOS): $line" >> "$GITHUB_STEP_SUMMARY"
           done <<< "$lines"
 
-      # 28.0 (B9, OI-36): as on Linux (Apple clang, libc++, Accelerate; ru_maxrss in bytes)
+      # 28.0 (B9, OI-36): as on Linux (Apple clang, libc++, Accelerate), but measured as the peak footprint
+      # (/usr/bin/time -l) with the allocator's cache of freed large blocks off (MallocLargeCache=0)
       - name: Nuclear-motion memory estimates (OI-36)
         timeout-minutes: 20
         run: python3 backend/tools/nuclear_memory_check.py build/psilab

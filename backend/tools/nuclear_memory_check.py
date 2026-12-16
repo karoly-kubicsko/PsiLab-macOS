@@ -3,10 +3,16 @@
 resident memory measured.
 
 For every case and thread count, the script runs `psilab --estimate` (the estimate, in MB) and then
-`psilab` itself, and reads the peak resident set size of that child process (getrusage through
-os.wait4: ru_maxrss is in KB on Linux and in bytes on macOS). From it, the peak of the same program
-on a tiny grid with the same thread count is subtracted (the program itself, its libraries and its
-threads), as in WP2, which calibrated the estimates (Linux, 2 threads).
+`psilab` itself, and measures that child process:
+  - Linux: its peak resident set size (getrusage through os.wait4; ru_maxrss in KB);
+  - macOS: its peak memory footprint (/usr/bin/time -l), with the allocator's cache of freed large
+    blocks switched off (MallocLargeCache=0). With the cache, macOS kept 15-47 MB of freed blocks
+    and measured 1.1-1.9 x the estimates (run 49722187688; the peak footprint was the peak resident
+    memory less 5 MB); without it, the footprint is that of the program's own data (Lanczos, 10 levels:
+    27.8 MB, Linux 25.2 MB; run 49734202455). Maintainer decision of B9 (OI-36).
+From it, the same measurement of the program on a tiny grid with the same thread count is subtracted
+(the program itself, its libraries and its threads), as in WP2, which calibrated the estimates
+(Linux, 2 threads).
 
 The rule (maintainer decision D6 of B9): every measurement is at most its estimate, and no estimate
 is more than twice its measurement. The script prints a table (also to $GITHUB_STEP_SUMMARY when
@@ -47,8 +53,8 @@ def input_text(c, threads):
     )
 
 
-def peak_mb(ru_maxrss):
-    return ru_maxrss / (1024.0 * 1024.0) if sys.platform == "darwin" else ru_maxrss / 1024.0
+def peak_mb(ru_maxrss):  # Linux: KB
+    return ru_maxrss / 1024.0
 
 
 def run_case(psilab, c, threads, folder, tag):
@@ -61,6 +67,15 @@ def run_case(psilab, c, threads, folder, tag):
     if est.returncode != 0 or not m:
         raise RuntimeError(f"{tag}: no estimate\n{est.stdout}{est.stderr}")
     t0 = time.monotonic()
+    if sys.platform == "darwin":
+        env = dict(os.environ, MallocLargeCache="0")
+        p = subprocess.run(["/usr/bin/time", "-l", psilab, inp, out], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                           env=env, text=True)
+        seconds = time.monotonic() - t0
+        f = re.search(r"^\s*(\d+)\s+peak memory footprint", p.stderr, re.M)
+        if p.returncode != 0 or not f:
+            raise RuntimeError(f"{tag}: psilab failed or no peak footprint\n{p.stderr}")
+        return float(m.group(1)), int(f.group(1)) / (1024.0 * 1024.0), seconds
     p = subprocess.Popen([psilab, inp, out], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     _, status, usage = os.wait4(p.pid, 0)
     seconds = time.monotonic() - t0
@@ -97,7 +112,8 @@ def main():
             if not ok:
                 bad.append(f"{n}, {t} threads")
     head = "| case | threads | estimate (MB) | measured (MB) | baseline (MB) | estimate / measured | time (s) | rule |"
-    lines = [f"Nuclear-motion memory, {platform} (peak resident memory above the baseline; rule: measured <= estimate <= 2 x measured)",
+    what = "peak footprint, MallocLargeCache=0" if platform == "macOS" else "peak resident memory"
+    lines = [f"Nuclear-motion memory, {platform} ({what}, above the baseline; rule: measured <= estimate <= 2 x measured)",
              "", head, "|---|---|---|---|---|---|---|---|"]
     for n, t, est, meas, base, ratio, sec, ok in rows:
         lines.append(f"| {n} | {t} | {est:.1f} | {meas:.1f} | {base:.1f} | {ratio:.2f} | {sec:.1f} | {'ok' if ok else 'FAIL'} |")
