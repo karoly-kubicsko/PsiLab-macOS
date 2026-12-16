@@ -105,12 +105,6 @@ static bool reused(const psilab::SCFStability& st) {
     return all;
 }
 
-static std::string fmt(const char* f, double v) {
-    char b[64];
-    std::snprintf(b, sizeof b, f, v);
-    return b;
-}
-
 int main() {
     std::ifstream f(std::string(PSILAB_TEST_DATA_DIR) + "/stability_reference.json");
     if (!f) {
@@ -169,10 +163,10 @@ int main() {
         } else {
             // the warning: the kind, the eigenvalue, the lower energy and the lowering
             CHECK(w.size() == 1);
-            const std::string lowering = fmt("%.3f mE_h", (e0 - elow) * 1e3);
+            const std::string lowering = psilab::strprintf("%.3f mE_h", (e0 - elow) * 1e3);
             if (!w.empty()) {
                 CHECK(contains(w[0], "is unstable"));
-                CHECK(contains(w[0], fmt("%.10f E_h", elow)));
+                CHECK(contains(w[0], psilab::strprintf("%.10f E_h", elow)));
                 CHECK(contains(w[0], lowering));
                 CHECK(contains(w[0], c["steps"][0]["kind"].get<std::string>()));
                 std::printf("     warning: %s\n", w[0].c_str());
@@ -221,7 +215,7 @@ int main() {
             CHECK(wf.size() == (stable ? 0u : 1u));
             if (!stable && !wf.empty()) {
                 CHECK(contains(wf[0], "was followed") || contains(wf[0], "It was followed"));
-                CHECK(contains(rf.text, fmt("%.10f", elow)));
+                CHECK(contains(rf.text, psilab::strprintf("%.10f", elow)));
                 if (c["lowest_reference"] != c["reference"]) {
                     CHECK(contains(wf[0], "The reference changed from " + c["reference"].get<std::string>() + " to UHF"));
                     CHECK(contains(rf.output.job->final_energy_label, "UHF"));
