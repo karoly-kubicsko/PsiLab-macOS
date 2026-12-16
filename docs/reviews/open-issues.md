@@ -69,7 +69,7 @@ The review of 27.0 (`docs/reviews/2026-12-review-v27.0.md`, findings R-01 to R-3
 | OI-42 | Inline elapsed-time expressions were not replaced by `seconds_since` (R-30 scope) | WP8#1 | fixed (B10, PR #111) | minor | `molecular.cpp:663/684/689`, `cc_general.cpp:1121`, `so_methods.cpp:771`, `cli/psilab.cpp:372`, `tests/test_nuclear_motion.cpp:1054` | B10 |
 | OI-43 | `strprintf_cut` silently cuts lines longer than 1023 or 2047 bytes (kept on purpose) | WP8#2 | fixed (B10, PR #111): D2, no output reached the limit; `strprintf_cut` removed | minor | 256 call sites (247 at 1024 B, 9 at 2048 B), the same count as WP8; declared at `helpers.h:35`, defined at `helpers.cpp:24` | B10 |
 | OI-44 | WP8 missed a test-local `fmt()` with a 64-byte buffer | WP8#3 | fixed (B10, PR #111) | minor | `test_scf_stability.cpp:83–87` | B10 |
-| OI-45 | `cc_amplitude_tol` is 1e-8 for single points and 1e-9 for derivatives. Unifying it changes the numbers | WP7#5 | open (decision) | minor | `molecular.cpp:620`; `gradient.h:39` | B10 (own PR) |
+| OI-45 | `cc_amplitude_tol` is 1e-8 for single points and 1e-9 for derivatives. Unifying it changes the numbers | WP7#5 | fixed (B10, PR #112): D3, unified to 1e-9 | minor | `molecular.cpp:620`; `gradient.h:39` | B10 (own PR) |
 | OI-46 | Archived example outputs from old versions were not regenerated | WP7#1, WP7#2 | open (decision) | minor | `examples/outputs/h216o-j10-…out` (22.0; 10 h on 12 threads), `h2o-ccsd-opt-freq.out` (13.0), `h2-fullci-…out:16` (16.0; R = 1.4011185388 bohr) | B11 |
 
 **Monitor only (no batch):**

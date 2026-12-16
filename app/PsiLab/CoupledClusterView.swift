@@ -156,7 +156,7 @@ struct CoupledClusterView: View {
             .chartXAxisLabel("Iteration")
             .chartYAxisLabel("log₁₀ max |Δt|")
             .frame(height: 200)
-            Text(String(format: "%@ in %ld iterations (%.2f s), largest amplitude change below 1e-8 and |ΔE| below 1e-10 E_h; DIIS extrapolation.",
+            Text(String(format: "%@ in %ld iterations (%.2f s), largest amplitude change below 1e-9 and |ΔE| below 1e-10 E_h; DIIS extrapolation.",
                         c.converged ? "Converged" : "Not converged", c.iterations, c.ccSeconds))
                 .font(.caption)
                 .foregroundStyle(.secondary)
