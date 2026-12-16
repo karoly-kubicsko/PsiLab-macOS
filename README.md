@@ -361,6 +361,17 @@ UHF and ROHF/cc-pVTZ, O₂ UHF/cc-pVTZ). These ten cases and OH are PySCF refere
   levels 1₀₁, 1₁₁ and 1₁₀ of the JPL catalogue (1.5 × 10⁻³ cm⁻¹; D₂O 2.5 × 10⁻³; largest deviation
   1.9 × 10⁻³ cm⁻¹) and by their assignments, nuclear-spin species and isotope order; ΨLab's own
   levels are stored as regression values. HDO is not a surface of the module.
+- Sanitizers (B9, OI-38, OI-39): `-DPSILAB_SANITIZE=address,undefined` or `=thread` builds every
+  target with AddressSanitizer and UndefinedBehaviorSanitizer (no recovery: a report fails its test) or
+  ThreadSanitizer; under a sanitizer every test may take 6 h. Two jobs of `backend.yml` run weekly with
+  rhf-full and by hand (Run workflow, input `sanitizers`), not on every push: the whole ctest suite
+  (without the label long) under ASan + UBSan, in two parallel parts, and the multithreaded tests under
+  TSan. The concurrent-jobs test now also runs RHF + MP2, a scan, nuclear motion with its export and
+  H₂⁺ curves at the same time. TSan found a data race the static review had missed: `std::lgamma`
+  writes the global `signgam`, raced on by the threads of H₂⁺ curves (`h2plus.cpp`) and the hydrogen
+  factorials (`hydrogen.cpp`); `log_gamma` (`lgamma_r`) replaces it, with the same values (glibc: bit
+  for bit). UBSan reports the `l = INT_MAX` overflow of `psilab_hydrogen_angular` when its range check
+  is removed, and none with it.
 - A bond length R for a molecule of the menu (N₂, CO, CH₄, …) is refused by the JSON input instead
   of ignored, and the app offers no potential curve for these molecules (R-05). The curve's labels
   name the reference of its points (RHF, UHF or ROHF) and the method (R-27).
