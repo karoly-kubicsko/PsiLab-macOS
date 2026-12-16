@@ -245,6 +245,12 @@ const FockBuilder& scf_fock_builder(const BasisSet& basis, const RHFOptions& opt
 
 Matrix FockBuilder::build(const Matrix& P) const { return stored_ ? build_stored(P) : build_direct(P); }
 
+// B9 (OI-37): the rows are handed out dynamically (next++), heaviest first, here and in build_direct,
+// build_jk_stored, build_jk_direct and gto_derivatives.cpp. The order in which one thread's rows are
+// summed into its part, and so the last bit of the result, then depends on the scheduling: with more
+// than one thread the results are not bit-reproducible (NO2 ROMP2 opt+freq: final energies 6.5e-11 E_h
+// apart). A fixed hand-out (k = t, t + threads, ...) makes them bit-identical but cost 4.5-7 % at 2 and
+// 4 threads (CO2 HF opt+freq, local Linux, 15 runs each); kept dynamic (maintainer decision D3).
 Matrix FockBuilder::build_stored(const Matrix& D) const {
     const std::size_t n = static_cast<std::size_t>(basis_.n_functions);
     std::vector<Matrix> parts(static_cast<std::size_t>(threads_), Matrix(n, n));

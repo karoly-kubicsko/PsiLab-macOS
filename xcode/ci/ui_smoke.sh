@@ -1659,7 +1659,14 @@ shard_4() {
     view_tab "a6-no2-romp2-summary" "Summary"
     print_shot "a6-no2-romp2-summary"
     # the optimised ROMP2 energy ends in ...1213 or ...1214 on different runners (runs 47799277940,
-    # attempts 1, 2, 4 and 5): compared to 1e-8 E_h
+    # attempts 1, 2, 4 and 5): compared to 1e-8 E_h. Cause (B9, OI-37; Linux CLI, 4 cores): the threads
+    # take the rows of the two-electron sums (rhf.cpp FockBuilder, gto_derivatives.cpp) in the order
+    # they become free, so the order of the floating-point sums, and their last bit, changes from run
+    # to run (1 ulp in the first SCF energy); the geometry steps carry it to ~1e-9 bohr, and the SCF at
+    # the final geometry stops after 12 or 13 iterations, 6.5e-11 E_h apart, on either side of the
+    # 10th decimal. One thread: bit-identical runs. A fixed hand-out (thread t takes rows t, t + n, ...)
+    # made 2-4 threads bit-identical but cost 4.5-7 % at 2 and 4 threads (CO2 HF opt+freq), so it was
+    # not adopted (maintainer decision D3) and the tolerance stays.
     expect_re "a6-no2-romp2-summary" '^-201\.51739912[0-9]{2}$'
     view_tab "a7-no2-romp2-frequencies" "Frequencies"
     print_shot "a7-no2-romp2-frequencies"

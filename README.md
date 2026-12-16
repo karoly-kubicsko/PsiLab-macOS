@@ -372,6 +372,12 @@ UHF and ROHF/cc-pVTZ, O₂ UHF/cc-pVTZ). These ten cases and OH are PySCF refere
   factorials (`hydrogen.cpp`); `log_gamma` (`lgamma_r`) replaces it, with the same values (glibc: bit
   for bit). UBSan reports the `l = INT_MAX` overflow of `psilab_hydrogen_angular` when its range check
   is removed, and none with it.
+- Reproducibility with several threads (B9, OI-37): with one thread repeated runs are bit-identical;
+  with more, the two-electron sums are handed to the threads in the order they become free, so the
+  order of the floating-point additions, and the last bit, varies from run to run (NO₂ ROMP2 opt+freq:
+  final energies up to 7.7 × 10⁻¹¹ E_h apart). A fixed hand-out made the runs bit-identical but cost
+  4.5–7 % at 2 and 4 threads, so it was not adopted (maintainer decision); the app's smoke test
+  compares this energy to 10⁻⁸ E_h.
 - A bond length R for a molecule of the menu (N₂, CO, CH₄, …) is refused by the JSON input instead
   of ignored, and the app offers no potential curve for these molecules (R-05). The curve's labels
   name the reference of its points (RHF, UHF or ROHF) and the method (R-27).
