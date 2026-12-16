@@ -297,15 +297,13 @@ jobs:
           }
           echo "| case | env | estimate (MB) | max RSS (MB) | peak footprint (MB) |" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "|---|---|---|---|---|" >> "$GITHUB_STEP_SUMMARY"
-          run baseline 4 6 1 dense
-          run lanczos-10 24 30 10 lanczos
-          run lanczos-40 24 30 40 lanczos
-          run davidson-10 24 30 10 davidson
-          run davidson-40 24 30 40 davidson
-          run rqi-10 24 30 10 rayleigh-quotient
-          run dense-10 12 16 10 dense
-          run lanczos-10b 24 30 10 lanczos MallocNanoZone=0
-          run rqi-10b 24 30 10 rayleigh-quotient VECLIB_MAXIMUM_THREADS=1
+          for e in "" MallocAggressiveMadvise=1 MallocLargeCache=0 MallocMediumZone=0 MallocSpaceEfficient=1 "MallocAggressiveMadvise=1 MallocLargeCache=0 MallocMediumZone=0"; do
+            run baseline 4 6 1 dense "$e"
+            run lanczos-10 24 30 10 lanczos "$e"
+            run davidson-40 24 30 40 davidson "$e"
+            run rqi-10 24 30 10 rayleigh-quotient "$e"
+            run dense-10 12 16 10 dense "$e"
+          done
 
   build-and-test-macos:
     if: github.event_name != 'schedule'
