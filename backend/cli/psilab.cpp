@@ -15,6 +15,7 @@
 #include <chrono>
 
 #include "psilab_text.h"
+#include "psilab/helpers.h"
 #include "psilab/nuclear_motion.h"
 #include "psilab/output.h"
 
@@ -370,7 +371,7 @@ int run_nuclear(const std::string& inputPath, const std::string& text, std::size
         error = e.what();
         if (written)
             sink(psilab::nuclear_termination_text(
-                "error", std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(), error));
+                "error", psilab::seconds_since(t0), error));
     }
     if (out.is_open()) out.close();
     if (write_failed) {

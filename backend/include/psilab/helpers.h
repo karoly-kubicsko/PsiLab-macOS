@@ -4,7 +4,9 @@
 // 28.0 (review of 27.0, R-30): each helper is defined once, here and in helpers.cpp. Before, there
 // was a file-local copy of seconds_since in 20 source files (and seconds_since_start in api.cpp,
 // since in 13 test programs), and a file-local printf helper (format, fmt) in 7 files besides
-// strprintf (then in output.cpp).
+// strprintf (then in output.cpp). 28.0 (B10, OI-43): those helpers wrote into a 1024- or 2048-byte
+// buffer and cut longer text; strprintf_cut kept that cut until B10, now every call uses strprintf
+// (no output of the CI runs reached the limit).
 #pragma once
 
 #include <chrono>
@@ -33,12 +35,5 @@ double log_gamma(double x);
 
 // printf into a std::string of any length.
 std::string strprintf(const char* fmt, ...) PSILAB_PRINTF_FORMAT(1, 2);
-
-// printf into a buffer of `buffer_size` bytes, returned as a std::string: a longer text is cut to
-// buffer_size - 1 characters, as std::vsnprintf cuts it (and the text ends at an embedded NUL). This
-// is the behaviour of the former file-local helpers, kept unchanged: buffer_size 1024 for gradient.cpp,
-// hessian.cpp, molecular.cpp, nuclear_motion.cpp, optimizer.cpp and psilab_text.cpp, 2048 for
-// scf_stability.cpp. buffer_size must be at least 1.
-std::string strprintf_cut(std::size_t buffer_size, const char* fmt, ...) PSILAB_PRINTF_FORMAT(2, 3);
 
 }  // namespace psilab

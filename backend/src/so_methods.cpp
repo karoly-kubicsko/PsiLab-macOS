@@ -11,6 +11,7 @@
 #include <stdexcept>
 
 #include "psilab/gto_integrals.h"
+#include "psilab/helpers.h"
 #include "psilab/job.h"
 
 namespace psilab {
@@ -768,7 +769,7 @@ SOResult run_so_method(const std::string& method, const SpatialHamiltonian& H, c
             res.t1_diagnostic = std::sqrt(s.t[k].dot(s.t[k]) / nel);
         }
     }
-    res.seconds = std::chrono::duration<double>(Clock::now() - t0).count();
+    res.seconds = seconds_since(t0);
     res.state = st;
     return res;
 }
