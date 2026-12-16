@@ -1,5 +1,11 @@
 #include "psilab/helpers.h"
 
+#include <math.h>
+#if defined(__APPLE__)
+// in libSystem since macOS 10.6; Apple's <math.h> declares it only under some feature macros
+extern "C" double lgamma_r(double, int*);
+#endif
+
 #include <algorithm>
 #include <cstdarg>
 #include <cstdio>
@@ -29,6 +35,11 @@ std::string strprintf_cut(std::size_t buffer_size, const char* fmt, ...) {
     std::vsnprintf(buf.data(), buf.size(), fmt, args);
     va_end(args);
     return buf.data();
+}
+
+double log_gamma(double x) {
+    int sign = 0;
+    return ::lgamma_r(x, &sign);
 }
 
 }  // namespace psilab

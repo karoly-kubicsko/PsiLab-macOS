@@ -13,6 +13,36 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   add_compile_options(-ffp-contract=off -Wall -Wextra)
 endif()
 
+# 28.0 (B9, OI-38/OI-39): sanitizer builds (GCC or Clang), for the weekly sanitizer jobs of backend.yml:
+#   -DPSILAB_SANITIZE=address,undefined   AddressSanitizer and UndefinedBehaviorSanitizer (the whole ctest suite)
+#   -DPSILAB_SANITIZE=thread              ThreadSanitizer (the multithreaded tests)
+# Every target is built with the flags; an undefined-behaviour report stops the program (no recovery), so a
+# finding fails its test. Empty (the default): no sanitizer. Use a separate build folder and
+# CMAKE_BUILD_TYPE=RelWithDebInfo for readable reports.
+set(PSILAB_SANITIZE "" CACHE STRING "Sanitizers: empty, address,undefined, or thread")
+if(PSILAB_SANITIZE)
+  if(NOT CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    message(FATAL_ERROR "PSILAB_SANITIZE needs GCC or Clang")
+  endif()
+  string(REPLACE "," ";" psilab_sanitizers "${PSILAB_SANITIZE}")
+  foreach(s IN LISTS psilab_sanitizers)
+    if(NOT s MATCHES "^(address|undefined|thread)$")
+      message(FATAL_ERROR "PSILAB_SANITIZE: unknown sanitizer '${s}' (address, undefined, thread)")
+    endif()
+  endforeach()
+  if("thread" IN_LIST psilab_sanitizers AND "address" IN_LIST psilab_sanitizers)
+    message(FATAL_ERROR "PSILAB_SANITIZE: thread cannot be combined with address")
+  endif()
+  string(REPLACE ";" "," psilab_sanitize_flag "${psilab_sanitizers}")
+  add_compile_options(-fsanitize=${psilab_sanitize_flag} -fno-omit-frame-pointer -g)
+  add_link_options(-fsanitize=${psilab_sanitize_flag})
+  if("undefined" IN_LIST psilab_sanitizers)
+    add_compile_options(-fno-sanitize-recover=all)
+    add_link_options(-fno-sanitize-recover=all)
+  endif()
+  message(STATUS "Sanitizers: ${psilab_sanitize_flag}")
+endif()
+
 find_package(Threads REQUIRED)
 
 add_library(psilab_core STATIC
@@ -363,3 +393,11 @@ target_include_directories(psilab_concurrent_jobs_tests PRIVATE third_party)
 add_test(NAME psilab_concurrent_jobs_tests COMMAND psilab_concurrent_jobs_tests)
 set_tests_properties(psilab_concurrent_jobs_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 600)
+
+# 28.0 (B9, OI-38): under a sanitizer the tests run 2-10 x longer (ASan + UBSan, local, 4 cores: molecule
+# 6075 s, correlated Hessian 2924 s, the energies of psilab_so_tests more than 2 h): every test gets 6 h, the
+# limit of a GitHub job
+if(PSILAB_SANITIZE)
+  get_property(psilab_all_tests DIRECTORY PROPERTY TESTS)
+  set_tests_properties(${psilab_all_tests} PROPERTIES TIMEOUT 21600)
+endif()

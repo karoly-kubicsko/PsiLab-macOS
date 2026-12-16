@@ -21,6 +21,11 @@ on:
         description: "Also run the large RHF, Full-CI and gradient cases (up to 341 basis functions / 11 million determinants, about 1.5 h)"
         type: boolean
         default: false
+      # 28.0 (B9, OI-38/OI-39): the sanitizer jobs alone (the other jobs are skipped)
+      sanitizers:
+        description: "Run only the sanitizer builds (ASan + UBSan: every test; TSan: the multithreaded tests)"
+        type: boolean
+        default: false
 
 # One run at a time per branch and event (26.0). A newer push to a branch cancels the run still going for the
 # previous commit of that branch, so the macOS runner is not taken by builds nobody needs. On main a
@@ -46,7 +51,7 @@ jobs:
   build-and-test:
     # 28.0 (B4): every event but the weekly schedule, which runs rhf-full only (this job ran for the
     # same commit on its push to main); pull requests are built (OI-19)
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && !inputs.sanitizers
     runs-on: ubuntu-latest
     # 28.0 (R-31): about 47 minutes (run 47734523594)
     timeout-minutes: 90
@@ -274,7 +279,7 @@ jobs:
   # Accelerate), and the installed terminal version: psilab must find its basis-set files in
   # <prefix>/share/psilab/basis through the executable's path, without the source tree.
   build-and-test-macos:
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && !inputs.sanitizers
     runs-on: macos-26
     # 28.0 (B9, OI-35): 75 (until B9: 60) for the CCSDTQ cases run again (stretched H2O, CH2 and H2O+ ROHF)
     timeout-minutes: 75
@@ -326,7 +331,7 @@ jobs:
   # Recomputes the stored reference values with PySCF (an independent program), so the
   # numbers the C++ tests compare with are reproducible.
   pyscf-reference:
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && !inputs.sanitizers
     runs-on: ubuntu-latest
     # 28.0 (R-31): about 27 minutes (run 47734523594; 41 minutes with the SCF stability check of the
     # four cc-pVTZ cases, run 48855485015, which therefore runs in its own job, pyscf-stability)
@@ -400,7 +405,7 @@ jobs:
   # runs in parallel with pyscf-reference (about 15 minutes; in pyscf-reference they took it to 41 of
   # its 60 minutes, run 48855485015). The same pinned Python packages as pyscf-reference.
   pyscf-stability:
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && !inputs.sanitizers
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -433,7 +438,7 @@ jobs:
   # including LiH/aug-cc-pCVTZ (11 million determinants). By hand with the input full, and (28.0, B4,
   # OI-04) on the weekly schedule above, on main; until B4 by hand only.
   rhf-full:
-    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full)
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full && !inputs.sanitizers)
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
@@ -479,3 +484,89 @@ jobs:
       # the quadruples of LiH/6-31G (CISDTQ, CCSDTQ, QCISDTQ) against so_reference.json (psilab_so_long_tests)
       - name: Long tests (ctest label long)
         run: ctest --test-dir build --output-on-failure -L long
+
+  # 28.0 (B9, OI-38): the whole ctest suite built with AddressSanitizer and UndefinedBehaviorSanitizer
+  # (-DPSILAB_SANITIZE=address,undefined; an undefined-behaviour report stops the test, so it fails). Weekly on
+  # main with rhf-full, and by hand (input sanitizers), not on every push. Local (B9, 4 cores, GCC 13) the tests
+  # take about 10 h one after the other under ASan, more than the 6 h of a GitHub job: two parts in parallel,
+  # the suite without psilab_so_tests (4 tests at a time; longest test molecule, 101 min) and the groups of
+  # psilab_so_tests as 4 processes (energies more than 2 h). Without the label long, as the push jobs.
+  sanitize-address-undefined:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.sanitizers)
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [suite, so]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Configure (ASan + UBSan)
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DPSILAB_SANITIZE=address,undefined
+
+      - name: Build
+        run: |
+          if [ "${{ matrix.part }}" = so ]; then cmake --build build --parallel --target psilab_so_tests
+          else cmake --build build --parallel; fi
+
+      # detect_leaks: LeakSanitizer is part of ASan on Linux; halt_on_error and print_stacktrace make a
+      # report fail its test with a stack
+      - name: Test (every test but psilab_so_tests and the label long)
+        if: matrix.part == 'suite'
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1:abort_on_error=0
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+        run: ctest --test-dir build --output-on-failure -j4 -LE long -E '^psilab_so_tests$'
+
+      - name: Test (psilab_so_tests, its groups as 4 processes)
+        if: matrix.part == 'so'
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1:abort_on_error=0
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+          PSILAB_BASIS_DIR: ${{ github.workspace }}/basis
+        run: |
+          mkdir -p so-logs
+          printf '%s\n' energies size exact closed open fci uhf | xargs -P4 -I{} sh -c \
+            './build/psilab_so_tests {} > so-logs/{}.log 2>&1; s=$?; echo "{}: exit $s, $(tail -n 1 so-logs/{}.log)"; exit $s'
+          if grep -l -E 'runtime error|ERROR: (Address|Leak)Sanitizer' so-logs/*.log; then cat so-logs/*.log; exit 1; fi
+          echo "- ASan + UBSan, psilab_so_tests: every group passed, no sanitizer report" >> "$GITHUB_STEP_SUMMARY"
+
+      # OI-38: the overflow path of psilab_hydrogen_angular (l = INT_MAX) ran under UBSan without a report
+      - name: UBSan, psilab_hydrogen_angular with l = INT_MAX (OI-38)
+        if: matrix.part == 'suite'
+        run: |
+          grep -F 'l = INT_MAX' build/Testing/Temporary/LastTest.log || true
+          if grep -E 'runtime error|ERROR: AddressSanitizer|ERROR: LeakSanitizer' build/Testing/Temporary/LastTest.log; then exit 1; fi
+          echo "- ASan + UBSan: every test passed, no sanitizer report (psilab_core_tests includes l = INT_MAX)" >> "$GITHUB_STEP_SUMMARY"
+
+  # 28.0 (B9, OI-39): ThreadSanitizer (-DPSILAB_SANITIZE=thread) on the multithreaded tests: the concurrent
+  # jobs through the C API (coupled cluster; SCF/MP2, scan, nuclear motion with export, H2+) and the
+  # engines that run on several threads (RHF, Full-CI, coupled cluster, orbitals, hydrogen, H2+, SCF
+  # stability, nuclear motion). Weekly and by hand, as above. Local (B9, 4 cores, GCC 13, one test at a
+  # time): 97 min, of which cc 40 min and nuclear motion 32 min.
+  sanitize-thread:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.sanitizers)
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Configure (TSan)
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DPSILAB_SANITIZE=thread
+
+      - name: Build
+        run: cmake --build build --parallel --target psilab_concurrent_jobs_tests psilab_rhf_tests psilab_fci_tests psilab_cc_tests psilab_orbital_tests psilab_hydrogen_tests psilab_h2plus_tests psilab_stability_tests psilab_nuclear_motion_tests
+
+      # halt_on_error: a data race fails its test (TSan's exit code)
+      - name: Test (multithreaded tests)
+        env:
+          TSAN_OPTIONS: halt_on_error=1:second_deadlock_stack=1
+        run: ctest --test-dir build --output-on-failure -R '^psilab_(concurrent_jobs|rhf|fci|cc|orbital|hydrogen|h2plus|stability)_tests$'
+
+      # the nuclear-motion tests take 32 min under TSan (local), beyond their usual ctest TIMEOUT of 1800 s
+      - name: Test (nuclear motion, multithreaded)
+        env:
+          TSAN_OPTIONS: halt_on_error=1:second_deadlock_stack=1
+        run: ctest --test-dir build --output-on-failure -R '^psilab_nuclear_motion_tests$'
+
