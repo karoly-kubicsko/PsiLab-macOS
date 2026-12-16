@@ -1157,6 +1157,14 @@ int main() {
             in.eigensolver = "dense";
             const double de = estimate_nuclear_motion(in).memory_mb;
             check(de > 160.0 && de < 190.0, "R-19: dense memory estimate " + std::to_string(de) + " MB, measured 168.0 MB");
+            // B9 (OI-36): Rayleigh-quotient iteration, 10 levels, ns1 = 24, np = 30: measured 21.1-23.2 MB
+            // (Linux, peak resident memory) and 29.0 MB (macOS, peak footprint with MallocLargeCache=0);
+            // until B9 estimated 23.0 MB (levels + 14 vectors, without the final Rayleigh-Ritz step)
+            in.radial_points = 24;
+            in.angular_points = 30;
+            in.eigensolver = "rayleigh-quotient";
+            const double rq = estimate_nuclear_motion(in).memory_mb;
+            check(rq >= 29.0 && rq <= 42.0, "B9: RQI memory estimate " + std::to_string(rq) + " MB, measured 21.1-29.0 MB");
         }
         {
             // R-19: the dense diagonalisation can be cancelled (27.0: symmetric_eigen ran to its end,
