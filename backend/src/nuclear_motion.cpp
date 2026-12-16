@@ -2614,7 +2614,10 @@ NuclearMotionEstimate estimate_nuclear_motion(const NuclearMotionInput& in) {
     else if (in.eigensolver == "dense") vectors = 0.0;
     else if (in.eigensolver == "inverse-power")
         vectors = 3.0 * (in.levels == 1 ? 1 : in.levels + std::max(2, in.levels / 2)) + 12;
-    else if (in.eigensolver == "rayleigh-quotient") vectors = in.levels + 14.0;
+    // B9 (OI-36): Rayleigh-quotient iteration: the final Rayleigh-Ritz step over the levels holds the
+    // levels, their products with H, the rotated vectors and their products (4 x levels) at once; until
+    // B9 levels + 14 (10 levels, ns1 = 24, np = 30: 23.0 MB estimated, 29.0 MB measured on macOS)
+    else if (in.eigensolver == "rayleigh-quotient") vectors = (in.levels > 1 ? 4.0 * in.levels : 1.0) + 14.0;
     else {
         const int sub = in.subspace_size > 0 ? in.subspace_size : std::max(2 * in.levels + 20, 40);
         const int keep = std::min(sub - 1, std::max(in.levels + 5, in.levels * 3 / 2));
@@ -2624,7 +2627,13 @@ NuclearMotionEstimate estimate_nuclear_motion(const NuclearMotionInput& in) {
     // offsets, diagonals, preconditioner and potential (40 bytes) and (23.0) the ILU level schedule (8);
     // 28.0: the two pictures of the matrix (2 x 2 bytes per pixel, at most 1024 x 1024 pixels)
     const double pixels = std::min(n, 1024.0) * std::min(n, 1024.0);
-    e.memory_mb = (static_cast<double>(e.nonzeros) * 12.0 + n * (8.0 * vectors + 48.0) + 4.0 * pixels) / 1048576.0;
+    // B9 (OI-36): plus 4 MB that no term above counts: the allocator's free memory and work arrays of
+    // the size of the grid. The same program and case measured 2 MB more on the Linux runners than on
+    // another Linux machine (the baseline of a tiny grid differs: 13.2 against 14.4 MB), and macOS
+    // without the allocator's cache of freed large blocks (MallocLargeCache=0) 2.6 MB more than Linux
+    // for Lanczos, 10 levels; until B9 the estimates had no such term (RQI and dense measured up to
+    // 1 % above them on Linux).
+    e.memory_mb = (static_cast<double>(e.nonzeros) * 12.0 + n * (8.0 * vectors + 48.0) + 4.0 * pixels) / 1048576.0 + 4.0;
     // 28.0 (R-19): dense: four n x n matrices (the Hamiltonian, the working copy and the
     // transposed eigenvectors of symmetric_eigen, the eigenvectors it returns); 27.0 counted one
     // (2304 functions: 41.6 MB estimated, 168.0 MB measured)

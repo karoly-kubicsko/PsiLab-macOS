@@ -280,7 +280,14 @@ int main() {
         const NuclearMotionResult c1 = run_nuclear_motion(c);
         std::vector<const NuclearLevel*> both = {&c0.levels[0], &c0.levels[1], &c1.levels[0]};
         std::sort(both.begin(), both.end(), [](const NuclearLevel* x, const NuclearLevel* y) { return x->energy < y->energy; });
-        const double known[3] = {23.795, 37.137, 42.372};
+        // Source (B9): the JPL catalogue entry 018003 (H2O, laboratory lines; Pickett et al. 1998,
+        // JQSRT 60, 883), with 1 cm-1 = 29979.2458 MHz: 1_11 = the line 0_00 -> 1_11 (1113343.0070 MHz)
+        // = 37.137125, 1_01 = the catalogue's lower-state energy of the line 1_01 -> 1_10, 23.7944,
+        // 1_10 = 1_01 + that line (556935.9877 MHz) = 42.371785 cm-1. Until B9 the values were
+        // {23.795, 37.137, 42.372} (28.0, no source): 23.795 was ΨLab's own 1_01 (23.7953 on this grid,
+        // review of 27.0 section 3.4, WP7) rounded, not the experiment (23.794 there, 23.7944 in JPL).
+        // ΨLab - experiment: +9e-4, +6e-4, +5e-4 cm-1.
+        const double known[3] = {23.7944, 37.137125, 42.371785};
         const char* labels[3] = {"1_01", "1_11", "1_10"};
         const char* spins[3] = {"ortho", "para", "ortho"};
         for (int k = 0; k < 3; ++k) {
@@ -357,6 +364,120 @@ int main() {
         std::printf("  J = 3: %s\n", got.c_str());
         check(got == "3_03 3_13 3_21 3_31 | 3_12 3_22 3_30", "J=3 (0 0 0): K = 0..3 holds 3_03 3_13 3_21 3_31, K = 1..3 3_12 3_22 3_30");
         check(r0.levels[0].assignment.spin == "ortho" && r0.levels[1].assignment.spin == "para", "J=3: 3_03 ortho, 3_13 para");
+    }
+
+    // ---- 6e. (28.0, B9, OI-41; review of 27.0, R-21) isotopologues with J = 1: D2(16)O, H2(17)O and H2(18)O
+    //          (HDO is not a surface of the module). Three kinds of check:
+    //   (a) the original program (reference/nuclear_motion/cpp_DOPI_expval_array.cpp with the gfortran build of
+    //       pot_d216o_cvrqd.f or pot_h217o_cvrqd.f; jmax = 1, ns1 = 10, np = 12, nmax = 9, amtoau set to the
+    //       CODATA 2018 1822.888486209 as in sections 1-6). It runs J = 1 as one block K = -1, 0, 1, whose
+    //       levels are those of PsiLab's block K = 1 ... J (section 6): its 9 lowest levels of D2(16)O and
+    //       H2(17)O, compared as in section 4. The original program did not evaluate the H2(18)O surface;
+    //   (b) experiment, on the converged Radau grid (ns1 = 20, np = 24; the levels change by < 1e-6 cm-1 for H2(16)O
+    //       and H2(18)O and by 1.7e-5 cm-1 for D2(16)O up to ns1 = 32, np = 40): the rotational levels 1_01, 1_11 and
+    //       1_10 of the ground vibrational state above 0_00, from the laboratory rotational lines as fitted in the
+    //       JPL catalogue (Pickett et al., J. Quant. Spectrosc. Radiat. Transfer 60 (1998) 883): 1_11 from the line
+    //       0_00 -> 1_11, 1_01 the catalogue's lower-state energy of the line 1_01 -> 1_10, 1_10 = 1_01 + that line.
+    //       D2(16)O: entry 020001, 607349.60(20) and 316799.81(12) MHz; H2(17)O: entry 019003 (De Lucia and
+    //       Helminger, J. Mol. Spectrosc. 56 (1975) 138), 1107166.8623 and 552020.96 MHz; H2(18)O: entry 020003
+    //       (De Lucia et al., Phys. Rev. A 6 (1972) 1324), 1101698.2565 and 547676.44 MHz; 1 cm-1 = 29979.2458 MHz.
+    //       Tolerance: H2(17)O and H2(18)O 1.5e-3 cm-1 (largest deviation 0.9e-3, as H2(16)O in section 6: 0.9e-3);
+    //       D2(16)O 2.5e-3 cm-1 (largest deviation 1.9e-3, 1_11). The ExoMol HotWat78 states files (20230919) are
+    //       not used: their energies of these levels lie 6.0e-3 ... 6.1e-3 (H2(17)O) and 1.19e-2 ... 1.21e-2
+    //       cm-1 (H2(18)O) above the catalogue's on all three levels.
+    //       Also the order of the levels, their assignments and nuclear-spin species (D2O: bosons, ortho and
+    //       para exchanged against H2O), and the isotope order of the levels (heavier: lower);
+    //   (c) PsiLab's own levels on the converged grid: regression values (they detect a change, they do not
+    //       show that the levels are right).
+    {
+        const double kCmOrig = kCmOriginal;
+        struct Iso {
+            CvrqdIsotopologue iso;
+            const char* name;
+            double c_original;     // the original program's shift (section 4); 0: no original
+            double original[9];    // its J = 1 levels (cm-1, its 9 significant digits)
+            double known[3];       // experiment (JPL catalogue): 1_01, 1_11, 1_10 above 0_00 (cm-1)
+            double known_tol;      // cm-1
+            double regression[3];  // PsiLab, converged grid: regression values (28.0, B9; Linux, GCC)
+            const char* spins[3];  // 1_01, 1_11, 1_10
+        };
+        const Iso isos[3] = {
+            {CvrqdIsotopologue::D2_16O, "D2(16)O", 0.00337543999746865977740843511867,
+             {3399.90235, 4668.04643, 5446.88630, 6054.94324, 6172.66115, 7313.38325, 7421.40574, 7467.66618, 8059.67527},
+             {12.1170, 20.259002, 22.684304},
+             2.5e-3,
+             {12.1167083300693, 20.2571393671578, 22.682477901619},
+             {"para", "ortho", "para"}},
+            {CvrqdIsotopologue::H2_17O, "H2(17)O", 0.00343991010054164597375307543814,
+             {4672.23808, 6267.28519, 7751.98840, 8325.43888, 8420.53235, 9545.00131, 9900.89169, 9986.26807, 10361.1259},
+             {23.7735, 36.931111, 42.186937},
+             1.5e-3,
+             {23.7743956793023, 36.9317950339978, 42.1876003037246},
+             {"ortho", "para", "ortho"}},
+            {CvrqdIsotopologue::H2_18O, "H2(18)O", 0.0, {0}, {23.7549, 36.748698, 42.023420},
+             1.5e-3,
+             {23.7557599274562, 36.7494183368658, 42.0241294984646},
+             {"ortho", "para", "ortho"}},
+        };
+        const char* labels[3] = {"1_01", "1_11", "1_10"};
+        double prev[3] = {0, 0, 0};
+        // H2(16)O: experiment, JPL catalogue 018003 (section 6)
+        const double h216o[3] = {23.7944, 37.137125, 42.371785};
+        for (const Iso& t : isos) {
+            const std::string n = t.name;
+            if (t.c_original != 0.0) {  // (a)
+                NuclearMotionInput in = base;
+                in.isotopologue = t.iso;
+                in.J = 1;
+                in.parity_block = 1;
+                in.levels = 9;
+                const NuclearMotionResult b = run_nuclear_motion(in);
+                check(b.dimension == 1200, n + " J=1 K=1 dimension");
+                for (int k = 0; k < 9; ++k) {
+                    const double e = (b.levels[static_cast<std::size_t>(k)].energy + b.potential_minimum - t.c_original) * kCmOrig;
+                    check_near(n + " J=1 K=1 level " + std::to_string(k + 1) + " vs the original's J = 1 block", e, t.original[k],
+                               t.original[k] < 1e4 ? 2e-5 : 1.5e-4);
+                }
+            }
+            // (b) and (c): converged Radau grid
+            NuclearMotionInput c;
+            c.coordinates = "radau";
+            c.isotopologue = t.iso;
+            c.levels = 1;
+            const NuclearMotionResult g = run_nuclear_motion(c);
+            c.J = 1;
+            c.levels = 2;
+            c.parity_block = 0;
+            const NuclearMotionResult c0 = run_nuclear_motion(c);
+            c.levels = 1;
+            c.parity_block = 1;
+            const NuclearMotionResult c1 = run_nuclear_motion(c);
+            std::vector<const NuclearLevel*> both = {&c0.levels[0], &c0.levels[1], &c1.levels[0]};
+            std::sort(both.begin(), both.end(), [](const NuclearLevel* x, const NuclearLevel* y) { return x->energy < y->energy; });
+            double e[3];
+            for (int k = 0; k < 3; ++k) {
+                const NuclearLevel& l = *both[static_cast<std::size_t>(k)];
+                e[k] = (l.energy - g.levels[0].energy) * kCm;
+                std::printf("  %s J = 1, converged grid: %s %.6f cm-1 (experiment %.6f, difference %+.4f), %s %s\n", n.c_str(),
+                            labels[k], e[k], t.known[k], e[k] - t.known[k], nuclear_rotational_label(l.assignment).c_str(),
+                            l.assignment.spin.c_str());
+                check_near(n + " J=1 converged grid: " + labels[k] + " vs experiment (cm-1)", e[k], t.known[k], t.known_tol);
+                check_near(n + " J=1 converged grid: " + labels[k] + " (PsiLab regression value, cm-1)", e[k], t.regression[k], 1e-5);
+                check(nuclear_rotational_label(l.assignment) == labels[k] && nuclear_vibrational_label(l.assignment) == "(0 0 0)" &&
+                          l.assignment.spin == t.spins[k],
+                      n + " J=1: assigned (0 0 0) " + labels[k] + " " + t.spins[k]);
+            }
+            check(e[0] < e[1] && e[1] < e[2], n + " J=1: 1_01 < 1_11 < 1_10");
+            // block K = 0, 1 holds 1_01 and 1_11, block K = 1 holds 1_10
+            check(c1.levels[0].energy > c0.levels[1].energy, n + " J=1: 1_10 in the block K = 1 ... J");
+            // heavier isotopologue: lower rotational levels (H2(16)O > H2(17)O > H2(18)O > D2(16)O)
+            for (int k = 0; k < 3; ++k) {
+                if (t.iso == CvrqdIsotopologue::H2_17O) check(e[k] < h216o[k], n + " " + labels[k] + " below H2(16)O");
+                if (t.iso == CvrqdIsotopologue::H2_18O) check(e[k] < prev[k], n + " " + labels[k] + " below H2(17)O");
+                if (t.iso == CvrqdIsotopologue::D2_16O) check(e[k] < 0.6 * h216o[k], n + " " + labels[k] + " far below H2(16)O");
+                if (t.iso != CvrqdIsotopologue::D2_16O) prev[k] = e[k];
+            }
+        }
     }
 
     // ---- 6a. (21.0) J = 0 with the parity block of an earlier J > 0 (K = 1 ... J): the block K = 0,
@@ -980,23 +1101,38 @@ int main() {
         {
             // R-19: Rayleigh-quotient iteration, 40 levels of the example grid (Radau, ns1 = 10, np = 12):
             // 27.0 ended NOT CONVERGED with the pairs 15/16 and 23/24 mixed (+-0.078, +-0.263 cm-1) and
-            // levels 25 ... 27 off by 3.3 ... 14.1 cm-1; the final Rayleigh-Ritz step gives the dense levels
-            NuclearMotionInput in;
-            in.coordinates = "radau";
-            in.radial_points = 10;
-            in.angular_points = 12;
-            in.levels = 40;
-            in.threads = 2;
-            in.eigensolver = "dense";
-            const NuclearMotionResult d = run_nuclear_motion(in);
-            in.eigensolver = "rayleigh-quotient";
-            const NuclearMotionResult q = run_nuclear_motion(in);
-            double worst = 0.0;
-            for (std::size_t k = 0; k < 40 && k < q.levels.size(); ++k)
-                worst = std::max(worst, std::fabs(q.levels[k].energy - d.levels[k].energy) * kCm);
-            check(q.levels.size() == 40 && d.levels.size() == 40, "R-19: Rayleigh-quotient iteration, 40 levels");
-            check_near("R-19: Rayleigh-quotient iteration vs dense, 40 levels, largest difference (cm-1)", worst, 0.0, 1e-4);
-            check(q.converged, "R-19: Rayleigh-quotient iteration, 40 levels: converged");
+            // levels 25 ... 27 off by 3.3 ... 14.1 cm-1; the final Rayleigh-Ritz step gives the dense levels.
+            // 28.0 (B9, OI-36): also on three more grids (until B9 the example grid alone): Jacobi ns1 = 10,
+            // np = 12, Radau ns1 = 14, np = 16, and Radau ns1 = 12, np = 14. On the last, level 40 ((3 0 1),
+            // 203 cm-1 below level 41) stalls in the inverse-iteration fallback (residual 3.6e-8 E_h after 19107
+            // iterations, 32 s; NOT CONVERGED); the final Rayleigh-Ritz step still gives the 40 dense levels
+            // within 1e-12 E_h. Found by B9 and reported (open-issues.md, OI-36), not asserted: its levels are
+            // checked, its convergence flag is printed. Radau 11/13 and 14/16 converge.
+            struct Grid { const char* coordinates; int ns1, np; bool converges; };
+            for (const Grid& gr : {Grid{"radau", 10, 12, true}, Grid{"jacobi", 10, 12, true}, Grid{"radau", 14, 16, true},
+                                   Grid{"radau", 12, 14, false}}) {
+                const std::string tag = std::string(gr.coordinates) + " " + std::to_string(gr.ns1) + "/" + std::to_string(gr.np);
+                NuclearMotionInput in;
+                in.coordinates = gr.coordinates;
+                in.radial_points = gr.ns1;
+                in.angular_points = gr.np;
+                in.levels = 40;
+                in.threads = 2;
+                in.eigensolver = "dense";
+                const NuclearMotionResult d = run_nuclear_motion(in);
+                in.eigensolver = "rayleigh-quotient";
+                const NuclearMotionResult q = run_nuclear_motion(in);
+                double worst = 0.0;
+                for (std::size_t k = 0; k < 40 && k < q.levels.size(); ++k)
+                    worst = std::max(worst, std::fabs(q.levels[k].energy - d.levels[k].energy) * kCm);
+                check(q.levels.size() == 40 && d.levels.size() == 40, "R-19: Rayleigh-quotient iteration, 40 levels (" + tag + ")");
+                check_near("R-19: Rayleigh-quotient iteration vs dense, 40 levels, largest difference (cm-1, " + tag + ")", worst, 0.0, 1e-4);
+                if (gr.converges)
+                    check(q.converged, "R-19: Rayleigh-quotient iteration, 40 levels: converged (" + tag + ")");
+                else
+                    std::printf("info R-19: Rayleigh-quotient iteration, 40 levels (%s): %s (B9 finding, not asserted)\n",
+                                tag.c_str(), q.converged ? "converged" : "NOT converged");
+            }
         }
         {
             // R-19: memory estimates against the peak resident memory measured for 28.0 (ΨLab 27.0
@@ -1021,6 +1157,14 @@ int main() {
             in.eigensolver = "dense";
             const double de = estimate_nuclear_motion(in).memory_mb;
             check(de > 160.0 && de < 190.0, "R-19: dense memory estimate " + std::to_string(de) + " MB, measured 168.0 MB");
+            // B9 (OI-36): Rayleigh-quotient iteration, 10 levels, ns1 = 24, np = 30: measured 21.1-23.2 MB
+            // (Linux, peak resident memory) and 29.0 MB (macOS, peak footprint with MallocLargeCache=0);
+            // until B9 estimated 23.0 MB (levels + 14 vectors, without the final Rayleigh-Ritz step)
+            in.radial_points = 24;
+            in.angular_points = 30;
+            in.eigensolver = "rayleigh-quotient";
+            const double rq = estimate_nuclear_motion(in).memory_mb;
+            check(rq >= 29.0 && rq <= 42.0, "B9: RQI memory estimate " + std::to_string(rq) + " MB, measured 21.1-29.0 MB");
         }
         {
             // R-19: the dense diagonalisation can be cancelled (27.0: symmetric_eigen ran to its end,

@@ -345,7 +345,22 @@ UHF and ROHF/cc-pVTZ, O₂ UHF/cc-pVTZ). These ten cases and OH are PySCF refere
   dense diagonalisation (up to 4000 functions, about 10 min on one thread) can be cancelled; the
   memory estimates of Lanczos, Davidson and the dense diagonalisation follow the measured peaks.
   The dense limit stays at 4000 functions (maintainer decision, December 2026); revisit it if the
-  dense path becomes multithreaded.
+  dense path becomes multithreaded. 28.0 (B9, OI-36): `backend/tools/nuclear_memory_check.py`
+  compares the estimates with the measured peak at 1, 2 and 4 threads in both backend CI jobs and
+  fails if a measurement exceeds its estimate or an estimate is more than twice its measurement
+  (maintainer decision). Linux: peak resident memory. macOS: peak footprint with the allocator's
+  cache of freed large blocks off (`MallocLargeCache=0`); with the cache, macOS keeps 15 … 47 MB of
+  freed blocks, which a normal run's footprint includes (maintainer decision, December 2026). The
+  estimates gained 4 MB for the allocator and grid-sized work arrays, and the Rayleigh-quotient
+  iteration counts its final Rayleigh–Ritz step (4 × levels vectors; until B9 levels + 14).
+  The Rayleigh–Ritz step of the Rayleigh-quotient iteration is tested on four grids (until B9: one);
+  on Radau ns1 = 12, np = 14 level 40 does not converge (residual 3.6 × 10⁻⁸ E_h), and the
+  Rayleigh–Ritz step still gives the dense levels (open item).
+- Nuclear motion (R-21, B9 OI-41): the isotopologues D₂¹⁶O, H₂¹⁷O and H₂¹⁸O are tested with J = 1:
+  against the original program (D₂¹⁶O, H₂¹⁷O; 2 × 10⁻⁵ cm⁻¹), against the laboratory rotational
+  levels 1₀₁, 1₁₁ and 1₁₀ of the JPL catalogue (1.5 × 10⁻³ cm⁻¹; D₂O 2.5 × 10⁻³; largest deviation
+  1.9 × 10⁻³ cm⁻¹) and by their assignments, nuclear-spin species and isotope order; ΨLab's own
+  levels are stored as regression values. HDO is not a surface of the module.
 - A bond length R for a molecule of the menu (N₂, CO, CH₄, …) is refused by the JSON input instead
   of ignored, and the app offers no potential curve for these molecules (R-05). The curve's labels
   name the reference of its points (RHF, UHF or ROHF) and the method (R-27).
