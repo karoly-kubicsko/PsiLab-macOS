@@ -265,8 +265,8 @@ stability check, the batches B1–B11 of the issues that remained after them, an
 - B5, the developer documentation (OI-22–OI-29); B9, numerical coverage, calibrations and sanitizer
   builds (OI-34–OI-41); B11, archived data (OI-23, OI-27); the review before 28.0: a decision on
   every remaining item and seven corrected README sentences; B6, this release: the version, the
-  release notes taken from this section, and the archived example outputs recomputed (OI-04–OI-06,
-  OI-30, OI-46).
+  release notes taken from this section, and two of the three archived example outputs recomputed
+  (OI-04–OI-06, OI-30, OI-46).
 
 **Behaviour changes.** Inputs that 27.0 accepted and 28.0 refuses, and results that change:
 
@@ -626,7 +626,7 @@ UHF and ROHF/cc-pVTZ, O₂ UHF/cc-pVTZ). These ten cases and OH are PySCF refere
   output file and report are shown as written.
 - `examples/outputs`: the startup example (H₂ Full-CI/aug-cc-pCV5Z) and `h2o-ccsd-opt-freq.out`
   (written by 13.0) were edited, not recomputed: only the name changed, in the text and in the
-  archive section.
+  archive section. Batch B6 then recomputed both with 28.0 (see *The release (batch B6)* below).
 
 **Work package WP7: constants, masses and nuclear-motion assignments (R-18, R-20, R-29, R-33, R-34).**
 
@@ -699,7 +699,7 @@ UHF and ROHF/cc-pVTZ, O₂ UHF/cc-pVTZ). These ten cases and OH are PySCF refere
   (next version)" is now "Version 5.0 in detail (historical)".
 - `examples/outputs/water-radau-small.out` was recomputed (levels −2 to −6·10⁻⁴ cm⁻¹, assignments
   added); `h216o-j10-radau-ns1-50-np-50.out` (10 h on 12 threads) was not and remains the output of
-  27.0.
+  22.0 (batch B6 left it so, by the maintainer's decision; OI-46).
 
 **Work package WP8: duplicated helpers and the thread count of the tensor products (R-26, R-30).**
 No number changes.
@@ -759,6 +759,23 @@ build number 28; the backend workflow also checks that the build number is the m
 version (OI-06). The notes of a GitHub Release are the section of its version in this README
 (`.github/scripts/release-notes.sh`). The job *rhf-full*, with the tests of the ctest label `long`,
 ran on the release commit's tree before the release (OI-04).
+
+**The archived example outputs (OI-46).** `examples/outputs/h2o-ccsd-opt-freq.out` (13.0) and the
+startup example `h2-fullci-aug-cc-pcv5z-opt-aug-cc-pcvqz-optfreqsp.out` (16.0) were recomputed with
+28.0 from their inputs; the H₂ input, `h2-fullci-aug-cc-pcv5z-opt-aug-cc-pcvqz-optfreqsp.inp`, is
+new (written from the input echo of the 16.0 file). Both were computed on 4 threads under Linux
+with the portable matrix products: their header lines *Threads* and *Matrices* say so. The H₂O file
+of 13.0 was written the same way; the H₂ file of 16.0 was written on a Mac with Accelerate on 12
+threads. The results shown are unchanged: H₂O E(CCSD) = −76.2708591742 E_h, ω = 1649.84 cm⁻¹; H₂
+R(H–H) = 0.741995 Å, ω = 4399.92 cm⁻¹, E = −1.1742521028 E_h. What changes: the starting distances
+in bohr (CODATA 2018 bohr, R-33; H₂ 1.4011185388 → 1.4011185378 bohr) and with them the first
+energies and gradients by 10⁻¹⁰–10⁻⁹; the SAD guess of 14.0 in the first SCF iterations of H₂O; the
+signs of orbitals and the rotation of degenerate orbital pairs, and with these the intermediate
+Davidson iterations of Full-CI (the converged energies are the same); the H₂ wavenumber by
+7·10⁻⁵ cm⁻¹, inside the spread of the analytic Full-CI Hessian from one run to the next (10⁻³ cm⁻¹
+between 2 and 4 threads); and the texts and sections added since (the SCF stability analysis of
+R-16, the input lines, en dashes). `h216o-j10-radau-ns1-50-np-50.out` (22.0; 10 h on 12 threads) was
+not recomputed (maintainer's decision).
 
 ### 27.0
 **Exact solutions for every one-electron system of the menus: the hydrogen-like ions He⁺ … Ar¹⁷⁺ (an atom with the charge that leaves one electron) and the hydrogen molecule ion H₂⁺ in prolate spheroidal (elliptic) coordinates (lecture notes, pp. 60–67), with the job "Exact solution of the Schrödinger equation" and the method "Analytical solution".**
@@ -1473,7 +1490,8 @@ opt+freq+sp job of H₂ — geometry optimisation and harmonic frequencies with 
 optimised geometry (Level1//Level2: the single-point energy at Level1 on the geometry optimised at
 Level2). The results are read from the output file of that job in the app's resources
 (`examples/outputs/h2-fullci-aug-cc-pcv5z-opt-aug-cc-pcvqz-optfreqsp.out`, written by ΨLab 16.0 on
-12 threads in 1 min 24 s: R(H–H) = 0.741995 Å, ω = 4399.92 cm⁻¹, E = −1.1742521028 E_h); every tab
+12 threads in 1 min 24 s; since 28.0 (batch B6) written by ΨLab 28.0 on 4 threads in 2 min 09 s:
+R(H–H) = 0.741995 Å, ω = 4399.92 cm⁻¹, E = −1.1742521028 E_h); every tab
 shows them (the Output tab the output file itself, as written), a banner says that they are the example, and the sidebar holds the inputs of the job,
 so that Run repeats it. The Summary header writes such a job as Level1//Level2.
 
@@ -2680,7 +2698,7 @@ The **output file** is written while the job runs and is identical in the app's 
 
 `psilab`'s output files of HeH⁺ in STO-nG (and the app's text export of them) end with the archive
 too. [`examples/outputs/h2o-ccsd-opt-freq.out`](examples/outputs/h2o-ccsd-opt-freq.out) is an
-example (H₂O CCSD/aug-cc-pVDZ optimisation + frequencies, `psilab` 13.0, from
+example (H₂O CCSD/aug-cc-pVDZ optimisation + frequencies, `psilab` 28.0, 13.0 until batch B6, from
 [`h2o-ccsd-opt-freq.inp`](examples/outputs/h2o-ccsd-opt-freq.inp)).
 
 Warnings (non-stationary geometry, removed near-linear dependencies, imaginary frequencies left out
