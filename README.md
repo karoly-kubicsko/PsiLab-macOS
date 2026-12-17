@@ -55,8 +55,8 @@ output file that is written while the job runs.
 
 It shows energies, orbital energies, SCF, coupled-cluster and Davidson iterations, the largest
 cluster amplitudes, the leading CI determinants and natural-orbital occupations, the **molecular
-orbitals** (canonical RHF orbitals and Full-CI natural orbitals as rotatable isosurfaces or as
-contour plots), a **3D molecule viewer** in the manner of PyMOL (ball and stick, sticks, spheres
+orbitals** (canonical RHF orbitals, and 28.0 for open shells the UHF alpha and beta or the ROHF
+orbitals, and Full-CI natural orbitals as rotatable isosurfaces or as contour plots), a **3D molecule viewer** in the manner of PyMOL (ball and stick, sticks, spheres
 or lines; rotate and zoom with the mouse, depth cueing, labels, bond lengths, click atoms to measure
 distances, angles and dihedral angles) for the molecule, every optimisation step (played step by
 step), every point of a relaxed scan and every normal mode (animated in 3D), thermochemical
@@ -147,8 +147,10 @@ same calculations run in the terminal on Linux and macOS
     cluster* (energies, (T) correction, T1 diagnostic, amplitude counts and norms, largest
     amplitudes, convergence), *Full-CI* (energies, ⟨S²⟩, leading determinants, natural-orbital
     occupations, Davidson iterations; for HeH⁺ the CI vector, singlet weights and all states) and
-    (8.0) *Orbitals*: the canonical RHF orbitals (all occupied ones and up to ten virtual ones) and,
-    after Full-CI, its natural orbitals, as an energy-level diagram (occupied levels ↑↓, degenerate
+    (8.0) *Orbitals*: the canonical RHF orbitals (all occupied ones and up to ten virtual ones; 28.0:
+    for open shells the UHF alpha and beta orbitals, occupied by one electron, or the ROHF orbitals,
+    occupied by two or one) and, after Full-CI, its natural orbitals, as an energy-level diagram
+    (occupied levels ↑↓, ↑ or ↓, degenerate
     ones side by side, HOMO and LUMO marked) and a table (ε in Eₕ and eV, occupation); the chosen
     orbital as **isosurfaces** ψ = ±c (blue positive, red negative, with the molecule; drag to
     rotate, scroll to zoom; isovalue 0.002–0.5 a.u., default 0.05) or as a **contour plot** in the
@@ -302,8 +304,9 @@ integrals it costs 0.5–1 times the SCF (H₂O RHF/aug-cc-pVTZ 0.38 s → 0.77 
 optimisation or frequency jobs it is a few per cent (H₂O CCSD(T)/aug-cc-pVTZ +5 %, CO₂
 HF/aug-cc-pVDZ opt+freq +2 %). An instability adds the SCF iterations of the search
 (O₂ ROHF/cc-pVTZ, `follow`, 0.20 s → 0.94 s); since every step converges the SCF from both signs of the
-eigenvector (below), the search costs about 40 % more (Linux, 4 threads: O₂ ROHF/cc-pVTZ
-0.94 s → 1.32 s, N₂ RHF/cc-pVTZ at 4 bohr 1.10 s → 1.57 s; stable solutions unchanged).
+eigenvector (below), the search costs about 40 % more than with one sign (time of the analysis
+before the integrals were reused, Linux, 4 threads: O₂ ROHF/cc-pVTZ 0.94 s → 1.32 s, N₂ RHF/cc-pVTZ
+at 4 bohr 1.10 s → 1.57 s; stable solutions unchanged).
 `psilab --estimate` includes the analyses.
 
 The analysis finds saddle points (a negative eigenvalue), not higher local minima: a solution
@@ -453,9 +456,9 @@ UHF and ROHF/cc-pVTZ, O₂ UHF/cc-pVTZ). These ten cases and OH are PySCF refere
   it is killed, empty or its tab is missing; the Summary and main result tabs are checked against
   expected strings (the `expect`, `expect_line`, `expect_re`, `expect_absent` and `frames` calls of
   `xcode/ci/ui_smoke.sh`; the job summary gives the assertions passed and failed per shard). A text
-  that cannot be scrolled into view fails; each
-  fallback (the pane's scroll bar, scroll-wheel events, partly in view as far as the pane scrolls)
-  is named in the log. The NO₂ ROMP2 energy is compared to 10⁻⁸ E_h, as its last digit differs
+  that cannot be scrolled fully into view fails (until B8 a text partly in view as far as the pane
+  scrolls was accepted); each fallback (the pane's scroll bar, scroll-wheel events) is named in the
+  log. The NO₂ ROMP2 energy is compared to 10⁻⁸ E_h, as its last digit differs
   between runners. Screenshot names and the UI strings the script matches are unchanged; the 17.0
   checks follow the H-atom start-up window, and the 20.0 section launches the H₃⁺ Full-CI
   opt+freq+sp job. Duration: 176.4 min in one step (run 47749305845) → 59.8 min in four shards of
@@ -508,7 +511,7 @@ UHF and ROHF/cc-pVTZ, O₂ UHF/cc-pVTZ). These ten cases and OH are PySCF refere
 - **Runner retry** (R-13): GitHub cancels a macOS job that finds no runner ("The job was not
   acquired by Runner of type hosted even after multiple attempts"; 35 jobs between 13 November and 2
   December 2026, after 15.0–194.6 min in the queue). A backend or app run of `main` that ends so is
-  re-run once, 30 min later, by `.github/workflows/runner-retry.yml`; only the cancelled jobs run
+  re-run 30 min later (once in WP5; since B4 up to twice, attempts 1 and 2), by `.github/workflows/runner-retry.yml`; only the cancelled jobs run
   again. The cause is read from the check-run annotations of the jobs; a run cancelled by a person
   or by a newer run, or with any other failure, is not re-run. First uses (GMT+1): app run 413 (the
   merge of WP5) found no runner at 23:43 on 8 December, was re-run at 00:13 and passed at 01:21 on
@@ -522,7 +525,7 @@ UHF and ROHF/cc-pVTZ, O₂ UHF/cc-pVTZ). These ten cases and OH are PySCF refere
 
 - Unit tests of the app (R-14). In 27.0 the Swift code of the app (about 21,000 lines) was tested
   only through the screenshots of the UI smoke test. The XCTest bundle `app/PsiLabTests` (101
-  tests, hosted by the app) now covers:
+  tests in WP6, 110 in 28.0; hosted by the app) now covers:
   - the request that `currentInput` sends for every molecule, job, method and reference;
   - the checks made before a run;
   - the decoding of backend JSON fixtures written by the command-line program;
@@ -661,8 +664,8 @@ No number changes.
 - One copy of each helper (R-30): the elapsed time (`seconds_since`: 20 copies in the backend, one
   in `api.cpp` under another name, 13 in the tests) and the printf-style formatting (7 file-local
   copies besides `strprintf`) are defined once, in `backend/include/psilab/helpers.h` and
-  `backend/src/helpers.cpp`; each former copy's behaviour is kept, including the length at which
-  it cut a text (1023 or 2047 characters). The nuclear masses of the nuclear-motion module are
+  `backend/src/helpers.cpp`; each former copy's behaviour is kept (until B10, OI-43, also the length at
+  which it cut a text, 1023 or 2047 characters; since B10 no text is cut). The nuclear masses of the nuclear-motion module are
   `nuclear_mass` in `backend/include/psilab/constants.h`, beside the atomic masses, with their
   provenance; the values are unchanged. As decided by the maintainer, the large files are not
   split.
@@ -3300,8 +3303,8 @@ XcodeGen project spec in `xcode/project.yml`. See [`app/SETUP.md`](app/SETUP.md)
 - **rhf-full**, the job with every RHF case up to 341 basis functions, every Full-CI case and the
   large gradient and job cases (about 1.7 h), runs by hand with the input *full* and **once a
   week on `main`**: Monday 00:17 UTC, i.e. 01:17 CET in winter and 02:17 CEST in summer
-  (Europe/Budapest). The scheduled run runs only this job; the other jobs ran for the same commit
-  on its push to `main`. A failed scheduled run is shown under *Actions* ▸ *backend*; GitHub
+  (Europe/Budapest). The scheduled run runs this job and the two sanitizer jobs (28.0, B9); the
+  other jobs ran for the same commit on its push to `main`. A failed scheduled run is shown under *Actions* ▸ *backend*; GitHub
   notifies the user who last changed the `cron` line of `backend.yml` (or who re-enabled the
   schedule), by e-mail if *Settings* ▸ *Notifications* ▸ *Actions* asks for failed workflows.
   GitHub disables the schedule of a public repository after 60 days without activity in it;
