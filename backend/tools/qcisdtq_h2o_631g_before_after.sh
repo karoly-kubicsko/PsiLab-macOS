@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# ΨLab 28.0 (B11, OI-23): H2O/6-31G QCISDTQ before and after the R-06 fix.
+# ΨLab 28.0 (B11, OI-23): H2O at the QCISDTQ/6-31G level of theory, before and after the R-06 fix.
 #
 # R-06 removed ½(H T2²)_C from the QCISDTQ quadruples equation. WP3 measured the effect for
-# H2O/STO-3G only. In 6-31G (13 functions, 1.66e6 determinants) the dense spin-orbital engine
-# needs about 26.8 GB, so this script refuses to run on machines with less than 32 GB.
+# H2O at the QCISDTQ/STO-3G level of theory only. In 6-31G (13 functions, 1.66e6 determinants)
+# the dense spin-orbital engine needs about 26.8 GB, so this script refuses to run on machines
+# with less than 32 GB.
 #
 # It builds two trees from the repository: commit 9a4d316 (27.0, before R-06) and the current
 # main (or --after REV). It runs `psilab` on the same input in each tree and prints the table in
-# the format of WP3.md (H2O/STO-3G).
+# the format of WP3.md (H2O at the QCISDTQ/STO-3G level of theory).
 #
 # Usage (from anywhere inside the repository):
 #   backend/tools/qcisdtq_h2o_631g_before_after.sh [--basis 6-31G] [--after origin/main]
@@ -30,7 +31,7 @@ while [ $# -gt 0 ]; do
         --threads) THREADS=$2; shift 2 ;;
         --workdir) WORKDIR=$2; shift 2 ;;
         --skip-memory-check) CHECK_MEM=0; shift ;;
-        -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
         *) echo "unknown option $1" >&2; exit 2 ;;
     esac
 done
@@ -48,7 +49,7 @@ else
 fi
 echo "machine: $(uname -sm), ${MEM_GB} GB, ${JOBS} cores"
 if [ "$CHECK_MEM" = 1 ] && [ "$MEM_GB" -lt 31 ]; then
-    echo "error: H2O/$BASIS QCISDTQ needs about 26.8 GB; this machine has ${MEM_GB} GB (need >= 32 GB)" >&2
+    echo "error: H2O at the QCISDTQ/$BASIS level of theory needs about 26.8 GB; this machine has ${MEM_GB} GB (need >= 32 GB)" >&2
     exit 1
 fi
 # Leave 3 GB to the system; the engine refuses a calculation above fci_memory.
@@ -69,7 +70,7 @@ build() {  # $1 = label, $2 = revision
 }
 
 cat > "$WORKDIR/h2o.inp" <<EOF
-# B11 (OI-23): R-06 before/after; geometry of WP3 (H2O/STO-3G table), RHF, all electrons
+# B11 (OI-23): R-06 before/after; geometry of the WP3 table (H2O at the QCISDTQ/STO-3G level of theory), RHF, all electrons
 method     = QCISDTQ
 basis      = $BASIS
 threads    = $THREADS
@@ -108,11 +109,11 @@ echo "building $BEFORE_SHA (before) and $AFTER_SHA (after) in $WORKDIR ..."
 build before "$BEFORE"
 build after "$AFTER"
 
-echo "running H2O/$BASIS QCISDTQ, before ..."
+echo "running H2O at the QCISDTQ/$BASIS level of theory, before ..."
 read -r E_BEFORE T_BEFORE M_BEFORE < <(run before "$WORKDIR/h2o.inp")
-echo "running H2O/$BASIS QCISDTQ, after ..."
+echo "running H2O at the QCISDTQ/$BASIS level of theory, after ..."
 read -r E_AFTER T_AFTER M_AFTER < <(run after "$WORKDIR/h2o.inp")
-echo "running H2O/$BASIS Full-CI, after ..."
+echo "running H2O at the Full-CI/$BASIS level of theory, after ..."
 read -r E_FCI T_FCI M_FCI < <(run after "$WORKDIR/h2o-fci.inp")
 
 python3 - "$BASIS" "$BEFORE_SHA" "$AFTER_SHA" "$E_BEFORE" "$E_AFTER" "$E_FCI" <<'EOF'
@@ -120,7 +121,7 @@ import sys
 basis, b, a = sys.argv[1:4]
 eb, ea, ef = (float(x) for x in sys.argv[4:7])
 print()
-print(f"Effect (H2O/{basis}; O 0 0 0; H 0.77 0.05 0.59; H -0.72 -0.03 0.64 Å; RHF, all electrons):")
+print(f"Effect (H2O at the QCISDTQ/{basis} level of theory; O 0 0 0; H 0.77 0.05 0.59; H -0.72 -0.03 0.64 Å; RHF, all electrons):")
 print()
 print("| Quantity | Energy (E_h) |")
 print("|---|---|")
