@@ -399,7 +399,11 @@ UHF and ROHF/cc-pVTZ, O₂ UHF/cc-pVTZ). These ten cases and OH are PySCF refere
   QCISDTQ lies 1.64 × 10⁻⁵ E_h above Full-CI instead of 2.08 × 10⁻⁵ E_h below. The 28.0 values are
   those stored in `backend/tests/data/so_reference.json` with the CODATA 2018 bohr (WP7); with
   27.0's bohr every energy of this case was 1.2–1.5 × 10⁻¹⁰ E_h lower, which leaves the term and
-  both differences unchanged in the digits given. No other energy
+  both differences unchanged in the digits given. The same comparison for H₂O at the
+  QCISDTQ/6-31G level of theory (1.66 × 10⁶ determinants) needs about 26.8 GB in the dense
+  spin-orbital engine and was not run; `backend/tools/qcisdtq_h2o_631g_before_after.sh` builds
+  9a4d316 and main, runs it on a machine with at least 32 GB and prints the table (B11, OI-23).
+  No other energy
   changes: QCISD and QCISD(T) (Pople, Head-Gordon and Raghavachari 1987), QCISDT (Cremer and He,
   Eqs. (79)–(82)) and CISD(T) are as in 27.0.
 - Reference program (R-07): `reference/so_brute_force.py` evaluates MPn (Rayleigh–Schrödinger
