@@ -1,6 +1,6 @@
 # ΨLab — a native macOS quantum-chemistry app: electronic structure and nuclear motion
 
-**Current version: 27.0** — see [Versions](#versions).
+**Current version: 28.0** — see [Versions](#versions).
 
 ΨLab does two kinds of calculation, chosen at the top of the sidebar (23.0: one in each window or
 tab): the **electronic structure** of small molecules and (20.0) the **nuclear motion** of water —
@@ -238,9 +238,52 @@ same calculations run in the terminal on Linux and macOS
 
 ## Versions
 
-### 28.0 (in preparation)
+### 28.0
 Maintenance release: the work packages of the review of 27.0
 ([`docs/reviews/2026-12-review-v27.0.md`](docs/reviews/2026-12-review-v27.0.md)).
+
+**Overview.** The corrections of the review's findings R-01 to R-34 in nine work packages and the SCF
+stability check, the batches B1–B11 of the issues that remained after them, and the review before
+28.0 ([`docs/reviews/open-issues.md`](docs/reviews/open-issues.md),
+[`docs/reviews/handover/review-before-28.0.md`](docs/reviews/handover/review-before-28.0.md)):
+
+- WP1, open shells and linear molecules: UHF restarts from the alpha *and* beta orbitals (R-01),
+  3N − 5 vibrations for nearly linear molecules (R-02), q_el = 2S + 1 in the thermochemistry (R-03);
+  B1: UHF and ROHF orbitals in the orbital appendix (OI-01), Full-CI without beta electrons (OI-07);
+  B3: the app's thermochemistry footnote and its unit tests (OI-02, OI-12–OI-15).
+- R-16, SCF stability: every reported SCF solution is checked for a lower solution (`scf_stability`
+  check, follow or off); B2: PySCF confirmation of the instabilities and of large bases, and a second
+  SCF attempt with a level shift when UHF or ROHF does not converge (OI-03, OI-09–OI-11); B7: the
+  analysis reuses the SCF's integrals (OI-31).
+- WP2, guards against silent wrong results (R-04, R-05, R-19, R-24, R-25, R-27); WP3, the QCISDTQ
+  quadruples equation and an independent reference program (R-06, R-07, R-32); WP4, CI that fails
+  when it should (R-08–R-11, R-31); B4, the CI workflows (OI-17–OI-21, OI-34); WP5, releases from
+  a tag (R-12, R-13); WP6, Swift unit tests (R-14, R-23); B8, the UI smoke test end to end (OI-32,
+  OI-33); WP7, terminology, constants, masses and nuclear-motion assignments (R-18, R-20, R-28, R-29,
+  R-33, R-34); WP8, shared helpers and the thread count of the tensor products (R-26, R-30); B10, the
+  rest of R-30 and one coupled-cluster threshold (OI-42–OI-45); WP9, one name for the program.
+- B5, the developer documentation (OI-22–OI-29); B9, numerical coverage, calibrations and sanitizer
+  builds (OI-34–OI-41); B11, archived data (OI-23, OI-27); the review before 28.0: a decision on
+  every remaining item and seven corrected README sentences; B6, this release: the version, the
+  release notes taken from this section, and the archived example outputs recomputed (OI-04–OI-06,
+  OI-30, OI-46).
+
+**Behaviour changes.** Inputs that 27.0 accepted and 28.0 refuses, and results that change:
+
+- **Element symbols in structure files (R-24):** two-letter element symbols are read only as written
+  in the periodic table ("Br", "Ho"). All-caps "BR", which 27.0 read as bromine, is now refused, and
+  so is "HO", which 27.0 read as holmium. Write the second letter in lower case.
+- A bond length R for a molecule of the menu such as N₂, CO or CH₄ is refused by the JSON input
+  instead of being ignored (R-05); a nuclear-motion grid that reaches r(O–H) > 3.5 bohr is refused
+  (R-04).
+- Results that change: UHF jobs that restart from earlier orbitals (R-01), the vibrations of nearly
+  linear molecules (R-02), S and G of open-shell molecules by R ln(2S + 1) and −RT ln(2S + 1) (R-03),
+  QCISDTQ energies (R-06), the last digits of values that depend on the bohr and the masses
+  (CODATA 2018, R-33), and coupled-cluster single points, now converged to max |Δt| < 10⁻⁹ like the
+  derivative jobs (by up to about 10⁻⁹ E_h; OI-45). UHF and ROHF calculations whose SCF did not
+  converge get a second attempt (B2). Output files carry the SCF stability analysis and, where a
+  lower solution exists, a warning; the reported results are unchanged unless
+  `scf_stability = follow` (R-16).
 
 **Work package WP1: open-shell and linear-molecule correctness.**
 
@@ -256,7 +299,8 @@ Maintenance release: the work packages of the review of 27.0
   the harmonic analysis treats it as linear (R-17).
 - Open-shell Full-CI warns when the Davidson iterations do not converge (R-22).
 - Orbitals of open shells (OI-01): UHF alpha and beta orbitals (occupations 1/0) and ROHF orbitals
-  (2/1/0) instead of "RHF canonical orbitals"; Full-CI also without beta electrons, e.g. the H atom (OI-07).
+  (2/1/0) instead of "RHF canonical orbitals"; Full-CI also without beta electrons, e.g. the H atom (OI-07);
+  the number of checks of a job test no longer depends on timing (OI-08; batch B1).
 - App texts and tests (batch B3): the thermochemistry footnote states q_el = 2S + 1 and what it
   neglects (OI-02; it said "closed-shell singlet (q_el = 1)"); unit tests pin the curve labels and
   the menu-molecule reason (OI-12) and decode the non-finite-result and nuclear-motion errors
@@ -487,6 +531,12 @@ UHF and ROHF/cc-pVTZ, O₂ UHF/cc-pVTZ). These ten cases and OH are PySCF refere
   any branch (OI-19); *rhf-full* runs weekly, Monday 01:17 CET / 02:17 CEST (OI-04); the runner
   retry re-runs attempts 1 and 2 (OI-20) and names unfinished jobs (OI-21); both build-and-test
   jobs print the largest SO-engine deviation (OI-34).
+- UI smoke test end to end (batch B8, OI-32, OI-33): the app's own messages are checked as the app
+  shows them: the "Saved molecules" alert for a damaged `Molecules.json` (the file left as it is,
+  one copy with the same bytes), the red reference message, the Run-bar line and the disabled Run
+  button; also the UHF alpha and beta orbitals of O₂ and the thermochemistry footnote. A text passes
+  only when it is verified fully in view (the cause of the failed scrolling on the runners is
+  described in `docs/reviews/handover/B8.md`). 337 → 395 assertions.
 
 **Work package WP5: the release pipeline (R-12, R-13).**
 
@@ -669,6 +719,8 @@ No number changes.
   `nuclear_mass` in `backend/include/psilab/constants.h`, beside the atomic masses, with their
   provenance; the values are unchanged. As decided by the maintainer, the large files are not
   split.
+- The rest of R-30 (batch B10, OI-42, OI-44): the remaining inline elapsed-time expressions use
+  `seconds_since`, and a test-local formatter with a 64-byte buffer is gone. No number changes.
 
 **Work package WP9: one name for the program (maintainer decision).** No number, output value or
 behaviour changes. The developer names follow the program name ΨLab:
@@ -688,6 +740,25 @@ behaviour changes. The developer names follow the program name ΨLab:
 
 Saved data are not affected: the molecules stay in `Application Support/ΨLab/`, and no settings
 key contained the old name.
+
+**Developer documentation (batch B5).** No code or number changes:
+
+- The H₂O/STO-3G QCISDTQ and Full-CI values in the WP3 entry are the stored CODATA 2018 values, and
+  the largest change of the stored reference energies through the new bohr is given per file (OI-22).
+- CISD(T) is stated as ΨLab's own definition (the QCISD(T) triples formula with CISD coefficients in
+  intermediate normalisation, f = 2); the comparison with Psi4's fnocc covers QCISD(T) only (OI-23).
+- The manual Xcode set-up (`app/SETUP.md`, "Adding to Xcode") names every Swift and every backend
+  source instead of stale lists (OI-24); the 26.0 entry, the 5.0 chapter (now "historical") and the
+  UI smoke counts are updated (OI-25); a dated note corrects the WP3 handover on macOS CI (OI-26).
+- The LiH aug-cc-pVTZ Full-CI reference is stored at the 27.0 geometry and is reached by *rhf-full*
+  (OI-27); the decisions on ⟨r⟩ in the level table and on the dense nuclear-motion limit are recorded
+  in the WP2 entry (OI-28, OI-29).
+
+**The release (batch B6).** The version is 28.0 (`MARKETING_VERSION`, `kProgramVersion`) with the
+build number 28; the backend workflow also checks that the build number is the major number of the
+version (OI-06). The notes of a GitHub Release are the section of its version in this README
+(`.github/scripts/release-notes.sh`). The job *rhf-full*, with the tests of the ctest label `long`,
+ran on the release commit's tree before the release (OI-04).
 
 ### 27.0
 **Exact solutions for every one-electron system of the menus: the hydrogen-like ions He⁺ … Ar¹⁷⁺ (an atom with the charge that leaves one electron) and the hydrogen molecule ion H₂⁺ in prolate spheroidal (elliptic) coordinates (lecture notes, pp. 60–67), with the job "Exact solution of the Schrödinger equation" and the method "Analytical solution".**
