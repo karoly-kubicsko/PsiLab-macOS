@@ -3390,8 +3390,10 @@ XcodeGen project spec in `xcode/project.yml`. See [`app/SETUP.md`](app/SETUP.md)
   SO engine from its brute-force reference energies (`largest |PsiLab - reference|`, from
   `psilab_so_tests`; a notice on the run and a line in the job summary).
 - **rhf-full**, the job with every RHF case up to 341 basis functions, every Full-CI case and the
-  large gradient and job cases (about 1.7 h), runs by hand with the input *full* and **once a
-  week on `main`**: Monday 00:17 UTC, i.e. 01:17 CET in winter and 02:17 CEST in summer
+  large gradient and job cases, then the tests of the ctest label `long` (about 1.4 h: 82.7 min
+  in run 697 of 18 Dec 2026 for 28.0, 23.3 min of it the long tests; the runner of 7 Dec took 1.7
+  times as long for the same steps, which would make about 2.4 h of the job's limit of 3 h), runs
+  by hand with the input *full* and **once a week on `main`**: Monday 00:17 UTC, i.e. 01:17 CET in winter and 02:17 CEST in summer
   (Europe/Budapest). The scheduled run runs this job and the two sanitizer jobs (28.0, B9); the
   other jobs ran for the same commit on its push to `main`. A failed scheduled run is shown under *Actions* ▸ *backend*; GitHub
   notifies the user who last changed the `cron` line of `backend.yml` (or who re-enabled the
