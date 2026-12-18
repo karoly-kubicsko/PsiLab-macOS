@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       full:
-        description: "Also run the large RHF, Full-CI and gradient cases (up to 341 basis functions / 11 million determinants, about 1.5 h)"
+        description: "Also run the large RHF, Full-CI and gradient cases (up to 341 basis functions / 11 million determinants, and the ctest label long; about 1.4 h, up to 2.4 h on a slow runner)"
         type: boolean
         default: false
       # 28.0 (B9, OI-38/OI-39): the sanitizer jobs alone (the other jobs are skipped)

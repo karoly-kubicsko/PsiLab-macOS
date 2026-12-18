@@ -1,0 +1,21 @@
+# ΨLab input file: the startup example of the electronic-structure interface (17.0), H2 with
+# Full-CI/aug-cc-pCV5Z//Full-CI/aug-cc-pCVQZ: geometry optimisation and harmonic frequencies with
+# Full-CI/aug-cc-pCVQZ, then a Full-CI/aug-cc-pCV5Z single point at the optimised geometry.
+# Its output file h2-fullci-aug-cc-pcv5z-opt-aug-cc-pcvqz-optfreqsp.out (psilab 28.0) is in the
+# app's resources; File > Open Output File… shows every tab. Written in 28.0 (B6, OI-46) from the
+# input section of the 16.0 output; the starting R is the app's 0.74144 angstrom.
+
+molecule        = H2
+job             = opt+freq+sp
+method          = FCI
+basis           = aug-cc-pCVQZ
+R               = 0.74144 angstrom   # starting H-H bond length
+sp_basis        = aug-cc-pCV5Z       # basis of the single point (method: the same)
+temperature     = 298.15 K
+pressure        = 101325 Pa
+hessian         = analytic
+opt_algorithm   = gediis             # hybrid GEDIIS/RFO
+opt_convergence = tight
+max_steps       = 50
+memory          = 4096 MB
+fci_memory      = 9830 MB

@@ -1,5 +1,5 @@
 # ΨLab input file: water, CCSD/aug-cc-pVDZ geometry optimisation and harmonic frequencies.
-# Its output file h2o-ccsd-opt-freq.out (psilab 13.0) can be opened in the app:
+# Its output file h2o-ccsd-opt-freq.out (psilab 28.0) can be opened in the app:
 # File > Open Output File… shows every tab, the orbitals included.
 
 molecule = H2O
