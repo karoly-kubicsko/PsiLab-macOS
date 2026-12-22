@@ -831,6 +831,11 @@ shard_1() {
     view_tab "x9-h2plus-analytic" "Analytic"
     sleep 8
     print_shot "x9-h2plus-analytic"
+    # 29.0: the menu of the states has typeset names (1sσ_g  ²Σ_g⁺)
+    press_control "State" AXPopUpButton
+    sleep 2
+    shot "x9b-h2plus-state-menu"
+    escape_key
     # 28.0 (B8, OI-33): on the 1024-pt screen of the runner the content of Methods ▸ Analytic of H₂⁺ is wider
     # than the detail column (scroll area x 275 w 823, the window 1024 wide) and lies partly under the
     # sidebar: the headings at x 295 were covered up to x ≈ 330 (run 49561977262: the element on top at
@@ -1066,7 +1071,8 @@ shard_2() {
     # Szabo & Ostlund, Modern Quantum Chemistry, App. B: E(SCF) = -2.860662 E_h at R = 1.4632 bohr
     expect_line "01-summary" "-2.86066199" "-2.88071185" "1.36686714"
     view_tab "02-hartree-fock" "Hartree–Fock"
-    expect "02-hartree-fock" "-1.59744813 E_h" "-0.06166852 E_h"   # orbital energies (Szabo & Ostlund: -1.5975, -0.0617)
+    # 29.0: the h of E_h is a subscript, so the text of the value reads "Eh"
+    expect "02-hartree-fock" "-1.59744813 Eh" "-0.06166852 Eh"   # orbital energies (Szabo & Ostlund: -1.5975, -0.0617)
     view_tab "03-full-ci" "Full-CI"
     view_tab "04-potential-curve" "Potential curve"
 

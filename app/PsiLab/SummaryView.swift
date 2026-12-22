@@ -136,10 +136,10 @@ struct InfoRow: View {
         isLaTeX = true
     }
 
-    /// 29.0: the unit E_h with its subscript; assistive software reads the text as before
+    /// 29.0: the unit E_h with its subscript
     private var valueText: Text {
         if isLaTeX { return LaTeX.text(value) }
-        return value.contains("E_h") ? LaTeX.heading(value, small: 9).accessibilityLabel(Text(verbatim: value)) : Text(value)
+        return value.contains("E_h") ? LaTeX.heading(value, small: 9) : Text(value)
     }
 
     var body: some View {

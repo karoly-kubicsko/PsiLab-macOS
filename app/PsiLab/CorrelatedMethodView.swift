@@ -204,7 +204,8 @@ struct CorrelatedResultPage: View {
 
     private func convergenceChart(_ history: [PsiLabCorrelatedIteration]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            AmplitudeConvergenceChart(steps: history.map { ($0.residual, $0.stage ?? "") })
+            AmplitudeConvergenceChart(steps: history.map { ($0.residual, $0.stage ?? "") },
+                                      quantity: c.page == .configurationInteraction ? "|ΔC|" : "|Δt|")
             LaTeX.heading(String(format: "%@ in %ld iterations%@, largest amplitude change below 1e-9 and |ΔE| below 1e-10 E_h; DIIS extrapolation.",
                                  c.converged ? "Converged" : "Not converged", c.iterations,
                                  c.seconds.map { String(format: " (%.2f s)", $0) } ?? ""), small: 7)
@@ -257,6 +258,8 @@ struct CorrelatedResultPage: View {
 /// orders of MPn, the iterations and then the perturbative triples of a (T) method).
 struct AmplitudeConvergenceChart: View {
     var steps: [(residual: Double, stage: String)]
+    /// the change of the amplitudes, "|ΔC|" for the coefficients of a CI wave function
+    var quantity = "|Δt|"
 
     var body: some View {
         let points = steps.enumerated().map { k, s in
@@ -276,7 +279,7 @@ struct AmplitudeConvergenceChart: View {
         }
         .chartYScale(domain: min(lowest, -8.0)...max(highest, 0.0))
         .chartXAxisLabel("Iteration")
-        .chartYAxisLabel("log₁₀ max |Δt|")
+        .chartYAxisLabel("log₁₀ max \(quantity)")
         .frame(height: 200)
     }
 }

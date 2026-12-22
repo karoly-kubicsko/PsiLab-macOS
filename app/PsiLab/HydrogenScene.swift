@@ -272,11 +272,13 @@ enum HydrogenSceneBuilder {
     /// A scene with the meshes, the axes x, y, z (half length `extent`, bohr or the unit of the
     /// diagram), a dot at the nucleus and a camera looking from (1, −1.3, 0.6) with z up.
     /// 27.0: `nuclei`, the positions of the nuclei (bohr; H₂⁺: two on the z axis).
-    static func scene(_ meshes: [ColoredMesh], extent: Double, axes: Bool = true, background: NSColor? = nil,
+    /// 29.0: `dark`, the colours of the window's appearance (SceneKit took those of the system: a white
+    /// viewer in a dark window).
+    static func scene(_ meshes: [ColoredMesh], extent: Double, axes: Bool = true, dark: Bool = false,
                       nuclei: [SIMD3<Float>] = [SIMD3<Float>(0, 0, 0)])
         -> (scene: SCNScene, camera: SCNNode) {
         let scene = SCNScene()
-        scene.background.contents = background ?? NSColor.textBackgroundColor
+        scene.background.contents = resolved(.textBackgroundColor, dark: dark)
         let e = Float(max(extent, 1e-6))
         for mesh in meshes where mesh.triangleCount > 0 {
             let node = SCNNode(geometry: geometry(mesh))
@@ -285,7 +287,7 @@ enum HydrogenSceneBuilder {
         }
         let nucleus = SCNSphere(radius: CGFloat(e * 0.018))
         let nm = SCNMaterial()
-        nm.diffuse.contents = NSColor.labelColor
+        nm.diffuse.contents = resolved(.labelColor, dark: dark)
         nucleus.materials = [nm]
         for position in nuclei {
             let node = SCNNode(geometry: nucleus)
@@ -297,7 +299,7 @@ enum HydrogenSceneBuilder {
             for (name, dir) in [("x", SIMD3<Float>(1, 0, 0)), ("y", SIMD3<Float>(0, 1, 0)), ("z", SIMD3<Float>(0, 0, 1))] {
                 let cyl = SCNCylinder(radius: CGFloat(e * 0.005), height: CGFloat(2 * length))
                 let m = SCNMaterial()
-                m.diffuse.contents = NSColor.secondaryLabelColor
+                m.diffuse.contents = resolved(.secondaryLabelColor, dark: dark)
                 m.lightingModel = .constant
                 cyl.materials = [m]
                 let axis = SCNNode(geometry: cyl)
@@ -309,7 +311,7 @@ enum HydrogenSceneBuilder {
                 text.font = NSFont.systemFont(ofSize: 1, weight: .medium)
                 text.flatness = 0.05
                 let tm = SCNMaterial()
-                tm.diffuse.contents = NSColor.labelColor
+                tm.diffuse.contents = resolved(.labelColor, dark: dark)
                 tm.lightingModel = .constant
                 text.materials = [tm]
                 let label = SCNNode(geometry: text)
@@ -580,13 +582,13 @@ struct HydrogenSceneView: View {
         .onChange(of: serial) { update() }
         .onChange(of: extent) { update() }
         .onChange(of: nuclei) { builtExtent = -1; update() }
-        .onChange(of: colorScheme) { if box { builtExtent = -1; update() } }
+        .onChange(of: colorScheme) { builtExtent = -1; update() }
     }
 
     private func update() {
         if extent != builtExtent {
             let built = box ? HydrogenSceneBuilder.boxScene(meshes, half: extent, dark: colorScheme == .dark)
-                : HydrogenSceneBuilder.scene(meshes, extent: extent, nuclei: nuclei)
+                : HydrogenSceneBuilder.scene(meshes, extent: extent, dark: colorScheme == .dark, nuclei: nuclei)
             scene = built.scene
             camera = built.camera
             builtExtent = extent

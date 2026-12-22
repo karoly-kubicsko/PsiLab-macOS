@@ -247,7 +247,7 @@ same calculations run in the terminal on Linux and macOS
 ## Versions
 
 ### 29.0
-**The equations of the one-electron systems typeset as LaTeX does, the shells of the hydrogen atom arranged as in the Mathematica notebook, pages for Møller–Plesset, CI and QCI, and a new View menu.**
+**The equations of the one-electron systems typeset as LaTeX does, the functions of a shell of the hydrogen atom arranged by ℓ and m, pages for Møller–Plesset, CI and QCI, and a new View menu.**
 
 - **Equations** (Summary and Methods ▸ Analytic of H, the hydrogen-like ions and H₂⁺). `MathLayout.swift` sets
   them by the rules of TeX (*The TeXbook*, Appendix G) with the metrics of the font's own MATH table (Latin
@@ -265,14 +265,15 @@ same calculations run in the terminal on Linux and macOS
   - Ψ_nlm of the ions has e^{−Zr/n}; the page showed e^{−r/n} (the plotted and tabulated functions were right).
 - **Wording.** "Analytic Solution" instead of "Analytical solution" (as in *analytic gradient*), and H₂⁺ is solved
   *analytically* on its pages: "Hydrogen molecule ion H₂⁺ · analytic solution of the Schrödinger equation".
-  References to sources that are not cited are gone from the app and from this README.
-- **|ψ|² of a whole shell** (Methods ▸ Analytic) as in the notebook: a column for each l = 0 … n − 1, m = −l … +l
+  The references to teaching material that was never cited are gone from the app and from this README.
+- **|ψ|² of a whole shell** (Methods ▸ Analytic) arranged as a table: a column for each l = 0 … n − 1, m = −l … +l
   downwards with m = 0 on the middle line, every surface in the box of ±2n² bohr (±2n²/Z for an ion) with its
-  tick marks and from the notebook's viewpoint, and n, ℓ, m below the picture.
-  - Complex functions have the notebook's colours: the hue runs with the height, (z − z_min)/(z_max − z_min), here
+  tick marks, and n, ℓ, m below the picture.
+  - The colours of complex functions show the height: the hue is (z − z_min)/(z_max − z_min), here
     and in the large |ψ|² viewer. The directional diagram and H₂⁺ keep the colours of the phase.
   - Real functions have the blue and red of the orbital viewer; the same numbers looked paler until 28.0 because
     the colours of the vertices were passed to SceneKit as linear light.
+  - The viewers of the Analytic pages follow the appearance of the window (white in a dark window until 28.0).
 - **Methods** has eight pages: Analytic | Hartree–Fock | **Møller–Plesset** | **Configuration interaction** |
   **Quadratic configuration interaction** | Coupled cluster | Full-CI | Orbitals. The new pages show the energies,
   for MPn the contribution of every order, for CI the weight |C₀|² of the reference determinant, the amplitudes

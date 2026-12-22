@@ -645,10 +645,13 @@ private struct H2PlusControls: View {
                 .accessibilityLabel("Internuclear distance R")
                 Picker("State", selection: Binding(get: { state.selected }, set: { state.selected = $0 })) {
                     ForEach(state.states?.states ?? [], id: \.stateID) { s in
-                        Text(s.label + "  " + LaTeX.plain(s.termText)).tag(s.stateID)
+                        // 29.0: typeset (Unicode has no subscript g: the menu had "1sσg ²Σ_g⁺")
+                        Image(nsImage: MathLabel.image("$\(s.latex)$   $\(s.termLatex)$"))
+                            .accessibilityLabel(s.label + " " + s.term)
+                            .tag(s.stateID)
                     }
                     if state.states == nil {
-                        Text("1sσg").tag(H2PlusStateID.ground)
+                        Image(nsImage: MathLabel.image(#"$1s\sigma_g$"#)).tag(H2PlusStateID.ground)
                     }
                 }
                 .fixedSize()

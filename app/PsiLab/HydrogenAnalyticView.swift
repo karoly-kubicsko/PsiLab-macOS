@@ -937,7 +937,7 @@ private struct HydrogenDensitySection: View {
                         Text("×100").font(.caption2)
                     }
                     .frame(maxWidth: 280)
-                    Button("Notebook value 0.05/n⁶") { state.logDensityFactor = 0 }
+                    Button("Reset to 0.05/n⁶") { state.logDensityFactor = 0 }
                         .controlSize(.small)
                         .disabled(state.logDensityFactor == 0)
                 }
@@ -956,7 +956,7 @@ private struct HydrogenDensitySection: View {
                     .font(.caption)
                     .frame(maxWidth: 300)
                 }
-                Text("The region where |ψ|² exceeds the density, as RegionPlot3D in the Mathematica notebook (density 0.05/n⁶; the notebook draws a cube of ±2n² bohr, here the cube reaches just beyond the surface). Nodal planes and cones of the angular part and the nodal spheres of the radial part cut the region into lobes." + (state.Z == 1 ? "" : " For Z = \(state.Z) the density is 0.05·Z³/n⁶: the surfaces of hydrogen, \(state.Z) times smaller (|ψ_Z(r)|² = Z³|ψ_H(Zr)|²)."))
+                Text("The region where |ψ|² exceeds the density (0.05/n⁶ in the middle of the slider), in a cube that reaches just beyond the surface. Nodal planes and cones of the angular part and the nodal spheres of the radial part cut the region into lobes." + (state.Z == 1 ? "" : " For Z = \(state.Z) the density is 0.05·Z³/n⁶: the surfaces of hydrogen, \(state.Z) times smaller (|ψ_Z(r)|² = Z³|ψ_H(Zr)|²)."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1095,7 +1095,7 @@ private struct HydrogenGallerySection: View {
         var text = "\(count) \(state.real ? "real" : "complex") function\(count == 1 ? "" : "s"): the region |Ψ|² > "
         if state.densityFactor != 1 { text += String(format: "%.3g · ", state.densityFactor) }
         text += state.Z == 1 ? "0.05/n⁶ in the box of ±2n² bohr" : "0.05·\(state.Z)³/n⁶ in the box of ±2n²/\(state.Z) bohr"
-        text += ", as in the notebook. Columns: ℓ = 0 … n − 1; "
+        text += ". Columns: ℓ = 0 … n − 1; "
         if state.real {
             text += "in a column sin |m|φ above and cos mφ below the function with m = 0, which is on the middle line."
         } else {
