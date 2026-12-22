@@ -595,7 +595,7 @@ private struct HydrogenRadialSection: View {
         var nodes: [Double] = []
         var rMax: Double = 0
         var mean: Double = 0
-        var axisEnd: Double = 1
+        var axis = (end: 1.0, step: 0.5)
     }
 
     /// the end of the curves: where the radial density of ns (the most extended) has 99.9 % inside
@@ -619,7 +619,7 @@ private struct HydrogenRadialSection: View {
         let count = 600
         let r = (0..<count).map { Double($0) * end / Double(count - 1) }
         var c = Curves()
-        c.axisEnd = AxisSteps.end(after: end)
+        c.axis = AxisSteps.fromZero(to: end)
         let ls = state.allL ? Array(0..<o.n) : [o.l]
         var id = 0
         for l in ls {
@@ -646,8 +646,8 @@ private struct HydrogenRadialSection: View {
         let o = state.orbital
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 18) {
-                chart(c.R, y: "N_{nl}R_{nl}(r) (bohr⁻³ᐟ²)", end: c.axisEnd, nodes: c.nodes, marks: [], zeroLine: true)
-                chart(c.P, y: "P(r) = r²N_{nl}²R_{nl}² (bohr⁻¹)", end: c.axisEnd, nodes: c.nodes,
+                chart(c.R, y: "N_{nl}R_{nl}(r) (bohr⁻³ᐟ²)", axis: c.axis, nodes: c.nodes, marks: [], zeroLine: true)
+                chart(c.P, y: "P(r) = r²N_{nl}²R_{nl}² (bohr⁻¹)", axis: c.axis, nodes: c.nodes,
                       marks: state.allL ? [] : [("maximum", c.rMax), ("⟨r⟩", c.mean)], zeroLine: false)
             }
             HStack(spacing: 16) {
@@ -679,8 +679,8 @@ private struct HydrogenRadialSection: View {
         return text
     }
 
-    private func chart(_ points: [RadialPoint], y: String, end: Double, nodes: [Double], marks: [(String, Double)],
-                       zeroLine: Bool) -> some View {
+    private func chart(_ points: [RadialPoint], y: String, axis: (end: Double, step: Double), nodes: [Double],
+                       marks: [(String, Double)], zeroLine: Bool) -> some View {
         // 29.0: a label that would leave the chart moves inwards. By default Charts makes room for it by widening the
         // axis (to −5 bohr for 1s); the r axis is given for the same reason
         let inside = AnnotationOverflowResolution(x: .fit(to: .chart), y: .automatic)
@@ -714,7 +714,9 @@ private struct HydrogenRadialSection: View {
                     }
             }
         }
-        .chartXScale(domain: 0...end)
+        .chartXScale(domain: 0...axis.end)
+        // with a mark at the end: on a given range Charts chose 0, 25, 50, 75 for 5s (0 … 80), without room for "75"
+        .chartXAxis { AxisMarks(values: AxisSteps.ticks(0...axis.end, step: axis.step)) }
         .chartXAxisLabel("r (bohr)")
         // 29.0: the title stands above the labels of the lines; from n = 5 on "maximum" ran into it
         .chartYAxisLabel(spacing: 16) { LaTeX.text(y, size: 10) }

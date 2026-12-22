@@ -882,15 +882,17 @@ shard_1() {
     expect_line "h3-analytic" "656.11"   # Hα (3 → 2) of the fixed-nucleus H atom in nm
     # 29.0: the exact maximum of the radial density of 1s (28.0: 1.005 bohr, the best plotted point)
     expect "h3-analytic" "1s: maximum of P(r) at 1.000 bohr, ⟨r⟩ = 1.50 bohr"
-    # 29.0: two parts of the page that no picture showed: the emission lines and the diagram in a plane
+    # 29.0: a part of the page that no picture showed: the emission lines
     scroll_shot "h3b-analytic-lines" "Emission lines n₂ → n₁"
     scroll_shot "h4-analytic-radial" "Radial function and radial density"
     scroll_shot "h5-analytic-directional" "Directional diagram of the angular part"
-    scroll_shot "h5b-analytic-directional-plane" "3D: drag to rotate, scroll to zoom"
     scroll_shot "h6-analytic-density" "Probability density |ψ|²"
     sleep 4
     shot "h6b-analytic-density"
     print_shot "h6b-analytic-density"
+    # 29.0: back up to the diagram in a plane, which no picture showed (before h6 it would leave the heading of the
+    # density in view, and h6 would not scroll to it)
+    scroll_shot "h6c-analytic-directional-plane" "3D: drag to rotate, scroll to zoom"
     scroll_shot "h7-analytic-gallery" "|ψ|² of a whole shell"
     sleep 10
     shot "h7b-analytic-gallery"
@@ -936,16 +938,24 @@ shard_1() {
     sleep 2
     pkill -x "ΨLab" || true
     sleep 3
-    open -n "$APP" --args -appearanceChoice light -psilabShell 5
-    sleep 15
-    view_tab "h7c-analytic" "Analytic"
     # 29.0: 5s, chosen in the overview: ⟨r⟩ lies left of the maximum; the labels of both lines stand below the title of
     # the axis, and the r axis starts at 0
+    open -n "$APP" --args -appearanceChoice light -psilabMolecule H -psilabExact YES -psilabShell 5
+    sleep 15
+    select_view "Analytic"
+    sleep 2
     press_control "5s" AXButton
     sleep 2
     dump_tab "v3c-analytic-5s" "" "Methods ▸ Analytic, 5s"
     expect "v3c-analytic-5s" "5s: maximum of P(r) at 39.923 bohr, ⟨r⟩ = 37.50 bohr, radial nodes at 1.858, 6.429, 14.328, 27.385 bohr"
     scroll_shot "v3d-analytic-radial-5s" "Radial function and radial density"
+    pkill -x "ΨLab" || true
+    sleep 3
+    # no -psilab… argument here: with one the app starts without the nuclear-motion example, whose stored result the
+    # eigenvector maps below show
+    open -n "$APP" --args -appearanceChoice light
+    sleep 15
+    view_tab "h7c-analytic" "Analytic"
     view_tab "h8-hartree-fock-h-atom" "Hartree–Fock"
     select_view "Nuclear-Motion Calculation"
     sleep 3

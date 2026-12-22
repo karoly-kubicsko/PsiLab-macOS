@@ -158,15 +158,25 @@ final class Version29Tests: XCTestCase {
         }
     }
 
-    /// The r axis of the radial charts is given (0 … a round value): Charts widened it for a label left of its line.
-    func testRadialAxisEndsAtARoundValue() {
+    /// The r axis of the radial charts is given (0 … a round value, a mark at its end): Charts widened its own for a
+    /// label left of its line.
+    func testRadialAxisEndsAtAMark() {
         // the ends of the curves of n = 1 … 10 (H), He⁺ 1s, Ar¹⁷⁺ 1s, and a value that is round already
-        let ends: [(curve: Double, axis: Double)] = [
-            (5.8995, 6), (16.7216, 20), (32.2247, 40), (52.3074, 60), (76.9119, 80), (105.9453, 120), (139.4497, 150),
-            (177.3691, 200), (219.7770, 250), (266.3548, 300), (2.9497, 3), (0.3277, 0.4), (6, 6),
+        let axes: [(curve: Double, end: Double, step: Double)] = [
+            (5.8995, 6, 2), (16.7216, 20, 5), (32.2247, 40, 10), (52.3074, 60, 10), (76.9119, 80, 20), (105.9453, 120, 20),
+            (139.4497, 150, 50), (177.3691, 200, 50), (219.7770, 250, 50), (266.3548, 300, 50), (2.9497, 3, 1),
+            (0.3277, 0.4, 0.1), (6, 6, 2),
         ]
-        for e in ends { XCTAssertEqual(AxisSteps.end(after: e.curve), e.axis, accuracy: 1e-9, "\(e.curve)") }
-        XCTAssertGreaterThan(AxisSteps.end(after: 0), 0)
+        for a in axes {
+            let axis = AxisSteps.fromZero(to: a.curve)
+            XCTAssertEqual(axis.end, a.end, accuracy: 1e-9, "\(a.curve)")
+            XCTAssertEqual(axis.step, a.step, accuracy: 1e-9, "\(a.curve)")
+            let marks = AxisSteps.ticks(0...axis.end, step: axis.step)
+            XCTAssertEqual(marks.first, 0)
+            XCTAssertEqual(marks.last ?? 0, axis.end, accuracy: 1e-9)
+            XCTAssertTrue((4...8).contains(marks.count), "\(marks)")
+        }
+        XCTAssertGreaterThan(AxisSteps.fromZero(to: 0).end, 0)
     }
 
     /// The axes of the shell pictures: opaque and different from the background in both appearances.

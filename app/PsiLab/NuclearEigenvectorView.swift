@@ -134,14 +134,14 @@ enum AxisSteps {
         return steps.min { abs(log($0 / rough)) < abs(log($1 / rough)) } ?? 30
     }
 
-    /// 29.0: the end of an axis from 0 to at least `value`: the next multiple of a step of 1, 2 or 5 × 10ⁿ, a
-    /// quarter of the axis or so (where Charts ends an axis that it chooses itself)
-    static func end(after value: Double) -> Double {
-        guard value > 0, value.isFinite else { return 1 }
+    /// 29.0: an axis from 0 to at least `value`: the step of its marks (1, 2 or 5 × 10ⁿ, a quarter of `value` or so)
+    /// and its end, a multiple of the step (as Charts chooses them for an axis of its own)
+    static func fromZero(to value: Double) -> (end: Double, step: Double) {
+        guard value > 0, value.isFinite else { return (1, 0.5) }
         let p = pow(10, floor(log10(value / 4)))
         let m = value / 4 / p
         let step = p * (m < 2.squareRoot() ? 1 : (m < 10.squareRoot() ? 2 : (m < 50.squareRoot() ? 5 : 10)))
-        return (value / step - 1e-9).rounded(.up) * step
+        return ((value / step - 1e-9).rounded(.up) * step, step)
     }
 
     /// the multiples of `step` within `domain`
