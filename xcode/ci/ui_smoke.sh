@@ -890,7 +890,7 @@ shard_1() {
     sleep 10
     shot "h7b-analytic-gallery"
     print_shot "h7b-analytic-gallery"
-    # --- ΨLab 29.0: the shell arranged as in the notebook: the real functions of n = 2 (blue and red as the
+    # --- ΨLab 29.0: the shell arranged in columns (l to the right, m downwards): the real functions of n = 2 (blue and red as the
     # orbitals), the complex ones of n = 3 in the dark appearance (the hue of the height z), and a name
     # clicked in the overview, which draws the function in the viewer above ---
     echo "== 29.0: |ψ|² of a whole shell, real n = 2 and complex n = 3"
@@ -918,7 +918,7 @@ shard_1() {
     sleep 15
     shot "v2b-shell-3-complex-dark"
     print_shot "v2b-shell-3-complex-dark"
-    press_control "3p₀, n = 3, ℓ = 1, m = 0" AXButton
+    press_control "3p₀" AXButton
     sleep 2
     scroll_shot "v3-density-3p0-complex-dark" "Probability density |ψ|²"
     sleep 6

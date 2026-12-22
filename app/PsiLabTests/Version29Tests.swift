@@ -187,7 +187,7 @@ final class Version29Tests: XCTestCase {
         }
     }
 
-    /// The colour law of the notebook: hue = (z − z_min)/(z_max − z_min), saturation and brightness 1.
+    /// The colours of the complex functions: hue = (z − z_min)/(z_max − z_min), saturation and brightness 1.
     func testHeightColours() {
         func check(_ h: Double, _ r: Float, _ g: Float, _ b: Float, line: UInt = #line) {
             let c = HydrogenColors.hue(h)
@@ -209,12 +209,5 @@ final class Version29Tests: XCTestCase {
         XCTAssertEqual(colored[0].colors, [1, 0, 0, 1, 0, 1, 1, 1, 1, 0, 0, 1], "bottom red, middle cyan, top red")
         XCTAssertNil(colored[0].sign)
         XCTAssertEqual(HydrogenMeshes.surface(s, coloring: .sign).map(\.sign), [.positive])
-        XCTAssertEqual(HydrogenMeshes.reach(colored), 3)
-    }
-
-    /// −10, 0, 10 in the box of ±18 bohr (n = 3) and −20, 0, 20 in that of ±32 bohr, as in the notebook.
-    func testTickMarksOfTheBox() {
-        let steps = (1...10).map { HydrogenSceneBuilder.tickStep(half: Double(2 * $0 * $0)) }
-        XCTAssertEqual(steps, [1, 5, 10, 20, 20, 50, 50, 100, 100, 100])
     }
 }

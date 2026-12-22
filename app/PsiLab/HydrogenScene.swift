@@ -5,12 +5,11 @@
 //  ΨLab 25.0: the 3D pictures of the hydrogen eigenfunctions (SceneKit, z up):
 //  - the surface |ψ_nlm|² = c (the backend's marching tetrahedra on a cube grid), coloured by the
 //    sign of a real function (blue +, red −: the material of the orbital viewer) or, for a complex one,
-//    by the height z as in the RegionPlot3D pictures of the Mathematica notebook (29.0; until 28.0 by
+//    by the height z, a rainbow from the lowest to the highest point (29.0; until 28.0 by
 //    the phase arg ψ = mφ, which the H₂⁺ page and the directional diagram keep);
 //  - the directional diagram of the angular part: in every direction (ϑ, φ) a vector of length
 //    |Y(ϑ, φ)|, the tips joined into a surface, coloured by the sign (or the phase);
-//  - small off-screen pictures of the surfaces for the overview of a shell, 29.0: in the box, from the
-//    viewpoint and in the light of the notebook.
+//  - small off-screen pictures of the surfaces for the overview of a shell.
 //
 
 import SwiftUI
@@ -74,8 +73,8 @@ nonisolated enum HydrogenColors {
         return (channel(0), channel(4), channel(2))
     }
 
-    /// 29.0: the colour of the point at the height z of a surface between the heights lo and hi, the
-    /// scaled z of the notebook's ColorFunction (Hue[z] with ColorFunctionScaling)
+    /// 29.0: the colour of the point at the height z of a surface between the heights lo and hi: the hue
+    /// (z − lo)/(hi − lo)
     static func height(_ z: Float, lo: Float, hi: Float) -> (Float, Float, Float) {
         hue(hi > lo ? Double((z - lo) / (hi - lo)) : 0)
     }
@@ -90,7 +89,7 @@ nonisolated enum HydrogenColors {
 /// How the two parts of a |ψ|² surface are coloured.
 nonisolated enum SurfaceColoring: Sendable {
     case sign            // blue where ψ > 0, red where ψ < 0
-    case height          // the notebook: a hue from the lowest to the highest point
+    case height          // a hue from the lowest to the highest point
     case phase(m: Int)   // a hue for arg ψ = mφ (+ π)
 }
 
@@ -126,11 +125,6 @@ nonisolated enum HydrogenMeshes {
             }
             return out
         }
-    }
-
-    /// 29.0: the largest coordinate of the meshes (the half width of the cube around the origin)
-    static func reach(_ meshes: [ColoredMesh]) -> Double {
-        Double(meshes.map { $0.positions.reduce(Float(0)) { max($0, abs($1)) } }.max() ?? 0)
     }
 
     /// The directional diagram r = |Y(ϑ, φ)| of the angular part (nt × np directions).
@@ -336,125 +330,6 @@ enum HydrogenSceneBuilder {
         return (scene, camera)
     }
 
-    // MARK: 29.0: the box of the notebook (RegionPlot3D)
-
-    /// The step of the tick marks of an axis −half … half: the smallest of 1, 2, 5, 10, 20, 50, … that is
-    /// at least half of `half` (−10, 0, 10 for ±18 bohr), the next smaller one if its marks would lie on the
-    /// corners of the box (20 for ±50 bohr).
-    nonisolated static func tickStep(half: Double) -> Double {
-        guard half > 0, half.isFinite else { return 1 }
-        let decade = pow(10, floor(log10(half / 2)))
-        let steps: [Double] = [0.5, 1, 2, 5, 10].map { $0 * decade }
-        let k = steps.indices.dropFirst().first { steps[$0] >= half / 2 * (1 - 1e-9) } ?? 4
-        return steps[k] > 0.97 * half ? steps[k - 1] : steps[k]
-    }
-
-    /// The scene of a picture of the shell overview: the surfaces in a wire box of ±`half` bohr with its
-    /// tick marks, seen from Mathematica's default viewpoint (1.3, −2.4, 2). Surfaces coloured by height are
-    /// lit from above, as in the notebook; the red and blue ones as in the orbital viewer.
-    static func boxScene(_ meshes: [ColoredMesh], half: Double, dark: Bool) -> (scene: SCNScene, camera: SCNNode) {
-        let scene = SCNScene()
-        let h = Float(max(half, 1e-6))
-        scene.background.contents = resolved(.textBackgroundColor, dark: dark)
-        for mesh in meshes where mesh.triangleCount > 0 {
-            let node = SCNNode(geometry: geometry(mesh))
-            node.name = "surface"
-            scene.rootNode.addChildNode(node)
-        }
-        let lines = SCNMaterial()
-        lines.diffuse.contents = NSColor(white: dark ? 0.72 : 0.42, alpha: 1)
-        lines.lightingModel = .constant
-        func line(_ a: SIMD3<Float>, _ b: SIMD3<Float>) {
-            let cylinder = SCNCylinder(radius: CGFloat(h * 0.0055), height: CGFloat(simd_distance(a, b)))
-            cylinder.radialSegmentCount = 6
-            cylinder.materials = [lines]
-            let node = SCNNode(geometry: cylinder)
-            node.simdPosition = (a + b) / 2
-            node.simdOrientation = simd_quatf(from: SIMD3<Float>(0, 1, 0), to: simd_normalize(b - a))
-            scene.rootNode.addChildNode(node)
-        }
-        for u in [-h, h] {
-            for v in [-h, h] {
-                line(SIMD3(-h, u, v), SIMD3(h, u, v))
-                line(SIMD3(u, -h, v), SIMD3(u, h, v))
-                line(SIMD3(u, v, -h), SIMD3(u, v, h))
-            }
-        }
-        // the numbers: x at the front bottom edge, y at the top left edge, z at the front left edge
-        let step = tickStep(half: half)
-        let count = Int((half / step * (1 + 1e-9)).rounded(.down))
-        for k in -count...count {
-            let value = Double(k) * step, t = Float(value)
-            let text = IonData.minus(String(format: "%g", value))
-            line(SIMD3(t, -h, -h), SIMD3(t, -h * 0.96, -h))
-            line(SIMD3(-h, t, h), SIMD3(-h * 0.96, t, h))
-            line(SIMD3(-h, -h, t), SIMD3(-h * 0.96, -h, t))
-            // the numbers next to the corners would run into those of the next axis
-            guard abs(value) < 0.97 * half else { continue }
-            scene.rootNode.addChildNode(label(text, at: SIMD3(t, -h * 1.12, -h * 1.12), size: h * 0.17, dark: dark))
-            scene.rootNode.addChildNode(label(text, at: SIMD3(-h * 1.17, t, h * 1.04), size: h * 0.17, dark: dark))
-            scene.rootNode.addChildNode(label(text, at: SIMD3(-h * 1.15, -h * 1.06, t), size: h * 0.17, dark: dark))
-        }
-
-        let ambient = SCNNode()
-        ambient.light = SCNLight()
-        ambient.light?.type = .ambient
-        scene.rootNode.addChildNode(ambient)
-        if meshes.contains(where: { $0.sign == nil }) {
-            // no light at the camera once the scene has a light of its own
-            ambient.light?.intensity = 260
-            let sun = SCNNode()
-            sun.light = SCNLight()
-            sun.light?.type = .directional
-            sun.light?.intensity = 900
-            sun.simdOrientation = simd_quatf(from: SIMD3<Float>(0, 0, -1), to: simd_normalize(SIMD3<Float>(-0.25, 0.75, -1.3)))
-            scene.rootNode.addChildNode(sun)
-        } else {
-            ambient.light?.intensity = LobeMaterial.ambientIntensity
-        }
-
-        let camera = SCNNode()
-        camera.camera = SCNCamera()
-        placeCamera(camera, box: half)
-        scene.rootNode.addChildNode(camera)
-        return (scene, camera)
-    }
-
-    /// Mathematica's ViewPoint {1.3, −2.4, 2} in units of the box, z up; the box and its numbers in the frame.
-    static func placeCamera(_ camera: SCNNode, box half: Double) {
-        let h = Float(max(half, 1e-6))
-        camera.camera?.fieldOfView = 33
-        camera.camera?.zNear = Double(h) * 0.5
-        camera.camera?.zFar = Double(h) * 40
-        let eye = SIMD3<Float>(1.3, -2.4, 2) * 2 * h
-        let target = SIMD3<Float>(-0.06, 0, -0.12) * h
-        camera.simdPosition = eye
-        camera.simdOrientation = Molecule3DController.cameraOrientation(up: SIMD3<Float>(0, 0, 1),
-                                                                        toward: simd_normalize(eye - target))
-    }
-
-    /// a number that always faces the camera, centred at `p`
-    private static func label(_ string: String, at p: SIMD3<Float>, size: Float, dark: Bool) -> SCNNode {
-        let text = SCNText(string: string, extrusionDepth: 0)
-        text.font = NSFont.systemFont(ofSize: 10)
-        text.flatness = 0.1
-        let material = SCNMaterial()
-        material.diffuse.contents = NSColor(white: dark ? 0.85 : 0.25, alpha: 1)
-        material.lightingModel = .constant
-        material.isDoubleSided = true
-        text.materials = [material]
-        let child = SCNNode(geometry: text)
-        let (lo, hi) = text.boundingBox
-        child.position = SCNVector3(-(lo.x + hi.x) / 2, -(lo.y + hi.y) / 2, 0)
-        let node = SCNNode()
-        node.addChildNode(child)
-        let k = CGFloat(size / 10)
-        node.scale = SCNVector3(k, k, k)
-        node.simdPosition = p
-        node.constraints = [SCNBillboardConstraint()]
-        return node
-    }
-
     /// A dynamic system colour as it looks in the light or the dark appearance (a picture made off screen
     /// does not follow the window).
     static func resolved(_ color: NSColor, dark: Bool) -> NSColor {
@@ -549,8 +424,6 @@ struct HydrogenSceneView: View {
     var compact = false
     /// 27.0: the nuclei (bohr): one at the origin (atoms), two on the z axis (H₂⁺)
     var nuclei: [SIMD3<Float>] = [SIMD3<Float>(0, 0, 0)]
-    /// 29.0: the notebook's box of ±`extent` with tick marks instead of the axes and the nuclei
-    var box = false
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var scene = SCNScene()
@@ -563,11 +436,7 @@ struct HydrogenSceneView: View {
         ZStack(alignment: .topTrailing) {
             HydrogenSCNView(scene: scene, camera: camera, token: "\(generation)")
             Button {
-                if box {
-                    HydrogenSceneBuilder.placeCamera(camera, box: extent)
-                } else {
-                    HydrogenSceneBuilder.placeCamera(camera, extent: extent)
-                }
+                HydrogenSceneBuilder.placeCamera(camera, extent: extent)
                 generation += 1
             } label: {
                 Image(systemName: "arrow.counterclockwise")
@@ -587,8 +456,7 @@ struct HydrogenSceneView: View {
 
     private func update() {
         if extent != builtExtent {
-            let built = box ? HydrogenSceneBuilder.boxScene(meshes, half: extent, dark: colorScheme == .dark)
-                : HydrogenSceneBuilder.scene(meshes, extent: extent, dark: colorScheme == .dark, nuclei: nuclei)
+            let built = HydrogenSceneBuilder.scene(meshes, extent: extent, dark: colorScheme == .dark, nuclei: nuclei)
             scene = built.scene
             camera = built.camera
             builtExtent = extent
@@ -616,7 +484,7 @@ struct PhaseLegend: View {
     }
 }
 
-/// 29.0: the colours of the complex functions: the height z on the surface, as in the notebook.
+/// 29.0: the colours of the complex functions: the height z on the surface.
 struct HeightLegend: View {
     var body: some View {
         HStack(spacing: 8) {

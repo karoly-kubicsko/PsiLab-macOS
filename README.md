@@ -266,9 +266,8 @@ same calculations run in the terminal on Linux and macOS
 - **Wording.** "Analytic Solution" instead of "Analytical solution" (as in *analytic gradient*), and H₂⁺ is solved
   *analytically* on its pages: "Hydrogen molecule ion H₂⁺ · analytic solution of the Schrödinger equation".
   The references to teaching material that was never cited are gone from the app and from this README.
-- **|ψ|² of a whole shell** (Methods ▸ Analytic) arranged as a table: a column for each l = 0 … n − 1, m = −l … +l
-  downwards with m = 0 on the middle line, every surface in the box of ±2n² bohr (±2n²/Z for an ion) with its
-  tick marks, and n, ℓ, m below the picture.
+- **|ψ|² of a whole shell** (Methods ▸ Analytic) arranged in columns: l = 0 … n − 1 to the right, m = −l … +l
+  downwards, with m = 0 of every column on the middle line; until 28.0 a row for each l.
   - The colours of complex functions show the height: the hue is (z − z_min)/(z_max − z_min), here
     and in the large |ψ|² viewer. The directional diagram and H₂⁺ keep the colours of the phase.
   - Real functions have the blue and red of the orbital viewer; the same numbers looked paler until 28.0 because
