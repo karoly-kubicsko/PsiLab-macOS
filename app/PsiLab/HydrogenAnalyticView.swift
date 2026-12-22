@@ -245,7 +245,8 @@ private struct HydrogenSpectrumSection: View {
 
 private struct GrotrianDiagram: View {
     var state: HydrogenViewState
-    let left: CGFloat = 64, right: CGFloat = 10, top: CGFloat = 26, bottom: CGFloat = 10
+    // 29.0: room for "n = 4  -0.0312" (71 pt); with 64 pt until 28.0 it was cut off at the left
+    let left: CGFloat = 82, right: CGFloat = 10, top: CGFloat = 26, bottom: CGFloat = 10
     let columns = HydrogenOrbital.maxN
 
     /// 27.0: E_n = −Z²/(2n²)
@@ -594,9 +595,10 @@ private struct HydrogenRadialSection: View {
         var nodes: [Double] = []
         var rMax: Double = 0
         var mean: Double = 0
+        var axisEnd: Double = 1
     }
 
-    /// the end of the r axis: where the radial density of ns (the most extended) has 99.9 % inside
+    /// the end of the curves: where the radial density of ns (the most extended) has 99.9 % inside
     private func rEnd(_ n: Int, Z: Int) -> Double {
         let count = 3000
         let top = (5.0 * Double(n * n) + 20) / Double(Z)
@@ -617,6 +619,7 @@ private struct HydrogenRadialSection: View {
         let count = 600
         let r = (0..<count).map { Double($0) * end / Double(count - 1) }
         var c = Curves()
+        c.axisEnd = AxisSteps.end(after: end)
         let ls = state.allL ? Array(0..<o.n) : [o.l]
         var id = 0
         for l in ls {
@@ -643,8 +646,8 @@ private struct HydrogenRadialSection: View {
         let o = state.orbital
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 18) {
-                chart(c.R, y: "N_{nl}R_{nl}(r) (bohr⁻³ᐟ²)", nodes: c.nodes, marks: [], zeroLine: true)
-                chart(c.P, y: "P(r) = r²N_{nl}²R_{nl}² (bohr⁻¹)", nodes: c.nodes,
+                chart(c.R, y: "N_{nl}R_{nl}(r) (bohr⁻³ᐟ²)", end: c.axisEnd, nodes: c.nodes, marks: [], zeroLine: true)
+                chart(c.P, y: "P(r) = r²N_{nl}²R_{nl}² (bohr⁻¹)", end: c.axisEnd, nodes: c.nodes,
                       marks: state.allL ? [] : [("maximum", c.rMax), ("⟨r⟩", c.mean)], zeroLine: false)
             }
             HStack(spacing: 16) {
@@ -676,8 +679,12 @@ private struct HydrogenRadialSection: View {
         return text
     }
 
-    private func chart(_ points: [RadialPoint], y: String, nodes: [Double], marks: [(String, Double)], zeroLine: Bool) -> some View {
-        Chart {
+    private func chart(_ points: [RadialPoint], y: String, end: Double, nodes: [Double], marks: [(String, Double)],
+                       zeroLine: Bool) -> some View {
+        // 29.0: a label that would leave the chart moves inwards. By default Charts makes room for it by widening the
+        // axis (to −5 bohr for 1s); the r axis is given for the same reason
+        let inside = AnnotationOverflowResolution(x: .fit(to: .chart), y: .automatic)
+        return Chart {
             ForEach(points) { p in
                 LineMark(x: .value("r (bohr)", p.r), y: .value(LaTeX.plain(y), p.value), series: .value("function", p.series))
                     .foregroundStyle(by: .value("function", p.series))
@@ -701,15 +708,18 @@ private struct HydrogenRadialSection: View {
                 RuleMark(x: .value(mark.0, mark.1))
                     .foregroundStyle(mark.0 == "⟨r⟩" ? Color.orange : Color.green)
                     .lineStyle(StrokeStyle(lineWidth: 1.2, dash: mark.0 == "⟨r⟩" ? [5, 3] : []))
-                    .annotation(position: .top, alignment: marks.allSatisfy { mark.1 <= $0.1 } ? .trailing : .leading) {
+                    .annotation(position: .top, alignment: marks.allSatisfy { mark.1 <= $0.1 } ? .trailing : .leading,
+                                overflowResolution: inside) {
                         Text(mark.0).font(.caption2).foregroundStyle(.secondary).padding(.horizontal, 2)
                     }
             }
         }
+        .chartXScale(domain: 0...end)
         .chartXAxisLabel("r (bohr)")
-        .chartYAxisLabel { LaTeX.text(y, size: 10) }
+        // 29.0: the title stands above the labels of the lines; from n = 5 on "maximum" ran into it
+        .chartYAxisLabel(spacing: 16) { LaTeX.text(y, size: 10) }
         .chartLegend(state.allL ? .visible : .hidden)
-        .frame(minHeight: 260)
+        .frame(minHeight: 272)
         .frame(maxWidth: .infinity)
         .accessibilityLabel(LaTeX.plain(y))
     }
@@ -864,7 +874,7 @@ private struct PolarSection: View {
                 p.addLine(to: CGPoint(x: center.x + b.x * scale, y: center.y - b.y * scale))
                 ctx.stroke(p, with: .color(c.colors[k]), lineWidth: 2.2)
             }
-            ctx.draw(Text(String(format: "|Y|max = %.3f", c.radius)).font(.caption2).foregroundStyle(.secondary),
+            ctx.draw(LaTeX.text(String(format: "|Y|_{max} = %.3f", c.radius), size: 10).foregroundStyle(.secondary),
                      at: CGPoint(x: 8, y: size.height - 8), anchor: .bottomLeading)
         }
         .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
@@ -1166,11 +1176,11 @@ private struct HydrogenGallerySection: View {
         var text = "\(count) \(state.real ? "real" : "complex") function\(count == 1 ? "" : "s"): the region |Ψ|² > "
         if state.densityFactor != 1 { text += String(format: "%.3g · ", state.densityFactor) }
         text += state.Z == 1 ? "0.05/n⁶" : "0.05·\(state.Z)³/n⁶"
-        text += ". Columns: ℓ = 0 … n − 1; "
+        text += ". Columns: l = 0 … n − 1; "
         if state.real {
             text += "in a column sin |m|φ above and cos mφ below the function with m = 0, which is on the middle line."
         } else {
-            text += "in a column m = −ℓ … +ℓ downwards, m = 0 on the middle line."
+            text += "in a column m = −l … +l downwards, m = 0 on the middle line."
         }
         return text + " Point at a picture to turn it (drag to rotate, scroll to zoom); click a name to draw the function above."
     }

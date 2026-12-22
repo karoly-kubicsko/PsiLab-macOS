@@ -135,7 +135,8 @@ final class Version29Tests: XCTestCase {
     /// The nodes and the maximum of the radial density between the plotted points.
     func testRadialNodesAndMaximumAreExact() throws {
         func features(n: Int, l: Int, Z: Int) throws -> RadialFeatures {
-            let r = (0..<600).map { Double($0) * 25.3 / Double(Z) / 599 }
+            let end = (n < 5 ? 25.3 : 76.9) / Double(Z)
+            let r = (0..<600).map { Double($0) * end / 599 }
             return RadialFeatures(r: r, R: try PsiLabEngine.hydrogenRadial(n: n, l: l, r: r, Z: Z)) {
                 (try? PsiLabEngine.hydrogenRadial(n: n, l: l, r: $0, Z: Z)) ?? []
             }
@@ -144,6 +145,8 @@ final class Version29Tests: XCTestCase {
         let exact: [(n: Int, l: Int, maximum: Double, nodes: [Double])] = [
             (1, 0, 1, []), (2, 0, 3 + 5.0.squareRoot(), [2]), (2, 1, 4, []),
             (3, 0, 13.0740329, [(9 - 3 * root3) / 2, (9 + 3 * root3) / 2]), (3, 2, 9, []),
+            // the roots of the polynomials of R and of d(rR)/dr with 50 digits; here ⟨r⟩ = 37.5 lies left of the maximum
+            (5, 0, 39.9231294, [1.8582298, 6.4290875, 14.3279469, 27.3847358]),
         ]
         for Z in [1, 2] {
             for e in exact {
@@ -153,6 +156,17 @@ final class Version29Tests: XCTestCase {
                 for (a, b) in zip(f.nodes, e.nodes) { XCTAssertEqual(a * Double(Z), b, accuracy: 1e-6) }
             }
         }
+    }
+
+    /// The r axis of the radial charts is given (0 … a round value): Charts widened it for a label left of its line.
+    func testRadialAxisEndsAtARoundValue() {
+        // the ends of the curves of n = 1 … 10 (H), He⁺ 1s, Ar¹⁷⁺ 1s, and a value that is round already
+        let ends: [(curve: Double, axis: Double)] = [
+            (5.8995, 6), (16.7216, 20), (32.2247, 40), (52.3074, 60), (76.9119, 80), (105.9453, 120), (139.4497, 150),
+            (177.3691, 200), (219.7770, 250), (266.3548, 300), (2.9497, 3), (0.3277, 0.4), (6, 6),
+        ]
+        for e in ends { XCTAssertEqual(AxisSteps.end(after: e.curve), e.axis, accuracy: 1e-9, "\(e.curve)") }
+        XCTAssertGreaterThan(AxisSteps.end(after: 0), 0)
     }
 
     /// The axes of the shell pictures: opaque and different from the background in both appearances.

@@ -157,7 +157,12 @@ private struct H2PlusCurveChart: View {
             RuleMark(y: .value("H(n = 2) + H⁺", -0.125))
                 .foregroundStyle(Color.secondary.opacity(0.5))
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
-                .annotation(position: .bottom, alignment: .trailing) {
+            // 29.0: the label at R = 3.75 bohr, where no curve passes below the line; at the right end the curve of
+            // 3dσ_g went through it
+            PointMark(x: .value("R", 3.75), y: .value("H(n = 2) + H⁺", -0.125))
+                .symbolSize(1)
+                .foregroundStyle(Color.clear)
+                .annotation(position: .bottom) {
                     Text("H(n = 2) + H⁺").font(.caption2).foregroundStyle(.secondary)
                 }
             RuleMark(x: .value("R", R))

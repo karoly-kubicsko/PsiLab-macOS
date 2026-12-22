@@ -342,7 +342,7 @@ same calculations run in the terminal on Linux and macOS
 ## Versions
 
 ### 29.0
-**The equations of the one-electron systems typeset as LaTeX does, the functions of a shell of the hydrogen atom arranged by ℓ and m, pages for Møller–Plesset, CI and QCI, and a new View menu.**
+**The equations of the one-electron systems typeset as LaTeX does, the functions of a shell of the hydrogen atom arranged by l and m, pages for Møller–Plesset, CI and QCI, and a new View menu.**
 
 - **Equations** (Summary and Methods ▸ Analytic of H, the hydrogen-like ions and H₂⁺). `MathLayout.swift` sets
   them by the rules of TeX (*The TeXbook*, Appendix G) with the metrics of the font's own MATH table (Latin
@@ -376,7 +376,10 @@ same calculations run in the terminal on Linux and macOS
   - The pictures of a shell show the axes in the light appearance too; until 28.0 they were white on white.
 - **Radial density** (Methods ▸ Analytic): the maximum of P(r) and the radial nodes are refined between the plotted
   points: 1.000 bohr for 1s, where 28.0 gave 1.005, the best plotted point. The labels *maximum* and *⟨r⟩* stand on
-  either side of their lines; they overlapped.
+  either side of their lines and below the title of the axis; they overlapped each other and, from n = 5 on, the title.
+- **Labels of the other diagrams**: the energy-level diagram shows "n = 4 −0.0312" and its other labels in full (their
+  left end was cut off), and in the potential-energy curves of H₂⁺ the label "H(n = 2) + H⁺" stands where no curve
+  crosses it.
 - **Methods** has eight pages: Analytic | Hartree–Fock | **Møller–Plesset** | **Configuration interaction** |
   **Quadratic configuration interaction** | Coupled cluster | Full-CI | Orbitals. The new pages show the energies,
   for MPn the contribution of every order, for CI the weight |C₀|² of the reference determinant, the amplitudes

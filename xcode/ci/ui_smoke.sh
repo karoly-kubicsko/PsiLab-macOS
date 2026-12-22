@@ -882,8 +882,11 @@ shard_1() {
     expect_line "h3-analytic" "656.11"   # Hα (3 → 2) of the fixed-nucleus H atom in nm
     # 29.0: the exact maximum of the radial density of 1s (28.0: 1.005 bohr, the best plotted point)
     expect "h3-analytic" "1s: maximum of P(r) at 1.000 bohr, ⟨r⟩ = 1.50 bohr"
+    # 29.0: two parts of the page that no picture showed: the emission lines and the diagram in a plane
+    scroll_shot "h3b-analytic-lines" "Emission lines n₂ → n₁"
     scroll_shot "h4-analytic-radial" "Radial function and radial density"
     scroll_shot "h5-analytic-directional" "Directional diagram of the angular part"
+    scroll_shot "h5b-analytic-directional-plane" "3D: drag to rotate, scroll to zoom"
     scroll_shot "h6-analytic-density" "Probability density |ψ|²"
     sleep 4
     shot "h6b-analytic-density"
@@ -903,6 +906,7 @@ shard_1() {
     view_tab "v1-shell-2-real" "Analytic"
     press_control "Hide Sidebar" AXButton
     sleep 2
+    expect "v1-shell-2-real" "Columns: l = 0 … n − 1; in a column sin |m|φ above and cos mφ below"
     scroll_shot "v1-shell-2-real" "|ψ|² of a whole shell"
     sleep 10
     shot "v1b-shell-2-real"
@@ -916,12 +920,14 @@ shard_1() {
     view_tab "v2-shell-3-complex-dark" "Analytic"
     press_control "Hide Sidebar" AXButton
     sleep 2
+    expect "v2-shell-3-complex-dark" "Columns: l = 0 … n − 1; in a column m = −l … +l downwards"
     scroll_shot "v2-shell-3-complex-dark" "|ψ|² of a whole shell"
     sleep 15
     shot "v2b-shell-3-complex-dark"
     print_shot "v2b-shell-3-complex-dark"
     press_control "3p₀" AXButton
     sleep 2
+    scroll_shot "v3a-directional-3p0-dark" "Directional diagram of the angular part"
     scroll_shot "v3-density-3p0-complex-dark" "Probability density |ψ|²"
     sleep 6
     shot "v3b-density-3p0-complex-dark"
@@ -930,9 +936,16 @@ shard_1() {
     sleep 2
     pkill -x "ΨLab" || true
     sleep 3
-    open -n "$APP" --args -appearanceChoice light
+    open -n "$APP" --args -appearanceChoice light -psilabShell 5
     sleep 15
     view_tab "h7c-analytic" "Analytic"
+    # 29.0: 5s, chosen in the overview: ⟨r⟩ lies left of the maximum; the labels of both lines stand below the title of
+    # the axis, and the r axis starts at 0
+    press_control "5s" AXButton
+    sleep 2
+    dump_tab "v3c-analytic-5s" "" "Methods ▸ Analytic, 5s"
+    expect "v3c-analytic-5s" "5s: maximum of P(r) at 39.923 bohr, ⟨r⟩ = 37.50 bohr, radial nodes at 1.858, 6.429, 14.328, 27.385 bohr"
+    scroll_shot "v3d-analytic-radial-5s" "Radial function and radial density"
     view_tab "h8-hartree-fock-h-atom" "Hartree–Fock"
     select_view "Nuclear-Motion Calculation"
     sleep 3
