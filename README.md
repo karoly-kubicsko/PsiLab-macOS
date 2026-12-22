@@ -1,6 +1,6 @@
 # ΨLab — a native macOS quantum-chemistry app: electronic structure and nuclear motion
 
-**Current version: 28.0** — see [Versions](#versions).
+**Current version: 29.0** — see [Versions](#versions).
 
 ΨLab does two kinds of calculation, chosen at the top of the sidebar (23.0: one in each window or
 tab): the **electronic structure** of small molecules and (20.0) the **nuclear motion** of water —
@@ -103,7 +103,8 @@ same calculations run in the terminal on Linux and macOS
   - jobs 7–9, the **transition-state search**: the Hessian computed at the first step (CalcFC) or at
     every step (CalcAll), and the eigenvalue test (exactly one negative eigenvalue; off = Gaussian's
     NoEigenTest);
-  - the **method** — HF, CCSD, CCSD(T), CCSDT, CCSDTQ or Full-CI (a menu, in this order) — and
+  - the **method** — HF, MP2 … MP5, CISD, CISDT, CISDTQ, QCISD, QCISD(T), QCISDT, QCISDTQ, CCSD,
+    CCSD(T), CCSDT, CCSDTQ or Full-CI (a menu, in this order) — and
     the **basis set** (aug-cc-pVDZ … aug-cc-pV5Z, aug-cc-pCVDZ … aug-cc-pCV5Z; for HeH⁺ also
     STO-1G/2G/3G, which return to the Szabo–Ostlund calculation);
   - jobs 5 and 9: the method and basis set of the single point; frequency jobs: temperature (K)
@@ -142,8 +143,13 @@ same calculations run in the terminal on Linux and macOS
     angle of four (degrees); a click beside the molecule clears the selection. *Reset view* returns
     to the starting orientation (the plane of a planar molecule, the heaviest atom on top),
     *Save image* writes a PNG;
-  - *Methods*, with the pages *Hartree–Fock* (energy components and virial ratio, orbital
-    energies, SCF iterations; for HeH⁺ also the integrals and the S/H/F/C/P matrices), *Coupled
+  - *Methods*, with the pages *Analytic* (the one-electron systems solved analytically),
+    *Hartree–Fock* (energy components and virial ratio, orbital
+    energies, SCF iterations; for HeH⁺ also the integrals and the S/H/F/C/P matrices), (29.0)
+    *Møller–Plesset* (the energy of each order E⁽ⁿ⁾ and the energies of MP2 up to the chosen order),
+    *Configuration interaction* (energies, the weight |C₀|² of the reference determinant) and
+    *Quadratic configuration interaction* (energies, (T) correction, T₁ diagnostic), each with the
+    amplitude counts and norms and the iterations, *Coupled
     cluster* (energies, (T) correction, T1 diagnostic, amplitude counts and norms, largest
     amplitudes, convergence), *Full-CI* (energies, ⟨S²⟩, leading determinants, natural-orbital
     occupations, Davidson iterations; for HeH⁺ the CI vector, singlet weights and all states) and
@@ -170,7 +176,7 @@ same calculations run in the terminal on Linux and macOS
     negative Hessian eigenvalues of every step, the eigenvalues, the followed mode (eigenvalue,
     gradient component, overlap with the previous one, largest components) and the shifts λp, λn of
     the partitioned RFO step;
-  - *Frequencies*, with the pages *Frequencies* (**the normal modes animated in the 3D viewer**
+  - *Frequencies*, with the pages *Normal modes* (**the normal modes animated in the 3D viewer**
     (12.0): the atoms of the selected mode vibrate about the equilibrium geometry (translucent)
     along the mode, at a speed proportional to its wavenumber — keyframe animations played by
     SceneKit, r(t) = r₀ + a sin(2πt/T) d —, with *Play*/*Pause*, the amplitude (at 1 the largest
@@ -198,9 +204,11 @@ same calculations run in the terminal on Linux and macOS
     output* is on), selectable, with a search field (Return: next match; arrows: next and
     previous); for HeH⁺ the FORTRAN-style report.
 
-  *View* switches tabs and pages: Summary ⌘1, Hartree–Fock ⌘2, Coupled Cluster ⌘3, Full-CI ⌘4,
-  Orbitals ⌥⌘O, Optimisation ⌘5, Frequencies ⌘6, Thermochemistry ⌘7, Relaxed Scan ⌘0, Potential
-  Curve ⌘8, Output ⌘9.
+  *View* switches tabs and pages (29.0): Summary ⌘1, Hydrogen Atom (Analytic) ⌥⌘1, Hydrogen Molecule
+  Ion H₂⁺ (Analytic) ⌥⌘2; Methods ⌘2 and its pages Analytic, Hartree–Fock, Møller–Plesset,
+  Configuration interaction, Quadratic configuration interaction, Coupled cluster, Full-CI and
+  Orbitals ⌥⇧⌘1 … ⌥⇧⌘8; Optimisation ⌘3; Frequencies ⌘4, Normal modes ⌃⌘1, Thermochemistry ⌃⌘2; Scan
+  ⌘5, Relaxed scan ⌃⌥⌘1, Potential curve ⌃⌥⌘2; Output ⌘6.
 - **Menus**: *File ▸ Export Results as Text…* (⇧⌘E) saves, for the general calculations, the
   output file of the job — exactly the text of the *Output* tab and of `psilab` — and for HeH⁺ the summary, the
   FORTRAN-style report and, after a scan, the potential-curve table; 13.0: every exported text ends
@@ -237,6 +245,51 @@ same calculations run in the terminal on Linux and macOS
   `xcode/project.yml`).
 
 ## Versions
+
+### 29.0
+**The equations of the one-electron systems typeset as LaTeX does, the shells of the hydrogen atom arranged as in the Mathematica notebook, pages for Møller–Plesset, CI and QCI, and a new View menu.**
+
+- **Equations** (Summary and Methods ▸ Analytic of H, the hydrogen-like ions and H₂⁺). `MathLayout.swift` sets
+  them by the rules of TeX (*The TeXbook*, Appendix G) with the metrics of the font's own MATH table (Latin
+  Modern Math), and `MathView.swift` draws the outlines of the glyphs; until 28.0 the views were stacked with a
+  guessed line height.
+  - The bar of a root stands clear of its content: in N_nl and N_lm it cut the numerators and brackets, and in
+    √(2π), √(30π), … the digits, while π stayed below it. A unit test checks the clearance for the closed forms
+    up to n = 5 (H and Z = 2, real and complex).
+  - The digits of a denominator stand on one line (4√(2π)); ∂ is the LaTeX glyph 𝜕; the d of the differential
+    quotients and of the volume elements is upright; sin and cos have the spacing of operators; ± as a sign has
+    none; `\bar{P}` is drawn (it was printed as "\barP"); the subscripts of E_el, R_e, E_min, σ_g, … are
+    complete.
+  - An equation that is wider than the window breaks between its parts instead of being cut off.
+  - One φ (LaTeX's `\varphi`) in the equations, the notes and the switch *Real | Complex*.
+  - Ψ_nlm of the ions has e^{−Zr/n}; the page showed e^{−r/n} (the plotted and tabulated functions were right).
+- **Wording.** "Analytic Solution" instead of "Analytical solution" (as in *analytic gradient*), and H₂⁺ is solved
+  *analytically* on its pages: "Hydrogen molecule ion H₂⁺ · analytic solution of the Schrödinger equation".
+  References to sources that are not cited are gone from the app and from this README.
+- **|ψ|² of a whole shell** (Methods ▸ Analytic) as in the notebook: a column for each l = 0 … n − 1, m = −l … +l
+  downwards with m = 0 on the middle line, every surface in the box of ±2n² bohr (±2n²/Z for an ion) with its
+  tick marks and from the notebook's viewpoint, and n, ℓ, m below the picture.
+  - Complex functions have the notebook's colours: the hue runs with the height, (z − z_min)/(z_max − z_min), here
+    and in the large |ψ|² viewer. The directional diagram and H₂⁺ keep the colours of the phase.
+  - Real functions have the blue and red of the orbital viewer; the same numbers looked paler until 28.0 because
+    the colours of the vertices were passed to SceneKit as linear light.
+- **Methods** has eight pages: Analytic | Hartree–Fock | **Møller–Plesset** | **Configuration interaction** |
+  **Quadratic configuration interaction** | Coupled cluster | Full-CI | Orbitals. The new pages show the energies,
+  for MPn the contribution of every order, for CI the weight |C₀|² of the reference determinant, the amplitudes
+  (number and norm) and the iterations. In a narrow window the tabs carry the usual abbreviations. *Coupled
+  cluster* also shows the results for UHF and ROHF references; it was empty for them.
+- **View menu** in the order of the window, with new shortcuts (see *Tabs* above). The pages of Methods have
+  ⌥⇧⌘1 … ⌥⇧⌘8, because macOS takes its screenshots with ⇧⌘3, ⇧⌘4 and ⇧⌘5.
+- **Frequencies** has the pages *Normal modes* and *Thermochemistry*.
+- The empty *Full-CI* page keeps its grid of circles after a calculation with another method.
+- **CISD(T) is no longer offered** by the app and by `psilab`: an input that asks for it is refused with a message
+  that names the alternatives. The code stays in the spin-orbital engine with its tests, and output files with
+  CISD(T) still open.
+- **Number of amplitudes** of the spin-orbital engine in the output file: only the unique ones are counted. Until
+  28.0 amplitudes with a repeated index, which are zero, were counted as well (H₂O/STO-3G: 150 instead of 120
+  doubles, 556 instead of 200 triples). A test compares the sum with the number of determinants of Full-CI. No
+  energy changes.
+- `-psilabTab` opens every page of Methods (`analytic`, `hf`, `mp`, `ci`, `qci`, `cc`, `fci`, `orbitals`).
 
 ### 28.0
 Maintenance release: the work packages of the review of 27.0
@@ -778,14 +831,14 @@ R-16, the input lines, en dashes). `h216o-j10-radau-ns1-50-np-50.out` (22.0; 10 
 not recomputed (maintainer's decision).
 
 ### 27.0
-**Exact solutions for every one-electron system of the menus: the hydrogen-like ions He⁺ … Ar¹⁷⁺ (an atom with the charge that leaves one electron) and the hydrogen molecule ion H₂⁺ in prolate spheroidal (elliptic) coordinates (lecture notes, pp. 60–67), with the job "Exact solution of the Schrödinger equation" and the method "Analytical solution".**
+**Exact solutions for every one-electron system of the menus: the hydrogen-like ions He⁺ … Ar¹⁷⁺ (an atom with the charge that leaves one electron) and the hydrogen molecule ion H₂⁺ in prolate spheroidal (elliptic) coordinates, with the job "Exact solution of the Schrödinger equation" and the method "Analytic Solution".**
 
 - **Sidebar.** Whenever the chosen atom or molecule has one electron, the job menu offers
-  **0 Exact solution of the Schrödinger equation** and the method menu **Analytical solution**
+  **0 Exact solution of the Schrödinger equation** and the method menu **Analytic Solution**
   (section *Exact (one electron)*); 25.0 offered them for the H atom only. One electron is found
   for an atom of the menu (H–Ar) whose charge is Z − 1 (He with charge +1, Li with +2, …, Ar with +17)
-  and for *Molecules ▸ H₂⁺* or H₂ with charge +1. Choosing the job switches the method to *Analytical
-  solution* (and back) and sets the multiplicity to the doublet (one electron); a note under the charge
+  and for *Molecules ▸ H₂⁺* or H₂ with charge +1. Choosing the job switches the method to *Analytic
+  Solution* (and back) and sets the multiplicity to the doublet (one electron); a note under the charge
   points to the exact solution while a numerical job is chosen. The inputs the exact solution does not
   use are faded but keep their values: the multiplicity, the reference, the basis set, the job's options
   and the size estimate. **The charge stays active** (it chooses the ion; a charge with more than one
@@ -826,7 +879,7 @@ not recomputed (maintainer's decision).
     |---|---|---|
     | 1sσ_g, R = 2 bohr, E (E_h) | −0.6026342144949 | −0.6026342144949 (Madsen and Peek 1971) |
     | 1sσ_g minimum R_e (bohr), E (E_h) | 1.99719331, −0.6026346191066 | 1.997193320, −0.6026346191065 (Scott et al. 2006) |
-    | D_e | 0.1026346 E_h = 2.7928 eV | 2.8 eV (lecture notes, p. 63) |
+    | D_e | 0.1026346 E_h = 2.7928 eV | 0.1026346 E_h (E above and −0.5 E_h of H(1s) + H⁺) |
     | 2pσ_u, 2sσ_g, 2pπ_u at R = 2: E_el (E_h) | −0.6675343922, −0.3608648753, −0.4287718199 | Bates, Ledsham and Stewart 1953 |
     | HeH²⁺ 1sσ, R = 4 bohr, E_el (E_h) | −2.2506053878 | (two-centre problem, Z_A = 2) |
     | UHF/aug-cc-pV5Z, R = 2 bohr | −0.6026222715 (1.2·10⁻⁵ E_h above) | variational upper bound |
@@ -836,17 +889,17 @@ not recomputed (maintainer's decision).
     and the separated atoms (H(1s) + H⁺, H(2p) + H⁺); the minima of 2pσ_u (the van der Waals well,
     R = 12.546 bohr, 6.08·10⁻⁵ E_h), 2pπ_u (7.931 bohr) and 3dσ_g (8.834 bohr); the LCAO energies; the
     isosurfaces; and the C API. 20 states take 0.03 s; 7 curves of 140 points about 0.6 s.
-  - **Summary**: the Hamiltonian (p. 61), the elliptic coordinates, dV and the Laplacian, the separation
+  - **Summary**: the Hamiltonian, the elliptic coordinates, dV and the Laplacian, the separation
     and the two equations, the method, the table of the states at R (E_el, E = E_el + 1/R, p, λ, the
     nodes, the dissociation limit), the potential-energy curves of 1sσ_g, 2pσ_u, 2sσ_g, 2pπ_u, 3dσ_g,
-    3pσ_u and 3dπ_g with the minima, and the **minimal-basis LCAO-MO of pp. 64–67** for comparison:
-    S, α, β and E± = (α ± β)/(1 ± S) in closed form at R; R_e = 2.4928 bohr, D_e = 1.764 eV (the notes:
-    R_e ≈ 2.5 bohr); with the optimised exponent ζ = 1.238, R_e = 2.003 bohr, D_e = 2.354 eV. It also
+    3pσ_u and 3dπ_g with the minima, and the **minimal-basis LCAO-MO** for comparison:
+    S, α, β and E± = (α ± β)/(1 ± S) in closed form at R; R_e = 2.4928 bohr, D_e = 1.764 eV;
+    with the optimised exponent ζ = 1.238, R_e = 2.003 bohr, D_e = 2.354 eV. It also
     compares the last numerical calculation of H₂⁺ (e.g. UHF in a basis set) with the exact energy at its
     R, and lists the references.
   - **Methods ▸ Analytic** (for H₂⁺): R (slider, the sidebar's value), the state (the menu or a click in
     the table), and for m ≠ 0 cos mφ, sin mφ or e^{imφ}. It shows the curves (with the LCAO curves,
-    dashed), X(ξ) and Y(η) with their nodes, Φ and |Φ|² along the axis (p. 63), Φ in the plane through
+    dashed), X(ξ) and Y(η) with their nodes, Φ and |Φ|² along the axis, Φ in the plane through
     the nuclei (sign as colour, the nodal ellipses and hyperbolas) and the |Φ|² surface in 3D with both
     nuclei (the density slider, 64³ – 150³ points, the frame fixed as for the H atom).
 - **UI smoke test**: He⁺, Ar¹⁷⁺ and H₂⁺ with the exact solution (Summary, Methods ▸ Analytic) first.
@@ -874,7 +927,7 @@ not recomputed (maintainer's decision).
   - Ψ_{10,l,m} with commas (25.0: Ψ_{109+9}), x²−y² as scripts (the math font has no superscript digits).
   The layout was checked with a preview renderer, a port of the parser and of the layout rules drawn with
   Latin Modern Math, on all 38 equations of the app (the closed forms up to n = 10 included).
-- **Ψ_nlm = N R_nl(r) Y_l^m(ϑ, φ)** on the Summary, as in the lecture notes (p. 31): R_nl =
+- **Ψ_nlm = N R_nl(r) Y_l^m(ϑ, φ)** on the Summary: R_nl =
   (2r/n)^l e^{−r/n} L_{n−l−1}^{2l+1}(2r/n) and Y_l^m = P_l^{|m|}(cos ϑ) e^{imφ} unnormalised, and the
   normalisation factor N = N_nl N_lm from ∫|Ψ|² r² sin ϑ dr dϑ dφ = 1 (25.0 had put the factors into R_nl
   and Y_l^m). Methods ▸ Analytic plots the normalised radial function N_nl R_nl(r).
@@ -910,13 +963,13 @@ not recomputed (maintainer's decision).
 **About ΨLab** shows Version 26.0 (26); psilab --version prints 26.0.
 
 ### 25.0
-**The hydrogen atom in the opening window: chosen in the sidebar with the new job "Exact solution of the Schrödinger equation" and the new method "Analytical solution" (Summary and Methods ▸ Analytic, |ψ|² surfaces up to n = 10); one fixed grid for the three eigenvector maps of the nuclear motion.**
+**The hydrogen atom in the opening window: chosen in the sidebar with the new job "Exact solution of the Schrödinger equation" and the new method "Analytic Solution" (Summary and Methods ▸ Analytic, |ψ|² surfaces up to n = 10); one fixed grid for the three eigenvector maps of the nuclear motion.**
 
 - **Electronic structure: the opening window shows the analytic solution of the Schrödinger
-  equation of the hydrogen atom** (after the lecture notes *Theoretical Chemistry*, sections 1.5–1.6).
+  equation of the hydrogen atom**.
   - **Sidebar**: the window opens with *Atom/Molecule ▸ H*, the job **Exact solution of the Schrödinger
-    equation** and the method **Analytical solution** — both offered for the H atom only. Choosing the job
-    switches the method to *Analytical solution* (and back: a numerical method leaves the exact solution);
+    equation** and the method **Analytic Solution** — both offered for the H atom only. Choosing the job
+    switches the method to *Analytic Solution* (and back: a numerical method leaves the exact solution);
     the inputs the exact solution does not use (charge, multiplicity, geometry, reference, basis set, size
     estimate) stay visible but faded, keeping their values; Run computes nothing. Any other job or method of the menus computes
     the H atom numerically in a basis set (HF/aug-cc-pV5Z energy prepared: UHF, 0.6 s, E = −0.4999947846
@@ -927,15 +980,15 @@ not recomputed (maintainer's decision).
     separation ψ = R(r) Y_l^m(ϑ, φ) and the radial equation with V_eff, the energy levels
     **E_n = −1/(2n²) E_h**, the quantum numbers n = 1, 2, …; l = 0 … n − 1; m = −l … l and the n²-fold
     degeneracy (a table of E_n in E_h, eV and cm⁻¹ for n ≤ 10), R_nl and Y_l^m in general (associated
-    Laguerre and Legendre functions), **the eigenfunctions in closed form up to n = 3** (as on p. 32 of
-    the notes) and their real combinations (p_x = (p₊₁ + p₋₁)/√2, p_y = (p₊₁ − p₋₁)/(i√2), d_xz, d_yz,
+    Laguerre and Legendre functions), **the eigenfunctions in closed form up to n = 3**
+    and their real combinations (p_x = (p₊₁ + p₋₁)/√2, p_y = (p₊₁ − p₋₁)/(i√2), d_xz, d_yz,
     d_x²−y², d_xy), and the angular momenta l(l+1)ℏ² and mℏ. The equations are typeset in LaTeX's
     fonts — **Latin Modern Math**, the OpenType math font of TeX Live (Knuth's Computer Modern design),
     variables in its math italic (𝑟, 𝜓, 𝜗, ℏ) — with fractions, roots, accents and growing brackets
     (`MathView.swift`, a small LaTeX subset), on the Summary and on Methods ▸ Analytic. The font is
     bundled unchanged with its licence (`app/PsiLab/Fonts/`, GUST Font License / LPPL) and registered
     for the app's process at first use. Ψ₃₀₀ has the normalisation
-    1/(81√(3π)); the notes print 2/(81√(3π)), whose square integrates to 4.
+    1/(81√(3π)).
   - **Methods ▸ Analytic** (the first page of Methods; View ▸ Analytic ⌥⌘2, View ▸ Hydrogen Atom ⌥⌘1):
     - the **spectrum**: the energy levels by l (Grotrian diagram, energy or ∝ −1/n scale) with the allowed
       transitions Δl = ±1 of the chosen series; the Lyman, Balmer, Paschen, Brackett, Pfund and Humphreys
@@ -945,7 +998,7 @@ not recomputed (maintainer's decision).
     - **any eigenfunction up to n = 10**, real (p_x, p_y, p_z, d_xy, d_x²−y², …, f_xyz, …; for l ≥ 4 cos mφ
       and sin |m|φ) or complex (e^{imφ}), **in closed form** — exact for every n ≤ 10: the coefficients of
       R_nl and of P_l^|m| are single products of factorials, binomials and powers of 2/n, kept as prime
-      powers, written with integer polynomials and a prefactor (a√b)/(c√(dπ)) as in the notes, e.g.
+      powers, written with integer polynomials and a prefactor (a√b)/(c√(dπ)), e.g.
       ψ₃₁₀ = √2/(81√π) r(6 − r) e^{−r/3} cos ϑ; E_n, ⟨r⟩ = (3n² − l(l+1))/2, the nodes;
     - **R_nl(r) and the radial density P(r) = r² R_nl²** (Swift Charts), with the radial nodes, the
       maximum and ⟨r⟩, optionally all l of the shell;
@@ -962,8 +1015,8 @@ not recomputed (maintainer's decision).
       the starting view (z up); **Ψ_nlm = …** in closed form (LaTeX fonts) stands above the large viewers;
   - The functions come from the backend (`backend/src/hydrogen.cpp`; C API `psilab_hydrogen_radial`,
     `psilab_hydrogen_angular`, `psilab_hydrogen_surface`): R_nl by the Laguerre recurrence, P_l^m by the
-    Legendre recurrence (no Condon–Shortley phase, as in the notes). New test program
-    `psilab_hydrogen_tests` (877 checks): the eigenfunctions of the notes and their real combinations at
+    Legendre recurrence (no Condon–Shortley phase). New test program
+    `psilab_hydrogen_tests` (877 checks): the eigenfunctions up to n = 3 and their real combinations at
     points, R_nl normalised and orthogonal and ⟨r⟩ for every n ≤ 10, every Y_l^m (l ≤ 9) normalised, the
     1s maximum at 1 bohr and 32.33 % within 1 bohr, the 1s sphere and the two lobes of 2p_z, every n = 10
     surface at the notebook's density, the C API.
@@ -2049,7 +2102,7 @@ molecule = O2                # also H2+, H3+, H5+, N2, F2, Cl2, NO, NO2, CO, CO2
 charge   = 0                 # every molecule (default: the molecule's own)
 multiplicity = 3             # 2S+1 (default: the ground state, e.g. 3 for O2, 4 for N)
 reference = UHF              # RHF | UHF | ROHF (default RHF for singlets, UHF otherwise)
-method   = QCISD(T)          # HF, MP2 ... MP5, CISD, CISD(T), CISDT, CISDTQ, QCISD ... QCISDTQ, CCSD ... CCSDTQ, FCI; UMP2, ROMP2, ...
+method   = QCISD(T)          # HF, MP2 ... MP5, CISD, CISDT, CISDTQ, QCISD ... QCISDTQ, CCSD ... CCSDTQ, FCI; UMP2, ROMP2, ...
 basis    = 6-31G*            # 15.0 also STO-1G, STO-2G, STO-3G for every molecule
 job      = opt+freq
 opt_hessian = recalcfc=3     # minimisations: auto | calcfc | calcall | recalcfc=N (Gaussian Opt=RecalcFC=N)
