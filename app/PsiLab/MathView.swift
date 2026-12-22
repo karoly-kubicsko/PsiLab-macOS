@@ -130,10 +130,11 @@ struct TypesetMath {
     }
 }
 
-private struct MathShape: Shape {
-    let path: CGPath
-    nonisolated func path(in rect: CGRect) -> Path {
-        Path(path).offsetBy(dx: rect.minX, dy: rect.minY)
+private nonisolated struct MathShape: Shape {
+    let outline: Path
+
+    func path(in rect: CGRect) -> Path {
+        outline.offsetBy(dx: rect.minX, dy: rect.minY)
     }
 }
 
@@ -142,7 +143,7 @@ private struct TypesetMathView: View {
     let math: TypesetMath
 
     var body: some View {
-        MathShape(path: math.path)
+        MathShape(outline: Path(math.path))
             .fill(.foreground)
             .frame(width: math.width, height: math.ascent + math.descent)
             .alignmentGuide(.firstTextBaseline) { _ in math.ascent }
@@ -228,7 +229,7 @@ struct MathEquation: View {
 }
 
 /// Lines of equations, the baselines of a line aligned.
-private struct MathFlow: Layout {
+private nonisolated struct MathFlow: Layout {
     var spacing: CGFloat
     var lineSpacing: CGFloat
 
