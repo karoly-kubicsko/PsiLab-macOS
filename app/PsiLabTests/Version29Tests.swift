@@ -124,7 +124,8 @@ final class Version29Tests: XCTestCase {
 
     func testAnalyticWording() {
         XCTAssertEqual(SidebarView.analyticMethodTitle, "Analytic Solution")
-        XCTAssertEqual(SidebarView.exactJobTitle, "Exact Solution")
+        // the job keeps its name of 28.0 (only the method was renamed)
+        XCTAssertEqual(SidebarView.exactJobTitle, "Exact solution of the Schrödinger equation")
     }
 
     // MARK: Results of the spin-orbital engine
