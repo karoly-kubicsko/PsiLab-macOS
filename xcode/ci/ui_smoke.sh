@@ -1493,7 +1493,7 @@ shard_3() {
     expect "82-nh3-freq-3d-spheres-dark" "1182.22 cm⁻¹"
 
     # --- ΨLab 13.0: an output file opened again ----------------------------------------------------------
-    # examples/outputs/h2o-ccsd-opt-freq.out, written by psilab 28.0 (13.0 until batch B6, OI-46; the three
+    # examples/outputs/h2o-ccsd-opt-freq.out, written by psilab 29.0 (OI-46; the three
     # values below are the same in both): its archive section restores every
     # tab without a calculation (the orbitals are computed again from the basis set and coefficients).
     echo "== open an output file of psilab (H2O CCSD/aug-cc-pVDZ opt+freq): Summary, Optimisation, Frequencies, Orbitals"

@@ -289,6 +289,8 @@ same calculations run in the terminal on Linux and macOS
   28.0 amplitudes with a repeated index, which are zero, were counted as well (H₂O/STO-3G: 150 instead of 120
   doubles, 556 instead of 200 triples). A test compares the sum with the number of determinants of Full-CI. No
   energy changes.
+- The two example outputs that `psilab` writes from an input of `examples/outputs` (H₂O CCSD, H₂ Full-CI) are
+  recomputed with 29.0; every reported result is unchanged.
 - `-psilabTab` opens every page of Methods (`analytic`, `hf`, `mp`, `ci`, `qci`, `cc`, `fci`, `orbitals`).
 
 ### 28.0
@@ -1543,7 +1545,7 @@ opt+freq+sp job of H₂ — geometry optimisation and harmonic frequencies with 
 optimised geometry (Level1//Level2: the single-point energy at Level1 on the geometry optimised at
 Level2). The results are read from the output file of that job in the app's resources
 (`examples/outputs/h2-fullci-aug-cc-pcv5z-opt-aug-cc-pcvqz-optfreqsp.out`, written by ΨLab 16.0 on
-12 threads in 1 min 24 s; since 28.0 (batch B6) written by ΨLab 28.0 on 4 threads in 2 min 09 s:
+12 threads in 1 min 24 s; since 29.0 written by ΨLab 29.0 on 4 threads in 2 min 16 s:
 R(H–H) = 0.741995 Å, ω = 4399.92 cm⁻¹, E = −1.1742521028 E_h); every tab
 shows them (the Output tab the output file itself, as written), a banner says that they are the example, and the sidebar holds the inputs of the job,
 so that Run repeats it. The Summary header writes such a job as Level1//Level2.
@@ -2751,7 +2753,7 @@ The **output file** is written while the job runs and is identical in the app's 
 
 `psilab`'s output files of HeH⁺ in STO-nG (and the app's text export of them) end with the archive
 too. [`examples/outputs/h2o-ccsd-opt-freq.out`](examples/outputs/h2o-ccsd-opt-freq.out) is an
-example (H₂O CCSD/aug-cc-pVDZ optimisation + frequencies, `psilab` 28.0, 13.0 until batch B6, from
+example (H₂O CCSD/aug-cc-pVDZ optimisation + frequencies, `psilab` 29.0, from
 [`h2o-ccsd-opt-freq.inp`](examples/outputs/h2o-ccsd-opt-freq.inp)).
 
 Warnings (non-stationary geometry, removed near-linear dependencies, imaginary frequencies left out

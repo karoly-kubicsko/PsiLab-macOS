@@ -1,7 +1,7 @@
 # ΨLab input file: the startup example of the electronic-structure interface (17.0), H2 with
 # Full-CI/aug-cc-pCV5Z//Full-CI/aug-cc-pCVQZ: geometry optimisation and harmonic frequencies with
 # Full-CI/aug-cc-pCVQZ, then a Full-CI/aug-cc-pCV5Z single point at the optimised geometry.
-# Its output file h2-fullci-aug-cc-pcv5z-opt-aug-cc-pcvqz-optfreqsp.out (psilab 28.0) is in the
+# Its output file h2-fullci-aug-cc-pcv5z-opt-aug-cc-pcvqz-optfreqsp.out (psilab 29.0) is in the
 # app's resources; File > Open Output File… shows every tab. Written in 28.0 (B6, OI-46) from the
 # input section of the 16.0 output; the starting R is the app's 0.74144 angstrom.
 
