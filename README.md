@@ -273,6 +273,8 @@ same calculations run in the terminal on Linux and macOS
     and in the large |ψ|² viewer. The directional diagram and H₂⁺ keep the colours of the phase.
   - Real functions have the blue and red of the orbital viewer; the same numbers looked paler until 28.0 because
     the colours of the vertices were passed to SceneKit as linear light.
+  - The panels of the Analytic pages continue below each other where they do not fit side by side; the pages were
+    wider than the default window.
   - The viewers of the Analytic pages follow the appearance of the window (white in a dark window until 28.0).
 - **Methods** has eight pages: Analytic | Hartree–Fock | **Møller–Plesset** | **Configuration interaction** |
   **Quadratic configuration interaction** | Coupled cluster | Full-CI | Orbitals. The new pages show the energies,

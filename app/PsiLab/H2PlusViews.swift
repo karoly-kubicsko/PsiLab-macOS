@@ -802,7 +802,7 @@ private struct H2PlusPlaneSection: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 18) {
+        FittingRow(spacing: 18) {
             ZStack {
                 if let image, let plane {
                     Image(nsImage: image)
@@ -830,7 +830,7 @@ private struct H2PlusPlaneSection: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: 320)
+            .frame(minWidth: 220, maxWidth: 320)
         }
         .dataPanel()
         .task(id: Key(R: R, stateID: stateID, phi: phi)) {
@@ -935,7 +935,7 @@ private struct H2PlusDensitySection: View {
         let id = view.selected
         let n = view.chosen?.unitedN ?? (id.k + id.q + id.m + 1)
         let density = view.density(unitedN: n)
-        HStack(alignment: .top, spacing: 18) {
+        FittingRow(spacing: 18) {
             ZStack {
                 if !meshes.isEmpty {
                     HydrogenSceneView(meshes: meshes, extent: frame, serial: serial,
@@ -997,6 +997,7 @@ private struct H2PlusDensitySection: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: 300)
             }
+            .frame(minWidth: 260, alignment: .leading)
         }
         .dataPanel()
         .task(id: Key(R: R, stateID: id, phi: phi, density: density, points: view.quality.points)) {

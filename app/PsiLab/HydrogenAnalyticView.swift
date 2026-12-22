@@ -194,7 +194,7 @@ private struct HydrogenSpectrumSection: View {
     @Bindable var state: HydrogenViewState
 
     var body: some View {
-        HStack(alignment: .top, spacing: 18) {
+        FittingRow(spacing: 18) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text("Energy levels by l")
@@ -523,19 +523,19 @@ private struct HydrogenFunctionCard: View {
                     MathView(realCombination(o), size: 15)
                 }
             }
-            HStack(alignment: .top, spacing: 30) {
+            FittingRow(spacing: 30, lineSpacing: 4) {
                 VStack(alignment: .leading, spacing: 4) {
                     InfoRow("Energy Eₙ", String(format: "%.8f Eₕ", o.energy))
                     InfoRow("", String(format: "%.5f eV", o.energy * HydrogenSpectrum.hartreeToEV))
                     InfoRow("Degeneracy", "\(o.n * o.n)")
                 }
-                .frame(maxWidth: 280)
+                .frame(minWidth: 200, maxWidth: 280)
                 VStack(alignment: .leading, spacing: 4) {
                     InfoRow(o.Z == 1 ? "⟨r⟩ = (3n² − l(l+1))/2" : "⟨r⟩ = (3n² − l(l+1))/(2Z)", String(format: o.Z == 1 ? "%.2f bohr" : "%.3f bohr", o.meanRadius))
                     InfoRow("Radial nodes n − l − 1", "\(o.radialNodes)")
                     InfoRow("Angular nodes l", "\(o.angularNodes)")
                 }
-                .frame(maxWidth: 320)
+                .frame(minWidth: 230, maxWidth: 320)
                 VStack(alignment: .leading, spacing: 4) {
                     InfoRow("|l| = √(l(l+1)) ℏ", String(format: "%.4f ℏ", Double(o.l * (o.l + 1)).squareRoot()))
                     HStack(alignment: .firstTextBaseline) {
@@ -546,7 +546,7 @@ private struct HydrogenFunctionCard: View {
                             .monospacedDigit()
                     }
                 }
-                .frame(maxWidth: 280)
+                .frame(minWidth: 200, maxWidth: 280)
             }
             .font(.callout)
         }
@@ -730,7 +730,7 @@ private struct HydrogenDirectionalSection: View {
         let o = state.orbital
         VStack(alignment: .leading, spacing: 10) {
             FormulaLine(orbital: o)
-            HStack(alignment: .top, spacing: 18) {
+            FittingRow(spacing: 18) {
                 VStack(alignment: .leading, spacing: 6) {
                     ZStack {
                         if let mesh {
@@ -767,7 +767,7 @@ private struct HydrogenDirectionalSection: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .frame(maxWidth: 300)
+                .frame(minWidth: 200, maxWidth: 300)
             }
         }
         .dataPanel()
@@ -899,7 +899,7 @@ private struct HydrogenDensitySection: View {
         let density = state.density(n: o.n)
         VStack(alignment: .leading, spacing: 10) {
         FormulaLine(orbital: o)
-        HStack(alignment: .top, spacing: 18) {
+        FittingRow(spacing: 18) {
             ZStack {
                 if !meshes.isEmpty, info != nil {
                     HydrogenSceneView(meshes: meshes, extent: frame, serial: serial)
@@ -962,6 +962,7 @@ private struct HydrogenDensitySection: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: 300)
             }
+            .frame(minWidth: 260, alignment: .leading)
         }
         }
         .dataPanel()
@@ -1017,6 +1018,79 @@ private struct FormulaLine: View {
                 MathView(HydrogenFormula.latex(orbital), size: 16)
                     .padding(.vertical, 4)
             }
+        }
+    }
+}
+
+// MARK: - Panels side by side
+
+/// 29.0: views side by side as in an HStack (aligned at the top) while their smallest widths fit, continued
+/// below otherwise. As HStacks the sections of the Analytic pages needed more than the 840 pt that the
+/// default window leaves beside the sidebar: the page grew under the sidebar and past the right edge, and
+/// the tabs of Methods with it.
+nonisolated struct FittingRow: Layout {
+    var spacing: CGFloat
+    var lineSpacing: CGFloat = 18
+
+    private struct Item {
+        var index: Int
+        var proposal: ProposedViewSize
+        var size: CGSize
+    }
+
+    /// the lines with the sizes of their views
+    private func lines(_ width: CGFloat?, _ subviews: Subviews) -> [[Item]] {
+        guard let width, width.isFinite else {
+            return [subviews.indices.map { Item(index: $0, proposal: .unspecified, size: subviews[$0].sizeThatFits(.unspecified)) }]
+        }
+        let least = subviews.map { $0.sizeThatFits(ProposedViewSize(width: 0, height: nil)).width }
+        var groups: [[Int]] = []
+        var used: CGFloat = 0
+        for k in subviews.indices {
+            // half a point of tolerance for rounded widths
+            if !groups.isEmpty, used + spacing + least[k] <= width + 0.5 {
+                groups[groups.count - 1].append(k)
+                used += spacing + least[k]
+            } else {
+                groups.append([k])
+                used = least[k]
+            }
+        }
+        return groups.map { group in
+            // as an HStack: an equal share of what is left, the least flexible view first, but not more
+            // than leaves the others their smallest widths
+            let flexibility = group.map { subviews[$0].sizeThatFits(ProposedViewSize(width: 100_000, height: nil)).width - least[$0] }
+            var left = width - spacing * CGFloat(group.count - 1)
+            var needed = group.reduce(0) { $0 + least[$1] }
+            var items: [Item] = []
+            for (done, j) in group.indices.sorted(by: { flexibility[$0] < flexibility[$1] }).enumerated() {
+                needed -= least[group[j]]
+                let share = ProposedViewSize(width: max(0, min(left / CGFloat(group.count - done), left - needed)), height: nil)
+                let size = subviews[group[j]].sizeThatFits(share)
+                left -= size.width
+                items.append(Item(index: group[j], proposal: share, size: size))
+            }
+            return items.sorted { $0.index < $1.index }
+        }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let all = lines(proposal.width, subviews)
+        let widths = all.map { line in line.reduce(0) { $0 + $1.size.width } + spacing * CGFloat(max(0, line.count - 1)) }
+        let heights = all.map { line in line.map(\.size.height).max() ?? 0 }
+        return CGSize(width: widths.max() ?? 0,
+                      height: heights.reduce(0, +) + lineSpacing * CGFloat(max(0, all.count - 1)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for line in lines(proposal.width ?? bounds.width, subviews) {
+            var x = bounds.minX
+            for item in line {
+                subviews[item.index].place(at: CGPoint(x: x, y: y), anchor: .topLeading, proposal: item.proposal)
+                x += item.size.width + spacing
+            }
+            y += (line.map(\.size.height).max() ?? 0) + lineSpacing
         }
     }
 }
