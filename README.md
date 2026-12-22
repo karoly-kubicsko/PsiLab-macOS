@@ -399,6 +399,7 @@ same calculations run in the terminal on Linux and macOS
   energy changes.
 - The two example outputs that `psilab` writes from an input of `examples/outputs` (H₂O CCSD, H₂ Full-CI) are
   recomputed with 29.0; every reported result is unchanged.
+- `psilab --help` lists all 44 basis sets; cc-pVXZ and cc-pCVXZ, available since 16.0, were missing.
 - `-psilabTab` opens every page of Methods (`analytic`, `hf`, `mp`, `ci`, `qci`, `cc`, `fci`, `orbitals`).
 - **This README** is revised: the electronic structure comes before the nuclear motion in the introduction, *Using
   the app* describes the interface of 29.0 with both kinds of calculation, the sections on `psilab`, the backend and

@@ -9,8 +9,9 @@
 //   geometry   molecule = custom: the structure file, .xyz (angstrom) or Gaussian .gjf/.com (relative to
 //              the input file); charge, multiplicity (15.0: open shells too) and title override
 //              the file's (an XYZ file has charge 0; its comment line is the title)
-//   basis      aug-cc-pVXZ, aug-cc-pCVXZ (X = D, T, Q, 5); HeH+ also STO-1G | STO-2G | STO-3G, the
-//              Szabo-Ostlund calculation (HeH+ with a correlation-consistent set: all methods and jobs)
+//   basis      one of the 44 sets of the library (basis.h): STO-nG, 6-31G and 6-311G families, cc-pVXZ,
+//              aug-cc-pVXZ, cc-pCVXZ, aug-cc-pCVXZ (X = D, T, Q, 5), def2; HeH+ with STO-1G | STO-2G | STO-3G:
+//              the Szabo-Ostlund calculation (HeH+ with any other set: all methods and jobs)
 //   R          bond length (H2O, H2O2: O-H; NH3: N-H), a number optionally followed by a unit: bohr (default)
 //              or angstrom; default for H2, LiH, H2O: the experimental equilibrium value
 //   angle      degrees: H-O-H (H2O; default 104.52), O-O-H (H2O2; 102.32), H-N-H (NH3; 106.7, 120 planar)

@@ -198,6 +198,9 @@ add_test(NAME psilab_example_h2o
 add_test(NAME psilab_example_nuclear
   COMMAND ${CMAKE_COMMAND} "-DARGS=$<TARGET_FILE:psilab>|${CMAKE_CURRENT_SOURCE_DIR}/examples/water-levels.inp|${CMAKE_CURRENT_BINARY_DIR}/water-levels.out"
           -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/water-levels.out -DNAME=nuclear ${PSILAB_EXAMPLE_VALUES})
+# 29.0: the help names every basis set of the library (cc-pVXZ and cc-pCVXZ were missing since 16.0)
+add_test(NAME psilab_help_basis_sets
+  COMMAND ${CMAKE_COMMAND} "-DPSILAB=$<TARGET_FILE:psilab>" -P ${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/cli_help.cmake)
 add_test(NAME psilab_missing_input COMMAND psilab does-not-exist.inp)
 set_tests_properties(psilab_missing_input PROPERTIES WILL_FAIL TRUE)
 # 28.0 (WP2, R-24): a directory as input (27.0: an uncaught std::ios_base::failure, exit status 134),
