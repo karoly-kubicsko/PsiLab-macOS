@@ -880,6 +880,8 @@ shard_1() {
     print_shot "h3-analytic"
     expect "h3-analytic" "Hydrogen atom · analytic solution"
     expect_line "h3-analytic" "656.11"   # Hα (3 → 2) of the fixed-nucleus H atom in nm
+    # 29.0: the exact maximum of the radial density of 1s (28.0: 1.005 bohr, the best plotted point)
+    expect "h3-analytic" "1s: maximum of P(r) at 1.000 bohr, ⟨r⟩ = 1.50 bohr"
     scroll_shot "h4-analytic-radial" "Radial function and radial density"
     scroll_shot "h5-analytic-directional" "Directional diagram of the angular part"
     scroll_shot "h6-analytic-density" "Probability density |ψ|²"

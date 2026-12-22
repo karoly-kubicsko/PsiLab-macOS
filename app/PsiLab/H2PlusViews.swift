@@ -296,16 +296,16 @@ struct H2PlusSummaryView: View {
 
                 section("Separation of the variables") {
                     note("Multiplied by −R²(ξ² − η²)/2, the Schrödinger equation of the electron (E = E_{el}) splits into a part in ξ, a part in η and a part in φ (Wilson 1928; Hylleraas 1931). With")
-                    equation(#"\Phi = X(\xi)\,Y(\eta)\,\frac{e^{im\varphi}}{\sqrt{2\pi}},\qquad p^2 = -\frac{E_\mathrm{el}R^2}{2},\qquad m = 0, \pm1, \pm2, \ldots"#)
+                    equation(#"\Phi = X(\xi)\,Y(\eta)\,\frac{e^{\mathrm{im}\varphi}}{\sqrt{2\pi}},\qquad p^2 = -\frac{E_\mathrm{el}R^2}{2},\qquad \mathrm{m} = 0, \pm1, \pm2, \ldots"#)
                     note("one obtains two ordinary differential equations, coupled by the separation constant λ:")
-                    equation(#"\frac{\mathrm{d}}{\mathrm{d}\xi}\left[(\xi^2-1)\frac{\mathrm{d}X}{\mathrm{d}\xi}\right] + \left[-\lambda + 2R\,\xi - p^2\xi^2 - \frac{m^2}{\xi^2-1}\right]X = 0"#)
-                    equation(#"\frac{\mathrm{d}}{\mathrm{d}\eta}\left[(1-\eta^2)\frac{\mathrm{d}Y}{\mathrm{d}\eta}\right] + \left[\lambda + p^2\eta^2 - \frac{m^2}{1-\eta^2}\right]Y = 0"#)
+                    equation(#"\frac{\mathrm{d}}{\mathrm{d}\xi}\left[(\xi^2-1)\frac{\mathrm{d}X}{\mathrm{d}\xi}\right] + \left[-\lambda + 2R\,\xi - p^2\xi^2 - \frac{\mathrm{m}^2}{\xi^2-1}\right]X = 0"#)
+                    equation(#"\frac{\mathrm{d}}{\mathrm{d}\eta}\left[(1-\eta^2)\frac{\mathrm{d}Y}{\mathrm{d}\eta}\right] + \left[\lambda + p^2\eta^2 - \frac{\mathrm{m}^2}{1-\eta^2}\right]Y = 0"#)
                     note("Both are Sturm–Liouville problems: Y(η) must stay finite at η = ±1 and X(ξ) must vanish at ξ → ∞. A solution exists only for pairs (λ, p) — the quantisation. For R → 0 the η equation becomes the Legendre equation (λ → l(l+1), the united atom He⁺); for R → ∞, Y(η) splits into two parts, one at each nucleus (H + H⁺). For the general one-electron diatomic Z_A, Z_B the ξ equation has (Z_A + Z_B)R ξ and the η equation (Z_B − Z_A)R η.")
                 }
 
                 section("Solution of the separated equations") {
                     note("For a given p each equation is an eigenvalue problem for λ: the η operator in normalised associated Legendre functions P̄_l^{|m|}(η) (the matrix elements of η² are exact), the ξ operator in Hylleraas functions (Laguerre polynomials, the integrals by Gauss–Laguerre quadrature, exact for these polynomials) — the expansions of Baber and Hassé (1935), Hylleraas (1931), Hunter and Pritchard (1967) and Scott et al. (2006):")
-                    equation(#"Y(\eta) = \sum_{l\ge|m|} c_l\,\bar{P}_l^{|m|}(\eta),\qquad X(\xi) = (\xi^2-1)^{|m|/2}\,e^{-p(\xi-1)}\sum_{n\ge0} g_n\,L_n^{|m|}\left(2p(\xi-1)\right)"#)
+                    equation(#"Y(\eta) = \sum_{\mathrm{l}\ge|\mathrm{m}|} c_\mathrm{l}\,\bar{P}_\mathrm{l}^{|\mathrm{m}|}(\eta),\qquad X(\xi) = (\xi^2-1)^{|\mathrm{m}|/2}\,e^{-p(\xi-1)}\sum_{\mathrm{n}\ge0} g_\mathrm{n}\,L_\mathrm{n}^{|\mathrm{m}|}\left(2p(\xi-1)\right)"#)
                     note("The state with q nodes in η and k nodes in ξ is the root of f(p) = μ_k(p) + ν_q(p), the k-th eigenvalue of the ξ operator plus the q-th of the η operator. By the Hellmann–Feynman theorem f′(p) = 2p(⟨ξ²⟩ − ⟨η²⟩) > 0 (ξ ≥ 1 ≥ η²): f grows monotonically, so the root is unique and Brent's method finds it to machine precision; then E_{el} = −2p²/R².")
                     note("Checks of the program (H₂⁺ test suite, 182 checks): 1sσ_g at R = 2 bohr E = −0.6026342144949 E_h, the value of Madsen and Peek (1971); the minimum R_e = 1.997193320 bohr, E = −0.6026346191065 E_h (Scott et al. 2006); the limits He⁺ (R → 0) and H(1s) + H⁺ (R → ∞); (Ĥ − E)Φ = 0 at random points; the normalisation; HeH²⁺ at R = 4 bohr. UHF/aug-cc-pV5Z (Gaussian basis) is 1.2·10⁻⁵ E_h above the exact energy at R = 2 bohr.")
                 }
@@ -441,7 +441,7 @@ struct H2PlusSummaryView: View {
     @ViewBuilder
     private func lcaoSection(R: Double) -> some View {
         note("σ_g and σ_u are complicated functions; near each nucleus the Hamiltonian is nearly that of an H atom, so the molecular orbitals are approximated by the combinations of the two 1s orbitals (exponent ζ = 1):")
-        equation(#"\sigma_g = \frac{1s_A + 1s_B}{\sqrt{2(1+S)}},\qquad \sigma_u = \frac{1s_A - 1s_B}{\sqrt{2(1-S)}},\qquad E_\pm = \frac{\alpha\pm\beta}{1\pm S}"#)
+        equation(#"\upsigma_\mathrm{g} = \frac{1\mathrm{s}_A + 1\mathrm{s}_B}{\sqrt{2(1+S)}},\qquad \upsigma_\mathrm{u} = \frac{1\mathrm{s}_A - 1\mathrm{s}_B}{\sqrt{2(1-S)}},\qquad E_\pm = \frac{\alpha\pm\beta}{1\pm S}"#)
         note("with α = ⟨1s_A|Ĥ|1s_A⟩, β = ⟨1s_A|Ĥ|1s_B⟩ (1/R included, as in Ĥ above) and the overlap S = ⟨1s_A|1s_B⟩, in closed form:")
         equation(#"S = e^{-R}\left(1 + R + \frac{R^2}{3}\right),\qquad \alpha = -\frac{1}{2} + e^{-2R}\left(1 + \frac{1}{R}\right),\qquad \beta = -\frac{S}{2} - e^{-R}(1+R) + \frac{S}{R}"#)
         if let l = state.states?.lcao, let g = state.ground, let s = state.states, abs(s.R - R) < 1e-9 {
@@ -651,7 +651,7 @@ private struct H2PlusControls: View {
                             .tag(s.stateID)
                     }
                     if state.states == nil {
-                        Image(nsImage: MathLabel.image(#"$1s\sigma_g$"#)).tag(H2PlusStateID.ground)
+                        Image(nsImage: MathLabel.image(#"$1\mathrm{s}\upsigma_\mathrm{g}$"#)).tag(H2PlusStateID.ground)
                     }
                 }
                 .fixedSize()
@@ -659,11 +659,11 @@ private struct H2PlusControls: View {
                 if state.selected.m != 0 {
                     // 29.0: typeset (one φ in every label; "πx" had no subscript)
                     Picker(selection: Binding(get: { state.phi }, set: { state.phi = $0 })) {
-                        Image(nsImage: MathLabel.image(state.selected.m == 1 ? #"$\pi_x$ ($\cos\varphi$)"# : #"$\cos m\varphi$"#))
+                        Image(nsImage: MathLabel.image(state.selected.m == 1 ? #"$\uppi_x$ ($\cos\varphi$)"# : #"$\cos \mathrm{m}\varphi$"#))
                             .tag(H2PlusPhi.cos)
-                        Image(nsImage: MathLabel.image(state.selected.m == 1 ? #"$\pi_y$ ($\sin\varphi$)"# : #"$\sin m\varphi$"#))
+                        Image(nsImage: MathLabel.image(state.selected.m == 1 ? #"$\uppi_y$ ($\sin\varphi$)"# : #"$\sin \mathrm{m}\varphi$"#))
                             .tag(H2PlusPhi.sin)
-                        Image(nsImage: MathLabel.image(#"$e^{im\varphi}$"#)).tag(H2PlusPhi.complex)
+                        Image(nsImage: MathLabel.image(#"$e^{\mathrm{im}\varphi}$"#)).tag(H2PlusPhi.complex)
                     } label: {
                         LaTeX.text("φ", size: 13)
                     }
@@ -959,7 +959,7 @@ private struct H2PlusDensitySection: View {
                 if let s = view.chosen {
                     LaTeX.text(s.labelText + "  (" + s.termText + ")", size: 18, weight: .semibold)
                 }
-                MathView(String(format: #"|\Phi|^2 = %@\cdot\frac{0.05}{n^6} = %@"#,
+                MathView(String(format: #"|\Phi|^2 = %@\cdot\frac{0.05}{\mathrm{n}^6} = %@"#,
                                 view.densityFactor == 1 ? "1" : String(format: "%.3g", view.densityFactor), scientific(density)), size: 15)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Density of the surface")

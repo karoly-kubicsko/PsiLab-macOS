@@ -80,13 +80,13 @@ double eta_function(const Solution& s, double eta);
 // ψ at the Cartesian point (bohr), normalised.
 double value(const Solution& s, Phi phi, double x, double y, double z);
 
-// Labels: "1s\\sigma_g" style (LaTeX) and plain "1sσg", the united-atom n and l, the term symbol
-// ("^2\\Sigma_g^+"), the separated-atom n (homonuclear) and its energy limit -Z²/(2n²).
+// Labels: "1\\mathrm{s}\\upsigma_\\mathrm{g}" style (LaTeX) and plain "1sσg", the united-atom n and l, the term symbol
+// ("{}^2\\Sigma_\\mathrm{g}^+"), the separated-atom n (homonuclear) and its energy limit -Z²/(2n²).
 struct Labels {
     int united_n = 1, united_l = 0;
-    std::string latex;        // e.g. 2p\sigma_u
+    std::string latex;        // e.g. 2\mathrm{p}\upsigma_\mathrm{u}
     std::string plain;        // e.g. 2pσu
-    std::string term_latex;   // e.g. {}^2\Sigma_u^+
+    std::string term_latex;   // e.g. {}^2\Sigma_\mathrm{u}^+
     std::string term_plain;   // e.g. ²Σu+
     std::string symmetry;     // D∞h irrep (homonuclear) or C∞v
     bool gerade = true;       // homonuclear only

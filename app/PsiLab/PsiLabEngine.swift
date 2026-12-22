@@ -1383,9 +1383,9 @@ nonisolated struct H2PlusState: Codable, Sendable, Hashable, Identifiable {
     var q: Int
     var k: Int
     var label: String          // "1sσg"
-    var latex: String          // "1s\sigma_g"
+    var latex: String          // "1\mathrm{s}\upsigma_\mathrm{g}"
     var term: String           // "²Σg+"
-    var termLatex: String      // "{}^2\Sigma_g^+"
+    var termLatex: String      // "{}^2\Sigma_\mathrm{g}^+"
     var symmetry: String
     var gerade: Bool
     var unitedN: Int

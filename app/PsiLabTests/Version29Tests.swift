@@ -30,7 +30,7 @@ final class Version29Tests: XCTestCase {
 
     /// Equations as they are written on the Summary pages.
     private let pageEquations = [
-        #"\left[-\frac{\hbar^2}{2 m_e}\,\nabla^2 - \frac{Z e^2}{4\pi\varepsilon_0 r}\right]\Psi(r,\vartheta,\varphi) = E\,\Psi(r,\vartheta,\varphi)"#,
+        #"\left[-\frac{\hbar^2}{2 m_\mathrm{e}}\,\nabla^2 - \frac{Z e^2}{4\pi\varepsilon_0 r}\right]\Psi(r,\vartheta,\varphi) = E\,\Psi(r,\vartheta,\varphi)"#,
         #"N_{nl} = \sqrt{\left(\frac{2}{n}\right)^3 \frac{(n-l-1)!}{2n\,[(n+l)!]}} \qquad N_{lm} = \sqrt{\frac{2l+1}{4\pi}\,\frac{(l-|m|)!}{(l+|m|)!}}"#,
         #"\psi_{2s} = \frac{1}{4\sqrt{2\pi}}\left(2 - r\right) e^{-r/2}"#,
         #"\frac{\partial^2 \Psi}{\partial r^2} + \frac{\mathrm{d}^2 R}{\mathrm{d} r^2}"#,
@@ -92,6 +92,79 @@ final class Version29Tests: XCTestCase {
         XCTAssertTrue(items.contains { if case .symbol("\u{1D715}", _) = $0 { return true } else { return false } })
         XCTAssertFalse(String(describing: items).contains("\u{1D451}"))
         for latex in closedForms { XCTAssertFalse(latex.contains(#"\phi"#), "one φ in all equations: \(latex)") }
+    }
+
+    /// Every character of the tree as it is drawn (italic letters are the Mathematical Italic of Unicode).
+    private func drawn(_ node: MathNode) -> String {
+        switch node {
+        case .symbol(let s, _), .function(let s), .unknown(let s): return s
+        case .row(let items): return items.map(drawn).joined()
+        case .fraction(let a, let b): return drawn(a) + drawn(b)
+        case .root(let a), .delimited(_, _, let a), .accent(let a, _): return drawn(a)
+        case .script(let base, let sub, let sup): return drawn(base) + (sub.map(drawn) ?? "") + (sup.map(drawn) ?? "")
+        default: return ""
+        }
+    }
+
+    /// The imaginary unit, the quantum numbers and the orbital letters are upright.
+    func testQuantumNumbersAndTheImaginaryUnitAreUpright() throws {
+        // 𝑖, 𝑛, 𝑙, 𝑚, 𝑑, 𝑠, 𝑝, 𝑔, 𝑢, 𝜎, 𝜋
+        let italic: Set<Unicode.Scalar> = ["\u{1D456}", "\u{1D45B}", "\u{1D459}", "\u{1D45A}", "\u{1D451}", "\u{1D460}",
+                                           "\u{1D45D}", "\u{1D454}", "\u{1D462}", "\u{1D70E}", "\u{1D70B}"]
+        let states = try Fixtures.decode(H2PlusStates.self, "h2plus-states-r2.json")
+        let labels = states.states.flatMap { [$0.latex, $0.termLatex] }
+        XCTAssertFalse(labels.isEmpty)
+        for latex in labels {
+            let tree = MathLaTeX.parse(latex)
+            XCTAssertEqual(tree.unknownCommands, [], latex)
+            XCTAssertTrue(italic.isDisjoint(with: drawn(tree).unicodeScalars), latex)
+        }
+        for latex in closedForms {
+            // π is the number here, italic as in LaTeX
+            let letters = drawn(MathLaTeX.parse(latex)).unicodeScalars.filter { $0 != "\u{1D70B}" }
+            XCTAssertTrue(italic.isDisjoint(with: letters), latex)
+        }
+        // the switch: upright m and i, italic φ; the plain text (accessibility) as before
+        let exponential = MathLaTeX.parse(#"e^{\mathrm{im}\varphi}"#)
+        XCTAssertEqual(drawn(exponential), "\u{1D452}im\u{1D711}")
+        XCTAssertEqual(MathLaTeX.parse(#"\uppi_x"#).plain, MathLaTeX.parse(#"\pi_x"#).plain)
+        // the mass of the electron and an index stay italic
+        XCTAssertTrue(drawn(MathLaTeX.parse(#"m_\mathrm{e} t_i^a"#)).unicodeScalars.contains("\u{1D45A}"))
+    }
+
+    /// The nodes and the maximum of the radial density between the plotted points.
+    func testRadialNodesAndMaximumAreExact() throws {
+        func features(n: Int, l: Int, Z: Int) throws -> RadialFeatures {
+            let r = (0..<600).map { Double($0) * 25.3 / Double(Z) / 599 }
+            return RadialFeatures(r: r, R: try PsiLabEngine.hydrogenRadial(n: n, l: l, r: r, Z: Z)) {
+                (try? PsiLabEngine.hydrogenRadial(n: n, l: l, r: $0, Z: Z)) ?? []
+            }
+        }
+        let root3 = 3.0.squareRoot()
+        let exact: [(n: Int, l: Int, maximum: Double, nodes: [Double])] = [
+            (1, 0, 1, []), (2, 0, 3 + 5.0.squareRoot(), [2]), (2, 1, 4, []),
+            (3, 0, 13.0740329, [(9 - 3 * root3) / 2, (9 + 3 * root3) / 2]), (3, 2, 9, []),
+        ]
+        for Z in [1, 2] {
+            for e in exact {
+                let f = try features(n: e.n, l: e.l, Z: Z)
+                XCTAssertEqual(f.maximum * Double(Z), e.maximum, accuracy: 2e-6, "n = \(e.n), l = \(e.l), Z = \(Z)")
+                XCTAssertEqual(f.nodes.count, e.nodes.count)
+                for (a, b) in zip(f.nodes, e.nodes) { XCTAssertEqual(a * Double(Z), b, accuracy: 1e-6) }
+            }
+        }
+    }
+
+    /// The axes of the shell pictures: opaque and different from the background in both appearances.
+    func testAxesOfThePicturesAreVisible() throws {
+        for dark in [false, true] {
+            let background = try XCTUnwrap(HydrogenSceneBuilder.resolved(.textBackgroundColor, dark: dark).usingColorSpace(.sRGB))
+            for color in [NSColor.secondaryLabelColor, .labelColor] {
+                let c = try XCTUnwrap(HydrogenSceneBuilder.opaque(color, dark: dark).usingColorSpace(.sRGB))
+                XCTAssertEqual(c.alphaComponent, 1, accuracy: 1e-6)
+                XCTAssertGreaterThan(abs(c.redComponent - background.redComponent), 0.3)
+            }
+        }
     }
 
     func testStateLabelsHaveSubscripts() {

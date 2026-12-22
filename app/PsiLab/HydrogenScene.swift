@@ -267,12 +267,16 @@ enum HydrogenSceneBuilder {
     /// diagram), a dot at the nucleus and a camera looking from (1, −1.3, 0.6) with z up.
     /// 27.0: `nuclei`, the positions of the nuclei (bohr; H₂⁺: two on the z axis).
     /// 29.0: `dark`, the colours of the window's appearance (SceneKit took those of the system: a white
-    /// viewer in a dark window).
-    static func scene(_ meshes: [ColoredMesh], extent: Double, axes: Bool = true, dark: Bool = false,
+    /// viewer in a dark window). `picture`: for a picture made off screen; the axes and their letters get
+    /// opaque colours, because the off-screen renderer blends the half-transparent system colours to
+    /// white (until 28.0 the pictures of the shells had no visible axes in the light appearance).
+    static func scene(_ meshes: [ColoredMesh], extent: Double, axes: Bool = true, dark: Bool = false, picture: Bool = false,
                       nuclei: [SIMD3<Float>] = [SIMD3<Float>(0, 0, 0)])
         -> (scene: SCNScene, camera: SCNNode) {
         let scene = SCNScene()
         scene.background.contents = resolved(.textBackgroundColor, dark: dark)
+        let labelColor = picture ? opaque(.labelColor, dark: dark) : resolved(.labelColor, dark: dark)
+        let axisColor = picture ? opaque(.secondaryLabelColor, dark: dark) : resolved(.secondaryLabelColor, dark: dark)
         let e = Float(max(extent, 1e-6))
         for mesh in meshes where mesh.triangleCount > 0 {
             let node = SCNNode(geometry: geometry(mesh))
@@ -281,7 +285,7 @@ enum HydrogenSceneBuilder {
         }
         let nucleus = SCNSphere(radius: CGFloat(e * 0.018))
         let nm = SCNMaterial()
-        nm.diffuse.contents = resolved(.labelColor, dark: dark)
+        nm.diffuse.contents = labelColor
         nucleus.materials = [nm]
         for position in nuclei {
             let node = SCNNode(geometry: nucleus)
@@ -293,7 +297,7 @@ enum HydrogenSceneBuilder {
             for (name, dir) in [("x", SIMD3<Float>(1, 0, 0)), ("y", SIMD3<Float>(0, 1, 0)), ("z", SIMD3<Float>(0, 0, 1))] {
                 let cyl = SCNCylinder(radius: CGFloat(e * 0.005), height: CGFloat(2 * length))
                 let m = SCNMaterial()
-                m.diffuse.contents = resolved(.secondaryLabelColor, dark: dark)
+                m.diffuse.contents = axisColor
                 m.lightingModel = .constant
                 cyl.materials = [m]
                 let axis = SCNNode(geometry: cyl)
@@ -305,7 +309,7 @@ enum HydrogenSceneBuilder {
                 text.font = NSFont.systemFont(ofSize: 1, weight: .medium)
                 text.flatness = 0.05
                 let tm = SCNMaterial()
-                tm.diffuse.contents = resolved(.labelColor, dark: dark)
+                tm.diffuse.contents = labelColor
                 tm.lightingModel = .constant
                 text.materials = [tm]
                 let label = SCNNode(geometry: text)
@@ -338,6 +342,16 @@ enum HydrogenSceneBuilder {
             out = color.usingColorSpace(.sRGB) ?? color
         }
         return out
+    }
+
+    /// A half-transparent system colour as it looks on the background of the viewer, without transparency.
+    static func opaque(_ color: NSColor, dark: Bool) -> NSColor {
+        guard let c = resolved(color, dark: dark).usingColorSpace(.sRGB),
+              let b = resolved(.textBackgroundColor, dark: dark).usingColorSpace(.sRGB) else { return color }
+        let a = c.alphaComponent
+        func mix(_ x: CGFloat, _ y: CGFloat) -> CGFloat { a * x + (1 - a) * y }
+        return NSColor(srgbRed: mix(c.redComponent, b.redComponent), green: mix(c.greenComponent, b.greenComponent),
+                       blue: mix(c.blueComponent, b.blueComponent), alpha: 1)
     }
 
     /// The starting view: from (1, −1.3, 0.6), z up, the cube of half width `extent` in the frame.

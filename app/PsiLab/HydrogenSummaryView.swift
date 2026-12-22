@@ -68,29 +68,29 @@ struct HydrogenSummaryView: View {
                     note("In spherical coordinates (x = r sin ϑ cos φ, y = r sin ϑ sin φ, z = r cos ϑ) the whole equation reads")
                     equation(#"-\frac{1}{2}\left[\frac{1}{r^2}\frac{\partial}{\partial r}\left(r^2\frac{\partial\Psi}{\partial r}\right) + \frac{1}{r^2\sin\vartheta}\frac{\partial}{\partial\vartheta}\left(\sin\vartheta\frac{\partial\Psi}{\partial\vartheta}\right) + \frac{1}{r^2\sin^2\vartheta}\frac{\partial^2\Psi}{\partial\varphi^2}\right] - \frac{"# + zSymbol + #"}{r}\Psi = E\,\Psi"#)
                     note("With the operator of the square of the angular momentum")
-                    equation(#"\hat{l}^2 = -\hbar^2\left[\frac{1}{\sin\vartheta}\frac{\partial}{\partial\vartheta}\left(\sin\vartheta\frac{\partial}{\partial\vartheta}\right) + \frac{1}{\sin^2\vartheta}\frac{\partial^2}{\partial\varphi^2}\right],\qquad \hat{l}_z = -i\hbar\frac{\partial}{\partial\varphi}"#)
+                    equation(#"\hat{l}^2 = -\hbar^2\left[\frac{1}{\sin\vartheta}\frac{\partial}{\partial\vartheta}\left(\sin\vartheta\frac{\partial}{\partial\vartheta}\right) + \frac{1}{\sin^2\vartheta}\frac{\partial^2}{\partial\varphi^2}\right],\qquad \hat{l}_z = -\mathrm{i}\hbar\frac{\partial}{\partial\varphi}"#)
                     note("the Hamiltonian is")
                     equation(#"\hat{H} = -\frac{1}{2}\left[\frac{\partial^2}{\partial r^2} + \frac{2}{r}\frac{\partial}{\partial r} - \frac{\hat{l}^2}{r^2}\right] - \frac{"# + zSymbol + "}{r}")
                 }
 
                 section("Separation of the variables") {
                     note("Ĥ commutes with l̂² and l̂_z, which act on ϑ and φ only, so the three operators have common eigenfunctions:")
-                    equation(#"\left[\hat{H},\hat{l}^2\right] = 0,\qquad \left[\hat{H},\hat{l}_z\right] = 0\qquad \Rightarrow \qquad \Psi(r,\vartheta,\varphi) = R(r)\,Y_l^m(\vartheta,\varphi)"#)
-                    equation(#"\hat{l}^2\,Y_l^m = l(l+1)\hbar^2\,Y_l^m,\qquad \hat{l}_z\,Y_l^m = m\hbar\,Y_l^m"#)
+                    equation(#"\left[\hat{H},\hat{l}^2\right] = 0,\qquad \left[\hat{H},\hat{l}_z\right] = 0\qquad \Rightarrow \qquad \Psi(r,\vartheta,\varphi) = R(r)\,Y_\mathrm{l}^\mathrm{m}(\vartheta,\varphi)"#)
+                    equation(#"\hat{l}^2\,Y_\mathrm{l}^\mathrm{m} = \mathrm{l}(\mathrm{l}+1)\hbar^2\,Y_\mathrm{l}^\mathrm{m},\qquad \hat{l}_z\,Y_\mathrm{l}^\mathrm{m} = \mathrm{m}\hbar\,Y_\mathrm{l}^\mathrm{m}"#)
                     note("What is left is an equation for the radial function, with the effective potential V_{eff} (Coulomb attraction and, for l ≠ 0, the centrifugal term):")
-                    equation(#"\left[-\frac{1}{2}\frac{\mathrm{d}^2}{\mathrm{d}r^2} - \frac{1}{r}\frac{\mathrm{d}}{\mathrm{d}r} + \frac{l(l+1)}{2r^2} - \frac{"# + zSymbol + #"}{r}\right]R(r) = E\,R(r),\qquad V_{\mathrm{eff}}(r) = -\frac{"# + zSymbol + #"}{r} + \frac{l(l+1)}{2r^2}"#)
+                    equation(#"\left[-\frac{1}{2}\frac{\mathrm{d}^2}{\mathrm{d}r^2} - \frac{1}{r}\frac{\mathrm{d}}{\mathrm{d}r} + \frac{\mathrm{l}(\mathrm{l}+1)}{2r^2} - \frac{"# + zSymbol + #"}{r}\right]R(r) = E\,R(r),\qquad V_{\mathrm{eff}}(r) = -\frac{"# + zSymbol + #"}{r} + \frac{\mathrm{l}(\mathrm{l}+1)}{2r^2}"#)
                 }
 
                 section("Energy levels and quantum numbers") {
-                    equation(Z == 1 ? #"E_n = -\frac{1}{2n^2}\,E_\mathrm{h}"#
-                             : #"E_n = -\frac{Z^2}{2n^2}\,E_\mathrm{h} = -\frac{"# + "\(Z * Z)" + #"}{2n^2}\,E_\mathrm{h}"#)
+                    equation(Z == 1 ? #"E_\mathrm{n} = -\frac{1}{2\mathrm{n}^2}\,E_\mathrm{h}"#
+                             : #"E_\mathrm{n} = -\frac{Z^2}{2\mathrm{n}^2}\,E_\mathrm{h} = -\frac{"# + "\(Z * Z)" + #"}{2\mathrm{n}^2}\,E_\mathrm{h}"#)
                         .padding(10)
                         .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.secondary.opacity(0.5)))
                     HStack(alignment: .top, spacing: 40) {
                         VStack(alignment: .leading, spacing: 8) {
-                            equation(#"n = 1, 2, 3, \ldots"#)
-                            equation(#"l = 0, 1, 2, \ldots, n-1"#)
-                            equation(#"m = -l, -l+1, \ldots, 0, \ldots, l-1, l"#)
+                            equation(#"\mathrm{n} = 1, 2, 3, \ldots"#)
+                            equation(#"\mathrm{l} = 0, 1, 2, \ldots, \mathrm{n}-1"#)
+                            equation(#"\mathrm{m} = -\mathrm{l}, -\mathrm{l}+1, \ldots, 0, \ldots, \mathrm{l}-1, \mathrm{l}"#)
                         }
                         VStack(alignment: .leading, spacing: 8) {
                             Text("principal quantum number: the energy")
@@ -104,7 +104,7 @@ struct HydrogenSummaryView: View {
                     note(Z == 1
                          ? "The energy depends on n only: every level is n²-fold degenerate (m: spherical symmetry, as in every atom; l: the symmetry of the 1/r potential, only in hydrogen):"
                          : "The energy depends on n only: every level is n²-fold degenerate (m: spherical symmetry, as in every atom; l: the symmetry of the pure −Z/r potential, only with one electron — in many-electron atoms the other electrons screen the nucleus and the levels of one n split by l):")
-                    equation(#"\sum_{l=0}^{n-1}(2l+1) = n^2"#)
+                    equation(#"\sum_{\mathrm{l}=0}^{\mathrm{n}-1}(2\mathrm{l}+1) = \mathrm{n}^2"#)
                     energyTable
                     note(Z == 1 ? "Spectral lines: ΔE = E(n₂) − E(n₁) = ½(1/n₁² − 1/n₂²) E_h, the Bohr (Rydberg) formula 1/λ = R_H (1/n₁² − 1/n₂²): Lyman (n₁ = 1, UV), Balmer (n₁ = 2, visible), Paschen (n₁ = 3, IR), … (Methods ▸ Analytic)." : ionSpectralNote)
                 }
@@ -112,17 +112,17 @@ struct HydrogenSummaryView: View {
                 section("Eigenfunctions") {
                     // 26.0: R_nl and Y_l^m unnormalised, N the normalisation
                     // 29.0: e^{−Zr/n} for the ions (this line printed e^{−r/n} for every Z)
-                    equation(#"\Psi_{nlm}(r,\vartheta,\varphi) = N\,R_{nl}(r)\,Y_l^m(\vartheta,\varphi) = N\,r^l L_{nl}(r)\,e^{-"# + (Z == 1 ? "" : "Z") + #"r/n}\,P_l^{|m|}(\cos\vartheta)\,e^{im\varphi}"#)
+                    equation(#"\Psi_{\mathrm{nlm}}(r,\vartheta,\varphi) = N\,R_{\mathrm{nl}}(r)\,Y_\mathrm{l}^\mathrm{m}(\vartheta,\varphi) = N\,r^\mathrm{l} L_{\mathrm{nl}}(r)\,e^{-"# + (Z == 1 ? "" : "Z") + #"r/\mathrm{n}}\,P_\mathrm{l}^{|\mathrm{m}|}(\cos\vartheta)\,e^{\mathrm{im}\varphi}"#)
                     if Z == 1 {
-                        equation(#"R_{nl}(r) = \left(\frac{2r}{n}\right)^l e^{-r/n}\,L_{n-l-1}^{2l+1}\left(\frac{2r}{n}\right),\qquad Y_l^m(\vartheta,\varphi) = P_l^{|m|}(\cos\vartheta)\,e^{im\varphi}"#)
+                        equation(#"R_{\mathrm{nl}}(r) = \left(\frac{2r}{\mathrm{n}}\right)^\mathrm{l} e^{-r/\mathrm{n}}\,L_{\mathrm{n}-\mathrm{l}-1}^{2\mathrm{l}+1}\left(\frac{2r}{\mathrm{n}}\right),\qquad Y_\mathrm{l}^\mathrm{m}(\vartheta,\varphi) = P_\mathrm{l}^{|\mathrm{m}|}(\cos\vartheta)\,e^{\mathrm{im}\varphi}"#)
                     } else {
-                        equation(#"R_{nl}(r) = \left(\frac{2Zr}{n}\right)^l e^{-Zr/n}\,L_{n-l-1}^{2l+1}\left(\frac{2Zr}{n}\right),\qquad Y_l^m(\vartheta,\varphi) = P_l^{|m|}(\cos\vartheta)\,e^{im\varphi}"#)
+                        equation(#"R_{\mathrm{nl}}(r) = \left(\frac{2Zr}{\mathrm{n}}\right)^\mathrm{l} e^{-Zr/\mathrm{n}}\,L_{\mathrm{n}-\mathrm{l}-1}^{2\mathrm{l}+1}\left(\frac{2Zr}{\mathrm{n}}\right),\qquad Y_\mathrm{l}^\mathrm{m}(\vartheta,\varphi) = P_\mathrm{l}^{|\mathrm{m}|}(\cos\vartheta)\,e^{\mathrm{im}\varphi}"#)
                     }
                     note("N, the normalisation factor, follows from ∫|Ψ|² dV = ∫∫∫ |Ψ|² r² sin ϑ dr dϑ dφ = 1; it is the product of the radial and the angular factor:")
-                    equation(#"N = N_{nl}\,N_{lm},\qquad N_{nl} = \sqrt{\left(\frac{2"# + (Z == 1 ? "" : "Z") + #"}{n}\right)^3\frac{(n-l-1)!}{2n\,(n+l)!}},\qquad N_{lm} = \sqrt{\frac{2l+1}{4\pi}\,\frac{(l-|m|)!}{(l+|m|)!}}"#)
+                    equation(#"N = N_{\mathrm{nl}}\,N_{\mathrm{lm}},\qquad N_{\mathrm{nl}} = \sqrt{\left(\frac{2"# + (Z == 1 ? "" : "Z") + #"}{\mathrm{n}}\right)^3\frac{(\mathrm{n}-\mathrm{l}-1)!}{2\mathrm{n}\,(\mathrm{n}+\mathrm{l})!}},\qquad N_{\mathrm{lm}} = \sqrt{\frac{2\mathrm{l}+1}{4\pi}\,\frac{(\mathrm{l}-|\mathrm{m}|)!}{(\mathrm{l}+|\mathrm{m}|)!}}"#)
                     note("N_{nl}R_{nl}(r) is the normalised radial function (∫ N_{nl}²R_{nl}² r² dr = 1; Methods ▸ Analytic plots it) and N_{lm}Y_l^m the normalised spherical harmonic (∫ |N_{lm}Y_l^m|² sin ϑ dϑ dφ = 1).")
                     note("with the associated Laguerre polynomials (degree n − l − 1: n − l − 1 radial nodes) and the associated Legendre functions (l angular nodes):")
-                    equation(#"L_k^{\alpha}(\rho) = \sum_{j=0}^{k}(-1)^j\frac{(k+\alpha)!}{(k-j)!\,(\alpha+j)!\,j!}\,\rho^j,\qquad P_l^{|m|}(x) = (1-x^2)^{|m|/2}\,\frac{\mathrm{d}^{|m|}}{\mathrm{d}x^{|m|}}P_l(x)"#)
+                    equation(#"L_k^{\alpha}(\rho) = \sum_{j=0}^{k}(-1)^j\frac{(k+\alpha)!}{(k-j)!\,(\alpha+j)!\,j!}\,\rho^j,\qquad P_\mathrm{l}^{|\mathrm{m}|}(x) = (1-x^2)^{|\mathrm{m}|/2}\,\frac{\mathrm{d}^{|\mathrm{m}|}}{\mathrm{d}x^{|\mathrm{m}|}}P_\mathrm{l}(x)"#)
                     note(Z == 1
                          ? "e^{−r/n}: orbitals of larger n fall off more slowly; r^l: for l ≠ 0 the function vanishes at the nucleus. The functions are written without the Condon–Shortley phase factor (−1)^m throughout."
                          : "e^{−Zr/n}: orbitals of larger n fall off more slowly, those of larger Z faster; r^l: for l ≠ 0 the function vanishes at the nucleus. The functions are written without the Condon–Shortley phase factor (−1)^m throughout.")
@@ -138,10 +138,10 @@ struct HydrogenSummaryView: View {
 
                 section("Real functions") {
                     note("The functions with m ≠ 0 are complex (e^{imφ}); their directional diagrams cannot be drawn. Degenerate functions can be combined: the real combinations have the same energy and point along the axes:")
-                    equation(#"np_z = np_0,\qquad np_x = \frac{1}{\sqrt{2}}\left(np_{+1} + np_{-1}\right),\qquad np_y = \frac{1}{i\sqrt{2}}\left(np_{+1} - np_{-1}\right)"#)
-                    equation(#"nd_{xz} = \frac{1}{\sqrt{2}}\left(nd_{+1} + nd_{-1}\right),\qquad nd_{yz} = \frac{1}{i\sqrt{2}}\left(nd_{+1} - nd_{-1}\right),\qquad nd_{x^2-y^2} = \frac{1}{\sqrt{2}}\left(nd_{+2} + nd_{-2}\right),\qquad nd_{xy} = \frac{1}{i\sqrt{2}}\left(nd_{+2} - nd_{-2}\right)"#)
+                    equation(#"\mathrm{np}_z = \mathrm{np}_0,\qquad \mathrm{np}_x = \frac{1}{\sqrt{2}}\left(\mathrm{np}_{+1} + \mathrm{np}_{-1}\right),\qquad \mathrm{np}_y = \frac{1}{\mathrm{i}\sqrt{2}}\left(\mathrm{np}_{+1} - \mathrm{np}_{-1}\right)"#)
+                    equation(#"\mathrm{nd}_{xz} = \frac{1}{\sqrt{2}}\left(\mathrm{nd}_{+1} + \mathrm{nd}_{-1}\right),\qquad \mathrm{nd}_{yz} = \frac{1}{\mathrm{i}\sqrt{2}}\left(\mathrm{nd}_{+1} - \mathrm{nd}_{-1}\right),\qquad \mathrm{nd}_{x^2-y^2} = \frac{1}{\sqrt{2}}\left(\mathrm{nd}_{+2} + \mathrm{nd}_{-2}\right),\qquad \mathrm{nd}_{xy} = \frac{1}{\mathrm{i}\sqrt{2}}\left(\mathrm{nd}_{+2} - \mathrm{nd}_{-2}\right)"#)
                     note("In general (m > 0: cos mφ, m < 0: sin |m|φ):")
-                    equation(#"S_l^{+|m|} = \frac{1}{\sqrt{2}}\left(Y_l^{|m|} + Y_l^{-|m|}\right),\qquad S_l^{-|m|} = \frac{1}{i\sqrt{2}}\left(Y_l^{|m|} - Y_l^{-|m|}\right)"#)
+                    equation(#"S_\mathrm{l}^{+|\mathrm{m}|} = \frac{1}{\sqrt{2}}\left(Y_\mathrm{l}^{|\mathrm{m}|} + Y_\mathrm{l}^{-|\mathrm{m}|}\right),\qquad S_\mathrm{l}^{-|\mathrm{m}|} = \frac{1}{\mathrm{i}\sqrt{2}}\left(Y_\mathrm{l}^{|\mathrm{m}|} - Y_\mathrm{l}^{-|\mathrm{m}|}\right)"#)
                     formulaTable(n: 3, real: true)
                 }
 
@@ -206,7 +206,7 @@ struct HydrogenSummaryView: View {
         let dirac = IonData.diracEnergy(Z: Z, n: 1, j: 0.5)
         return section("Hydrogen-like ion: scaling, reduced mass, relativity") {
             note("With r = ρ/Z the Hamiltonian −½Δ − Z/r becomes Z²(−½Δ_ρ − 1/ρ): the solutions of hydrogen in ρ = Zr, every energy multiplied by Z² and every length divided by Z:")
-            equation(#"E_n(Z) = Z^2\,E_n(1),\qquad \Psi_{nlm}(Z;\,\mathbf{r}) = Z^{3/2}\,\Psi_{nlm}(1;\,Z\mathbf{r}),\qquad \langle r\rangle_{nl} = \frac{3n^2 - l(l+1)}{2Z}"#)
+            equation(#"E_\mathrm{n}(Z) = Z^2\,E_\mathrm{n}(1),\qquad \Psi_{\mathrm{nlm}}(Z;\,\mathbf{r}) = Z^{3/2}\,\Psi_{\mathrm{nlm}}(1;\,Z\mathbf{r}),\qquad \langle r\rangle_{\mathrm{nl}} = \frac{3\mathrm{n}^2 - \mathrm{l}(\mathrm{l}+1)}{2Z}"#)
             note(String(format: "%@: E_1 = −%d²/2 E_h = %@ E_h = %@ eV; ⟨r⟩_{1s} = 3/(2Z) = %.4f bohr (H: 1.5 bohr). The ionisation energy of %@ is the %@ ionisation energy of %@.",
                         ion, Z, IonData.minus(String(format: "%.1f", e1)), IonData.minus(String(format: "%.4f", e1 * HydrogenSpectrum.hartreeToEV)),
                         1.5 / Double(Z), ion, ordinal(Z), IonData.name(Z: Z)))

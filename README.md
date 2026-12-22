@@ -357,6 +357,9 @@ same calculations run in the terminal on Linux and macOS
     complete.
   - An equation that is wider than the window breaks between its parts instead of being cut off.
   - One φ (LaTeX's `\varphi`) in the equations, the notes and the switch *Real | Complex*.
+  - The imaginary unit i, the quantum numbers n, l, m and the orbital and state labels (2p, 3d, 1sσ_g, ²Σ_g⁺) are
+    upright, in the equations as well as in the switch and in the state menu of H₂⁺. Physical quantities, the
+    operators l̂² and l̂_z among them, axes and running indices stay italic.
   - Ψ_nlm of the ions has e^{−Zr/n}; the page showed e^{−r/n} (the plotted and tabulated functions were right).
 - **Wording.** "Analytic Solution" instead of "Analytical solution" (as in *analytic gradient*), and H₂⁺ is solved
   *analytically* on its pages: "Hydrogen molecule ion H₂⁺ · analytic solution of the Schrödinger equation".
@@ -370,6 +373,10 @@ same calculations run in the terminal on Linux and macOS
   - The panels of the Analytic pages continue below each other where they do not fit side by side; the pages were
     wider than the default window.
   - The viewers of the Analytic pages follow the appearance of the window (white in a dark window until 28.0).
+  - The pictures of a shell show the axes in the light appearance too; until 28.0 they were white on white.
+- **Radial density** (Methods ▸ Analytic): the maximum of P(r) and the radial nodes are refined between the plotted
+  points: 1.000 bohr for 1s, where 28.0 gave 1.005, the best plotted point. The labels *maximum* and *⟨r⟩* stand on
+  either side of their lines; they overlapped.
 - **Methods** has eight pages: Analytic | Hartree–Fock | **Møller–Plesset** | **Configuration interaction** |
   **Quadratic configuration interaction** | Coupled cluster | Full-CI | Orbitals. The new pages show the energies,
   for MPn the contribution of every order, for CI the weight |C₀|² of the reference determinant, the amplitudes

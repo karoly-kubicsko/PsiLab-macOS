@@ -271,7 +271,7 @@ nonisolated enum HydrogenFormula {
             if o.real {
                 s += (o.m > 0 ? "\\cos" : "\\sin") + (k.isEmpty ? "" : " " + k) + "\\varphi"
             } else {
-                s += "\\,e^{" + (o.m < 0 ? "-" : "") + "\(k)i\\varphi}"
+                s += "\\,e^{" + (o.m < 0 ? "-" : "") + "\(k)\\mathrm{i}\\varphi}"
             }
         }
         return s
@@ -314,6 +314,57 @@ nonisolated enum HydrogenFormula {
             }
         }
         return s
+    }
+}
+
+// MARK: - Nodes and maximum of a radial function
+
+/// 29.0: the nodes of R(r) and the highest maximum of the radial density r²R², searched on the plotted points
+/// and then between them: every step samples the interval that is left at 41 points and keeps the two around
+/// the node or the maximum (four steps: 1/160 000 of the distance of two plotted points).
+nonisolated struct RadialFeatures: Equatable {
+    var nodes: [Double] = []
+    var maximum = 0.0
+
+    /// `r`, `R`: the plotted points (increasing r); `radial`: R at other radii (empty: the search stops there)
+    init(r: [Double], R: [Double], radial: ([Double]) -> [Double]) {
+        guard r.count == R.count, r.count > 2 else { return }
+        func changesSign(_ a: Double, _ b: Double) -> Bool { a != 0 && (b == 0 || (a < 0) != (b < 0)) }
+        func sample(_ low: Double, _ high: Double) -> (r: [Double], R: [Double])? {
+            let x = (0...40).map { low + (high - low) * Double($0) / 40 }
+            let y = radial(x)
+            return y.count == x.count ? (x, y) : nil
+        }
+        for k in 2..<r.count where changesSign(R[k - 1], R[k]) {
+            var a = (r: r[k - 1], R: R[k - 1]), b = (r: r[k], R: R[k])
+            for _ in 0..<4 {
+                guard let s = sample(a.r, b.r),
+                      let j = (1...40).first(where: { changesSign(s.R[$0 - 1], s.R[$0]) }) else { break }
+                a = (s.r[j - 1], s.R[j - 1])
+                b = (s.r[j], s.R[j])
+            }
+            nodes.append(a.r + (b.r - a.r) * a.R / (a.R - b.R))
+        }
+        // the index of the largest r|R|
+        func highest(_ x: [Double], _ y: [Double]) -> Int {
+            var best = 0
+            var value = 0.0
+            for k in x.indices {
+                let p = abs(x[k] * y[k])
+                if p > value { (best, value) = (k, p) }
+            }
+            return best
+        }
+        var best = highest(r, R)
+        maximum = r[best]
+        var low = r[max(best - 1, 0)], high = r[min(best + 1, r.count - 1)]
+        for _ in 0..<4 {
+            guard let s = sample(low, high) else { break }
+            best = highest(s.r, s.R)
+            maximum = s.r[best]
+            low = s.r[max(best - 1, 0)]
+            high = s.r[min(best + 1, 40)]
+        }
     }
 }
 

@@ -10,7 +10,7 @@
 //  above their letters: the bar of a root touched digits, brackets and numerators.
 //
 //  Supported: \frac, \sqrt, ^ and _, \left( … \right), \sum and \int, \hat, \bar, \tilde, \vec,
-//  Greek letters, \partial, \hbar, \sin … \log, \mathrm, \text, \mathbf, relations and binary
+//  Greek letters (upright: \upsigma, \uppi, …), \partial, \hbar, \sin … \log, \mathrm, \text, \mathbf, relations and binary
 //  operators with TeX's spacing (a sign as in −l or ±1 is set without space), \, \; \! \quad \qquad.
 //  An unknown command is shown as written (MathNode.unknown; a unit test keeps the app free of them).
 //
@@ -84,6 +84,11 @@ nonisolated enum MathLaTeX {
         "eta": "η", "theta": "θ", "vartheta": "ϑ", "iota": "ι", "kappa": "κ", "lambda": "λ", "mu": "μ", "nu": "ν",
         "xi": "ξ", "pi": "π", "rho": "ρ", "varrho": "ϱ", "sigma": "σ", "tau": "τ", "upsilon": "υ", "phi": "ϕ",
         "varphi": "φ", "chi": "χ", "psi": "ψ", "omega": "ω",
+    ]
+    /// Upright Greek letters, with the names of LaTeX's upgreek package: the symbols σ, π, δ, φ, γ of
+    /// molecular orbitals (1sσ_g). \upphi has the form of \varphi, the φ of every equation.
+    private static let uprightGreek: [String: String] = [
+        "upsigma": "σ", "uppi": "π", "updelta": "δ", "upphi": "φ", "upgamma": "γ",
     ]
     private static let upperGreek: [String: String] = [
         "Gamma": "Γ", "Delta": "Δ", "Theta": "Θ", "Lambda": "Λ", "Xi": "Ξ", "Pi": "Π", "Sigma": "Σ", "Phi": "Φ",
@@ -356,7 +361,7 @@ nonisolated enum MathLaTeX {
             default:
                 if let mark = MathLaTeX.accents[name] { return .accent(atom() ?? .row([]), mark) }
                 if let g = MathLaTeX.greek[name] { return .symbol(MathLaTeX.italic(g), .ord) }
-                if let g = MathLaTeX.upperGreek[name] { return .symbol(g, .ord) }
+                if let g = MathLaTeX.upperGreek[name] ?? MathLaTeX.uprightGreek[name] { return .symbol(g, .ord) }
                 if let (s, c) = MathLaTeX.symbols[name] { return .symbol(s, c) }
                 if MathLaTeX.functions.contains(name) { return .function(name) }
                 return .unknown("\\" + name)
