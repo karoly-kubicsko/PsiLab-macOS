@@ -2,7 +2,9 @@
 
 - `cpp_DOPI_expval_array.cpp`: the original rovibrational program of the nuclear-motion module
   (DVR Hamiltonian of a triatomic in Jacobi coordinates, Lanczos, Jacobi–Davidson, conjugate
-  gradients, MINRES, expectation values). Line endings converted from CR to LF; otherwise as
+  gradients, MINRES, expectation values). It is based on the DOPI program developed by Császár et al.;
+  the seven articles on DOPI, its theory and applications, are listed in the README of ΨLab at
+  [20.0](../../README.md#200). Line endings converted from CR to LF; otherwise as
   received. ΨLab's implementation is `backend/src/nuclear_motion.cpp`.
 - `pot_h216o_cvrqd.f`, `pot_h217o_cvrqd.f`, `pot_h218o_cvrqd.f`, `pot_d216o_cvrqd.f`: the CVRQD
   potential energy surfaces of the water isotopologues (Fortran 77; line endings converted to

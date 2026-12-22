@@ -3,65 +3,80 @@
 **Current version: 29.0** — see [Versions](#versions).
 
 ΨLab does two kinds of calculation, chosen at the top of the sidebar (23.0: one in each window or
-tab): the **electronic structure** of small molecules and (20.0) the **nuclear motion** of water —
-the vibrational and rovibrational energy levels of H₂¹⁶O, H₂¹⁷O, H₂¹⁸O and D₂¹⁶O on the CVRQD
+tab): the **electronic structure** of atoms and small molecules and (20.0) the **nuclear motion** of
+water — the vibrational and rovibrational energy levels of H₂¹⁶O, H₂¹⁷O, H₂¹⁸O and D₂¹⁶O on the CVRQD
 potential energy surfaces (discrete variable representation in Jacobi or Radau coordinates,
 shift-invert Lánczos, Davidson and other eigensolvers; see below).
 
-For the electronic structure, ΨLab computes small molecules — closed and (15.0) open shells, with
-RHF, UHF and ROHF references — with Hartree–Fock, Møller–Plesset perturbation theory (MP2–MP5),
-Configuration Interaction (CISD … CISDTQ, spin-adapted Full-CI), quadratic CI (QCISD … QCISDTQ) and
-Coupled Cluster (CCSD … CCSDTQ):
+For the electronic structure, ΨLab computes atoms and small molecules — closed and (15.0) open
+shells, with RHF, UHF and ROHF references — with Hartree–Fock, Møller–Plesset perturbation theory
+(MP2–MP5), Configuration Interaction (CISD, CISDT, CISDTQ, spin-adapted Full-CI), quadratic CI (QCISD,
+QCISD(T), QCISDT, QCISDTQ) and Coupled Cluster (CCSD, CCSD(T), CCSDT, CCSDTQ):
 
-- **H₂, LiH, H₂O, H₂O₂, NH₃ and HeH⁺** (and custom molecules of H–Rn and Th–Lr) in 44 Gaussian
-  basis sets from basissetexchange.org: the correlation-consistent sets cc-pVXZ, aug-cc-pVXZ,
-  cc-pCVXZ and aug-cc-pCVXZ (X = D, T, Q, 5; spherical Gaussians up to h functions; 16.0: cc-pVXZ
-  and cc-pCVXZ), the minimal STO-1G, STO-2G and STO-3G (15.0) and (14.0) the Pople sets
-  6-31G … 6-31++G** (Cartesian d functions, 6D, as in Gaussian) and 6-311G … 6-311++G(3df,3pd) and
-  the Karlsruhe sets def2-SVP … def2-QZVPPD for every element the Basis Set Exchange defines them
-  for, with the **effective core potentials** of the def2 sets beyond Kr, with the methods **HF, CCSD, CCSD(T), CCSDT, CCSDTQ and Full-CI** (all electrons correlated):
-  RHF and CCSD(T) for all of them, CCSDT and CCSDTQ where they fit into memory, Full-CI where it
-  is feasible (H₂, HeH⁺, LiH). Before a calculation ΨLab shows its size (basis functions,
-  two-electron integrals, amplitudes, determinants), memory and estimated time; it warns about
-  long calculations and refuses impossible ones with an explanation (e.g. Full-CI for H₂O:
-  5.6·10¹¹ determinants already in aug-cc-pVDZ).
+- **The atoms H–Ar, twenty molecules** (H₂⁺, H₂, HeH⁺, H₃⁺, H₅⁺, LiH, H₂O, CH₄, NH₃, CO, N₂, NO, O₂,
+  H₂CO, H₂O₂, F₂, CO₂, N₂O, NO₂, Cl₂) **and custom molecules** of H–Rn and Th–Lr, with any charge and
+  spin multiplicity, in 44 Gaussian basis sets from basissetexchange.org: the correlation-consistent
+  sets cc-pVXZ, aug-cc-pVXZ, cc-pCVXZ and aug-cc-pCVXZ (X = D, T, Q, 5; spherical Gaussians up to
+  h functions; 16.0: cc-pVXZ and cc-pCVXZ), the minimal STO-1G, STO-2G and STO-3G (15.0) and (14.0)
+  the Pople sets 6-31G … 6-31++G** (Cartesian d functions, 6D, as in Gaussian) and
+  6-311G … 6-311++G(3df,3pd) and the Karlsruhe sets def2-SVP … def2-QZVPPD for every element the Basis
+  Set Exchange defines them for, with the **effective core potentials** of the def2 sets beyond Kr.
+  All electrons are correlated (beyond Kr all but those of the core potentials). The methods with
+  triple and quadruple excitations run where they fit into memory, Full-CI where it is feasible (e.g.
+  H₂, HeH⁺, LiH). Before a calculation ΨLab shows its size (basis functions, two-electron integrals,
+  amplitudes, determinants), memory and estimated time; it warns about long calculations and refuses
+  impossible ones with an explanation (e.g. Full-CI for H₂O: 5.6·10¹¹ determinants already in
+  aug-cc-pVDZ).
+- **One-electron systems solved analytically** (25.0, 27.0; in the app): the hydrogen atom, the
+  hydrogen-like ions He⁺ … Ar¹⁷⁺ and, with clamped nuclei, the hydrogen molecule ion H₂⁺ — the equations,
+  the energy levels and spectra, the eigenfunctions in closed form up to n = 10, their radial functions,
+  directional diagrams and surfaces |ψ|² in 3D, the potential-energy curves of H₂⁺.
 - **HeH⁺** also in a minimal STO-nG basis (n = 1, 2, 3), the Szabo–Ostlund calculation:
   Hartree–Fock identical to the book's program, Full-CI with all states and their spin.
-
-**Nuclear motion (20.0, 21.0, 22.0).** A second kind of calculation, chosen at the top of the sidebar, computes
-the **vibrational (J = 0) and rovibrational energy levels of H₂¹⁶O, H₂¹⁷O, H₂¹⁸O and D₂¹⁶O** on the
-CVRQD potential energy surfaces: a discrete variable representation in Jacobi or (21.0) Radau
-coordinates (ns1 Hermite points in R₁ and in R₂, np Legendre points in cos θ, parity-adapted K
-blocks up to J = jmax), the lowest eigenvalues (and optionally the eigenvectors) by shift-invert
-Lánczos, Jacobi–Davidson, Davidson, (21.0) inverse power iteration, Rayleigh quotient iteration
-or dense diagonalisation, the linear systems of every iterative method by preconditioned conjugate
-gradients, MINRES, Chebyshev iteration or BiCG, the Gaussian start vector of the thesis's
-Algorithm 5, the expectation values of the O–H bond lengths and of the H–O–H angle for every
-level and (21.0) pictures of the eigenvectors. (22.0) Nuclear-motion output files open again in the
-app with every tab, and the terminal version `psilab` runs nuclear-motion input files. (23.0) The
-whole calculation runs on every processor core — the preconditioned linear solves too — and the
-interface opens with the results of H₂¹⁶O for J = 10 (1 250 000 basis functions, 100 levels).
 
 For these molecules it **optimises geometries** (redundant internal coordinates, analytic gradients
 for HF, MP2–MP5, CISD … CISDTQ, QCISD … QCISDTQ, CCSD, CCSD(T) and Full-CI, and (15.0) on UHF and
 ROHF references also for CCSDT and CCSDTQ), finds **transition states** (Gaussian's Opt=TS:
-partitioned RFO with a computed Hessian, CalcFC or CalcAll), runs **relaxed potential-energy scans**
-of a bond, an angle or a dihedral angle (Gaussian's Opt=ModRedundant), computes **harmonic
+partitioned RFO with a computed Hessian, CalcFC, CalcAll or RecalcFC), runs **relaxed potential-energy
+scans** of a bond, an angle or a dihedral angle (Gaussian's Opt=ModRedundant), computes **harmonic
 frequencies, IR intensities and thermochemistry** (analytic Hessians and dipole derivatives for the
 same methods on RHF, UHF and ROHF references; numerical Hessians from energies for closed-shell
-CCSDT and CCSDTQ; point groups up to D₃ₕ) and runs nine job types,
+CCSDT and CCSDTQ; point groups from C₁ to Oₕ, C∞ᵥ and D∞ₕ) and runs nine job types,
 from *energy* to *TS optimisation + frequencies + single-point energy*, each with a complete
 output file that is written while the job runs.
 
-It shows energies, orbital energies, SCF, coupled-cluster and Davidson iterations, the largest
-cluster amplitudes, the leading CI determinants and natural-orbital occupations, the **molecular
-orbitals** (canonical RHF orbitals, and 28.0 for open shells the UHF alpha and beta or the ROHF
-orbitals, and Full-CI natural orbitals as rotatable isosurfaces or as contour plots), a **3D molecule viewer** in the manner of PyMOL (ball and stick, sticks, spheres
-or lines; rotate and zoom with the mouse, depth cueing, labels, bond lengths, click atoms to measure
-distances, angles and dihedral angles) for the molecule, every optimisation step (played step by
-step), every point of a relaxed scan and every normal mode (animated in 3D), thermochemical
-tables and the output file, and scans potential-energy curves with the minima marked. SwiftUI
-with Liquid Glass on macOS 26; runs on macOS 14 and later, on Apple Silicon and Intel Macs. The
+It shows energies, orbital energies, SCF, correlation and Davidson iterations, the contribution of
+every order of MPn, the number, norm and largest of the cluster amplitudes, the leading CI determinants
+and natural-orbital occupations, the **molecular orbitals** (canonical RHF orbitals, and 28.0 for open
+shells the UHF alpha and beta or the ROHF orbitals, and Full-CI natural orbitals as rotatable
+isosurfaces or as contour plots), a **3D molecule viewer** in the manner of PyMOL (ball and stick,
+sticks, spheres or lines; rotate and zoom with the mouse, depth cueing, labels, bond lengths, click
+atoms to measure distances, angles and dihedral angles) for the molecule, every optimisation step
+(played step by step), every point of a relaxed scan and every normal mode (animated in 3D),
+thermochemical tables and the output file, and scans potential-energy curves with the minima marked.
+
+**Nuclear motion (20.0, 21.0, 22.0).** A second kind of calculation, chosen at the top of the sidebar, computes
+the **vibrational (J = 0) and rovibrational energy levels of H₂¹⁶O, H₂¹⁷O, H₂¹⁸O and D₂¹⁶O** on the
+CVRQD potential energy surfaces, following the DOPI procedure of Császár et al. (**D**VR – Hamiltonian in
+**O**rthogonal coordinates – direct **P**roduct basis – **I**terative diagonalisation; theory:
+[Czakó 2004](https://doi.org/10.1080/0026897042000274991), [Czakó 2005](https://doi.org/10.1063/1.1827594),
+[Furtenbacher 2006](https://doi.org/10.1016/j.molstruc.2005.06.052),
+[Szidarovszky 2010](https://doi.org/10.1039/c001124j); applications:
+[Császár 2005](https://doi.org/10.1063/1.1924506), [Tarczay 2005](https://doi.org/10.1039/b506790a),
+[Czakó 2009](https://doi.org/10.1021/jp902690k); the full references are at [20.0](#200)): a discrete variable representation in Jacobi or (21.0) Radau
+coordinates (ns1 Hermite points in R₁ and in R₂, np Legendre points in cos θ, parity-adapted K
+blocks up to J = jmax), the lowest eigenvalues (and optionally the eigenvectors) by shift-invert
+Lánczos, Jacobi–Davidson, Davidson, (21.0) inverse power iteration, Rayleigh quotient iteration
+or dense diagonalisation, the linear systems of every iterative method by preconditioned conjugate
+gradients, MINRES, Chebyshev iteration or BiCG, the Gaussian start vector (Algorithm 5 of the MSc thesis
+cited at [20.0](#200)), the expectation values of the O–H bond lengths and of the H–O–H angle for every
+level, (28.0) the quantum numbers of the levels and (21.0) pictures of the eigenvectors. (22.0)
+Nuclear-motion output files open again in the app with every tab, and the terminal version `psilab`
+runs nuclear-motion input files. (23.0) The whole calculation runs on every processor core — the
+preconditioned linear solves too — and the interface opens with the results of H₂¹⁶O for J = 10
+(1 250 000 basis functions, 100 levels).
+
+SwiftUI with Liquid Glass on macOS 26; runs on macOS 14 and later, on Apple Silicon and Intel Macs. The
 same calculations run in the terminal on Linux and macOS
 ([`psilab`](#terminal-version-linux-and-macos)).
 
@@ -69,91 +84,122 @@ same calculations run in the terminal on Linux and macOS
 
 ## Using the app
 
-- **Download**: the repository's **Releases** page has every version, 1.0 to the current one
+- **Download**: the repository's **Releases** page has every published version from 1.0 on
   (`PsiLab-<version>.app.zip`, built by CI from `main`); the newest build of a pull request is
   under *Actions* ▸ *app* ▸ the run ▸ *Artifacts* ▸ **ΨLab-app** (kept 90 days; it
   contains `ΨLab.app.zip`). Unzip it; the app is not notarized: right-click `ΨLab.app` ▸ *Open*
   once, or run `xattr -dr com.apple.quarantine` on it.
-- **Sidebar**: the **molecule** (HeH⁺, H₂, LiH, H₂O, H₂O₂, NH₃; 9.0: the kept custom molecules by
-  name, and *Custom molecule…*, which opens an .xyz or Gaussian input file — the molecule is kept in
-  the menu; its name, charge and coordinates in Å are shown, the name and charge editable; after an
-  optimisation *Save in Molecule Menu* / *Save as XYZ…* / *Save as GJF…* (13.0: Gaussian input)
-  keep the optimised coordinates with their level) and, for all of them except HeH⁺
-  in STO-nG:
-  - the **job** (a menu, in this order): 1 *Energy*, 2 *Geometry optimisation*, 3 *Frequencies*
-    (at the input geometry; a warning if it is not a stationary point), 4 *Optimisation +
-    frequencies* (frequencies at the optimised geometry), 5 *Optimisation + frequencies +
-    single-point energy* (the single point with its own method and basis set, by default the
-    same; the final energies add the thermal corrections), and (7.0) 6 *Relaxed scan*, 7 *TS
-    optimisation*, 8 *TS optimisation + frequencies* (exactly one imaginary frequency required),
-    9 *TS optimisation + frequencies + single-point energy*. Jobs 4, 5, 8 and 9 stop with a message
-    if the optimisation does not converge;
-  - the geometry — the *starting* geometry of an optimisation: the X–H bond length in Å
-    (editable); H₂O the H–O–H angle; H₂O₂ R(O–O), the O–O–H angle and the H–O–O–H
-    dihedral angle (C₂; 0° cis, 180° trans); NH₃ the H–N–H angle (C₃ᵥ; 120° planar). The reset
-    button restores 0.74144 Å (H₂), 1.5949 Å (LiH), 0.9572 Å and 104.52° (H₂O), 1.4556 Å, 0.9670 Å,
-    102.32° and 113.70° (H₂O₂), 1.012 Å and 106.7° (NH₃), 0.7743 Å (HeH⁺, Szabo–Ostlund's 1.4632 bohr); after an optimisation
-    the optimised values (or the transition state) are shown with **Use optimised geometry**, which
-    copies them into the inputs;
+- **Opening window**: the hydrogen atom with its analytic solution (25.0); the nuclear-motion interface
+  opens with the results of H₂¹⁶O for J = 10 (23.0). Nothing is calculated at launch.
+- **Kind of calculation** (20.0): the switch at the top of the sidebar, *Electronic structure* or
+  *Nuclear motion* (also *View ▸ Electronic Structure Calculation* ⌃⌘E and *Nuclear-Motion Calculation*
+  ⌃⌘N). Each has its own sidebar and tabs.
+
+### Electronic structure: the sidebar
+
+- **Atom/Molecule**: the atoms H–Ar; the molecules H₂⁺, H₂, HeH⁺, H₃⁺, H₅⁺, LiH, H₂O, CH₄, NH₃, CO, N₂,
+  NO, O₂, H₂CO, H₂O₂, F₂, CO₂, N₂O, NO₂ and Cl₂; the kept custom molecules by name; and *Custom
+  molecule…* (9.0; also *File ▸ Open Structure File…*, ⌘O), which opens an .xyz or Gaussian input file
+  and keeps the molecule in the menu, with its editable name and its coordinates in Å. A note gives the
+  number of electrons, the ground state, the point group and the reference geometry.
+  - **Charge and multiplicity** (15.0) can be set for every molecule; the numbers of α and β electrons
+    are shown, and a combination that does not exist is refused at once.
+  - *HeH⁺* in STO-1G, STO-2G or STO-3G also has the switch **Szabo–Ostlund calculation** (off by default):
+    the book's Hartree–Fock and Full-CI program, with R in Å, the Slater exponents ζ(He) and ζ(H) and the
+    exact-erf option; *Reset to Szabo–Ostlund defaults* restores R = 0.7743 Å (1.4632 bohr),
+    ζ = 2.0925 / 1.24, STO-3G.
+- **Job** (a menu, in this order):
+  - 0 *Exact solution of the Schrödinger equation* (25.0, 27.0), offered when the system has one electron
+    and can be solved analytically: H, an atom with the charge that leaves one electron (He⁺ … Ar¹⁷⁺), and
+    H₂⁺ (also H₂ with the charge +1). The method then reads *Analytic Solution*, the inputs it does not use are faded, and nothing has
+    to be run;
+  - 1 *Energy*, 2 *Geometry optimisation*, 3 *Frequencies* (at the input geometry; a warning if it is not a
+    stationary point), 4 *Optimisation + frequencies* (frequencies at the optimised geometry),
+    5 *Optimisation + frequencies + single-point energy* (the single point with its own method and basis
+    set, by default the same; the final energies add the thermal corrections);
+  - (7.0) 6 *Relaxed potential-energy scan*, 7 *Transition-state optimisation*, 8 *TS optimisation +
+    frequencies* (exactly one imaginary frequency required), 9 *TS optimisation + frequencies +
+    single-point energy*. Jobs 4, 5, 8 and 9 stop with a message if the optimisation does not converge.
+- **Geometry** — the *starting* geometry of an optimisation: the bond lengths in Å and the angles that the
+  symmetry leaves free, e.g. R(O–H) and the H–O–H angle of H₂O, or R(O–O), R(O–H), the O–O–H angle and the
+  H–O–O–H dihedral angle of H₂O₂ (0° cis, 180° trans); the lengths and angles fixed by the symmetry are
+  listed below them in grey (18.0). A button restores the default geometry (experimental for H₂, LiH and
+  H₂O: 0.74144 Å, 1.5949 Å, 0.9572 Å and 104.52°). After an optimisation the optimised values (or the
+  transition state) are shown with **Use optimised geometry**, which copies them into the inputs;
+  *Save in Molecule Menu*, *Save as XYZ…* and *Save as GJF…* (13.0: Gaussian input) keep the optimised
+  coordinates with their level.
+- **Method** (a menu by family): HF; MP2, MP3, MP4, MP5; CISD, CISDT, CISDTQ; QCISD, QCISD(T), QCISDT,
+  QCISDTQ; CCSD, CCSD(T), CCSDT, CCSDTQ; Full-CI. **Reference** (15.0): *Automatic* (RHF for closed-shell
+  singlets, UHF for open shells, ROHF for open-shell Full-CI), RHF, UHF or ROHF.
+- **Basis set** (a menu by family, 44 sets): STO-nG, 6-31G, 6-311G, the Dunning sets cc-pVXZ, aug-cc-pVXZ,
+  cc-pCVXZ and aug-cc-pCVXZ, and the def2 sets.
+- **Settings of the job**:
   - job 6, the **scanned coordinate**: suggested scans of the molecule (H₂O₂ torsion 0–180°, NH₃
     umbrella to the planar molecule, H₂O bend to 180°, bonds), or the type (bond, angle, dihedral)
     and its atoms, the start (the input value or a given one, Å or degrees), the number of steps and
     the step size; the sidebar shows the coordinate's value at the input geometry, the range and
     the equivalent Gaussian input line (e.g. `D 3 1 2 4 S 18 10`);
-  - jobs 7–9, the **transition-state search**: the Hessian computed at the first step (CalcFC) or at
-    every step (CalcAll), and the eigenvalue test (exactly one negative eigenvalue; off = Gaussian's
-    NoEigenTest);
-  - the **method** — HF, MP2 … MP5, CISD, CISDT, CISDTQ, QCISD, QCISD(T), QCISDT, QCISDTQ, CCSD,
-    CCSD(T), CCSDT, CCSDTQ or Full-CI (a menu, in this order) — and
-    the **basis set** (aug-cc-pVDZ … aug-cc-pV5Z, aug-cc-pCVDZ … aug-cc-pCV5Z; for HeH⁺ also
-    STO-1G/2G/3G, which return to the Szabo–Ostlund calculation);
+  - jobs 7–9, the **transition-state search**: the Hessian computed at the first step (CalcFC), at every
+    step (CalcAll) or at every N-th step (RecalcFC, 15.0), and the eigenvalue test (exactly one negative
+    eigenvalue; off = Gaussian's NoEigenTest);
+  - optimisations, TS searches and the points of a scan: normal or tight convergence and the maximum number
+    of steps; for minimisations (15.0) also the Hessian (*Initial*, *CalcFC*, *CalcAll*, *RecalcFC*) and the
+    step (*RFO* or the hybrid *GEDIIS*);
   - jobs 5 and 9: the method and basis set of the single point; frequency jobs: temperature (K)
-    and pressure (Pa; buttons for 1 atm and 1 bar); optimisations, TS searches and the points of a
-    scan: normal or tight convergence and the maximum number of steps;
-  - *Size of the calculation*, updated as you type: basis functions per atom, two-electron
-    integrals (kept in memory or integral-direct), coupled-cluster amplitudes and memory, Full-CI
-    determinants and memory, and for jobs each step — how it is computed (analytic, or numerical
-    with the number of energies or gradients, in orange) and its time — and the estimated time of
-    the whole job.
-    Notes (e.g. H takes aug-cc-pVXZ in the core-valence sets) in grey, warnings in orange, and a
-    red explanation when the calculation is not possible (then **Run** is disabled); the run bar and,
-    before the first result, the detail area repeat the refusal or the long-calculation warning.
-
-  For HeH⁺ in STO-nG: R in Å, the basis set (STO-1G/2G/3G or a correlation-consistent
-  set, which switches to the general calculation above), Slater exponents ζ(He) and ζ(H), the
-  exact-erf option; *Reset to Szabo–Ostlund defaults* restores R = 0.7743 Å (1.4632 bohr), ζ = 2.0925 / 1.24,
-  STO-3G. Below: the appearance (System / Light / Dark).
+    and pressure (Pa; buttons for 1 atm and 1 bar); with CCSD, CCSD(T) and Full-CI (10.0) the choice between
+    the analytic and the numerical Hessian.
+- **Size of the calculation**, updated as you type: basis functions per atom, two-electron
+  integrals (kept in memory or integral-direct), amplitudes and memory, Full-CI
+  determinants and memory, and for jobs each step — how it is computed (analytic, or numerical
+  with the number of energies or gradients, in orange) and its time — and the estimated time of
+  the whole job. Notes (e.g. H takes aug-cc-pVXZ in the core-valence sets) in grey, warnings in orange,
+  and a red explanation when the calculation is not possible (then **Run** is disabled); the run bar and,
+  before the first result, the detail area repeat the refusal or the long-calculation warning.
+- **Appearance**: System, Light or Dark.
 - **Run** (⌘R) calculates on all processor cores. A job estimated to take longer than 30 s asks
   for confirmation first; while it runs, the sidebar shows one progress line (for example
   "Optimisation step 4 · E = -76.0418435426 E_h · max force 1.10e-04", "Hessian: displacement 3
   of 6 (S2 +)", "Lambda iteration 7 · max change 3.1e-06", SCF, coupled-cluster and Davidson
   iterations) and the elapsed time, and **Cancel** (⌘.) stops it (the output file says so).
-- **Tabs** (six, so that they fit next to the sidebar at the minimum window width of 1000 pt):
-  - *Summary*: energies, the job (final energy, optimised parameters, wavenumbers, ZPE, H, G, S),
-    the molecule in the 3D viewer and its coordinates, basis set per atom, convergence, timings;
-  - the **3D molecule viewer** (12.0; Summary, Optimisation, Frequencies, Relaxed scan), rendered
-    with SceneKit in the manner of PyMOL: drag to turn the molecule about its centre (arcball),
-    pinch or ⌥-scroll to zoom (a plain scroll scrolls the page); the display menu (palette button) chooses the representation —
-    *ball and stick*, *sticks* (licorice), *spheres* (van der Waals radii, Bondi/Mantina) or
-    *lines*, bonds split in the middle and coloured by their atoms (CPK) —, atom labels (element,
-    or element and number), bond lengths in Å, depth cueing (the far side fades into the
-    background) and the background (window, black, white); these settings are kept and shared by
-    all viewers. **Click atoms** to pick up to four (pink shells, yellow dashes between them): the
-    viewer gives the position of one, the distance of two (Å), the angle of three and the dihedral
-    angle of four (degrees); a click beside the molecule clears the selection. *Reset view* returns
-    to the starting orientation (the plane of a planar molecule, the heaviest atom on top),
-    *Save image* writes a PNG;
-  - *Methods*, with the pages *Analytic* (the one-electron systems solved analytically),
-    *Hartree–Fock* (energy components and virial ratio, orbital
-    energies, SCF iterations; for HeH⁺ also the integrals and the S/H/F/C/P matrices), (29.0)
-    *Møller–Plesset* (the energy of each order E⁽ⁿ⁾ and the energies of MP2 up to the chosen order),
+
+### Electronic structure: the tabs
+
+- *Summary*: energies, the job (final energy, optimised parameters, wavenumbers, ZPE, H, G, S),
+  the molecule in the 3D viewer and its coordinates, basis set per atom, convergence, timings. With the
+  exact solution: the Hamiltonian and the separated equations, the energy levels, the normalisation factors
+  and the eigenfunctions in closed form up to n = 3, for H₂⁺ also the states at the chosen R and the
+  potential-energy curves with the LCAO comparison.
+- The **3D molecule viewer** (12.0; Summary, Optimisation, Normal modes, Relaxed scan), rendered
+  with SceneKit in the manner of PyMOL: drag to turn the molecule about its centre (arcball),
+  pinch or ⌥-scroll to zoom (a plain scroll scrolls the page); the display menu (palette button) chooses the
+  representation — *ball and stick*, *sticks* (licorice), *spheres* (van der Waals radii, Bondi/Mantina) or
+  *lines*, bonds split in the middle and coloured by their atoms (CPK) —, atom labels (element,
+  or element and number), bond lengths in Å, depth cueing (the far side fades into the
+  background) and the background (window, black, white); these settings are kept and shared by
+  all viewers. **Click atoms** to pick up to four (pink shells, yellow dashes between them): the
+  viewer gives the position of one, the distance of two (Å), the angle of three and the dihedral
+  angle of four (degrees); a click beside the molecule clears the selection. *Reset view* returns
+  to the starting orientation (the plane of a planar molecule, the heaviest atom on top),
+  *Save image* writes a PNG.
+- *Methods*, with eight pages (29.0; in a narrow window the tabs carry the usual abbreviations):
+  - *Analytic* (25.0, 27.0), for the one-electron systems. H and the ions: the energy levels with the allowed
+    transitions and the lines of the Lyman … Humphreys series; any eigenfunction up to n = 10, real or
+    complex, in closed form; its radial function and radial density, its directional diagram, the surface
+    |ψ|² = c in 3D (the density adjustable) and the surfaces of all functions of a shell, arranged by l and
+    m (29.0; click a name to draw the function in the large viewer). H₂⁺: R and the state, the
+    potential-energy curves, the separated functions X(ξ) and Y(η), Φ along the axis and in the plane
+    of the nuclei, and the surface |Φ|²;
+  - *Hartree–Fock* (energy components and virial ratio, orbital energies, SCF iterations; for the
+    Szabo–Ostlund calculation also the integrals and the S/H/F/C/P matrices);
+  - (29.0) *Møller–Plesset* (the energy of each order E⁽ⁿ⁾ and the energies of MP2 up to the chosen order),
     *Configuration interaction* (energies, the weight |C₀|² of the reference determinant) and
     *Quadratic configuration interaction* (energies, (T) correction, T₁ diagnostic), each with the
-    amplitude counts and norms and the iterations, *Coupled
-    cluster* (energies, (T) correction, T1 diagnostic, amplitude counts and norms, largest
-    amplitudes, convergence), *Full-CI* (energies, ⟨S²⟩, leading determinants, natural-orbital
-    occupations, Davidson iterations; for HeH⁺ the CI vector, singlet weights and all states) and
-    (8.0) *Orbitals*: the canonical RHF orbitals (all occupied ones and up to ten virtual ones; 28.0:
+    amplitude counts and norms and the iterations;
+  - *Coupled cluster* (energies, (T) correction, T₁ diagnostic, amplitude counts and norms, convergence;
+    for closed shells also the largest amplitudes);
+  - *Full-CI* (energies, ⟨S²⟩, leading determinants, natural-orbital occupations, Davidson iterations; for
+    the Szabo–Ostlund calculation the CI vector, singlet weights and all states);
+  - *Orbitals* (8.0): the canonical RHF orbitals (all occupied ones and up to ten virtual ones; 28.0:
     for open shells the UHF alpha and beta orbitals, occupied by one electron, or the ROHF orbitals,
     occupied by two or one) and, after Full-CI, its natural orbitals, as an energy-level diagram
     (occupied levels ↑↓, ↑ or ↓, degenerate
@@ -161,22 +207,24 @@ same calculations run in the terminal on Linux and macOS
     orbital as **isosurfaces** ψ = ±c (blue positive, red negative, with the molecule; drag to
     rotate, scroll to zoom; isovalue 0.002–0.5 a.u., default 0.05) or as a **contour plot** in the
     molecular plane or a plane of two principal axes (contours at ±c·2ᵏ, the nodal line dotted,
-    the nuclei projected);
-  - *Optimisation*: the **molecule of each step** in the 3D viewer (12.0; the steps turned onto
-    each other, so that the molecule keeps its place and the atoms glide from step to step), with
-    the bond lengths in Å and the starting geometry as a translucent molecule (*Starting
-    geometry*), above the step's energy, ΔE, maximum force and geometry (15.0; beside them before); the buttons and the slider go to the
-    first, previous, next or last step, **Play steps** shows the steps one after the other (0.7 s
-    each, the last held 1.6 s, then from the start); then the start and optimised parameters with
-    their change, whether H₂O kept C₂ᵥ, the gradient method, the steps table (energy, ΔE, maximum
-    and RMS force and step, converged; a click on a step number shows that step), the energy and
-    maximum-force charts (logarithmic, with the threshold; the shown step is marked) and, for the
-    shown step, its Cartesian geometry, internal coordinates (value, force, step) and convergence
-    table; **Use optimised geometry as input**. For a transition-state search also the number of
-    negative Hessian eigenvalues of every step, the eigenvalues, the followed mode (eigenvalue,
-    gradient component, overlap with the previous one, largest components) and the shifts λp, λn of
-    the partitioned RFO step;
-  - *Frequencies*, with the pages *Normal modes* (**the normal modes animated in the 3D viewer**
+    the nuclei projected).
+- *Optimisation*: the **molecule of each step** in the 3D viewer (12.0; the steps turned onto
+  each other, so that the molecule keeps its place and the atoms glide from step to step), with
+  the bond lengths in Å and the starting geometry as a translucent molecule (*Starting
+  geometry*), above the step's energy, ΔE, maximum force and geometry; the buttons and the slider go to the
+  first, previous, next or last step, **Play steps** shows the steps one after the other (0.7 s
+  each, the last held 1.6 s, then from the start); *Save Step as XYZ…*, *Save Step as GJF…* and *Save All
+  Steps as XYZ…* write the structures (17.0). Then the start and optimised parameters with
+  their change, whether H₂O kept C₂ᵥ, the gradient method, the steps table (energy, ΔE, maximum
+  and RMS force and step, converged; a click on a step number shows that step), the energy and
+  maximum-force charts (logarithmic, with the threshold; the shown step is marked) and, for the
+  shown step, its Cartesian geometry, internal coordinates (value, force, step) and convergence
+  table; **Use optimised geometry as input**. For a transition-state search also the number of
+  negative Hessian eigenvalues of every step, the eigenvalues, the followed mode (eigenvalue,
+  gradient component, overlap with the previous one, largest components) and the shifts λp, λn of
+  the partitioned RFO step.
+- *Frequencies*, with two pages:
+  - *Normal modes* (29.0; before *Frequencies*): **the normal modes animated in the 3D viewer**
     (12.0): the atoms of the selected mode vibrate about the equilibrium geometry (translucent)
     along the mode, at a speed proportional to its wavenumber — keyframe animations played by
     SceneKit, r(t) = r₀ + a sin(2πt/T) d —, with *Play*/*Pause*, the amplitude (at 1 the largest
@@ -187,50 +235,97 @@ same calculations run in the terminal on Linux and macOS
     stick spectrum, the selected mode in orange; how the Hessian was computed — analytic, or
     numerical with the displaced coordinates and the number of gradients or energies —, isotopes;
     7.0: the point group and, after a TS search, whether exactly one frequency is imaginary — its
-    mode is selected and animated)
-    and
-    *Thermochemistry* (ZPE and the thermal corrections to U, H, A, G in Eₕ, kcal/mol and kJ/mol;
+    mode is selected and animated;
+  - *Thermochemistry* (ZPE and the thermal corrections to U, H, A, G in Eₕ, kcal/mol and kJ/mol;
     E + ZPE, U, H, A, G; E, C_V and S by contribution in kcal/mol, cal/(mol K) and J/(mol K);
-    moments of inertia, rotational constants and temperatures, vibrational temperatures);
-  - *Scan*, with the pages *Relaxed scan* (7.0: the energy along the scanned coordinate in kcal/mol
+    moments of inertia, rotational constants and temperatures, vibrational temperatures).
+- *Scan*, with two pages:
+  - *Relaxed scan* (7.0: the energy along the scanned coordinate in kcal/mol
     above the lowest point, with the parabolic minima and maxima; the optimised molecule at every
-    point in the 3D viewer (12.0), played point by point; the table of points — target and measured value, energy, steps,
+    point in the 3D viewer (12.0), played point by point, and saved like the optimisation steps; the table of
+    points — target and measured value, energy, steps,
     maximum force; **Start a TS search from this point** copies its geometry into the inputs and
-    selects job 8, Gaussian's route from a scan maximum to Opt=TS) and *Potential curve* (single-point
+    selects job 8, Gaussian's route from a scan maximum to Opt=TS);
+  - *Potential curve* (H₂, LiH, HeH⁺, H₂O, H₂O₂ and NH₃: single-point
     energies whatever the job; a selectable step in Å — all X–H bonds stretched together at the
-    other inputs — with the RHF minimum and that of the selected correlated method; long scans ask
-    for confirmation and can be stopped);
-  - *Output*: the output file, streamed while the job runs (it follows the end while *Follow
-    output* is on), selectable, with a search field (Return: next match; arrows: next and
-    previous); for HeH⁺ the FORTRAN-style report.
+    other inputs — with the HF minimum and that of the selected correlated method; long scans ask
+    for confirmation and can be stopped).
+- *Output*: the output file, streamed while the job runs (it follows the end while *Follow
+  output* is on), selectable, with a search field (Return: next match; arrows: next and
+  previous); for the Szabo–Ostlund calculation the FORTRAN-style report.
 
-  *View* switches tabs and pages (29.0): Summary ⌘1, Hydrogen Atom (Analytic) ⌥⌘1, Hydrogen Molecule
-  Ion H₂⁺ (Analytic) ⌥⌘2; Methods ⌘2 and its pages Analytic, Hartree–Fock, Møller–Plesset,
-  Configuration interaction, Quadratic configuration interaction, Coupled cluster, Full-CI and
-  Orbitals ⌥⇧⌘1 … ⌥⇧⌘8; Optimisation ⌘3; Frequencies ⌘4, Normal modes ⌃⌘1, Thermochemistry ⌃⌘2; Scan
-  ⌘5, Relaxed scan ⌃⌥⌘1, Potential curve ⌃⌥⌘2; Output ⌘6.
-- **Menus**: *File ▸ Export Results as Text…* (⇧⌘E) saves, for the general calculations, the
-  output file of the job — exactly the text of the *Output* tab and of `psilab` — and for HeH⁺ the summary, the
+### Nuclear motion
+
+- **Sidebar**:
+  - *Molecule*: H₂¹⁶O, H₂¹⁷O, H₂¹⁸O or D₂¹⁶O, each on its CVRQD surface;
+  - *Basis*: Jacobi or (21.0) Radau coordinates, the radial points ns1 (in R₁ and in R₂) and the angular
+    points np, and the radial grid Re ± Rmax in bohr;
+  - *Rotation*: jmax = J (0: the vibrational levels) and, for J > 0, the block K = 0 … J or K = 1 … J; the
+    two blocks together hold all levels of J;
+  - *Levels*: their number, the eigenvalues alone or with the eigenvectors, and the expectation values;
+  - *Eigensolver*: Lánczos, Jacobi–Davidson, Davidson, inverse power iteration, Rayleigh quotient iteration
+    or dense diagonalisation; the linear solver (CG, MINRES, Chebyshev, BiCG), the preconditioner (ILU,
+    Jacobi, none), the Gaussian start vector, the tolerances and the maximum number of iterations;
+  - *Size of the calculation*: basis functions, non-zero elements of the Hamiltonian and memory, or the
+    reason why it is refused. *Run* (⌘R) and *Cancel* (⌘.) as above.
+- **Tabs**:
+  - *Levels*: E in E_h and cm⁻¹, E − E₁, the residual ‖Hx − Ex‖ and, with the eigenvectors, the quantum
+    numbers (v₁ v₂ v₃), J_KaKc and ortho or para (28.0); the level diagram;
+  - *Geometry*: ⟨r⟩, ⟨r²⟩^½, ⟨r³⟩^⅓, ⟨r⁻¹⟩⁻¹, ⟨r⁻²⟩^−½ and ⟨r⁻³⟩^−⅓ of both O–H bonds and ⟨H–O–H⟩ for every
+    level, and the weights of the K blocks;
+  - *Matrix*: the structure of the sparse Hamiltonian, zoomable, or log₁₀ |Hᵢⱼ| in colour;
+  - *Eigenvectors* (21.0): the wavefunction of every level in the planes R₁–R₂, R₁–θ and R₂–θ, and the
+    densities along each coordinate;
+  - *Convergence*: the history of the eigensolver and of its linear solves;
+  - *Output*: the output file.
+
+### Menus, files and windows
+
+- ***View*** switches the kind of calculation, the tabs and the pages (29.0, in the order of the window):
+
+  | Item | Shortcut |
+  |---|---|
+  | Electronic Structure Calculation, Nuclear-Motion Calculation | ⌃⌘E, ⌃⌘N |
+  | Summary | ⌘1 |
+  | Hydrogen Atom (Analytic) | ⌥⌘1 |
+  | Hydrogen Molecule Ion H₂⁺ (Analytic) | ⌥⌘2 |
+  | Methods | ⌘2 |
+  | Analytic, Hartree–Fock, Møller–Plesset, Configuration interaction, Quadratic configuration interaction, Coupled cluster, Full-CI, Orbitals | ⌥⇧⌘1 … ⌥⇧⌘8 |
+  | Optimisation | ⌘3 |
+  | Frequencies | ⌘4 |
+  | Normal modes, Thermochemistry | ⌃⌘1, ⌃⌘2 |
+  | Scan | ⌘5 |
+  | Relaxed scan, Potential curve | ⌃⌥⌘1, ⌃⌥⌘2 |
+  | Output | ⌘6 |
+  | Energy Levels, Averaged Geometry, Matrix Structure, Eigenvectors, Convergence, Nuclear-Motion Output (nuclear motion) | – |
+
+- **Export**: *File ▸ Export Results as Text…* (⇧⌘E) saves the output file of the calculation — exactly the
+  text of the *Output* tab and of `psilab` — and for the Szabo–Ostlund calculation the summary, the
   FORTRAN-style report and, after a scan, the potential-curve table; 13.0: every exported text ends
-  with the archive of the results (see below); *File ▸ Export Results as
-  JSON…* (⌥⇧⌘E) saves the results as JSON; *File ▸ Export Potential Curve as Text…* saves the scan
-  table with its minima; *Edit ▸ Copy Summary as Text* (⇧⌘C) copies the short summary.
-  13.0: **File ▸ Open Output File…** (⇧⌘O) opens an output file — the app's text export or a
-  `psilab` .out file of version 13.0 or later — or a JSON export of any version and shows all its
-  results in every tab as after the calculation: summary, Hartree–Fock, coupled cluster and Full-CI
-  pages, the **orbitals** (computed again from the basis set and the MO coefficients of the file:
-  isosurfaces, contour plots, level diagram), optimisation steps, frequencies and normal modes,
+  with the archive of the results (see below). *Export Results as
+  JSON…* (⌥⇧⌘E) saves the results as JSON; *Export Potential Curve as Text…* saves the scan
+  table with its minima; *Export Eigenvalues and Eigenvectors…* (21.0, nuclear motion) writes the levels,
+  the eigenvectors and the Gaussian start vector of the last run; *Edit ▸ Copy Summary as Text* (⇧⌘C) copies
+  the short summary.
+- 13.0: ***File ▸ Open Output File…*** (⇧⌘O) opens an output file — the app's text export or a
+  `psilab` .out file of version 13.0 or later (22.0: also of a nuclear-motion calculation) — or a JSON export
+  of any version and shows all its
+  results in every tab as after the calculation: summary, the pages of *Methods*, the **orbitals** (computed
+  again from the basis set and the MO coefficients of the file:
+  isosurfaces, contour plots, level diagram), optimisation steps, normal modes,
   thermochemistry, scans and the output text. A banner names the file; the sidebar keeps its inputs
-  (*Run* calculates them). *File ▸ Save Optimised Geometry as XYZ… / as Gaussian Input…* write the
-  optimised coordinates as an .xyz file or a Gaussian input file (.gjf): comment lines (`!`) with
+  (*Run* calculates them).
+- ***File ▸ Save Optimised Geometry*** *in Molecule Menu*, *as XYZ…* or *as Gaussian Input…* keeps the
+  optimised coordinates in the molecule menu or writes them as an .xyz file or a Gaussian input file (.gjf):
+  comment lines (`!`) with
   the name, the level and the energy and what the route cannot say; the route `#p method/basis`
-  for the level of the optimisation — `HF`, `CCSD(Full)` or `CCSD(T,Full)` (all electrons
-  correlated, as in ΨLab; Gaussian freezes the core by default), `HF` where Gaussian has no such
+  for the level of the optimisation — e.g. `HF`, `CCSD(Full)`, `CCSD(T,Full)` or (15.0) `UMP2(Full)` (all
+  electrons correlated, as in ΨLab; Gaussian freezes the core by default), `HF` where Gaussian has no such
   method (CCSDT, CCSDTQ, Full-CI); by name the sets Gaussian has built in, with the same default
   function types as ΨLab (14.0: the 6-31G family with 6D 7F, the 6-311G family, `Def2SVP`,
-  `Def2TZVP`, `Def2TZVPP`, `Def2QZVP`, `Def2QZVPP`; aug-cc-pVXZ); aug-cc-pCVXZ (and 14.0:
-  def2-mTZVP, def2-mTZVPP, def2-TZVPPD, def2-QZVPPD) as `Gen 5D 7F` with the functions ΨLab used
-  written out after the coordinates (for aug-cc-pCVXZ H and He with aug-cc-pVXZ), or by name per
+  `Def2TZVP`, `Def2TZVPP`, `Def2QZVP`, `Def2QZVPP`; aug-cc-pVXZ; 16.0: cc-pVXZ); the others (cc-pCVXZ,
+  aug-cc-pCVXZ, def2-mTZVP, def2-mTZVPP, def2-TZVPPD, def2-QZVPPD) as `Gen 5D 7F` with the functions ΨLab used
+  written out after the coordinates, or by name per
   element when they are not known —; the name as title (ASCII, without the characters Gaussian's
   title section must not contain: @ # ! – _ \ and the hyphen); charge and multiplicity; Cartesian
   coordinates in Å. ΨLab reads both back as custom molecules (13.0: Gaussian's `!` comments are
@@ -240,7 +335,7 @@ same calculations run in the terminal on Linux and macOS
   results and running job: one tab can show an electronic-structure calculation and another a
   nuclear-motion calculation, or two nuclear-motion calculations side by side. The title of a
   window (the label of its tab) names its kind of calculation; the menus act on the window or tab
-  in front. Every new window or tab opens with the two startup examples.
+  in front. Every new window or tab opens as the app does.
 - **Build from source**: see [`app/SETUP.md`](app/SETUP.md) (Xcode 26, or XcodeGen with
   `xcode/project.yml`).
 
@@ -280,7 +375,8 @@ same calculations run in the terminal on Linux and macOS
   for MPn the contribution of every order, for CI the weight |C₀|² of the reference determinant, the amplitudes
   (number and norm) and the iterations. In a narrow window the tabs carry the usual abbreviations. *Coupled
   cluster* also shows the results for UHF and ROHF references; it was empty for them.
-- **View menu** in the order of the window, with new shortcuts (see *Tabs* above). The pages of Methods have
+- **View menu** in the order of the window, with new shortcuts (see
+  [Menus, files and windows](README.md#menus-files-and-windows)). The pages of Methods have
   ⌥⇧⌘1 … ⌥⇧⌘8, because macOS takes its screenshots with ⇧⌘3, ⇧⌘4 and ⇧⌘5.
 - **Frequencies** has the pages *Normal modes* and *Thermochemistry*.
 - The empty *Full-CI* page keeps its grid of circles after a calculation with another method.
@@ -294,6 +390,10 @@ same calculations run in the terminal on Linux and macOS
 - The two example outputs that `psilab` writes from an input of `examples/outputs` (H₂O CCSD, H₂ Full-CI) are
   recomputed with 29.0; every reported result is unchanged.
 - `-psilabTab` opens every page of Methods (`analytic`, `hf`, `mp`, `ci`, `qci`, `cc`, `fci`, `orbitals`).
+- **This README** is revised: the electronic structure comes before the nuclear motion in the introduction, *Using
+  the app* describes the interface of 29.0 with both kinds of calculation, the sections on `psilab`, the backend and
+  CI are brought up to date, and the articles on the DOPI procedure are cited (at
+  [20.0](README.md#200) and in the introduction).
 
 ### 28.0
 Maintenance release: the work packages of the review of 27.0
@@ -1413,7 +1513,9 @@ Nuclear-Motion Calculation (⌃⌘N) switch as well. It is the program cpp_DOPI_
 rezgési-forgási Hamilton-mátrixok sajátértékeinek és sajátvektorainak effektív számítása*
 [Efficient computation of the eigenvalues and eigenvectors of large vibration–rotation Hamiltonian
 matrices], MSc thesis in chemistry, Eötvös Loránd University (ELTE), Budapest, 2017; supervisors
-Attila G. Császár and Tibor Furtenbacher) built into ΨLab:
+Attila G. Császár and Tibor Furtenbacher) built into ΨLab. That program is based on the DOPI program
+developed by Császár et al.; the seven articles [1–7] at the end of this entry are the basis of DOPI, its
+theory and its applications:
 
 - *Potential*: the CVRQD surfaces of H₂¹⁶O, H₂¹⁷O, H₂¹⁸O and D₂¹⁶O (Barletta, Shirin, Zobov,
   Polyansky, Tennyson, Valeev and Császár, J. Chem. Phys. 125, 204307 (2006)), translated from the
@@ -1458,6 +1560,36 @@ Attila G. Császár and Tibor Furtenbacher) built into ΨLab:
   coupling by √(J(J+1) − |K|(|K|+1)) = 0 and lost the 1₀₁ and 1₁₁ levels; its lowest J = 1 level
   was 1₁₀. Also, H₂¹⁸O is computed with its own surface (the original's call was commented out,
   so it had no H₂¹⁸O potential).
+
+**The DOPI procedure.** DOPI stands for *discrete variable representation (DVR) – Hamiltonian in
+orthogonal coordinates – direct product basis – iterative (sparse Lánczos) diagonalisation*. Theory
+and applications:
+
+1. G. Czakó, T. Furtenbacher, A. G. Császár and V. Szalay, *Variational vibrational calculations using
+   high-order anharmonic force fields*, Mol. Phys. **102** (23–24), 2411–2423 (2004),
+   [doi:10.1080/0026897042000274991](https://doi.org/10.1080/0026897042000274991). Defines DOPI (program DOPI3).
+2. G. Czakó, V. Szalay, A. G. Császár and T. Furtenbacher, *Treating singularities present in the
+   Sutcliffe–Tennyson vibrational Hamiltonian in orthogonal internal coordinates*, J. Chem. Phys. **122** (2),
+   024101 (2005), [doi:10.1063/1.1827594](https://doi.org/10.1063/1.1827594). The radial singularities; H₃⁺.
+3. A. G. Császár, G. Czakó, T. Furtenbacher, J. Tennyson, V. Szalay, S. V. Shirin, N. F. Zobov and
+   O. L. Polyansky, *On equilibrium structures of the water molecule*, J. Chem. Phys. **122** (21), 214305 (2005),
+   [doi:10.1063/1.1924506](https://doi.org/10.1063/1.1924506). Levels of the water isotopologues on the CVRQD
+   surfaces.
+4. G. Tarczay, T. A. Miller, G. Czakó and A. G. Császár, *Accurate ab initio determination of spectroscopic and
+   thermochemical properties of mono- and dichlorocarbenes*, Phys. Chem. Chem. Phys. **7** (15), 2881–2893 (2005),
+   [doi:10.1039/b506790a](https://doi.org/10.1039/b506790a). HCCl, DCCl and CCl₂.
+5. T. Furtenbacher, G. Czakó, B. T. Sutcliffe, A. G. Császár and V. Szalay, *The methylene saga continues:
+   Stretching fundamentals and zero-point energy of X̃ ³B₁ CH₂*, J. Mol. Struct. **780–781**, 283–294 (2006),
+   [doi:10.1016/j.molstruc.2005.06.052](https://doi.org/10.1016/j.molstruc.2005.06.052). The extension to rotation
+   (J > 0; DOPI3R).
+6. G. Czakó, E. Mátyus and A. G. Császár, *Bridging Theory with Experiment: A Benchmark Study of Thermally Averaged
+   Structural and Effective Spectroscopic Parameters of the Water Molecule*, J. Phys. Chem. A **113** (43),
+   11665–11678 (2009), [doi:10.1021/jp902690k](https://doi.org/10.1021/jp902690k). Averaged structures of H₂¹⁶O and
+   D₂¹⁶O.
+7. T. Szidarovszky, A. G. Császár and G. Czakó, *On the efficiency of treating singularities in triatomic
+   variational vibrational computations. The vibrational states of H₃⁺ up to dissociation*, Phys. Chem. Chem. Phys.
+   **12** (29), 8373–8386 (2010), [doi:10.1039/c001124j](https://doi.org/10.1039/c001124j). Treatments of the
+   singularities compared.
 
 **About ΨLab** shows Version 20.0 (20); psilab --version prints 20.0.
 
@@ -1979,9 +2111,10 @@ output file written while the job runs — see
 
 ## Terminal version (Linux and macOS)
 
-The same calculation runs without the graphical interface as the terminal program `psilab`, on
+The same calculations — every molecule, method, basis set and job type of the electronic structure and (22.0)
+the nuclear motion — run without the graphical interface as the terminal program `psilab`, on
 Linux and macOS (Apple Silicon and Intel). It reads a plain-text input file and writes a
-plain-text output file.
+plain-text output file. The analytic solutions of the one-electron systems are shown by the app only.
 
 Build and install once (needs a C++17 compiler and CMake; on a Mac: `xcode-select --install` for
 Apple's compiler and CMake, e.g. `brew install cmake`):
@@ -2058,26 +2191,28 @@ scan_step = 0.1              # bohr
 
 Missing keys take the values shown (the Szabo–Ostlund case, without scan unless `scan = yes`).
 
-For H₂, LiH and H₂O (restricted Hartree–Fock, see
-[General molecules](#general-molecules-h2-lih-h2o-version-30)) the input names the
-molecule and a basis set; `R` and `angle` default to the experimental equilibrium geometry:
+These keys belong to the Szabo–Ostlund calculation of HeH⁺. For every other calculation the input names the
+molecule, a method and a basis set; for H₂, LiH and H₂O `R` and `angle` default to the experimental
+equilibrium geometry:
 
 ```text
-molecule = H2O               # H2, LiH or H2O (default HeH+)
-basis    = aug-cc-pVTZ       # aug-cc-pVXZ or aug-cc-pCVXZ, X = D, T, Q, 5; 14.0: 6-31G ... 6-311++G(3df,3pd), def2-SVP ... def2-QZVPPD
+molecule = H2O               # H2, LiH, H2O or one of the molecules below (default HeH+)
+basis    = aug-cc-pVTZ       # one of 44 sets: STO-1G ... STO-3G, 6-31G ... 6-311++G(3df,3pd), cc-pVXZ, aug-cc-pVXZ,
+                             # cc-pCVXZ, aug-cc-pCVXZ (X = D, T, Q, 5), def2-SVP ... def2-QZVPPD
 R        = 0.9572 angstrom   # O-H (H2: H-H, LiH: Li-H); default 0.74144 / 1.5949 / 0.9572 Å
 angle    = 104.52            # H-O-H in degrees (H2O only)
-method   = RHF               # HF (RHF), CCSD, CCSD(T), CCSDT, CCSDTQ, or FCI (H2 and LiH up to aug-cc-pCVTZ)
+method   = HF                # HF, MP2 ... MP5, CISD ... CISDTQ, QCISD ... QCISDTQ, CCSD, CCSD(T), CCSDT, CCSDTQ, FCI
 threads  = 0                 # 0: all processor cores
 memory   = 1024 MB           # two-electron integrals are kept in memory up to this size
 fci_memory = 4 GB            # memory limit of Full-CI and coupled cluster
-job      = energy            # energy | opt | freq | opt+freq | opt+freq+sp (version 5.0)
-sp_method = CCSD(T)          # opt+freq+sp: method of the final single point (default: method)
-sp_basis = aug-cc-pVTZ       # opt+freq+sp: its basis set (default: basis)
+job      = energy            # energy | opt | freq | opt+freq | opt+freq+sp; scan and transition states: below
+sp_method = CCSD(T)          # opt+freq+sp, ts+freq+sp: method of the final single point (default: method)
+sp_basis = aug-cc-pVTZ       # opt+freq+sp, ts+freq+sp: its basis set (default: basis)
 temperature = 298.15 K       # frequency jobs: thermochemistry temperature
 pressure = 101325 Pa         # and pressure (Pa, kPa, MPa, bar, atm or Torr)
 opt_convergence = normal     # normal | tight (optimisation criteria, see below)
 scf_convergence = normal     # normal | tight (28.0: SCF orbital gradient 1e-7 or 1e-9; |dE| < 1e-10 E_h)
+scf_stability = check        # 28.0: check (warns if a lower SCF solution exists) | follow (continues from it) | off
 max_steps = 50               # optimisation steps
 ```
 
@@ -2093,7 +2228,7 @@ dihedral = 113.70            # H2O2: H-O-O-H in degrees (IUPAC sign; 0 cis, 180 
 job      = scan              # also: ts, ts+freq, ts+freq+sp (Opt=TS; 7, 8, 9)
 scan     = D 3 1 2 4 S 18 10 # Gaussian ModRedundant: [B|A|D] N1 N2 [N3 [N4]] S nsteps stepsize (Å or degrees)
 scan_start = 0               # first value (Å, bohr or degrees); default: the value of the input geometry
-ts_hessian = calcfc          # ts jobs: calcfc (Hessian at the first step) or calcall (at every step)
+ts_hessian = calcfc          # ts jobs: calcfc (Hessian at the first step), calcall (every step), recalcfc=N (15.0)
 eigen_test = yes             # ts jobs: stop unless the Hessian has exactly one negative eigenvalue
 hessian  = analytic          # 10.0, freq and ts jobs with FCI, CCSD, CCSD(T): analytic or numerical
 initial_hessian = auto       # 10.0, minimisations: auto/analytic (HF, FCI, CCSD, CCSD(T) where possible), model (Lindh)
@@ -2106,7 +2241,7 @@ molecule = O2                # also H2+, H3+, H5+, N2, F2, Cl2, NO, NO2, CO, CO2
 charge   = 0                 # every molecule (default: the molecule's own)
 multiplicity = 3             # 2S+1 (default: the ground state, e.g. 3 for O2, 4 for N)
 reference = UHF              # RHF | UHF | ROHF (default RHF for singlets, UHF otherwise)
-method   = QCISD(T)          # HF, MP2 ... MP5, CISD, CISDT, CISDTQ, QCISD ... QCISDTQ, CCSD ... CCSDTQ, FCI; UMP2, ROMP2, ...
+method   = QCISD             # HF, MP2 ... MP5, CISD, CISDT, CISDTQ, QCISD ... QCISDTQ, CCSD ... CCSDTQ, FCI; UMP2, ROMP2, ...
 basis    = 6-31G*            # 15.0 also STO-1G, STO-2G, STO-3G for every molecule
 job      = opt+freq
 opt_hessian = recalcfc=3     # minimisations: auto | calcfc | calcall | recalcfc=N (Gaussian Opt=RecalcFC=N)
@@ -2115,10 +2250,14 @@ opt_algorithm = gediis       # minimisations: rfo (default) | gediis (hybrid GED
 
 `molecule = HeH+` with a Gaussian `basis` of the library (correlation-consistent; 14.0 also Pople
 and def2, except the four 6-311++G sets, which do not define He) runs the general calculation (all
-methods and job types); with STO-1G, STO-2G or STO-3G it remains the Szabo–Ostlund calculation.
+methods and job types); with STO-1G, STO-2G or STO-3G it remains the Szabo–Ostlund calculation unless
+the input says `szabo_ostlund = no` (15.0).
+
+These blocks list the keys with their values; a key that belongs to certain jobs (`sp_method`, `ts_hessian`,
+`scan`, …) is refused with a message when `job` is another one.
 
 The job keys and the output file are described under
-[Job types and the output file](#job-types-and-the-output-file-version-50). For H₂, LiH and H₂O
+[Job types and the output file](#job-types-and-the-output-file-version-50).
 `psilab` writes the output file while the job runs and flushes it after every line block, so
 `tail -f water.out` follows SCF, coupled-cluster, Lambda, CPHF and optimisation iterations as they
 happen; the terminal shows the final numbers (optimised energy and number of steps, wavenumbers,
@@ -2131,10 +2270,11 @@ explanation (for example LiH in aug-cc-pCV5Z, which is not defined for Li, or Fu
 which would need 5.6·10¹¹ determinants already in aug-cc-pVDZ). The basis-set files are
 found in `basis_dir` (input key), `$PSILAB_BASIS_DIR`, the installed copy
 (`<prefix>/share/psilab/basis`, put there by `cmake --install`) or the source tree.
-The output file contains the same text as the app's *File ▸ Export Results as Text*: for HeH⁺ the
+The output file contains the same text as the app's *File ▸ Export Results as Text*: for the
+Szabo–Ostlund calculation of HeH⁺ the
 summary, the full Hartree–Fock and Full-CI report and, with `scan = yes`, the potential-curve table
-(R in bohr and Å) with the HF and FCI minima; for H₂, LiH and H₂O the output file of the job
-(version 5.0, see below). Mistakes in the input are reported with their line number;
+(R in bohr and Å) with the HF and FCI minima; for every other calculation the output file of the job
+(see below). Mistakes in the input are reported with their line number;
 the exit status is 0 on success, 1 if the calculation failed (e.g. no SCF convergence, an
 optimisation that did not converge or a refused job) and 2 for input or file errors.
 
@@ -2186,6 +2326,19 @@ API. The rest of this README documents the backend (CMake library `psilab_core`,
 
 ### What it computes
 
+- **General molecules** in Gaussian basis sets: [Hartree–Fock and Full-CI](#general-molecules-h2-lih-h2o-version-30),
+  [coupled cluster](#coupled-cluster-version-40), and since [15.0](#150) UHF and ROHF references and MP2–MP5,
+  CISD … CISDTQ and QCISD … QCISDTQ in a spin-orbital engine with automatic differentiation; analytic
+  [gradients](#analytic-derivatives-version-50) and [Hessians](#analytic-hessians-version-100), geometry
+  optimisation, frequencies and thermochemistry, relaxed scans and transition states,
+  [orbitals](#molecular-orbitals-version-80).
+- The **analytic solutions** of the hydrogen atom ([25.0](#250)), the hydrogen-like ions and H₂⁺ ([27.0](#270)).
+- The **nuclear motion** of the water isotopologues ([20.0](#200)).
+- **HeH⁺ in a minimal basis**, the calculation ΨLab began with, described next.
+
+The sections below describe each part as the version in their title introduced it; what later versions
+changed is noted with their numbers.
+
 For HeH⁺ (two electrons, one s-type STO-nG contracted function per atom, n = 1, 2, 3):
 
 1. **Restricted Hartree–Fock** – a port of the Szabo & Ostlund (*Modern Quantum Chemistry*,
@@ -2210,7 +2363,9 @@ Reference values (R = 1.4632 bohr, STO-3G, ζ = 2.0925 / 1.24): E_HF,total = −
 
 ΨLab 3.0 adds H₂, LiH and H₂O (closed shell) in the correlation-consistent basis sets aug-cc-pVXZ
 and aug-cc-pCVXZ (X = D, T, Q, 5), up to h functions (l = 5) and up to 341 basis functions (H₂O in
-aug-cc-pCV5Z), with restricted Hartree–Fock and Full-CI, in the app and in `psilab`.
+aug-cc-pCV5Z), with restricted Hartree–Fock and Full-CI, in the app and in `psilab`. Later versions
+extended both to other molecules (7.0, 9.0, 15.0), basis sets (14.0–16.0) and open shells (15.0: UHF and
+ROHF, `scf_open.cpp`; 28.0: the stability analysis of the SCF solution, `scf_stability.cpp`).
 
 - **Basis sets**: the Gaussian94 files in [`basis/`](basis/README.md), downloaded from the Basis
   Set Exchange and read at run time (`basis.cpp`, G94 parser with `D` exponents, SP shells, scale
@@ -2224,7 +2379,7 @@ aug-cc-pCV5Z), with restricted Hartree–Fock and Full-CI, in the app and in `ps
   tabulated 7-term Taylor expansion with downward recursion (asymptotic form above T = 45),
   relative error ≈ 1e-15. Schwarz screening; 8-fold permutational symmetry.
 - **RHF** (`rhf.cpp`): canonical orthogonalisation (overlap eigenvalues below 1e-7 are removed and
-  reported), core-Hamiltonian guess, DIIS (8 vectors), convergence |ΔE| < 1e-10 Eₕ and
+  reported), core-Hamiltonian guess (since 14.0 the superposition of atomic densities), DIIS (8 vectors), convergence |ΔE| < 1e-10 Eₕ and
   max |X†(FPS − SPF)X| < 1e-7. The unique two-electron integrals are kept in memory when they fit
   into 1 GB (default), otherwise every Fock matrix is built integral-direct. Integrals and Fock
   builds run on all processor cores (`std::thread`). Householder/QL eigensolver.
@@ -2233,7 +2388,7 @@ aug-cc-pCV5Z), with restricted Hartree–Fock and Full-CI, in the app and in `ps
   iterations, energy components, virial ratio, orbital energies).
 
 - **Full-CI** (`mo_integrals.cpp`, `ci.cpp`): all electrons correlated, determinants with
-  M_S = 0, lowest singlet state. The two-electron integrals are transformed to the RHF orbitals
+  M_S = 0, lowest singlet state (15.0: the lowest state of any multiplicity 2S + 1, M_S = S). The two-electron integrals are transformed to the RHF orbitals
   integral-direct (shell quartets → (μν|rs) → (pq|rs), matrix products). The CI vector is a matrix
   C(I_α, I_β) over occupation strings; σ = HC is built from the one-spin string Hamiltonian F
   (σ = CF + FC) and, for the opposite-spin part, the (N−1)-electron resolution of the identity:
@@ -2328,7 +2483,8 @@ H takes the aug-cc-pVXZ functions)
 ### Coupled cluster (version 4.0)
 
 ΨLab 4.0 adds CCSD, CCSD(T), CCSDT and CCSDTQ for H₂, LiH and H₂O on the canonical RHF orbitals,
-all electrons correlated (no frozen core); the Fock matrix is used in full.
+all electrons correlated (no frozen core); the Fock matrix is used in full. These programs run every
+closed-shell molecule; UHF and ROHF references use the spin-orbital engine of [15.0](#150).
 
 - **CCSD and CCSD(T)** (`cc_closed_shell.cpp`): closed-shell, spin-adapted CCSD equations
   (Stanton–Gauss intermediates in the form of PySCF's `rccsd`) written as matrix products. The
@@ -2447,7 +2603,10 @@ H₂O/aug-cc-pVQZ gradient 10 s, Hessian 73 s (61 s derivative integrals, 12 s C
 #### Correlated gradients (stage 2)
 
 The gradients of CCSD, CCSD(T) and Full-CI are analytic; CCSDT and CCSDTQ are differentiated
-numerically (`gradient.cpp`, `correlated_gradient.cpp`, `cc_gradient.cpp`, `ci.cpp`).
+numerically (`gradient.cpp`, `correlated_gradient.cpp`, `cc_gradient.cpp`, `ci.cpp`). 15.0: the gradients of
+MP2–MP5, CI and QCI are analytic as well, and on UHF and ROHF references those of every method, also CCSDT
+and CCSDTQ (`so_derivatives.cpp`, `uhf_correlated.cpp`, `open_shell_correlated.cpp`; the table at
+[15.0](#150)).
 
 - **Relaxed densities** (`correlated_gradient.cpp`): a method supplies its one- and
   two-particle response densities D and G in the RHF orbitals (E = Σ D h + Σ G (pq|rs) + V_nn,
@@ -2503,7 +2662,9 @@ gradient in aug-cc-pVTZ 89 s.
 `correlated_hessian.cpp` (general part, Full-CI), `cc_hessian.cpp` (CCSD, CCSD(T)),
 `gto_derivatives.cpp` (first-derivative two-electron integrals of all coordinates in packed form),
 `ci.cpp` (CI vector responses), `cc_closed_shell.cpp` and `cc_gradient.cpp` (residuals of the
-amplitude and Λ equations, Lagrangian densities, the bilinear form of the (T) expression).
+amplitude and Λ equations, Lagrangian densities, the bilinear form of the (T) expression). 15.0: MP2–MP5,
+CI and QCI, and every method on UHF and ROHF references, have analytic Hessians too
+(`so_derivatives.cpp`, `open_shell_correlated.cpp`, `scf_open_hessian.cpp`).
 
 - **Framework**: the Hessian is the derivative of the relaxed-density gradient,
   E^xy = Σ D h^(xy) + Σ G g^(xy) + Σ D^(y) h^(x) + Σ G^(y) g^(x) + V_nn^xy, with D, G the
@@ -2588,7 +2749,8 @@ Chem. 17, 49 (1996)).
   available. Negative eigenvalues of an analytic initial Hessian are replaced by their magnitude;
   if the start is a saddle point with no gradient along the negative-curvature direction (e.g. H₂O
   at exactly 180°), the first step follows that direction. BFGS updates (skipped, and reported,
-  when the curvature condition fails).
+  when the curvature condition fails). 15.0: the Hessian can be computed at every step or at every N-th
+  step (`opt_hessian = calcall`, `recalcfc=N`), and `opt_algorithm = gediis` chooses the hybrid GEDIIS/RFO step.
 - **Convergence** (as in Gaussian): maximum and RMS internal force (normal 4.5e-4 and 3.0e-4
   Eₕ/bohr, tight 1.5e-5 and 1.0e-5) and maximum and RMS displacement of the next step (normal
   1.8e-3 and 1.2e-3 bohr, tight 6.0e-5 and 4.0e-5), plus the energy change since the previous
@@ -2641,7 +2803,8 @@ Verification (`backend/tests/test_optimizer.cpp`; references from
   the translations and of the rotations about the principal axes through the centre of mass
   (Eckart conditions; 5 for linear molecules); harmonic wavenumbers (negative = imaginary),
   normalised Cartesian displacements, reduced masses, force constants (mdyn/Å), IR intensities
-  (km/mol) from dμ/dQ, symmetry species for C₂ᵥ H₂O (A1, B2) and diatomics; the residual
+  (km/mol) from dμ/dQ, symmetry species for C₂ᵥ H₂O (A1, B2) and diatomics (7.0, 9.0: for the point groups
+  named under [Custom molecules](#custom-molecules-version-90)); the residual
   curvature of the translations and rotations is printed as a check.
 - **Thermochemistry** (CODATA 2018): ideal-gas translation at the chosen pressure (Sackur–Tetrode),
   rigid rotor (linear for H₂ and LiH, nonlinear for H₂O; σ(H₂) = 2, σ(LiH) = 1, σ(H₂O) = 2), harmonic
@@ -2676,7 +2839,9 @@ Verification (`backend/tests/test_frequencies.cpp`; `reference/pyscf_frequency_r
 
 ### Job types and the output file (version 5.0)
 
-`jobs.cpp`, `output.cpp`. Five job types for H₂, LiH and H₂O (HeH⁺ keeps its 4.0 energy path):
+`jobs.cpp`, `output.cpp`. Nine job types for every molecule (5.0: jobs 1–5 for H₂, LiH and H₂O; 7.0: jobs
+6–9, described in [the next section](#relaxed-scans-transition-states-h2o2-and-nh3-version-70)). HeH⁺ as the
+Szabo–Ostlund calculation has the energy job only, and so has a single atom:
 
 | Job | What runs | Geometry of each step |
 |---|---|---|
@@ -2685,13 +2850,17 @@ Verification (`backend/tests/test_frequencies.cpp`; `reference/pyscf_frequency_r
 | 3 `freq` | Hessian, normal modes, IR intensities, thermochemistry; a warning if the input geometry is not stationary (largest gradient component above 4.5e-4 Eₕ/bohr) | input |
 | 4 `opt+freq` | optimisation, then frequencies | frequencies at the optimised geometry |
 | 5 `opt+freq+sp` | optimisation and frequencies with `method`/`basis`, then a single-point energy with `sp_method`/`sp_basis`; final U, H, G, A = single-point energy + thermal corrections of step 2 | optimised |
+| 6 `scan` | relaxed potential-energy scan (a diatomic: single points) | the scanned coordinate frozen, the others optimised |
+| 7 `ts` | transition-state optimisation (three or more atoms) | input → transition state |
+| 8 `ts+freq` | then frequencies; exactly one must be imaginary | frequencies at the transition state |
+| 9 `ts+freq+sp` | then a single-point energy as in job 5 | transition state |
 
-If the optimisation of job 4 or 5 does not converge within `max_steps`, the job stops after it
+If the optimisation of job 4, 5, 8 or 9 does not converge within `max_steps`, the job stops after it
 with an error termination that says why ("the frequency and single-point steps were not run:
-they need a stationary point"). Every method can be used where its energy is possible: analytic
-gradients for RHF, CCSD, CCSD(T) and Full-CI; numerical gradients (central differences of
-energies along internal coordinates) for CCSDT and CCSDTQ; analytic RHF Hessians; numerical
-Hessians from analytic gradients (CCSD, CCSD(T), Full-CI) or from energies (CCSDT, CCSDTQ). The
+they need a stationary point"). Every method can be used where its energy is possible. Gradients and
+Hessians are analytic (since 10.0 and 15.0 for the correlated methods too; the table at [15.0](#150)) except for
+CCSDT and CCSDTQ on an RHF reference: these use central differences of energies along internal coordinates,
+and their Hessians are limited to diatomics and H₂O. The
 estimate lists each step with how it is computed, the number of energies, gradients or steps,
 the time and the memory; jobs that would take more than three days are refused, and so are
 CCSDTQ optimisations and frequencies of H₂O (no analytic CCSDTQ gradient: each step would need
@@ -2739,8 +2908,8 @@ The **output file** is written while the job runs and is identical in the app's 
     one of their element are named once) each shell with the numbers of its spherical functions,
     the exponents (bohr⁻²) and the contraction coefficients of normalised primitives (every
     contracted function normalised) — and the **molecular orbitals of the Orbitals tab**: the RHF
-    canonical orbitals (all occupied ones and ten virtual ones) and, after Full-CI, its natural
-    orbitals, five per block with number, HOMO/LUMO label, energy and occupation, and the AO
+    canonical orbitals (all occupied ones and ten virtual ones; 28.0: for open shells the UHF alpha and beta
+    or the ROHF orbitals) and, after Full-CI, its natural orbitals, five per block with number, HOMO/LUMO label, energy and occupation, and the AO
     coefficient of every basis function (labelled by atom, shell and m, real solid harmonics
     m = −l … l; 14.0: Cartesian functions by their component, e.g. `O1 3dxy`);
 12. (13.0) the **archive**: the complete results — everything the app shows — as JSON (the result of
@@ -2805,8 +2974,9 @@ other parameters along the scan, and minima and maxima from parabolas through th
 Diatomics have nothing else to relax: their scan is a series of single points.
 
 **Transition states** (jobs `ts`, `ts+freq`, `ts+freq+sp`) follow Gaussian's `Opt=TS`: the Hessian
-is computed at the first point (CalcFC) or at every point (CalcAll) — analytic for RHF, central
-differences of analytic gradients for CCSD, CCSD(T) and Full-CI — and transformed to internal
+is computed at the first point (CalcFC), at every point (CalcAll) or (15.0) at every N-th point
+(RecalcFC=N) — analytic for RHF, since 10.0 for CCSD, CCSD(T) and Full-CI and since 15.0 for the methods of
+the spin-orbital engine — and transformed to internal
 coordinates as H_q = G⁻B(H_x − K)BᵀG⁻; between computed Hessians Bofill updates (Murtagh–Sargent and
 Powell mixed with φ = (ξ·s)²/((ξ·ξ)(s·s))). The partitioned RFO step (Baker, *J. Comput. Chem.* 7,
 385 (1986)) maximises along the followed mode (the lowest at the first step, then the one with the
@@ -2819,12 +2989,13 @@ state, and its U, H, G and A are that energy plus the thermal corrections.
 **H₂O₂ and NH₃**: H₂O₂ (O1, O2, H3 on O1, H4 on O2; C₂ axis along z) from R(O–O), R(O–H), the
 O–O–H angle and the H–O–O–H dihedral angle (defaults 1.4556 Å, 0.9670 Å, 102.32°, 113.70°); NH₃
 (N1, H2–H4; C₃ᵥ) from R(N–H) and the H–N–H angle (1.012 Å, 106.7°; 120° gives the planar D₃ₕ
-molecule). Nitrogen is in all eight basis files (BSE 0.12, the same data as the other elements).
-Point groups C₁, Cₛ, Cᵢ, C₂, C₂ᵥ, C₂ₕ, C₃, C₃ᵥ and D₃ₕ are found from the symmetry operations (to
+molecule). Nitrogen is in every basis file (BSE 0.12, the same data as the other elements).
+Point groups C₁, Cₛ, Cᵢ, C₂, C₂ᵥ, C₂ₕ, C₃, C₃ᵥ and D₃ₕ (9.0: every other group too, see
+[Custom molecules](#custom-molecules-version-90)) are found from the symmetry operations (to
 2·10⁻³ bohr, tightened if needed), the species of the normal modes from the characters, and the
 symmetry number of the rotational partition function is the number of proper rotations.
 
-**HeH⁺** with a correlation-consistent basis set runs the general calculation: every method and
+**HeH⁺** with a correlation-consistent basis set (14.0: any set that defines He) runs the general calculation: every method and
 job type except the TS search, which is refused for all diatomics. He has no core-valence sets;
 aug-cc-pCVXZ falls back to aug-cc-pVXZ with a note.
 
@@ -2848,7 +3019,7 @@ is 5.77 kcal/mol. The scripts are `reference/pyscf_scan_reference.py`,
 ### Molecular orbitals (version 8.0)
 
 **Molecular orbitals**: the result contains the basis and the canonical RHF orbitals (all occupied
-ones and up to ten virtual ones) and, after Full-CI, the natural orbitals (eigenvectors of the
+ones and up to ten virtual ones; 28.0: for open shells the UHF alpha and beta or the ROHF orbitals) and, after Full-CI, the natural orbitals (eigenvectors of the
 Full-CI one-particle density, in AO coefficients C_RHF·U). The backend evaluates an orbital on a grid —
 spherical shells as Σ_m M(m, c) x^a y^b z^c Σ_p c_p e^(−α_p r²), the same solid harmonics as the
 integrals (14.0: Cartesian shells as N_abc x^a y^b z^c Σ_p c_p e^(−α_p r²)) — and extracts the isosurfaces ψ = ±c by marching tetrahedra (six tetrahedra around the
@@ -2878,32 +3049,39 @@ the orbitals:
 
 ```
 backend/include/psilab/  public headers (psilab_api.h is the C API)
-backend/src/             linalg, integrals, scf, fci, report, calculation, api (HeH+, STO-nG);
-                         molecule, basis, gto_integrals, ecp (14.0), rhf, molecular (H2, LiH, H2O);
-                         gemm, mo_integrals, ci (Full-CI for H2, LiH); job (cancel/progress);
-                         cc_closed_shell (CCSD, (T)), cc_general (CCSDT, CCSDTQ), cc_estimate;
-                         gto_derivatives (derivative integrals), rhf_derivatives (RHF gradient,
-                         Hessian, CPHF, dipole derivatives); tensor (einsum), cc_gradient (CCSD
-                         and CCSD(T) Lambda equations and densities), correlated_gradient
-                         (relaxed densities, Z-vector), gradient (energies and gradients of
-                         every method at any geometry); internal_coordinates, optimizer
-                         (redundant internal coordinates, RFO, BFGS); hessian (analytic and
-                         numerical Hessians, dipole derivatives), frequencies (normal modes,
-                         thermochemistry), constants (CODATA 2018, AME 2020); jobs (job types,
-                         relaxed scans, output file), symmetry (point groups, mode species),
-                         orbitals (orbital sets, grids, isosurfaces); hydrogen (25.0: the
-                         analytic hydrogen atom, R_nl, Y_l^m, the surfaces of |psi|^2; 27.0:
-                         the hydrogen-like ions, nuclear charge Z); h2plus (27.0: H2+ solved
-                         exactly in prolate spheroidal coordinates, curves, LCAO, surfaces);
-                         helpers (28.0: elapsed time, printf into a std::string)
-backend/tools/           cc_diagrams.py: generates and verifies the coupled-cluster diagrams
-basis/                   Gaussian94 basis-set files from basissetexchange.org (+ README)
+backend/src/             HeH+ in STO-nG: linalg, integrals, scf, fci, report
+                         the input and the results: calculation, api, molecular (driver, size and time
+                           estimates), job (cancel, progress), jobs (job types, scans), output (output file)
+                         molecules and basis sets: molecule, structure_file (.xyz, Gaussian inputs), basis,
+                           ecp (14.0), symmetry (point groups, species), constants (CODATA 2018, AME 2020)
+                         integrals: gto_integrals, gto_derivatives, mo_integrals
+                         Hartree-Fock: rhf, rhf_derivatives; 15.0: scf_open (UHF, ROHF),
+                           scf_open_derivatives, scf_open_hessian; 28.0: scf_stability
+                         Full-CI: ci; coupled cluster (closed shells): cc_closed_shell (CCSD, (T)),
+                           cc_general (CCSDT, CCSDTQ), cc_estimate, cc_gradient, cc_hessian
+                         spin-orbital engine (15.0; MPn, CI, QCI, open-shell CC): so_engine, so_methods,
+                           so_derivatives, uhf_correlated, open_shell_correlated
+                         derivatives in general: gradient, correlated_gradient, correlated_hessian, hessian
+                         internal_coordinates, optimizer (RFO, BFGS, GEDIIS, transition states), frequencies
+                         orbitals (orbital sets, grids, isosurfaces)
+                         analytic solutions: hydrogen (25.0: H; 27.0: the hydrogen-like ions), h2plus (27.0:
+                           H2+ in prolate spheroidal coordinates, curves, LCAO, surfaces)
+                         nuclear motion (20.0): nuclear_motion, cvrqd (the potential energy surfaces)
+                         tools: gemm, accelerators (15.0: cuBLAS, hipBLAS, CPU BLAS), tensor, helpers
 backend/cli/main.cpp     developer command-line tool `psilab-json` (flags / JSON)
 backend/cli/psilab*      terminal version `psilab` (text input file -> text output file)
-examples/                example input files for `psilab` (heh.inp, h2o.inp)
-backend/tests/           test programs (CTest; 14.0: test_basis_sets.cpp), reference data in tests/data/
-reference/               the verified Python reference (HeH+); PySCF reference scripts (H2, LiH, H2O,
-                         H2O2, NH3; scans, transition states, orbitals; 14.0 Pople and def2 sets)
+backend/tests/           test programs (CTest), reference data in tests/data/
+backend/tools/           cc_diagrams.py and so_equations.py (generate and verify the coupled-cluster and
+                         spin-orbital equations), sto_ng.py (STO-1G), basis_identity.py (built-in Gaussian sets),
+                         cvrqd/ (Fortran 77 -> C++ translation of the surfaces), nuclear_memory_check.py
+basis/                   Gaussian94 basis-set files from basissetexchange.org (+ README)
+examples/                input and structure files for `psilab`; examples/outputs/: complete output files
+reference/               hartree_fock_sto3g.py, the verified Python reference (HeH+); pyscf_*.py, the PySCF
+                         reference scripts; so_brute_force.py (every correlated method from its definition);
+                         nuclear_motion/ (the original program and the Fortran surfaces)
+app/                     the SwiftUI app, its unit tests and icon (see App sources)
+xcode/                   XcodeGen project, UI smoke test
+docs/                    review of version 27.0, open issues, handover notes
 third_party/nlohmann/    json.hpp (MIT)
 CMakeLists.txt           library + CLI + tests (for testing; Xcode compiles the sources directly)
 ```
@@ -2913,7 +3091,7 @@ CMakeLists.txt           library + CLI + tests (for testing; Xcode compiles the 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
-ctest --test-dir build --output-on-failure
+ctest --test-dir build --output-on-failure            # -LE long leaves out the long tests (label `long`)
 ```
 
 ```bash
@@ -2968,7 +3146,21 @@ char* psilab_job_progress_text(const psilab_job* job);
       // "Optimisation step 4 · E = -76.0418435426 E_h · max force 1.10e-04",
       // "Hessian: displacement 3 of 6 (S2 -)", "Orbital response iteration 7 · residual 3.1e-06"
 void  psilab_job_free(psilab_job* job);      // after psilab_run_job has returned
+
+// 9.0: an .xyz file or a Gaussian input, given as text -> JSON (see Custom molecules)
+char* psilab_parse_structure(const char* text, const char* hint);
+
+// 20.0: nuclear motion; a job handle gives progress, cancellation and the output file as above
+char* psilab_nuclear_run_job(const char* input_json, psilab_job* job);
+char* psilab_nuclear_estimate(const char* input_json);    // {"dimension","nonzeros","memoryMB","refusal"}
+char* psilab_nuclear_export(const char* request_json);    // 21.0: levels, eigenvectors, start vector as text
 ```
+
+The orbital functions (8.0) follow [below](#output-json). The analytic solutions have functions of their
+own, described in the header: `psilab_hydrogen_radial`, `psilab_hydrogen_angular` and
+`psilab_hydrogen_surface` (25.0), `psilab_hydrogenic_radial` and `psilab_hydrogenic_surface` (27.0, with the
+nuclear charge Z), `psilab_h2plus` (27.0; JSON tasks `states`, `curves`, `functions`, `plane`) and
+`psilab_h2plus_surface`. The header also lists the input keys and results of the nuclear-motion functions.
 
 The app polls `psilab_job_progress` four times a second for the progress line of the sidebar.
 The output buffer of a job is a string guarded by a mutex inside the job handle: the calculation
@@ -2997,15 +3189,16 @@ above unchanged):
 ```
 
 `R` is in bohr (H₂O: O–H) and defaults to the experimental equilibrium bond length; `angle`
-(degrees, H₂O) defaults to 104.52; `method` is `"RHF"` (also `"HF"`), `"CCSD"`, `"CCSD(T)"`,
-`"CCSDT"`, `"CCSDTQ"` or `"FCI"` (the correlated methods follow RHF); `fciMemoryMB` is the
-memory limit of Full-CI and coupled cluster;
+(degrees, H₂O) defaults to 104.52; `method` is `"HF"` (`"RHF"`, `"UHF"`, `"ROHF"`), `"CCSD"`, `"CCSD(T)"`,
+`"CCSDT"`, `"CCSDTQ"`, `"FCI"` or (15.0) `"MP2"` … `"MP5"`, `"CISD"`, `"CISDT"`, `"CISDTQ"`, `"QCISD"`,
+`"QCISD(T)"`, `"QCISDT"`, `"QCISDTQ"`, also with the prefix of the reference (`"UMP2"`, `"ROCCSD(T)"`);
+`fciMemoryMB` is the memory limit of Full-CI and coupled cluster;
 `basisDirectory` defaults to `$PSILAB_BASIS_DIR` or the compiled-in source folder. With
 `"estimateOnly":true` only the molecule, the basis set, the size and time estimate, the warnings
 and (for a Full-CI or coupled-cluster calculation that is not possible) the refusal are
 returned, without an error.
 
-Version 5.0 adds the job keys (H₂, LiH, H₂O; HeH⁺ only runs the energy job):
+Version 5.0 adds the job keys (the Szabo–Ostlund calculation of HeH⁺ only runs the energy job):
 
 ```json
 {"job":"opt+freq+sp","spMethod":"CCSD(T)","spBasis":"aug-cc-pVTZ",
@@ -3032,9 +3225,28 @@ X–H bond (bohr) and `angle` the O–O–H or H–N–H angle. `job` may also b
 also `"Opt=TS"`), `"ts+freq"` (8) or `"ts+freq+sp"` (9). `scan` is Gaussian's ModRedundant line
 `[B|A|D] N1 N2 [N3 [N4]] S nsteps stepsize` (step in Å or degrees; without the letter the number
 of atoms gives the type), `scanStart` the first value in Å or degrees (default: the input
-geometry's). `tsHessian` is `"calcfc"` or `"calcall"`, `eigenTest` `true` or `false`. For
+geometry's). `tsHessian` is `"calcfc"`, `"calcall"` or (15.0) `"recalcfc"`, `eigenTest` `true` or `false`. For
 `"molecule":"HeH+"`, `"basis"` selects the calculation: a correlation-consistent set the general
-one, `"STO-1G"`, `"STO-2G"` or `"STO-3G"` (or no basis) the Szabo–Ostlund one.
+one, `"STO-1G"`, `"STO-2G"` or `"STO-3G"` (or no basis) the Szabo–Ostlund one (15.0: unless
+`"szaboOstlund"` is `false`).
+
+Later versions add:
+
+```json
+{"molecule":"custom","title":"water","charge":0,"multiplicity":1,
+ "atoms":[{"symbol":"O","x":0,"y":0,"z":0.1173},{"symbol":"H","x":0,"y":0.7572,"z":-0.4692},
+          {"symbol":"H","x":0,"y":-0.7572,"z":-0.4692}],
+ "basis":"6-31G*","method":"QCISD(T)","reference":"RHF","job":"opt+freq",
+ "hessian":"analytic","initialHessian":"auto","optHessian":"recalcfc","recalcFC":3,
+ "optAlgorithm":"rfo","scfStability":"check"}
+```
+
+`atoms` (Å) and `title` describe a custom molecule (9.0); `charge` and `multiplicity` (15.0) apply to every
+molecule and default to its own; `reference` (15.0) is `"RHF"`, `"UHF"` or `"ROHF"` (default: RHF for
+closed-shell singlets, UHF otherwise, ROHF for open-shell Full-CI). `hessian` (`"analytic"` or `"numerical"`)
+and `initialHessian` (`"auto"`, `"analytic"` or `"model"`) are those of 10.0. `optHessian` (15.0) is
+`"auto"`, `"calcfc"`, `"calcall"` or `"recalcfc"`, `recalcFC` the N of `"recalcfc"`, also for `tsHessian`;
+`optAlgorithm` `"rfo"` or `"gediis"`. `scfStability` (28.0) is `"check"`, `"follow"` or `"off"`.
 
 #### Output JSON
 
@@ -3111,7 +3323,7 @@ A refused calculation (e.g. LiH/aug-cc-pCV5Z, Full-CI for H₂O, CCSDTQ for H₂
 reason is also in `refusal`. `correlationEnergy` and `ccEnergy` exclude (T); `totalEnergy`
 includes it.
 
-Version 5.0 adds, for H₂, LiH and H₂O (`null` where the job has no such step):
+Version 5.0 adds (`null` where the job has no such step):
 
 ```text
   "job": {"type","title","termination":"normal"|"error"|"refused"|"estimate",
@@ -3177,6 +3389,25 @@ Geometries (`geometry`, `initialGeometry`, …) of H₂O₂ also give `ROO`, `R1
 `angle2` and `dihedral`, those of NH₃ `R1`–`R3`, `angle1`–`angle3` and `pyramidal`
 (360° − ΣH–N–H).
 
+Versions 15.0 and 28.0 add the open shells and the methods of the spin-orbital engine:
+
+```text
+  "molecule": {..., "multiplicity","formula","title","reference","custom","preset"},
+  "reference": "RHF" | "UHF" | "ROHF",
+  "rhf": {..., "reference","multiplicity","alphaElectrons","betaElectrons","S2","S2Exact",   // the SCF of
+          "orbitalEnergiesBeta","homoBeta","lumoBeta"},                                    // any reference
+  "estimate": {..., "stabilitySeconds",
+          "correlated": {"method","engine","amplitudes","memoryMB","seconds","feasible","reason"} | null},
+  "correlated": {"method","label","reference","referenceEnergy","converged","iterations",   // MPn, CI, QCI,
+          "terms":[{"label","value"}],                                                     // open-shell CC
+          "correlationEnergy","totalEnergy","t1Diagnostic",
+          "amplitudes":[{"name","rank","count","norm"}],
+          "history":[{"iteration","stage","totalEnergy","deltaE","residual"}],"seconds"} | null,
+  "scfStability": {"mode","reference","stable","eigenvalues","energy","lowerSolutionFound",
+          "lowestEnergy","energyLowering","lowestReference","lowestSolutionStable","followed",
+          "steps","seconds"} | null                                                        // 28.0
+```
+
 Version 8.0 adds the molecular orbitals:
 
 ```text
@@ -3186,8 +3417,8 @@ Version 8.0 adds the molecular orbitals:
                    "coefficients":[[AO coefficients] per orbital]}]}
 ```
 
-`orbitals` (also for HeH⁺ in STO-nG, then with the two Szabo–Ostlund orbitals;
-`null` for an estimate or a refused calculation) belongs to the final calculation of the job: the
+`orbitals` (also for HeH⁺ in STO-nG, then with the two Szabo–Ostlund orbitals; 28.0: for UHF one set each
+of alpha and beta orbitals; `null` for an estimate or a refused calculation) belongs to the final calculation of the job: the
 shells' `coefficients` include the normalisation of the primitives and of the contraction, the
 functions of a shell are the real solid harmonics m = −l … l from `first` on (14.0: with
 `"pure": false` the (l+1)(l+2)/2 Cartesian functions xx, xy, xz, yy, yz, zz …, each normalised —
@@ -3268,12 +3499,14 @@ section, charge and multiplicity, labels such as `C1`, `C(Fragment=1)`, freeze c
 Z-matrices, ghost and dummy atoms are refused with the line number. Every element (Z = 1 … 118) can
 be read; masses are those of the most abundant isotope (AME 2020 up to Kr).
 
-**Basis sets.** The eight Gaussian94 files now contain every element the Basis Set Exchange defines
+**Basis sets.** The eight Gaussian94 files of 9.0 (aug-cc-pVXZ, aug-cc-pCVXZ) contain every element the Basis Set Exchange defines
 among H–Ar and Sc–Kr (see [`basis/README.md`](basis/README.md)); Sc–Zn stop at aug-cc-pVQZ (their 5Z
-sets need i functions). K and Ca have no aug-cc-pVXZ sets; elements beyond Kr need effective core
-potentials (aug-cc-pVXZ-PP), which ΨLab does not implement — such molecules are refused with this
-explanation. RHF needs a closed-shell singlet: an odd number of electrons or a multiplicity other
-than 1 is refused (change the charge).
+sets need i functions). K and Ca have no aug-cc-pVXZ sets, and beyond Kr these sets need effective core
+potentials (aug-cc-pVXZ-PP), which ΨLab does not have: such molecules are refused with this
+explanation, and the def2 sets (14.0) take their place, with their
+[effective core potentials](#effective-core-potentials-140), up to Rn and Lr. Open shells (15.0): any
+multiplicity that fits the number of electrons, with a UHF or ROHF reference; until 14.0 only closed-shell
+singlets were accepted.
 
 **General code paths.** The built-in molecules have Z-matrix coordinates for their numerical
 derivatives; a custom molecule (atoms in any order) uses the Cartesian directions orthogonal to the
@@ -3282,7 +3515,7 @@ numerical gradient takes 2(3N − 6) energies and a numerical Hessian 2(3N − 6
 The Hessian is completed exactly in the rigid-motion space by invariance — H t = 0 for a translation
 and H (n × (x − c)) = n × g for a rotation — so it is correct also away from a stationary point; the
 atomic polar tensor is completed likewise (a translation changes μ by the charge times the shift, a
-rotation by n × (μ − Q c)). Numerical Hessians from energies (CCSDT, CCSDTQ) are refused for custom
+rotation by n × (μ − Q c)). Numerical Hessians from energies (closed-shell CCSDT, CCSDTQ) are refused for custom
 molecules of three or more atoms (use CCSD(T) for the Hessian). The point group is found from the
 symmetry operations (C2 … C8, S3 … S8, reflections, inversion; candidate axes from atoms, pairs and
 triangles of equivalent atoms and the principal axes): C1 … Oh and C∞v, D∞h, with the rotational
@@ -3305,15 +3538,18 @@ use the relaxed scan for custom molecules.
 
 ### Pople and def2 basis sets (version 14.0)
 
-ΨLab 14.0 adds 25 basis sets to the eight correlation-consistent ones; the library
-(`basis_set_library()` in `basis.cpp`) has 33 sets in five families:
+ΨLab 14.0 adds 25 basis sets to the eight correlation-consistent ones; with STO-nG (15.0) and the cc-pVXZ
+and cc-pCVXZ sets (16.0) the library (`basis_set_library()` in `basis.cpp`) has 44 sets in eight families:
 
 | Family | Sets | Function types | Elements (ΨLab) |
 |---|---|---|---|
+| Pople STO-nG (15.0) | STO-1G, STO-2G, STO-3G | s and p (STO-2G, STO-3G also spherical d) | STO-1G: H–Ca; STO-2G, STO-3G: H–Xe |
 | Pople 6-31G | 6-31G, 6-31G\*, 6-31+G, 6-31+G\*, 6-31+G\*\*, 6-31++G\*, 6-31++G\*\* | Cartesian d (6D), spherical f (7F) | 6-31G, 6-31G\*: H–Kr; the diffuse sets H–Ar |
 | Pople 6-311G | 6-311G, 6-311G\*, 6-311+G, 6-311+G\*, 6-311+G\*\*, 6-311++G\*, 6-311++G\*\*, 6-311++G(2d,2p), 6-311++G(3df,3pd) | spherical (5D, 7F) | 6-311G, 6-311G\*: H–Ca, Ga–Kr, I; 6-311+G…: H–Ca; 6-311++G…: H, Li–Ca; (3df,3pd): H, Li–Ar |
 | Karlsruhe def2 | def2-SVP, def2-mTZVP, def2-mTZVPP, def2-TZVP, def2-TZVPP, def2-TZVPPD, def2-QZVP, def2-QZVPP, def2-QZVPPD | spherical (5D, 7F) | H–Rn (TZVPPD, QZVPPD: H–La, Hf–Rn; mTZVP, mTZVPP also Th–Lr), with ECPs from Rb on |
+| Dunning (16.0) | cc-pVDZ … cc-pV5Z | spherical | H–Ar, Ca–Kr (5Z: H–Ar, Ca, Ga–Kr) |
 | Dunning | aug-cc-pVDZ … aug-cc-pV5Z | spherical | H–Ar, Sc–Kr (not K, Ca) |
+| Dunning core-valence (16.0) | cc-pCVDZ … cc-pCV5Z | spherical | Li–Ar, Ca (5Z: B–Ar, Ca; H, He: cc-pVXZ) |
 | Dunning core-valence | aug-cc-pCVDZ … aug-cc-pCV5Z | spherical | Li–Ar (H, He: aug-cc-pVXZ) |
 
 - **Names**: any case; Gaussian's notation for the Pople polarisation functions, `6-31G(d)` =
@@ -3354,7 +3590,7 @@ Number of basis functions (6D for the 6-31G family):
 | def2-TZVPPD | 34 | 34 | 39 | 74 | 88 | 114 |
 | def2-QZVPPD | 66 | 66 | 68 | 132 | 162 | 198 |
 
-(all 25 sets: [`basis/README.md`](basis/README.md)).
+(all sets: [`basis/README.md`](basis/README.md)).
 
 #### Effective core potentials (14.0)
 
@@ -3425,7 +3661,8 @@ to spherical f functions):
 
 The SwiftUI sources of ΨLab are in `app/PsiLab/`, the app icon in `app/PsiLab/Assets.xcassets`
 (regenerated by `app/icon/make_icon.py`, master image `app/icon/AppIcon-1024.png`), and the
-XcodeGen project spec in `xcode/project.yml`. See [`app/SETUP.md`](app/SETUP.md) for building.
+XcodeGen project spec in `xcode/project.yml`; the unit tests are in `app/PsiLabTests`, the UI smoke test is
+`xcode/ci/ui_smoke.sh`. See [`app/SETUP.md`](app/SETUP.md) for building.
 
 ## Continuous integration
 
@@ -3458,7 +3695,11 @@ XcodeGen project spec in `xcode/project.yml`. See [`app/SETUP.md`](app/SETUP.md)
   GitHub disables the schedule of a public repository after 60 days without activity in it;
   *Actions* ▸ *backend* ▸ *Enable workflow* turns it on again.
 - `.github/workflows/app.yml` builds the universal ΨLab app on a `macos-26` runner (XcodeGen +
-  Xcode), checks that the basis-set files are inside the bundle, runs a UI smoke test (launch, all
+  Xcode), checks that the basis-set files are inside the bundle, runs a UI smoke test in four parts
+  (`xcode/ci/ui_smoke.sh`: the analytic solutions, H₃⁺ from the sidebar and nuclear motion; HeH⁺, menus,
+  H₂, LiH and H₂O, coupled cluster, jobs, scans and transition states; orbitals, custom molecules, Hessians,
+  3D viewer, opened output files and basis sets; open shells, the start-up window, geometries and the
+  nuclear-motion example): launch, all
   tabs, potential-curve scans, menus, light and dark appearance; H₂O RHF, LiH Full-CI, an H₂ curve,
   the refused Full-CI of H₂O, a long-calculation warning, H₂O CCSD(T), the open method menu, LiH
   CCSDT and the refused CCSDTQ of H₂O/aug-cc-pVTZ; for 5.0 the open job menu, an H₂O RHF
@@ -3470,18 +3711,23 @@ XcodeGen project spec in `xcode/project.yml`. See [`app/SETUP.md`](app/SETUP.md)
   optimisation + frequencies, the relaxed torsion scan of H₂O₂ (also played), the transition
   states of NH₃ and H₂O₂ (CalcAll), the scan settings of NH₃, the refused TS search of LiH; for 8.0
   the orbitals (isosurfaces of the H₂O HOMO and LUMO, a contour plot of NH₃, the natural orbitals of
-  HeH⁺ Full-CI, the Szabo–Ostlund orbitals of HeH⁺), selected with launch arguments
+  HeH⁺ Full-CI, the Szabo–Ostlund orbitals of HeH⁺). The calculations are selected with launch arguments
   `-psilabMolecule`, `-psilabBasis`, `-psilabMethod`, `-psilabJob`, `-psilabSPMethod`,
   `-psilabSPBasis`, `-psilabR` (Å), `-psilabAngle`, `-psilabROO` (Å), `-psilabDihedral`,
   `-psilabScan`, `-psilabScanStart`, `-psilabTSHessian`, `-psilabEigenTest`, `-psilabTab`,
   `-psilabOrbital`, `-psilabOrbitalSet`, `-psilabOrbitalView`, `-psilabIsovalue`,
-  `-psilabAutoRun`, `-psilabPlaySteps`, (13.0) `-psilabOpenOutput` (opens an output file at launch,
+  `-psilabAutoRun`, `-psilabPlaySteps`, `-psilabStructure`, `-psilabStructureName` and
+  `-psilabSaveOptimized`, `-psilabHessian` and `-psilabInitialHessian`, `-psilabCharge`,
+  `-psilabMultiplicity`, `-psilabReference`, `-psilabOptHessian`, `-psilabRecalcFC` and `-psilabGEDIIS`,
+  `-psilabCalculation nuclear` with `-psilabNuclearNs1`, `-psilabNuclearNp`, `-psilabNuclearJmax`,
+  `-psilabNuclearLevels`, `-psilabNuclearSolver` and others of this prefix, `-psilabExact`,
+  `-psilabShell` and `-psilabPhi`, (13.0) `-psilabOpenOutput` (opens an output file at launch,
   without a calculation; the app is sandboxed, so the path must lie in its container: the smoke test
   copies the example output of H₂O CCSD opt+freq there and shows its Summary, Optimisation,
   Frequencies and Orbitals pages), (17.0) `-psilabSzaboOstlund` (HeH⁺ in STO-nG as the
-  Szabo–Ostlund calculation; without any `-psilab…` argument the app opens with the H₂ example)
-  and the viewer settings `-viewer3D.*` (12.0); screenshots on the runner's 1024-pt-wide screen,
-  where the window has its minimum width of 1000 pt) and publishes the **ΨLab-app** download.
+  Szabo–Ostlund calculation; without any `-psilab…` argument the app opens with the hydrogen atom)
+  and the viewer settings `-viewer3D.*` (12.0). The screenshots are taken on the runner's 1024-pt-wide screen,
+  where the window has its minimum width of 1000 pt. The workflow then publishes the **ΨLab-app** download.
 - **Unit tests** (28.0, review of 27.0, R-14): `app/PsiLabTests` is an XCTest bundle hosted by the
   app (`@testable import PsiLab`). `app.yml` builds it (`xcodebuild build-for-testing`, Debug) and
   runs it (`test-without-building`) before the Release build and the UI smoke test; a failing test
