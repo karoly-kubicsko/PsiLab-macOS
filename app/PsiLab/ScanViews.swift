@@ -327,7 +327,7 @@ struct RelaxedScanView: View {
                     Text("Point").gridColumnAlignment(.leading)
                     Text("Target")
                     Text("Measured")
-                    Text("Energy (E_h)")
+                    LaTeX.heading("Energy (E_h)")
                     Text("ΔE (kcal/mol)")
                     if scan.relaxed {
                         Text("Steps")

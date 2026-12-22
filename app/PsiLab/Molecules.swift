@@ -313,7 +313,7 @@ nonisolated enum MethodChoice: String, CaseIterable, Identifiable, Sendable {
     case mp4 = "MP4"
     case mp5 = "MP5"
     case cisd = "CISD"
-    case cisdT = "CISD(T)"
+    case cisdT = "CISD(T)"   // 29.0: not offered any more (see allCases); names old output files
     case cisdt = "CISDT"
     case cisdtq = "CISDTQ"
     case qcisd = "QCISD"
@@ -328,11 +328,14 @@ nonisolated enum MethodChoice: String, CaseIterable, Identifiable, Sendable {
 
     var id: String { rawValue }
 
+    /// 29.0: the methods the app offers: those of the menu. CISD(T) is not among them.
+    static var allCases: [MethodChoice] { families.flatMap(\.methods) }
+
     /// The sections of the method menu.
     static let families: [MethodFamily] = [
         MethodFamily(title: "Hartree–Fock", methods: [.hf]),
         MethodFamily(title: "Møller–Plesset perturbation theory", methods: [.mp2, .mp3, .mp4, .mp5]),
-        MethodFamily(title: "Configuration interaction", methods: [.cisd, .cisdT, .cisdt, .cisdtq]),
+        MethodFamily(title: "Configuration interaction", methods: [.cisd, .cisdt, .cisdtq]),
         MethodFamily(title: "Quadratic configuration interaction", methods: [.qcisd, .qcisdT, .qcisdt, .qcisdtq]),
         MethodFamily(title: "Coupled cluster", methods: [.ccsd, .ccsdT, .ccsdt, .ccsdtq]),
         // 16.0: Full-CI, the exact limit of every method above, at the end of the menu

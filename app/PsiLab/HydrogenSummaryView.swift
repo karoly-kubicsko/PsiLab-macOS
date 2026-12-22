@@ -3,7 +3,7 @@
 //  PsiLab
 //
 //  ΨLab 25.0: the Summary tab of the opening window: the Schrödinger equation of the hydrogen atom
-//  and its analytic solution (after the lecture notes Theoretical Chemistry, sections 1.5–1.6):
+//  and its analytic solution:
 //  the Hamiltonian (SI and atomic units), the whole equation in spherical coordinates, the
 //  separation ψ = R(r) Y_l^m(ϑ, φ), the radial equation, the energy levels E_n = −1/(2n²) E_h, the
 //  quantum numbers and the degeneracy, the eigenfunctions in general and in closed form up to
@@ -31,8 +31,8 @@ struct HydrogenSummaryView: View {
                          : "\(ion) ion (hydrogen-like, Z = \(Z)) · analytic solution of the Schrödinger equation")
                         .font(.title2.weight(.semibold))
                     Text(Z == 1
-                         ? "Job: Exact solution of the Schrödinger equation · Method: Analytical solution. Atomic units (bohr, hartree), the nucleus fixed (infinite mass), Z = 1. Methods ▸ Analytic shows the spectrum, the radial functions, the directional diagrams and the |ψ|² surfaces up to n = 10. Another job and method of the sidebar (e.g. Energy with HF) compute the H atom numerically in a basis set."
-                         : "Job: Exact solution of the Schrödinger equation · Method: Analytical solution. \(IonData.name(Z: Z).capitalized) with charge +\(Z - 1) has one electron: a hydrogen-like ion, solved exactly as the H atom with the nuclear charge Z = \(Z). Atomic units (bohr, hartree), the nucleus fixed (infinite mass), non-relativistic. Methods ▸ Analytic shows the spectrum, the radial functions, the directional diagrams and the |ψ|² surfaces up to n = 10. Another job and method of the sidebar (e.g. Energy with HF) compute \(ion) numerically in a basis set.")
+                         ? "Job: Exact solution of the Schrödinger equation · Method: Analytic Solution. Atomic units (bohr, hartree), the nucleus fixed (infinite mass), Z = 1. Methods ▸ Analytic shows the spectrum, the radial functions, the directional diagrams and the |ψ|² surfaces up to n = 10. Another job and method of the sidebar (e.g. Energy with HF) compute the H atom numerically in a basis set."
+                         : "Job: Exact solution of the Schrödinger equation · Method: Analytic Solution. \(IonData.name(Z: Z).capitalized) with charge +\(Z - 1) has one electron: a hydrogen-like ion, solved exactly as the H atom with the nuclear charge Z = \(Z). Atomic units (bohr, hartree), the nucleus fixed (infinite mass), non-relativistic. Methods ▸ Analytic shows the spectrum, the radial functions, the directional diagrams and the |ψ|² surfaces up to n = 10. Another job and method of the sidebar (e.g. Energy with HF) compute \(ion) numerically in a basis set.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -66,9 +66,9 @@ struct HydrogenSummaryView: View {
                 section("The Schrödinger equation") {
                     equation(#"\hat{H}\Psi(r,\vartheta,\varphi) = E\,\Psi(r,\vartheta,\varphi)"#)
                     note("In spherical coordinates (x = r sin ϑ cos φ, y = r sin ϑ sin φ, z = r cos ϑ) the whole equation reads")
-                    equation(#"-\frac{1}{2}\left[\frac{1}{r^2}\frac{\partial}{\partial r}\left(r^2\frac{\partial\Psi}{\partial r}\right) + \frac{1}{r^2\,\mathrm{sin}\,\vartheta}\frac{\partial}{\partial\vartheta}\left(\mathrm{sin}\,\vartheta\frac{\partial\Psi}{\partial\vartheta}\right) + \frac{1}{r^2\,\mathrm{sin}^2\vartheta}\frac{\partial^2\Psi}{\partial\varphi^2}\right] - \frac{"# + zSymbol + #"}{r}\Psi = E\,\Psi"#)
+                    equation(#"-\frac{1}{2}\left[\frac{1}{r^2}\frac{\partial}{\partial r}\left(r^2\frac{\partial\Psi}{\partial r}\right) + \frac{1}{r^2\sin\vartheta}\frac{\partial}{\partial\vartheta}\left(\sin\vartheta\frac{\partial\Psi}{\partial\vartheta}\right) + \frac{1}{r^2\sin^2\vartheta}\frac{\partial^2\Psi}{\partial\varphi^2}\right] - \frac{"# + zSymbol + #"}{r}\Psi = E\,\Psi"#)
                     note("With the operator of the square of the angular momentum")
-                    equation(#"\hat{l}^2 = -\hbar^2\left[\frac{1}{\mathrm{sin}\,\vartheta}\frac{\partial}{\partial\vartheta}\left(\mathrm{sin}\,\vartheta\frac{\partial}{\partial\vartheta}\right) + \frac{1}{\mathrm{sin}^2\vartheta}\frac{\partial^2}{\partial\varphi^2}\right],\qquad \hat{l}_z = -i\hbar\frac{\partial}{\partial\varphi}"#)
+                    equation(#"\hat{l}^2 = -\hbar^2\left[\frac{1}{\sin\vartheta}\frac{\partial}{\partial\vartheta}\left(\sin\vartheta\frac{\partial}{\partial\vartheta}\right) + \frac{1}{\sin^2\vartheta}\frac{\partial^2}{\partial\varphi^2}\right],\qquad \hat{l}_z = -i\hbar\frac{\partial}{\partial\varphi}"#)
                     note("the Hamiltonian is")
                     equation(#"\hat{H} = -\frac{1}{2}\left[\frac{\partial^2}{\partial r^2} + \frac{2}{r}\frac{\partial}{\partial r} - \frac{\hat{l}^2}{r^2}\right] - \frac{"# + zSymbol + "}{r}")
                 }
@@ -78,7 +78,7 @@ struct HydrogenSummaryView: View {
                     equation(#"\left[\hat{H},\hat{l}^2\right] = 0,\qquad \left[\hat{H},\hat{l}_z\right] = 0\qquad \Rightarrow \qquad \Psi(r,\vartheta,\varphi) = R(r)\,Y_l^m(\vartheta,\varphi)"#)
                     equation(#"\hat{l}^2\,Y_l^m = l(l+1)\hbar^2\,Y_l^m,\qquad \hat{l}_z\,Y_l^m = m\hbar\,Y_l^m"#)
                     note("What is left is an equation for the radial function, with the effective potential V_{eff} (Coulomb attraction and, for l ≠ 0, the centrifugal term):")
-                    equation(#"\left[-\frac{1}{2}\frac{d^2}{dr^2} - \frac{1}{r}\frac{d}{dr} + \frac{l(l+1)}{2r^2} - \frac{"# + zSymbol + #"}{r}\right]R(r) = E\,R(r),\qquad V_{\mathrm{eff}}(r) = -\frac{"# + zSymbol + #"}{r} + \frac{l(l+1)}{2r^2}"#)
+                    equation(#"\left[-\frac{1}{2}\frac{\mathrm{d}^2}{\mathrm{d}r^2} - \frac{1}{r}\frac{\mathrm{d}}{\mathrm{d}r} + \frac{l(l+1)}{2r^2} - \frac{"# + zSymbol + #"}{r}\right]R(r) = E\,R(r),\qquad V_{\mathrm{eff}}(r) = -\frac{"# + zSymbol + #"}{r} + \frac{l(l+1)}{2r^2}"#)
                 }
 
                 section("Energy levels and quantum numbers") {
@@ -110,35 +110,36 @@ struct HydrogenSummaryView: View {
                 }
 
                 section("Eigenfunctions") {
-                    // 26.0: as the lecture notes (p. 31): R_nl and Y_l^m unnormalised, N the normalisation
-                    equation(#"\Psi_{nlm}(r,\vartheta,\varphi) = N\,R_{nl}(r)\,Y_l^m(\vartheta,\varphi) = N\,r^l L_{nl}(r)\,e^{-r/n}\,P_l^{|m|}(\mathrm{cos}\,\vartheta)\,e^{im\varphi}"#)
+                    // 26.0: R_nl and Y_l^m unnormalised, N the normalisation
+                    // 29.0: e^{−Zr/n} for the ions (this line printed e^{−r/n} for every Z)
+                    equation(#"\Psi_{nlm}(r,\vartheta,\varphi) = N\,R_{nl}(r)\,Y_l^m(\vartheta,\varphi) = N\,r^l L_{nl}(r)\,e^{-"# + (Z == 1 ? "" : "Z") + #"r/n}\,P_l^{|m|}(\cos\vartheta)\,e^{im\varphi}"#)
                     if Z == 1 {
-                        equation(#"R_{nl}(r) = \left(\frac{2r}{n}\right)^l e^{-r/n}\,L_{n-l-1}^{2l+1}\left(\frac{2r}{n}\right),\qquad Y_l^m(\vartheta,\varphi) = P_l^{|m|}(\mathrm{cos}\,\vartheta)\,e^{im\varphi}"#)
+                        equation(#"R_{nl}(r) = \left(\frac{2r}{n}\right)^l e^{-r/n}\,L_{n-l-1}^{2l+1}\left(\frac{2r}{n}\right),\qquad Y_l^m(\vartheta,\varphi) = P_l^{|m|}(\cos\vartheta)\,e^{im\varphi}"#)
                     } else {
-                        equation(#"R_{nl}(r) = \left(\frac{2Zr}{n}\right)^l e^{-Zr/n}\,L_{n-l-1}^{2l+1}\left(\frac{2Zr}{n}\right),\qquad Y_l^m(\vartheta,\varphi) = P_l^{|m|}(\mathrm{cos}\,\vartheta)\,e^{im\varphi}"#)
+                        equation(#"R_{nl}(r) = \left(\frac{2Zr}{n}\right)^l e^{-Zr/n}\,L_{n-l-1}^{2l+1}\left(\frac{2Zr}{n}\right),\qquad Y_l^m(\vartheta,\varphi) = P_l^{|m|}(\cos\vartheta)\,e^{im\varphi}"#)
                     }
                     note("N, the normalisation factor, follows from ∫|Ψ|² dV = ∫∫∫ |Ψ|² r² sin ϑ dr dϑ dφ = 1; it is the product of the radial and the angular factor:")
                     equation(#"N = N_{nl}\,N_{lm},\qquad N_{nl} = \sqrt{\left(\frac{2"# + (Z == 1 ? "" : "Z") + #"}{n}\right)^3\frac{(n-l-1)!}{2n\,(n+l)!}},\qquad N_{lm} = \sqrt{\frac{2l+1}{4\pi}\,\frac{(l-|m|)!}{(l+|m|)!}}"#)
                     note("N_{nl}R_{nl}(r) is the normalised radial function (∫ N_{nl}²R_{nl}² r² dr = 1; Methods ▸ Analytic plots it) and N_{lm}Y_l^m the normalised spherical harmonic (∫ |N_{lm}Y_l^m|² sin ϑ dϑ dφ = 1).")
                     note("with the associated Laguerre polynomials (degree n − l − 1: n − l − 1 radial nodes) and the associated Legendre functions (l angular nodes):")
-                    equation(#"L_k^{\alpha}(\rho) = \sum_{j=0}^{k}(-1)^j\frac{(k+\alpha)!}{(k-j)!\,(\alpha+j)!\,j!}\,\rho^j,\qquad P_l^{|m|}(x) = \left(1-x^2\right)^{|m|/2}\frac{d^{|m|}}{dx^{|m|}}P_l(x)"#)
+                    equation(#"L_k^{\alpha}(\rho) = \sum_{j=0}^{k}(-1)^j\frac{(k+\alpha)!}{(k-j)!\,(\alpha+j)!\,j!}\,\rho^j,\qquad P_l^{|m|}(x) = (1-x^2)^{|m|/2}\,\frac{\mathrm{d}^{|m|}}{\mathrm{d}x^{|m|}}P_l(x)"#)
                     note(Z == 1
-                         ? "e^{−r/n}: orbitals of larger n fall off more slowly; r^l: for l ≠ 0 the function vanishes at the nucleus. The phase convention of the lecture notes (no Condon–Shortley factor (−1)^m) is used throughout."
-                         : "e^{−Zr/n}: orbitals of larger n fall off more slowly, those of larger Z faster; r^l: for l ≠ 0 the function vanishes at the nucleus. The phase convention of the lecture notes (no Condon–Shortley factor (−1)^m) is used throughout.")
-                    Text(Z == 1 ? "The eigenfunctions up to n = 3 (cf. the lecture notes, p. 32)" : "The eigenfunctions of \(ion) up to n = 3 (Z = \(Z) inserted)")
+                         ? "e^{−r/n}: orbitals of larger n fall off more slowly; r^l: for l ≠ 0 the function vanishes at the nucleus. The functions are written without the Condon–Shortley phase factor (−1)^m throughout."
+                         : "e^{−Zr/n}: orbitals of larger n fall off more slowly, those of larger Z faster; r^l: for l ≠ 0 the function vanishes at the nucleus. The functions are written without the Condon–Shortley phase factor (−1)^m throughout.")
+                    Text(Z == 1 ? "The eigenfunctions up to n = 3" : "The eigenfunctions of \(ion) up to n = 3 (Z = \(Z) inserted)")
                         .font(.headline)
                         .padding(.top, 6)
                     formulaTable(n: 3, real: false)
-                    Text(Z == 1 ? "Ψ₃₀₀ is normalised with 1/(81√(3π)); the lecture notes print 2/(81√(3π)), whose square integrates to 4."
-                         : "Every function is that of hydrogen with r → Zr and the factor Z^{3/2} = \(String(format: "%.4g", pow(Double(Z), 1.5))) (normalisation): ψ_{nlm}(Z; r) = Z^{3/2} ψ_{nlm}(1; Zr).")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    if Z > 1 {
+                        // 29.0: with real sub- and superscripts (a plain Text showed "Z^{3/2}", "ψ_{nlm}")
+                        note("Every function is that of hydrogen with r → Zr and the factor Z^{3/2} = \(String(format: "%.4g", pow(Double(Z), 1.5))) (normalisation): Ψ_{nlm}(Z; r) = Z^{3/2} Ψ_{nlm}(1; Zr).")
+                    }
                 }
 
                 section("Real functions") {
-                    note("The functions with m ≠ 0 are complex (e^{imφ}); their directional diagrams cannot be drawn. Degenerate functions can be combined: the real combinations have the same energy and point along the axes (p. 38):")
+                    note("The functions with m ≠ 0 are complex (e^{imφ}); their directional diagrams cannot be drawn. Degenerate functions can be combined: the real combinations have the same energy and point along the axes:")
                     equation(#"np_z = np_0,\qquad np_x = \frac{1}{\sqrt{2}}\left(np_{+1} + np_{-1}\right),\qquad np_y = \frac{1}{i\sqrt{2}}\left(np_{+1} - np_{-1}\right)"#)
-                    equation(#"nd_{xz} = \frac{1}{\sqrt{2}}\left(nd_{+1} + nd_{-1}\right),\quad nd_{yz} = \frac{1}{i\sqrt{2}}\left(nd_{+1} - nd_{-1}\right),\quad nd_{x^2-y^2} = \frac{1}{\sqrt{2}}\left(nd_{+2} + nd_{-2}\right),\quad nd_{xy} = \frac{1}{i\sqrt{2}}\left(nd_{+2} - nd_{-2}\right)"#)
+                    equation(#"nd_{xz} = \frac{1}{\sqrt{2}}\left(nd_{+1} + nd_{-1}\right),\qquad nd_{yz} = \frac{1}{i\sqrt{2}}\left(nd_{+1} - nd_{-1}\right),\qquad nd_{x^2-y^2} = \frac{1}{\sqrt{2}}\left(nd_{+2} + nd_{-2}\right),\qquad nd_{xy} = \frac{1}{i\sqrt{2}}\left(nd_{+2} - nd_{-2}\right)"#)
                     note("In general (m > 0: cos mφ, m < 0: sin |m|φ):")
                     equation(#"S_l^{+|m|} = \frac{1}{\sqrt{2}}\left(Y_l^{|m|} + Y_l^{-|m|}\right),\qquad S_l^{-|m|} = \frac{1}{i\sqrt{2}}\left(Y_l^{|m|} - Y_l^{-|m|}\right)"#)
                     formulaTable(n: 3, real: true)
@@ -241,17 +242,14 @@ struct HydrogenSummaryView: View {
             .textSelection(.enabled)
     }
 
-    /// A displayed equation; a wide one scrolls sideways in a narrow window.
+    /// A displayed equation; in a narrow window its parts take lines of their own (29.0).
     /// 26.0: one size for every equation of the page (the 10-pt LaTeX document scaled to the screen)
     static let equationSize: CGFloat = 17
 
     private func equation(_ latex: String, size: CGFloat = HydrogenSummaryView.equationSize) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            MathView(latex, size: size)
-                .padding(.vertical, 4)
-                .padding(.horizontal, 8)
-        }
-        .accessibilityLabel(latex)
+        MathEquation(latex, size: size)
+            .padding(.vertical, 4)
+            .padding(.horizontal, 8)
     }
 
     private var energyTable: some View {

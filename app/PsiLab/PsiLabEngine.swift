@@ -369,6 +369,59 @@ nonisolated struct PsiLabRHF: Codable, Sendable, Equatable {
 nonisolated struct PsiLabCorrelatedTerm: Codable, Sendable, Equatable {
     var label: String
     var value: Double
+
+    /// 29.0: the backend's label as the source of LaTeXText
+    var latexLabel: String {
+        switch label {
+        case "E[4]_T": return "Triples E_T^{[4]}"
+        case "E[5]_ST": return "Singles–triples E_{ST}^{[5]}"
+        case "E_c (CI correlation)", "correlation": return "Correlation energy (iterations)"
+        default:
+            guard label.hasPrefix("E("), label.hasSuffix(")") else { return label }
+            return "E^{" + label.dropFirst() + "}"   // E(2) -> E^{(2)}
+        }
+    }
+}
+
+/// 29.0: the amplitudes of one rank (and, for MPn, of one order): "T2", "T2(1)", "C3", "T3[T]"
+nonisolated struct PsiLabCorrelatedAmplitudes: Codable, Sendable, Equatable {
+    var name: String
+    var rank: Int
+    var count: Double
+    var norm: Double
+
+    /// T_2, T_2^{(1)}, C_3, T_3 (T)
+    var latexName: String {
+        guard let letter = name.first else { return name }
+        let rest = name.dropFirst()
+        let digits = rest.prefix { $0.isNumber }
+        let tail = rest.dropFirst(digits.count)
+        let base = "\(letter)_\(digits)"
+        if tail.isEmpty { return base }
+        return tail == "[T]" ? base + " of (T)" : base + "^{" + tail + "}"
+    }
+
+    var excitation: String {
+        switch rank {
+        case 1: return "single"
+        case 2: return "double"
+        case 3: return "triple"
+        case 4: return "quadruple"
+        default: return "\(rank)-fold"
+        }
+    }
+}
+
+/// 29.0: an iteration of the amplitude equations; the numbers start again in every stage (MPn: every
+/// order; (T): the perturbative triples)
+nonisolated struct PsiLabCorrelatedIteration: Codable, Sendable, Equatable, Identifiable {
+    var iteration: Int
+    var totalEnergy: Double
+    var deltaE: Double
+    var residual: Double
+    var stage: String?
+
+    var id: Int { iteration }
 }
 
 nonisolated struct PsiLabCorrelated: Codable, Sendable, Equatable {
@@ -383,8 +436,49 @@ nonisolated struct PsiLabCorrelated: Codable, Sendable, Equatable {
     var t1Diagnostic: Double?
     var terms: [PsiLabCorrelatedTerm]?
     var seconds: Double?
+    // 29.0: shown on the pages of the Methods tab (the backend has written them since 15.0)
+    var amplitudes: [PsiLabCorrelatedAmplitudes]?
+    var history: [PsiLabCorrelatedIteration]?
 
     var title: String { label ?? method }
+
+    /// 29.0: the page of the Methods tab
+    var page: MethodsPage {
+        if method.hasPrefix("MP") { return .mollerPlesset }
+        if method.hasPrefix("QCI") { return .quadraticCI }
+        return method.hasPrefix("CI") ? .configurationInteraction : .coupledCluster
+    }
+
+    /// 29.0: the title without the perturbative triples: UQCISD of UQCISD(T)
+    var baseTitle: String { title.hasSuffix("(T)") ? String(title.dropLast(3)) : title }
+
+    /// 29.0: |C₀|² of the normalised CI wave function; the coefficients have intermediate normalisation
+    /// (C₀ = 1) and their norms run over the unique excitations
+    var referenceWeight: Double? {
+        guard page == .configurationInteraction, let a = amplitudes, !a.isEmpty else { return nil }
+        return 1 / (1 + a.reduce(0) { $0 + $1.norm * $1.norm })
+    }
+
+    /// 29.0: the iterations by stage, in the order of the calculation
+    var stages: [(name: String, steps: [PsiLabCorrelatedIteration])] {
+        var out: [(name: String, steps: [PsiLabCorrelatedIteration])] = []
+        for step in history ?? [] {
+            let name = step.stage ?? ""
+            if out.last?.name == name {
+                out[out.count - 1].steps.append(step)
+            } else {
+                out.append((name, [step]))
+            }
+        }
+        return out
+    }
+
+    /// 29.0: "MP order 2 amplitudes" -> "Amplitudes of order 2"
+    func stageTitle(_ stage: String) -> String {
+        let words = stage.split(separator: " ")
+        if stage.hasPrefix("MP order "), words.count > 2 { return "Amplitudes of order \(words[2])" }
+        return stage.hasPrefix("(T)") ? "Perturbative triples (T)" : baseTitle
+    }
 }
 
 nonisolated struct PsiLabDeterminant: Codable, Sendable, Equatable {
@@ -1267,6 +1361,15 @@ nonisolated struct H2PlusStateID: Hashable, Sendable, Codable, Identifiable {
     var id: String { "\(m)-\(q)-\(k)" }
 
     static let ground = H2PlusStateID(m: 0, q: 0, k: 0)
+
+    /// 29.0: "1sσ_g" for LaTeX.text: the united atom n = k + q + m + 1, l = q + m; g for even l
+    var labelText: String {
+        let l = q + m, n = k + q + m + 1
+        let letters = ["s", "p", "d", "f", "g", "h", "i", "k"]
+        let greek = ["σ", "π", "δ", "φ", "γ"][min(m, 4)]
+        return "\(n)" + (l < letters.count ? letters[l] : "[\(l)]") + greek + "_" + (l % 2 == 0 ? "g" : "u")
+    }
+
     /// the states of the potential-curve chart: 1sσg, 2pσu, 2sσg, 2pπu, 3dσg, 3pσu, 3dπg
     static let curveDefaults: [H2PlusStateID] = [
         .init(m: 0, q: 0, k: 0), .init(m: 0, q: 1, k: 0), .init(m: 0, q: 0, k: 1), .init(m: 1, q: 0, k: 0),
@@ -1308,11 +1411,7 @@ nonisolated struct H2PlusState: Codable, Sendable, Hashable, Identifiable {
         return "^2" + greek + "_" + (gerade ? "g" : "u") + (m == 0 ? "^+" : "")
     }
     /// "1sσ_g" for LaTeX.text
-    var labelText: String {
-        let letters = ["s", "p", "d", "f", "g", "h", "i", "k"]
-        let greek = ["σ", "π", "δ", "φ", "γ"][min(m, 4)]
-        return "\(unitedN)" + (unitedL < letters.count ? letters[unitedL] : "[\(unitedL)]") + greek + "_" + (gerade ? "g" : "u")
-    }
+    var labelText: String { stateID.labelText }
 }
 
 nonisolated struct H2PlusLcao: Codable, Sendable, Equatable {

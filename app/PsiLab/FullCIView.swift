@@ -103,7 +103,7 @@ struct FullCIView: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .gridColumnAlignment(.leading)
-                Text("Total energy (E_h)")
+                LaTeX.heading("Total energy (E_h)")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Text("⟨S²⟩")

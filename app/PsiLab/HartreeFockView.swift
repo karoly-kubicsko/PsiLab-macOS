@@ -83,7 +83,7 @@ struct HartreeFockView: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .gridColumnAlignment(.leading)
-                Text("Electronic energy (E_h)")
+                LaTeX.heading("Electronic energy (E_h)")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Text("ΔP (RMS)")

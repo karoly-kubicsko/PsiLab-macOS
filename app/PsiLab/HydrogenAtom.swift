@@ -39,6 +39,12 @@ nonisolated struct HydrogenOrbital: Hashable, Sendable, Identifiable {
         return out
     }
 
+    /// 29.0: the functions of a column of the shell overview from top to bottom: m = −l … +l (real
+    /// functions: sin |m|φ above m = 0, cos mφ below it, so p_y, p_z, p_x).
+    static func column(n: Int, l: Int, real: Bool, Z: Int = 1) -> [HydrogenOrbital] {
+        (-l...l).map { HydrogenOrbital(n: n, l: l, m: $0, real: real, Z: Z) }
+    }
+
     static func mValues(l: Int, real: Bool) -> [Int] {
         if !real { return Array(-l...l) }
         var out = [0]
@@ -182,8 +188,8 @@ private nonisolated struct PrimePower: Equatable {
 }
 
 nonisolated enum HydrogenFormula {
-    /// ψ_nlm in closed form as LaTeX, in the form of the lecture notes, e.g.
-    /// "\Psi_{310} = \frac{\sqrt{2}}{81\sqrt{\pi}}\,r(6 - r)\,e^{-r/3}\,\cos\vartheta". The prefactor is
+    /// ψ_nlm in closed form as LaTeX, e.g.
+    /// "\Psi_{310} = \frac{\sqrt{2}}{81\sqrt{\pi}}\,r(6 - r)\,e^{-r/3}\cos\vartheta". The prefactor is
     /// sqrt(rational/π) written as (a√b)/(c√(dπ)); the radial polynomial (the Laguerre polynomial in
     /// ρ = 2r/n times ρ^l) and the polynomial in cos ϑ (d^|m|P_l/dx^|m|) have integer coefficients
     /// without a common factor.
@@ -242,28 +248,28 @@ nonisolated enum HydrogenFormula {
         // 26.0: commas between the quantum numbers when one has two digits (Ψ_{10,9,+9}, not Ψ_{109+9})
         let index = n >= 10 ? "\(n),\(l),\(subscriptM(o))" : "\(n)\(l)\(subscriptM(o))"
         var s = "\\Psi_{\(index)} = " + (angularSign < 0 ? "-" : "")
-        // no space after the fraction (TeX's null delimiter space separates it); a thin space before e
+        // 29.0: thin spaces between the factors; TeX's own spacing around \sin and \cos
         s += "\\frac{\(numerator)}{\(denominator)}"
         // r^l (polynomial)
-        if l == 1 { s += "r" } else if l > 1 { s += "r^{\(l)}" }
+        if l >= 1 { s += "\\," + (l == 1 ? "r" : "r^{\(l)}") }
         let rTerms = radialInts.map { ($0.0!, $0.1) }
         if rTerms.count > 1 {
-            s += "\\left(" + polynomial(rTerms, variable: "r", increasing: true) + "\\right)"
+            s += (l == 0 ? "\\," : "") + "(" + polynomial(rTerms, variable: "r", increasing: true) + ")"
         }
         s += "\\,e^{" + exponent(Z: max(1, o.Z), n: n) + "}"
         // sin^|m| ϑ (polynomial in cos ϑ)
-        if am == 1 { s += "\\,\\mathrm{sin}\\,\\vartheta" } else if am > 1 { s += "\\,\\mathrm{sin}^{\(am)}\\vartheta" }
+        if am == 1 { s += "\\sin\\vartheta" } else if am > 1 { s += "\\sin^{\(am)}\\vartheta" }
         let aTerms = angularInts.map { ($0.0!, $0.1) }
         if aTerms.count > 1 {
-            s += "\\left(" + polynomial(aTerms, variable: "\\mathrm{cos}\\,\\vartheta", increasing: false) + "\\right)"
+            s += "\\,(" + polynomial(aTerms, variable: "\\cos\\vartheta", increasing: false) + ")"
         } else if let t = aTerms.first, t.1 > 0 {
-            s += "\\," + (t.1 == 1 ? "\\mathrm{cos}\\,\\vartheta" : "\\mathrm{cos}^{\(t.1)}\\vartheta")
+            s += t.1 == 1 ? "\\cos\\vartheta" : "\\cos^{\(t.1)}\\vartheta"
         }
         // φ
         if o.m != 0 {
             let k = abs(o.m) == 1 ? "" : "\(abs(o.m))"
             if o.real {
-                s += "\\," + (o.m > 0 ? "\\mathrm{cos}" : "\\mathrm{sin}") + "\\,\(k)\\varphi"
+                s += (o.m > 0 ? "\\cos" : "\\sin") + (k.isEmpty ? "" : " " + k) + "\\varphi"
             } else {
                 s += "\\,e^{" + (o.m < 0 ? "-" : "") + "\(k)i\\varphi}"
             }
@@ -300,8 +306,8 @@ nonisolated enum HydrogenFormula {
                 s += "\(magnitude)"
             } else {
                 if magnitude != 1 { s += "\(magnitude)" }
-                if variable.hasPrefix("\\mathrm{cos}") {
-                    s += p == 1 ? variable : "\\mathrm{cos}^{\(p)}\\vartheta"
+                if variable.hasPrefix("\\cos") {
+                    s += p == 1 ? variable : "\\cos^{\(p)}\\vartheta"
                 } else {
                     s += p == 1 ? variable : "\(variable)^{\(p)}"
                 }

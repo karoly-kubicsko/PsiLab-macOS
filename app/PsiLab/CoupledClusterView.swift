@@ -7,7 +7,6 @@
 //
 
 import SwiftUI
-import Charts
 
 struct CoupledClusterView: View {
     var model: AppModel
@@ -34,6 +33,9 @@ struct CoupledClusterView: View {
                 }
                 .padding(20)
             }
+        } else if let out = model.result, out.isGeneral, let c = out.correlated, c.page == .coupledCluster {
+            // 29.0: coupled cluster on UHF and ROHF references (the spin-orbital engine)
+            CorrelatedResultPage(model: model, out: out, c: c)
         } else {
             VStack(spacing: 14) {
                 if let message = model.errorMessage {
@@ -137,27 +139,10 @@ struct CoupledClusterView: View {
 
     /// log10 of the largest amplitude change per iteration on a linear axis.
     private func convergenceChart(_ c: PsiLabCoupledCluster) -> some View {
-        let points: [(iteration: Int, log: Double)] = c.history.map {
-            (iteration: $0.iteration, log: log10(max($0.residual, 1.0e-16)))
-        }
-        let lowest = (points.map { $0.log }.min() ?? -8).rounded(.down)
-        let highest = (points.map { $0.log }.max() ?? 0).rounded(.up)
-        return VStack(alignment: .leading, spacing: 8) {
-            Chart {
-                ForEach(points, id: \.iteration) { p in
-                    LineMark(x: .value("Iteration", p.iteration), y: .value("log10 max |Δt|", p.log))
-                        .foregroundStyle(Color.blue.opacity(0.6))
-                    PointMark(x: .value("Iteration", p.iteration), y: .value("log10 max |Δt|", p.log))
-                        .foregroundStyle(Color.blue)
-                        .symbolSize(40)
-                }
-            }
-            .chartYScale(domain: min(lowest, -8.0)...max(highest, 0.0))
-            .chartXAxisLabel("Iteration")
-            .chartYAxisLabel("log₁₀ max |Δt|")
-            .frame(height: 200)
-            Text(String(format: "%@ in %ld iterations (%.2f s), largest amplitude change below 1e-9 and |ΔE| below 1e-10 E_h; DIIS extrapolation.",
-                        c.converged ? "Converged" : "Not converged", c.iterations, c.ccSeconds))
+        VStack(alignment: .leading, spacing: 8) {
+            AmplitudeConvergenceChart(steps: c.history.map { ($0.residual, "") })
+            LaTeX.heading(String(format: "%@ in %ld iterations (%.2f s), largest amplitude change below 1e-9 and |ΔE| below 1e-10 E_h; DIIS extrapolation.",
+                                 c.converged ? "Converged" : "Not converged", c.iterations, c.ccSeconds), small: 7)
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -168,8 +153,8 @@ struct CoupledClusterView: View {
         Grid(alignment: .trailing, horizontalSpacing: 28, verticalSpacing: 5) {
             GridRow {
                 Text("Iteration").gridColumnAlignment(.leading)
-                Text("Total energy (E_h)")
-                Text("ΔE (E_h)")
+                LaTeX.heading("Total energy (E_h)")
+                LaTeX.heading("ΔE (E_h)")
                 Text("max |Δt|")
             }
             .font(.subheadline.weight(.semibold))
