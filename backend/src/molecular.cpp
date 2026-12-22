@@ -9,6 +9,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <stdexcept>
 
 #include "psilab/cc.h"
@@ -243,9 +244,10 @@ std::string compact_upper(const std::string& method) {
     return m;
 }
 
+// 29.0: CISD(T) is not offered any more; the engine (so_methods.cpp) keeps it, see withdrawn_method_name
 std::string correlated_name(const std::string& m) {
     static const char* names[] = {"CCSD", "CCSD(T)", "CCSDT", "CCSDTQ", "FCI", "MP2", "MP3", "MP4", "MP5", "CISD",
-                                  "CISD(T)", "CISDT", "CISDTQ", "QCISD", "QCISD(T)", "QCISDT", "QCISDTQ"};
+                                  "CISDT", "CISDTQ", "QCISD", "QCISD(T)", "QCISDT", "QCISDTQ"};
     for (const char* n : names)
         if (m == n) return n;
     if (m == "CCSD[T]") return "CCSD(T)";
@@ -288,6 +290,20 @@ std::string method_label(const std::string& method, const std::string& reference
 }
 
 std::string canonical_method_name(const std::string& method) { return parse_method_spec(method).method; }
+
+bool withdrawn_method_name(const std::string& method) {
+    std::string m = compact_upper(method);
+    for (const char* prefix : {"RO", "U", "R"})
+        if (m.rfind(prefix, 0) == 0) {
+            m.erase(0, std::strlen(prefix));
+            break;
+        }
+    return m == "CISD(T)" || m == "CISD[T]";
+}
+
+std::string withdrawn_method_message(const std::string& method) {
+    return method + " is not available any more (removed in \xCE\xA8Lab 29.0); choose CISDT, QCISD(T) or CCSD(T)";
+}
 
 bool coupled_cluster_method(const std::string& canonical, CCMethod* method) {
     CCMethod mm;
@@ -347,8 +363,9 @@ std::string validate_molecular(const MolecularInput& in) {
         for (const auto& b : supported_basis_sets()) list += (list.empty() ? "" : ", ") + b;
         return "unknown basis set '" + in.basis + "' (available: " + list + ")";
     }
+    if (withdrawn_method_name(in.method)) return withdrawn_method_message(in.method);
     if (canonical_method_name(in.method).empty())
-        return "method must be HF (RHF, UHF, ROHF), MP2, MP3, MP4, MP5, CISD, CISD(T), CISDT, CISDTQ, QCISD, QCISD(T), "
+        return "method must be HF (RHF, UHF, ROHF), MP2, MP3, MP4, MP5, CISD, CISDT, CISDTQ, QCISD, QCISD(T), "
                "QCISDT, QCISDTQ, CCSD, CCSD(T), CCSDT, CCSDTQ or FCI (with U or RO for the reference, e.g. UMP2)";
     if (!in.reference.empty() && canonical_reference_name(in.reference).empty())
         return "reference must be RHF, UHF or ROHF";

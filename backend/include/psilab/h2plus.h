@@ -98,7 +98,7 @@ Labels labels(const StateId& s, double ZA = 1.0, double ZB = 1.0);
 // All states with united-atom n ≤ max_n (and m ≤ kMaxM), sorted by energy at R.
 std::vector<Solution> lowest_states(double R, int max_n, double ZA = 1.0, double ZB = 1.0, int threads = 0);
 
-// The minimal-basis LCAO-MO energies of H₂⁺ (lecture notes pp. 64–66): 1s orbitals with exponent ζ
+// The minimal-basis LCAO-MO energies of H₂⁺: 1s orbitals with exponent ζ
 // on both nuclei, E± = (α ± β)/(1 ± S) (total energies, 1/R included).
 struct Lcao {
     double S = 0, alpha = 0, beta = 0, bonding = 0, antibonding = 0;

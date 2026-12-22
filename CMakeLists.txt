@@ -296,14 +296,14 @@ target_compile_definitions(psilab_orbital_tests PRIVATE
 add_test(NAME psilab_orbital_tests COMMAND psilab_orbital_tests)
 set_tests_properties(psilab_orbital_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 3600)
-# ΨLab 25.0: the analytic hydrogen atom (eigenfunctions of the lecture notes, normalisation,
+# ΨLab 25.0: the analytic hydrogen atom (the eigenfunctions up to n = 3, normalisation,
 # orthogonality, isosurfaces up to n = 10, C API).
 add_executable(psilab_hydrogen_tests backend/tests/test_hydrogen.cpp)
 target_link_libraries(psilab_hydrogen_tests PRIVATE psilab_core)
 add_test(NAME psilab_hydrogen_tests COMMAND psilab_hydrogen_tests)
 # ΨLab 27.0: the hydrogen molecule ion solved exactly in prolate spheroidal coordinates (energies of
 # Madsen and Peek, the minimum of Scott et al., the limits R -> 0 and R -> infinity, normalisation,
-# the LCAO energies of the lecture notes, isosurfaces, the C API).
+# the minimal-basis LCAO energies, isosurfaces, the C API).
 add_executable(psilab_h2plus_tests backend/tests/test_h2plus.cpp)
 target_link_libraries(psilab_h2plus_tests PRIVATE psilab_core)
 target_include_directories(psilab_h2plus_tests PRIVATE third_party)

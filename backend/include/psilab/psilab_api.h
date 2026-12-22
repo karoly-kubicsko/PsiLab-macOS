@@ -124,7 +124,7 @@ char* psilab_hydrogenic_surface(double Z, int n, int l, int m, int real, double 
 /* ΨLab 27.0: the exact (Born-Oppenheimer) solution of H2+ in prolate spheroidal coordinates (h2plus.h).
  *   psilab_h2plus(json)  always returns a JSON text (free with psilab_free); "error" is null or a message.
  *                       Input "task": "states" (R, maxN: every state of united-atom n <= maxN, sorted by
- *                       energy, with the LCAO energies of the lecture notes), "curves" (states [{m,q,k}],
+ *                       energy, with the minimal-basis LCAO energies), "curves" (states [{m,q,k}],
  *                       Rmin, Rmax, points: E_total(R), the minima R_e, E_e, D_e, the LCAO curves),
  *                       "functions" (R, m, q, k, phi: X(xi), Y(eta), psi along the axis), "plane" (R, m,
  *                       q, k, phi, uMax, zMax, nu, nz: psi on the plane through the axis); "ZA", "ZB"

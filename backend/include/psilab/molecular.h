@@ -103,11 +103,16 @@ struct MolecularResult {
 };
 
 // Canonical method name ("RHF", "CCSD", "CCSD(T)", "CCSDT", "CCSDTQ", "FCI"; 15.0: "MP2" ... "MP5",
-// "CISD", "CISD(T)", "CISDT", "CISDTQ", "QCISD", "QCISD(T)", "QCISDT", "QCISDTQ") of a name
+// "CISD", "CISDT", "CISDTQ", "QCISD", "QCISD(T)", "QCISDT", "QCISDTQ") of a name
 // given in any case, with or without spaces and hyphens ("HF" and "SCF" mean RHF,
 // "Full-CI" means FCI; 15.0: "UHF" and "ROHF" also mean the SCF, "UMP2" MP2 and so on, the prefix
 // giving the reference, see parse_method_spec); "" if unknown. "RHF" stands for the SCF method.
 std::string canonical_method_name(const std::string& method);
+
+// 29.0: true for CISD(T), with or without the prefix of a reference: ΨLab does not offer it any more (the
+// spin-orbital engine keeps the code); and the error message for an input that asks for it.
+bool withdrawn_method_name(const std::string& method);
+std::string withdrawn_method_message(const std::string& method);
 
 // 15.0: a method name with Gaussian's reference prefixes: "UHF" -> {RHF (the SCF), UHF},
 // "ROMP2" -> {MP2, ROHF}, "UCCSD(T)" -> {CCSD(T), UHF}, "HF" -> {RHF, ""}, "RHF" -> {RHF, RHF}.

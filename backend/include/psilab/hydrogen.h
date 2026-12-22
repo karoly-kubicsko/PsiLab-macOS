@@ -5,13 +5,13 @@
 //   ψ_nlm(r, θ, φ) = R_nl(r) Y_l^m(θ, φ),   n = 1, 2, …;  l = 0 … n-1;  m = -l … l,
 //   R_nl(r) = sqrt((2/n)³ (n-l-1)! / (2n (n+l)!)) e^{-ρ/2} ρ^l L_{n-l-1}^{(2l+1)}(ρ),   ρ = 2r/n,
 // with the generalised Laguerre polynomials L_k^{(α)} (L_k^{(α)}(0) = C(k+α, k) > 0, as Mathematica's
-// LaguerreL), so that R_nl > 0 near the nucleus. The angular functions (no Condon–Shortley phase,
-// as in the lecture notes: Θ_l^{|m|}(θ) ∝ P_l^{|m|}(cos θ) = (1-x²)^{|m|/2} d^{|m|}P_l/dx^{|m|} ≥ 0
+// LaguerreL), so that R_nl > 0 near the nucleus. The angular functions (no Condon–Shortley phase:
+// Θ_l^{|m|}(θ) ∝ P_l^{|m|}(cos θ) = (1-x²)^{|m|/2} d^{|m|}P_l/dx^{|m|} ≥ 0
 // for small θ):
 //   complex  Y_l^m = N_l^{|m|} P_l^{|m|}(cos θ) e^{imφ},  N_l^{|m|} = sqrt((2l+1)/(4π) (l-|m|)!/(l+|m|)!);
 //   real     S_l^m = sqrt(2) N_l^{|m|} P_l^{|m|}(cos θ) cos(mφ) (m > 0),  sin(|m|φ) (m < 0),  Y_l^0 (m = 0),
 // i.e. S_l^{+|m|} = (Y_l^{|m|} + Y_l^{-|m|})/√2 and S_l^{-|m|} = (Y_l^{|m|} - Y_l^{-|m|})/(i√2): for l = 1 the
-// p_x, p_y and p_z functions, for l = 2 d_xz, d_yz, d_x²-y², d_xy and d_z² (see the lecture notes).
+// p_x, p_y and p_z functions, for l = 2 d_xz, d_yz, d_x²-y², d_xy and d_z².
 //
 // The functions below give real numbers: for the complex functions the modulus with the sign of
 // R_nl(r) P_l^{|m|}(cos θ) (the phase e^{imφ} has modulus one), so |ψ|² is the square either way.

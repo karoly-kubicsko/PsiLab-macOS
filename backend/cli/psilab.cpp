@@ -89,7 +89,7 @@ void usage(const char* prog) {
                  "          effective core potentials from Rb on; 6-311G, 6-311G* include I\n"
                  "  angle = <degrees> (H2O: H–O–H, H2O2: O–O–H, NH3: H–N–H, 120 = planar)   threads = <n>\n"
                  "  R_OO = <number> [bohr | angstrom], dihedral = <degrees>   (H2O2: O–O bond, H–O–O–H)\n"
-                 "  method = HF | RHF | UHF | ROHF | MP2 | MP3 | MP4 | MP5 | CISD | CISD(T) | CISDT | CISDTQ |\n"
+                 "  method = HF | RHF | UHF | ROHF | MP2 | MP3 | MP4 | MP5 | CISD | CISDT | CISDTQ |\n"
                  "           QCISD | QCISD(T) | QCISDT | QCISDTQ | CCSD | CCSD(T) | CCSDT | CCSDTQ | FCI\n"
                  "           (all electrons correlated; prefixes U and RO select the reference: UMP2, ROCCSD(T))\n"
                  "  memory = <MB> (two-electron integrals kept in memory up to this size)\n"

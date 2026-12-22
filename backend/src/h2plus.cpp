@@ -1011,7 +1011,7 @@ std::string run_json(const std::string& input) {
             out["xiNodes"] = nodes(xs, X);
             out["etaNodes"] = nodes(es, Y);
             // ψ along a line parallel to the axis (the axis itself for σ; 1 bohr away for m ≠ 0) and its
-            // square, as the pictures of the lecture notes (p. 63)
+            // square
             const double offset = s.id.m == 0 ? 0.0 : in.value("offset", 1.0);
             const double a0 = (phi == Phi::sine && s.id.m > 0) ? kPi / (2.0 * s.id.m) : 0.0;
             const double zmax = R / 2.0 * xi_end;

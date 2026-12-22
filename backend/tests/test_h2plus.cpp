@@ -8,7 +8,7 @@
 //  - ψ solves the Schrödinger equation: (Ĥ - E)ψ = 0 at points, by Cartesian finite differences;
 //  - ψ is normalised (cylindrical quadrature) and the states are orthogonal;
 //  - the nodes and the labels (united atom, g/u, separated atom);
-//  - the minimal-basis LCAO energies of the lecture notes (R_e ≈ 2.5 bohr, D_e ≈ 1.76 eV);
+//  - the minimal-basis LCAO energies (R_e ≈ 2.5 bohr, D_e ≈ 1.76 eV);
 //  - isosurfaces and the C API (JSON);
 //  - hydrogen-like ions: E_n = -Z²/(2n²), R_nl(Z) normalised, ⟨r⟩ = (3n² - l(l+1))/(2Z), the surfaces scaled.
 #include <cmath>
@@ -210,7 +210,7 @@ int main() {
         CHECK(st[3].id == (StateId{0, 0, 1}));
     }
 
-    // --- LCAO (lecture notes pp. 64-66): R_e ≈ 2.5 bohr; at R = 2.5: S = 0.4583, E+ = -0.5648 E_h
+    // --- minimal-basis LCAO: R_e ≈ 2.5 bohr; at R = 2.5: S = 0.4583, E+ = -0.5648 E_h
     {
         const h2plus::Lcao L = h2plus::lcao(2.5);
         CHECK_NEAR(L.S, 0.458316, 1e-5);

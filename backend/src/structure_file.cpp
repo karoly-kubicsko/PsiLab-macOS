@@ -227,7 +227,7 @@ StructureFile parse_gaussian(const std::vector<std::string>& lines) {
         const auto slash = w.find('/');
         const bool method_basis = slash != std::string::npos && slash > 0 && w.find('=') == std::string::npos;
         const bool option = w.find('=') != std::string::npos;
-        if (method_basis || (!option && (!canonical_method_name(w).empty() || !canonical_basis_name(w).empty())))
+        if (method_basis || (!option && (!canonical_method_name(w).empty() || withdrawn_method_name(w) || !canonical_basis_name(w).empty())))
             f.route_method += (f.route_method.empty() ? "" : " ") + w;
     }
     // geometry from a checkpoint file or a Z-matrix with variables cannot be read here

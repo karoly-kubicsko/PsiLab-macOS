@@ -16,7 +16,7 @@
 //   angle      degrees: H-O-H (H2O; default 104.52), O-O-H (H2O2; 102.32), H-N-H (NH3; 106.7, 120 planar)
 //   R_OO       O-O bond length (H2O2; default 1.4556 angstrom)   dihedral  H-O-O-H (H2O2; 113.70)
 //   method     HF | CCSD | CCSD(T) | CCSDT | CCSDTQ | FCI (H2, LiH, H2O; refused where impossible); 15.0:
-//              RHF, UHF, ROHF, MP2-MP5, CISD, CISD(T), CISDT, CISDTQ, QCISD, QCISD(T), QCISDT, QCISDTQ,
+//              RHF, UHF, ROHF, MP2-MP5, CISD, CISDT, CISDTQ, QCISD, QCISD(T), QCISDT, QCISDTQ,
 //              with the reference prefixes U and RO (UMP2, ROCCSD(T))
 //   job        energy (default) | opt | freq | opt+freq | opt+freq+sp | scan | ts | ts+freq | ts+freq+sp
 //   scan       job = scan: the Gaussian ModRedundant line N1 N2 [N3 [N4]] S nsteps stepsize
