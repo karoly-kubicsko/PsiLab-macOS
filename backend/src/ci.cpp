@@ -846,6 +846,29 @@ public:
     void divide(std::vector<double>& x, const std::vector<double>& divisor) const {
         each_parallel([&](std::size_t i, std::size_t k) { x[i] = divisor[k] != 0.0 ? x[i] / divisor[k] : 0.0; });
     }
+    // The vectors v_j are replaced by the linear combinations sum_j c[q][k][j] v_j (q: new vector, k: block), without
+    // memory for further vectors. There are at most as many new vectors as old ones.
+    void combine(const std::vector<std::vector<std::vector<double>>>& c, std::vector<std::vector<double>>& v) const {
+        const std::size_t n = c.size(), m = v.size();
+        std::vector<double> coefficients;  // of the block 0, 1, ...
+        for (std::size_t k = 0; k < count_; ++k)
+            for (const auto& q : c) coefficients.insert(coefficients.end(), q[k].begin(), q[k].end());
+        std::vector<double*> x;
+        for (std::vector<double>& u : v) x.push_back(u.data());
+        ranges([&](std::size_t, std::size_t first, std::size_t last) {
+            std::vector<double> t(n);
+            auto f = [&](std::size_t i, std::size_t k) {
+                const double* a = coefficients.data() + k * n * m;
+                for (double& sum : t) {
+                    sum = 0.0;
+                    for (std::size_t j = 0; j < m; ++j) sum += *a++ * x[j][i];
+                }
+                for (std::size_t q = 0; q < n; ++q) x[q][i] = t[q];
+            };
+            each_in(first, last, f);
+        });
+        v.resize(n);
+    }
     // the part of x in the block k
     std::vector<double> part(const std::vector<double>& x, std::size_t k) const {
         std::vector<double> v(x.size());
@@ -894,6 +917,7 @@ constexpr double kNear = 0.1;          // E_h: the order of two states in the mo
 constexpr double kClose = 0.01;        // E_h, kAmplitude: see missed_states
 constexpr double kAmplitude = 0.01;
 constexpr double kDegenerate = 1.0e-9;  // E_h: two energies closer than this belong to one degenerate level
+constexpr int kSlow = 30;               // iterations of a search, after which the restarts keep more vectors
 struct ModelSpace {
     std::vector<std::size_t> determinants;  // I_alpha * n + I_beta, ascending diagonal elements
     std::vector<double> energies;           // ascending
@@ -1009,7 +1033,7 @@ public:
     // was reached within FCIOptions::max_iter; lower(): whether the state lies below found_energy.
     bool run(const FCIHamiltonian& H, const SymmetryBlocks& blocks, Search s) {
         const std::size_t nk = blocks.count(), Nd = H.size(), before = r_.history.size();
-        const int limit = r_.iterations + opt_.max_iter;
+        const int first = r_.iterations + 1, limit = r_.iterations + opt_.max_iter;
         const std::vector<double>& hd = H.diagonal();
         const bool symmetric = H.same_spin_strings();
         const FCIIteration known = before > 0 ? r_.history.back() : FCIIteration();
@@ -1017,6 +1041,7 @@ public:
         std::vector<std::vector<char>> used(nk);       // used[k][i]: b_i has a part in the block k
         std::vector<Matrix> G(nk, Matrix(s.subspace + 2, s.subspace + 2));  // <b_i| H |b_j>
         std::vector<std::vector<double>> y(nk), y_prev(nk);  // the Ritz vectors in the b_i, now and one iteration ago
+        std::vector<std::vector<std::vector<double>>> higher(2, y);  // the next two Ritz vectors
         std::vector<char> finished(nk, 0), converged(nk, 0);
         std::vector<double> last(nk, s.energy), next(nk, kInfinity), fall(nk, kInfinity);  // next: second state
         std::vector<std::vector<double>> energies, residuals;  // of all blocks in every iteration
@@ -1087,6 +1112,7 @@ public:
             // Rayleigh-Ritz in every block
             for (std::size_t k = 0; k < nk; ++k) {
                 y[k].resize(m, 0.0);
+                for (auto& h : higher) h[k].assign(m, 0.0);
                 if (finished[k]) continue;
                 std::vector<std::size_t> idx;
                 for (std::size_t i = 0; i < m; ++i)
@@ -1104,7 +1130,11 @@ public:
                 theta_[k] = eg.values[0];
                 if (idx.size() > 1) next[k] = std::min(next[k], eg.values[1]);
                 std::fill(y[k].begin(), y[k].end(), 0.0);
-                for (std::size_t i = 0; i < idx.size(); ++i) y[k][idx[i]] = eg.vectors(i, 0);
+                for (std::size_t i = 0; i < idx.size(); ++i) {
+                    y[k][idx[i]] = eg.vectors(i, 0);
+                    for (std::size_t a = 1; a <= higher.size() && a < idx.size(); ++a)
+                        higher[a - 1][k][idx[i]] = eg.vectors(i, a);
+                }
             }
             // the Ritz vectors and their residuals
             std::fill(x_.begin(), x_.end(), 0.0);
@@ -1143,9 +1173,11 @@ public:
                 // How far can the energy of the block still fall? By about r^2 / gap (r: residual norm, gap: to the
                 // second state), hardly by more than a few r. This holds only if the lowest state of the block has
                 // appeared in the trial vectors. It has at a small residual, or if the block lies high in the model space.
+                // In a second search, a state close to the one found has to converge: it can still hide a lower one.
                 const double r = residual_[k];
+                const bool close = s.found && theta_[k] < lowest + kClose;
                 fall[k] = finished[k] ? 0.0 : kInfinity;
-                if (!finished[k] && (r < 1.0e-3 || s.bound[k] > s.bound[best_] + kNear)) {
+                if (!finished[k] && !close && (r < 1.0e-3 || s.bound[k] > s.bound[best_] + kNear)) {
                     fall[k] = 5.0 * r;
                     if (r < 1.0e-3 && std::isfinite(next[k]) && next[k] > theta_[k])
                         fall[k] = std::min(fall[k], 10.0 * r * r / (next[k] - theta_[k]));
@@ -1169,49 +1201,49 @@ public:
             if (done) return finish(true);
             if (it >= limit) return finish(false);
 
-            for (std::size_t k = 0; k < nk; ++k) y_prev[k].resize(m, 0.0);
-            std::vector<std::vector<double>> y_now = y;
             if (m >= s.subspace) {
-                // Thick restart: keep the current and the previous Ritz vector (orthonormalised).
-                // The first is normalised here too. Until 28.0 its rounding error was multiplied by 1 / |x2| (up to 1000) at
-                // every restart, and in slowly converging calculations the trial vectors lost their orthogonality:
-                // the residual stagnated, or the energy fell below that of the ground state.
-                blocks.divide(sx, normalise(x_, 0.0));
-                std::vector<double> x2(Nd, 0.0), s2(Nd, 0.0);
-                for (std::size_t i = 0; i < m; ++i) {
-                    for (std::size_t k = 0; k < nk; ++k) c[k] = y_prev[k][i];
-                    blocks.add(c, bv[i], x2);
-                    blocks.add(c, sv[i], s2);
-                }
-                for (int pass = 0; pass < 2; ++pass) {
-                    remove(x_, x2);
-                    blocks.add(c, sx, s2);
-                }
-                const std::vector<double> n2 = normalise(x2, 1.0e-3);
-                blocks.divide(s2, n2);
-                const bool second = std::any_of(n2.begin(), n2.end(), [](double a) { return a > 0.0; });
-                bv.assign(1, x_);
-                sv.assign(1, sx);
-                for (std::size_t k = 0; k < nk; ++k) {
-                    used[k].assign(1, std::isfinite(theta_[k]));
-                    y_now[k].assign(1, 1.0);
-                }
-                if (second) {
-                    bv.push_back(std::move(x2));
-                    sv.push_back(std::move(s2));
+                // Thick restart: the trial vectors are replaced by the current and the previous Ritz vectors, in slow
+                // searches also by the next two (29.0: states of similar energy then converge much faster). They are
+                // orthonormalised in the space of the coefficients. Until 28.0 this was done with the vectors b and H b,
+                // whose rounding errors were multiplied by 1 / |x2| (up to 1000) at every restart: in slowly
+                // converging calculations the trial vectors lost their orthogonality, and the residual stagnated or
+                // the energy fell below that of the ground state.
+                const bool slow = it - first >= kSlow;
+                std::vector<std::vector<std::vector<double>>> kept;
+                auto keep = [&](std::vector<std::vector<double>> v, double least) {
+                    bool any = false;
                     for (std::size_t k = 0; k < nk; ++k) {
-                        used[k].push_back(n2[k] > 0.0);
-                        y_now[k].push_back(0.0);
+                        v[k].resize(m, 0.0);
+                        for (int pass = 0; pass < 2; ++pass)
+                            for (const auto& u : kept) {
+                                const double overlap = dot(u[k], v[k]);
+                                for (std::size_t i = 0; i < m; ++i) v[k][i] -= overlap * u[k][i];
+                            }
+                        const double norm = std::sqrt(dot(v[k], v[k]));
+                        for (double& a : v[k]) a = norm > least ? a / norm : 0.0;
+                        any = any || norm > least;
                     }
+                    if (any) kept.push_back(std::move(v));
+                };
+                keep(y, 0.0);
+                keep(y_prev, slow ? 1.0e-7 : 1.0e-3);
+                for (const auto& h : higher)
+                    if (slow && kept.size() + 2 < s.subspace) keep(h, 1.0e-7);
+                blocks.combine(kept, bv);
+                blocks.combine(kept, sv);
+                for (std::size_t k = 0; k < nk; ++k) {
+                    used[k].clear();
+                    for (const auto& u : kept) used[k].push_back(dot(u[k], u[k]) > 0.0);
+                    y[k].assign(kept.size(), 0.0);
+                    y[k][0] = 1.0;
                 }
                 for (std::size_t i = 0; i < bv.size(); ++i)
                     for (std::size_t j = 0; j < bv.size(); ++j) {
                         const std::vector<double> g = blocks.dots(bv[i], sv[j]);
                         for (std::size_t k = 0; k < nk; ++k) G[k](i, j) = g[k];
                     }
-                y = y_now;
             }
-            y_prev = std::move(y_now);
+            y_prev = y;
             // Correction vector (diagonal preconditioner), spin projection, orthogonalisation.
             std::vector<double> t(Nd);
             blocks.each_parallel([&](std::size_t i, std::size_t k) {
@@ -1316,13 +1348,15 @@ std::vector<double> start_vector(const FCIHamiltonian& H, const SymmetryBlocks& 
 //   - every state whose amplitude in the Ritz vectors never exceeded kAmplitude (`present`: BlockDavidson::present). A
 //     block can hold several species of a symmetry that is not a change of signs, e.g. Sigma+ and Delta with arbitrarily
 //     turned pi orbitals, and an iteration that starts from one of them does not reach the others.
-// Both are decided for directions in the space of the states, because single states can be mixtures. States higher than
-// `found` by more than kNear are left out. The energies of a complete model space are exact: there the states below
-// `energy` are missing.
+// Both are decided for directions in the space of the states, because single states can be mixtures. Left out are the
+// states higher than `found` by more than kNear plus the part of the correlation energy that the model space misses
+// (`energy`: that of the state found in the whole space). The energies of a complete model space are exact: there the
+// states below `energy` are missing.
 EigenResult missed_states(const ModelSpace& m, const std::vector<double>& y, const Matrix& present, double found,
                           double energy) {
+    const double highest = m.complete ? energy : found + kNear + std::max(found - energy, 0.0);
     std::size_t low = 0, close = 0;
-    while (low < y.size() && m.energies[low] < (m.complete ? energy : found + kNear)) ++low;
+    while (low < y.size() && m.energies[low] < highest) ++low;
     while (close < low && (m.complete || m.energies[close] < found + kClose)) ++close;
     std::vector<std::vector<double>> directions;
     // the directions in the space of the states first ... last - 1 in which the part contained is below `limit`
