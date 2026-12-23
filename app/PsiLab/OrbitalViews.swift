@@ -309,7 +309,7 @@ struct OrbitalExplorer: View {
                 GridRow {
                     Text("No.").gridColumnAlignment(.leading)
                     Text("").gridColumnAlignment(.leading)
-                    Text(orbitalSet.isNatural ? "Occupation" : "ε (E_h)")
+                    LaTeX.heading(orbitalSet.isNatural ? "Occupation" : "ε (E_h)")
                     Text(orbitalSet.isNatural ? "" : "ε (eV)")
                     Text(orbitalSet.isNatural ? "" : "Occ.")
                 }
@@ -499,7 +499,7 @@ struct OrbitalLevelDiagram: View {
                     let slot = Int(((Double(location.x) - 46 - 18) / (width + 8)).rounded(.down))
                     selected = level.indices[min(max(slot, 0), n - 1)]
                 }
-                Text("E (E_h)")
+                LaTeX.heading("E (E_h)")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .padding(.leading, 2)
@@ -798,7 +798,7 @@ struct OrbitalSceneView: View {
         let light = SCNNode()
         light.light = SCNLight()
         light.light?.type = .ambient
-        light.light?.intensity = 350
+        light.light?.intensity = LobeMaterial.ambientIntensity
         scene.rootNode.addChildNode(light)
     }
 
@@ -808,8 +808,7 @@ struct OrbitalSceneView: View {
             scene.rootNode.addChildNode(moleculeNode())
         }
         if let s = surfaces {
-            for (mesh, color) in [(s.positive, NSColor(calibratedRed: 0.18, green: 0.45, blue: 0.95, alpha: 1)),
-                                  (s.negative, NSColor(calibratedRed: 0.93, green: 0.30, blue: 0.22, alpha: 1))]
+            for (mesh, color) in [(s.positive, LobeMaterial.positive), (s.negative, LobeMaterial.negative)]
             where mesh.triangleCount > 0 {
                 let node = SCNNode(geometry: geometry(mesh, color: color))
                 node.name = "lobe"
@@ -832,13 +831,7 @@ struct OrbitalSceneView: View {
         let element = SCNGeometryElement(data: indices, primitiveType: .triangles, primitiveCount: mesh.triangleCount,
                                          bytesPerIndex: MemoryLayout<Int32>.size)
         let g = SCNGeometry(sources: [vertexSource, normalSource], elements: [element])
-        let material = SCNMaterial()
-        material.diffuse.contents = color
-        material.specular.contents = NSColor(white: 1, alpha: 0.35)
-        material.shininess = 0.4
-        material.lightingModel = .blinn
-        material.isDoubleSided = true
-        g.materials = [material]
+        g.materials = [LobeMaterial.make(color)]
         return g
     }
 

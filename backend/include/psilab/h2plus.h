@@ -80,13 +80,13 @@ double eta_function(const Solution& s, double eta);
 // ψ at the Cartesian point (bohr), normalised.
 double value(const Solution& s, Phi phi, double x, double y, double z);
 
-// Labels: "1s\\sigma_g" style (LaTeX) and plain "1sσg", the united-atom n and l, the term symbol
-// ("^2\\Sigma_g^+"), the separated-atom n (homonuclear) and its energy limit -Z²/(2n²).
+// Labels: "1\\mathrm{s}\\upsigma_\\mathrm{g}" style (LaTeX) and plain "1sσg", the united-atom n and l, the term symbol
+// ("{}^2\\Sigma_\\mathrm{g}^+"), the separated-atom n (homonuclear) and its energy limit -Z²/(2n²).
 struct Labels {
     int united_n = 1, united_l = 0;
-    std::string latex;        // e.g. 2p\sigma_u
+    std::string latex;        // e.g. 2\mathrm{p}\upsigma_\mathrm{u}
     std::string plain;        // e.g. 2pσu
-    std::string term_latex;   // e.g. {}^2\Sigma_u^+
+    std::string term_latex;   // e.g. {}^2\Sigma_\mathrm{u}^+
     std::string term_plain;   // e.g. ²Σu+
     std::string symmetry;     // D∞h irrep (homonuclear) or C∞v
     bool gerade = true;       // homonuclear only
@@ -98,7 +98,7 @@ Labels labels(const StateId& s, double ZA = 1.0, double ZB = 1.0);
 // All states with united-atom n ≤ max_n (and m ≤ kMaxM), sorted by energy at R.
 std::vector<Solution> lowest_states(double R, int max_n, double ZA = 1.0, double ZB = 1.0, int threads = 0);
 
-// The minimal-basis LCAO-MO energies of H₂⁺ (lecture notes pp. 64–66): 1s orbitals with exponent ζ
+// The minimal-basis LCAO-MO energies of H₂⁺: 1s orbitals with exponent ζ
 // on both nuclei, E± = (α ± β)/(1 ± S) (total energies, 1/R included).
 struct Lcao {
     double S = 0, alpha = 0, beta = 0, bonding = 0, antibonding = 0;

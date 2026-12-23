@@ -198,6 +198,9 @@ add_test(NAME psilab_example_h2o
 add_test(NAME psilab_example_nuclear
   COMMAND ${CMAKE_COMMAND} "-DARGS=$<TARGET_FILE:psilab>|${CMAKE_CURRENT_SOURCE_DIR}/examples/water-levels.inp|${CMAKE_CURRENT_BINARY_DIR}/water-levels.out"
           -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/water-levels.out -DNAME=nuclear ${PSILAB_EXAMPLE_VALUES})
+# 29.0: the help names every basis set of the library (cc-pVXZ and cc-pCVXZ were missing since 16.0)
+add_test(NAME psilab_help_basis_sets
+  COMMAND ${CMAKE_COMMAND} "-DPSILAB=$<TARGET_FILE:psilab>" -P ${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/cli_help.cmake)
 add_test(NAME psilab_missing_input COMMAND psilab does-not-exist.inp)
 set_tests_properties(psilab_missing_input PROPERTIES WILL_FAIL TRUE)
 # 28.0 (WP2, R-24): a directory as input (27.0: an uncaught std::ios_base::failure, exit status 134),
@@ -296,14 +299,14 @@ target_compile_definitions(psilab_orbital_tests PRIVATE
 add_test(NAME psilab_orbital_tests COMMAND psilab_orbital_tests)
 set_tests_properties(psilab_orbital_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 3600)
-# ΨLab 25.0: the analytic hydrogen atom (eigenfunctions of the lecture notes, normalisation,
+# ΨLab 25.0: the analytic hydrogen atom (the eigenfunctions up to n = 3, normalisation,
 # orthogonality, isosurfaces up to n = 10, C API).
 add_executable(psilab_hydrogen_tests backend/tests/test_hydrogen.cpp)
 target_link_libraries(psilab_hydrogen_tests PRIVATE psilab_core)
 add_test(NAME psilab_hydrogen_tests COMMAND psilab_hydrogen_tests)
 # ΨLab 27.0: the hydrogen molecule ion solved exactly in prolate spheroidal coordinates (energies of
 # Madsen and Peek, the minimum of Scott et al., the limits R -> 0 and R -> infinity, normalisation,
-# the LCAO energies of the lecture notes, isosurfaces, the C API).
+# the minimal-basis LCAO energies, isosurfaces, the C API).
 add_executable(psilab_h2plus_tests backend/tests/test_h2plus.cpp)
 target_link_libraries(psilab_h2plus_tests PRIVATE psilab_core)
 target_include_directories(psilab_h2plus_tests PRIVATE third_party)

@@ -3,14 +3,14 @@
 //  PsiLab
 //
 //  ΨLab 27.0: the hydrogen molecule ion H₂⁺ solved exactly (Born–Oppenheimer approximation) in prolate
-//  spheroidal (elliptic) coordinates, after the lecture notes Theoretical Chemistry, section 4.2
-//  (pp. 60–67), and the literature (Burrau 1927; Hylleraas 1931; Jaffé 1934; Baber and Hassé 1935;
+//  spheroidal (elliptic) coordinates after the literature (Burrau 1927; Hylleraas 1931; Jaffé 1934;
+//  Baber and Hassé 1935;
 //  Bates, Ledsham and Stewart 1953; Hunter and Pritchard 1967; Madsen and Peek 1971; Scott,
 //  Aubert-Frécon and Grotendorst 2006). The numbers come from the backend (backend/src/h2plus.cpp).
-//  - the Summary (job "Exact solution of the Schrödinger equation", method "Analytical solution"):
+//  - the Summary (job "Exact solution of the Schrödinger equation", method "Analytic Solution"):
 //    the Hamiltonian, the coordinates, the separation of the variables, the method of solution, the
 //    states at the R of the sidebar, the potential-energy curves with R_e and D_e, the minimal-basis
-//    LCAO-MO of the lecture notes for comparison, the correlation with the united and separated atoms;
+//    LCAO-MO for comparison, the correlation with the united and separated atoms;
 //  - Methods ▸ Analytic: R and the state, the curves, X(ξ) and Y(η), ψ along the axis, ψ in the plane
 //    through the nuclei and the |ψ|² surface in 3D.
 //
@@ -99,7 +99,7 @@ private enum H2PlusFormat {
     static let ev = HydrogenSpectrum.hartreeToEV
 }
 
-/// The potential-energy curves E(R) = E_el(R) + 1/R of the states, the LCAO curves of the lecture notes
+/// The potential-energy curves E(R) = E_el(R) + 1/R of the states, the LCAO curves
 /// (dashed), the dissociation limit −0.5 E_h and the R of the sidebar.
 private struct H2PlusCurveChart: View {
     var curves: H2PlusCurves
@@ -116,13 +116,13 @@ private struct H2PlusCurveChart: View {
             for (k, r) in curves.R.enumerated() where k < c.total.count {
                 let e = c.total[k]
                 guard e >= lo, e <= hi else { continue }
-                out.append(H2PlusPoint(id: id, x: r, y: e, series: c.label, dashed: false))
+                out.append(H2PlusPoint(id: id, x: r, y: e, series: c.stateID.labelText, dashed: false))
                 id += 1
             }
         }
         if showLCAO, let l = curves.lcao {
-            let sets: [(String, [Double])] = [("LCAO σg (ζ = 1)", l.bonding), ("LCAO σu (ζ = 1)", l.antibonding),
-                                              ("LCAO σg (ζ optimised)", l.optimised)]
+            let sets: [(String, [Double])] = [("LCAO σ_g (ζ = 1)", l.bonding), ("LCAO σ_u (ζ = 1)", l.antibonding),
+                                              ("LCAO σ_g (ζ optimised)", l.optimised)]
             for (name, values) in sets {
                 for (k, r) in curves.R.enumerated() where k < values.count {
                     let e = values[k]
@@ -135,8 +135,13 @@ private struct H2PlusCurveChart: View {
         return out
     }
 
+    private static let palette: [Color] = [.blue, .green, .orange, .purple, .red, .cyan, .yellow, .brown, .pink, .indigo]
+
     var body: some View {
         let pts = points
+        // the curves in the order of the legend, each once
+        let names = pts.reduce(into: [String]()) { if !$0.contains($1.series) { $0.append($1.series) } }
+        let colors = names.indices.map { H2PlusCurveChart.palette[$0 % H2PlusCurveChart.palette.count] }
         Chart {
             ForEach(pts) { p in
                 LineMark(x: .value("R (bohr)", p.x), y: .value("E (E_h)", p.y), series: .value("curve", p.series))
@@ -152,7 +157,12 @@ private struct H2PlusCurveChart: View {
             RuleMark(y: .value("H(n = 2) + H⁺", -0.125))
                 .foregroundStyle(Color.secondary.opacity(0.5))
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
-                .annotation(position: .bottom, alignment: .trailing) {
+            // 29.0: the label at R = 3.75 bohr, where no curve passes below the line; at the right end the curve of
+            // 3dσ_g went through it
+            PointMark(x: .value("R", 3.75), y: .value("H(n = 2) + H⁺", -0.125))
+                .symbolSize(1)
+                .foregroundStyle(Color.clear)
+                .annotation(position: .bottom) {
                     Text("H(n = 2) + H⁺").font(.caption2).foregroundStyle(.secondary)
                 }
             RuleMark(x: .value("R", R))
@@ -167,10 +177,22 @@ private struct H2PlusCurveChart: View {
                     .foregroundStyle(Color.primary)
             }
         }
+        .chartForegroundStyleScale(domain: names, range: colors)
+        // 29.0: a legend with real subscripts (the automatic one showed "1sσg")
+        .chartLegend(position: .bottom, alignment: .leading, spacing: 8) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 124), spacing: 10, alignment: .leading)], alignment: .leading, spacing: 4) {
+                ForEach(Array(zip(names, colors)), id: \.0) { name, color in
+                    HStack(spacing: 5) {
+                        Circle().fill(color).frame(width: 7, height: 7)
+                        LaTeX.text(name, size: 10).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
         .chartXScale(domain: 0...H2PlusViewState.curveRmax)
         .chartYScale(domain: yRange)
         .chartXAxisLabel("R (bohr)")
-        .chartYAxisLabel("E = E_el + 1/R (E_h)")
+        .chartYAxisLabel { LaTeX.text("E = E_{el} + 1/R (E_h)", size: 10) }
         .chartPlotStyle { $0.clipped() }
         .frame(minHeight: 360)
         // one accessibility element instead of one per point (≈ 1400 LineMarks): VoiceOver reads the
@@ -193,8 +215,8 @@ private struct H2PlusStateTable: View {
                 Text("term").gridColumnAlignment(.leading)
                 Text("|m|")
                 Text("nodes η, ξ")
-                LaTeX.text("E_el (E_h)", size: 10, weight: .semibold)
-                LaTeX.text("E = E_el + 1/R (E_h)", size: 10, weight: .semibold)
+                LaTeX.text("E_{el} (E_h)", size: 10, weight: .semibold)
+                LaTeX.text("E = E_{el} + 1/R (E_h)", size: 10, weight: .semibold)
                 Text("E (eV)")
                 Text("p")
                 Text("λ")
@@ -246,9 +268,9 @@ struct H2PlusSummaryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Hydrogen molecule ion H₂⁺ · exact solution of the Schrödinger equation")
+                    Text("Hydrogen molecule ion H₂⁺ · analytic solution of the Schrödinger equation")
                         .font(.title2.weight(.semibold))
-                    Text(String(format: "Job: Exact solution of the Schrödinger equation · Method: Analytical solution. One electron, two protons at R = %.4f bohr (%.4f Å), clamped (Born–Oppenheimer approximation). Atomic units (bohr, hartree). The electronic Schrödinger equation separates in prolate spheroidal (elliptic) coordinates and is solved to machine precision — no atomic-orbital basis set (lecture notes, section 4.2, pp. 60–67). Change R in the geometry of the sidebar; Methods ▸ Analytic shows the curves, the wave functions and their surfaces. Another job and method of the sidebar (e.g. Energy with HF) compute H₂⁺ numerically in a basis set.", R, R * Units.bohrToAngstrom))
+                    Text(String(format: "Job: Exact solution of the Schrödinger equation · Method: Analytic Solution. One electron, two protons at R = %.4f bohr (%.4f Å), clamped (Born–Oppenheimer approximation). Atomic units (bohr, hartree). The electronic Schrödinger equation separates in prolate spheroidal (elliptic) coordinates and is solved to machine precision — no atomic-orbital basis set. Change R in the geometry of the sidebar; Methods ▸ Analytic shows the curves, the wave functions and their surfaces. Another job and method of the sidebar (e.g. Energy with HF) compute H₂⁺ numerically in a basis set.", R, R * Units.bohrToAngstrom))
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -263,34 +285,34 @@ struct H2PlusSummaryView: View {
                 energyCards(R: R)
 
                 section("Hamiltonian (Born–Oppenheimer approximation)") {
-                    note("H₂⁺ is a three-body problem and cannot be solved analytically. The nuclei are 1836 times heavier than the electron: in the Born–Oppenheimer approximation they stand still at the distance R, and the electron moves in the field of both (p. 61). r_A and r_B are the distances of the electron from the nuclei A and B:")
+                    note("H₂⁺ is a three-body problem: with all three particles moving, its Schrödinger equation has no closed-form solution. The nuclei are 1836 times heavier than the electron: in the Born–Oppenheimer approximation they stand still at the distance R, the electron moves in the field of both, and its equation can be separated and solved. r_A and r_B are the distances of the electron from the nuclei A and B:")
                     equation(#"\hat{H} = -\frac{1}{2}\Delta - \frac{1}{r_A} - \frac{1}{r_B} + \frac{1}{R},\qquad \hat{H}\,\Phi_i(\mathbf{r};R) = E_i(R)\,\Phi_i(\mathbf{r};R)"#)
-                    note("The nuclear repulsion 1/R is a constant for the electron: E(R) = E_el(R) + 1/R, the potential-energy curve on which the nuclei move. The symmetry of the system is D_{∞h}: the states are labelled by |m| = |l_z| (σ, π, δ, …) and by g/u (inversion through the centre).")
+                    note("The nuclear repulsion 1/R is a constant for the electron: E(R) = E_{el}(R) + 1/R, the potential-energy curve on which the nuclei move. The symmetry of the system is D_{∞h}: the states are labelled by |m| = |l_z| (σ, π, δ, …) and by g/u (inversion through the centre).")
                 }
 
                 section("Prolate spheroidal (elliptic) coordinates") {
                     note("The nuclei A and B are the foci; surfaces of constant ξ are ellipsoids, of constant η hyperboloids, and φ is the angle about the internuclear axis z:")
                     equation(#"\xi = \frac{r_A + r_B}{R}\in[1,\infty),\qquad \eta = \frac{r_A - r_B}{R}\in[-1,1],\qquad \varphi\in[0,2\pi)"#)
-                    equation(#"x = \frac{R}{2}\sqrt{(\xi^2-1)(1-\eta^2)}\,\mathrm{cos}\,\varphi,\qquad y = \frac{R}{2}\sqrt{(\xi^2-1)(1-\eta^2)}\,\mathrm{sin}\,\varphi,\qquad z = \frac{R}{2}\,\xi\eta"#)
+                    equation(#"x = \frac{R}{2}\sqrt{(\xi^2-1)(1-\eta^2)}\cos\varphi,\qquad y = \frac{R}{2}\sqrt{(\xi^2-1)(1-\eta^2)}\sin\varphi,\qquad z = \frac{R}{2}\,\xi\eta"#)
                     note("with A at z = −R/2 and B at z = +R/2 (B is ξ = η = 1). The volume element and the Coulomb attraction of both nuclei:")
-                    equation(#"dV = \left(\frac{R}{2}\right)^3(\xi^2-\eta^2)\,d\xi\,d\eta\,d\varphi,\qquad \frac{1}{r_A} + \frac{1}{r_B} = \frac{4\xi}{R\,(\xi^2-\eta^2)}"#)
+                    equation(#"\mathrm{d}V = \left(\frac{R}{2}\right)^3(\xi^2-\eta^2)\,\mathrm{d}\xi\,\mathrm{d}\eta\,\mathrm{d}\varphi,\qquad \frac{1}{r_A} + \frac{1}{r_B} = \frac{4\xi}{R\,(\xi^2-\eta^2)}"#)
                     equation(#"\Delta = \frac{4}{R^2(\xi^2-\eta^2)}\left[\frac{\partial}{\partial\xi}\left((\xi^2-1)\frac{\partial}{\partial\xi}\right) + \frac{\partial}{\partial\eta}\left((1-\eta^2)\frac{\partial}{\partial\eta}\right) + \frac{\xi^2-\eta^2}{(\xi^2-1)(1-\eta^2)}\frac{\partial^2}{\partial\varphi^2}\right]"#)
                 }
 
                 section("Separation of the variables") {
-                    note("Multiplied by −R²(ξ² − η²)/2, the Schrödinger equation of the electron (E = E_el) splits into a part in ξ, a part in η and a part in φ (Wilson 1928; Hylleraas 1931). With")
-                    equation(#"\Phi = X(\xi)\,Y(\eta)\,\frac{e^{im\varphi}}{\sqrt{2\pi}},\qquad p^2 = -\frac{E_\mathrm{el}R^2}{2},\qquad m = 0, \pm1, \pm2, \ldots"#)
+                    note("Multiplied by −R²(ξ² − η²)/2, the Schrödinger equation of the electron (E = E_{el}) splits into a part in ξ, a part in η and a part in φ (Wilson 1928; Hylleraas 1931). With")
+                    equation(#"\Phi = X(\xi)\,Y(\eta)\,\frac{e^{\mathrm{im}\varphi}}{\sqrt{2\pi}},\qquad p^2 = -\frac{E_\mathrm{el}R^2}{2},\qquad \mathrm{m} = 0, \pm1, \pm2, \ldots"#)
                     note("one obtains two ordinary differential equations, coupled by the separation constant λ:")
-                    equation(#"\frac{d}{d\xi}\left[(\xi^2-1)\frac{dX}{d\xi}\right] + \left[-\lambda + 2R\,\xi - p^2\xi^2 - \frac{m^2}{\xi^2-1}\right]X = 0"#)
-                    equation(#"\frac{d}{d\eta}\left[(1-\eta^2)\frac{dY}{d\eta}\right] + \left[\lambda + p^2\eta^2 - \frac{m^2}{1-\eta^2}\right]Y = 0"#)
+                    equation(#"\frac{\mathrm{d}}{\mathrm{d}\xi}\left[(\xi^2-1)\frac{\mathrm{d}X}{\mathrm{d}\xi}\right] + \left[-\lambda + 2R\,\xi - p^2\xi^2 - \frac{\mathrm{m}^2}{\xi^2-1}\right]X = 0"#)
+                    equation(#"\frac{\mathrm{d}}{\mathrm{d}\eta}\left[(1-\eta^2)\frac{\mathrm{d}Y}{\mathrm{d}\eta}\right] + \left[\lambda + p^2\eta^2 - \frac{\mathrm{m}^2}{1-\eta^2}\right]Y = 0"#)
                     note("Both are Sturm–Liouville problems: Y(η) must stay finite at η = ±1 and X(ξ) must vanish at ξ → ∞. A solution exists only for pairs (λ, p) — the quantisation. For R → 0 the η equation becomes the Legendre equation (λ → l(l+1), the united atom He⁺); for R → ∞, Y(η) splits into two parts, one at each nucleus (H + H⁺). For the general one-electron diatomic Z_A, Z_B the ξ equation has (Z_A + Z_B)R ξ and the η equation (Z_B − Z_A)R η.")
                 }
 
                 section("Solution of the separated equations") {
                     note("For a given p each equation is an eigenvalue problem for λ: the η operator in normalised associated Legendre functions P̄_l^{|m|}(η) (the matrix elements of η² are exact), the ξ operator in Hylleraas functions (Laguerre polynomials, the integrals by Gauss–Laguerre quadrature, exact for these polynomials) — the expansions of Baber and Hassé (1935), Hylleraas (1931), Hunter and Pritchard (1967) and Scott et al. (2006):")
-                    equation(#"Y(\eta) = \sum_{l\ge|m|} c_l\,\bar{P}_l^{|m|}(\eta),\qquad X(\xi) = (\xi^2-1)^{|m|/2}\,e^{-p(\xi-1)}\sum_{n\ge0} g_n\,L_n^{|m|}\left(2p(\xi-1)\right)"#)
-                    note("The state with q nodes in η and k nodes in ξ is the root of f(p) = μ_k(p) + ν_q(p), the k-th eigenvalue of the ξ operator plus the q-th of the η operator. By the Hellmann–Feynman theorem f′(p) = 2p(⟨ξ²⟩ − ⟨η²⟩) > 0 (ξ ≥ 1 ≥ η²): f grows monotonically, so the root is unique and Brent's method finds it to machine precision; then E_el = −2p²/R².")
-                    note("Checks of the program (psilab_h2plus_tests, 182 checks): 1sσ_g at R = 2 bohr E = −0.6026342144949 E_h, the value of Madsen and Peek (1971); the minimum R_e = 1.997193320 bohr, E = −0.6026346191065 E_h (Scott et al. 2006); the limits He⁺ (R → 0) and H(1s) + H⁺ (R → ∞); (Ĥ − E)Φ = 0 at random points; the normalisation; HeH²⁺ at R = 4 bohr. UHF/aug-cc-pV5Z (Gaussian basis) is 1.2·10⁻⁵ E_h above the exact energy at R = 2 bohr.")
+                    equation(#"Y(\eta) = \sum_{\mathrm{l}\ge|\mathrm{m}|} c_\mathrm{l}\,\bar{P}_\mathrm{l}^{|\mathrm{m}|}(\eta),\qquad X(\xi) = (\xi^2-1)^{|\mathrm{m}|/2}\,e^{-p(\xi-1)}\sum_{\mathrm{n}\ge0} g_\mathrm{n}\,L_\mathrm{n}^{|\mathrm{m}|}\left(2p(\xi-1)\right)"#)
+                    note("The state with q nodes in η and k nodes in ξ is the root of f(p) = μ_k(p) + ν_q(p), the k-th eigenvalue of the ξ operator plus the q-th of the η operator. By the Hellmann–Feynman theorem f′(p) = 2p(⟨ξ²⟩ − ⟨η²⟩) > 0 (ξ ≥ 1 ≥ η²): f grows monotonically, so the root is unique and Brent's method finds it to machine precision; then E_{el} = −2p²/R².")
+                    note("Checks of the program (H₂⁺ test suite, 182 checks): 1sσ_g at R = 2 bohr E = −0.6026342144949 E_h, the value of Madsen and Peek (1971); the minimum R_e = 1.997193320 bohr, E = −0.6026346191065 E_h (Scott et al. 2006); the limits He⁺ (R → 0) and H(1s) + H⁺ (R → ∞); (Ĥ − E)Φ = 0 at random points; the normalisation; HeH²⁺ at R = 4 bohr. UHF/aug-cc-pV5Z (Gaussian basis) is 1.2·10⁻⁵ E_h above the exact energy at R = 2 bohr.")
                 }
 
                 section(String(format: "The states at R = %.4f bohr", R)) {
@@ -314,17 +336,17 @@ struct H2PlusSummaryView: View {
                             Text("Computing the curves …").foregroundStyle(.secondary)
                         }
                     }
-                    note("The lower curve of the lecture notes (p. 63) is 1sσ_g (E₊), the upper one 2pσ_u (E₋). The bond: the energy decreases when the nuclei approach (1sσ_g) and the electron density between the nuclei increases (Methods ▸ Analytic). Exact: equilibrium bond distance 2.00 bohr, dissociation energy 2.79 eV. 2pσ_u is repulsive apart from a van der Waals well of 6·10⁻⁵ E_h at 12.5 bohr; 2pπ_u and 3dσ_g are bound at large R. Curves of one symmetry may cross: the separability gives H₂⁺ an extra constant of motion (λ) beyond D_{∞h}.")
+                    note("The lowest curve is 1sσ_g (LCAO: E₊), the next one 2pσ_u (LCAO: E₋). The bond: the energy decreases when the nuclei approach (1sσ_g) and the electron density between the nuclei increases (Methods ▸ Analytic). Exact: equilibrium bond distance 2.00 bohr, dissociation energy 2.79 eV. 2pσ_u is repulsive apart from a van der Waals well of 6·10⁻⁵ E_h at 12.5 bohr; 2pπ_u and 3dσ_g are bound at large R. Curves of one symmetry may cross: the separability gives H₂⁺ an extra constant of motion (λ) beyond D_{∞h}.")
                 }
 
-                section("LCAO-MO approximation (lecture notes, pp. 64–67)") {
+                section("LCAO-MO approximation") {
                     lcaoSection(R: R)
                 }
 
                 section("References") {
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(H2PlusSummaryView.references, id: \.self) { r in
-                            Text(r).font(.callout).textSelection(.enabled)
+                            LaTeX.text(r, size: 12).textSelection(.enabled)
                         }
                     }
                 }
@@ -343,7 +365,6 @@ struct H2PlusSummaryView: View {
     }
 
     static let references = [
-        "Lecture notes: Theoretical Chemistry (2018), section 4.2, The H₂⁺ molecular ion, pp. 60–67.",
         "Ø. Burrau, Naturwissenschaften 15, 16 (1927) — the first numerical solution.",
         "E. A. Hylleraas, Z. Phys. 71, 739 (1931) — the Laguerre (Hylleraas) expansion in ξ.",
         "G. Jaffé, Z. Phys. 87, 535 (1934) — the Jaffé expansion in ξ.",
@@ -351,7 +372,7 @@ struct H2PlusSummaryView: View {
         "D. R. Bates, K. Ledsham and A. L. Stewart, Phil. Trans. R. Soc. A 246, 215 (1953).",
         "G. Hunter and H. O. Pritchard, J. Chem. Phys. 46, 2146 (1967) — matrix methods.",
         "M. M. Madsen and J. M. Peek, Atomic Data 2, 171 (1971) — the energies of the lowest twenty states.",
-        "T. C. Scott, M. Aubert-Frécon and J. Grotendorst, Chem. Phys. 324, 323 (2006) — R_e and E_min.",
+        "T. C. Scott, M. Aubert-Frécon and J. Grotendorst, Chem. Phys. 324, 323 (2006) — R_e and E_{min}.",
     ]
 
     // MARK: Pieces
@@ -360,8 +381,8 @@ struct H2PlusSummaryView: View {
         GlassGroup(spacing: 14) {
             HStack(spacing: 14) {
                 if let g = state.ground, abs((state.states?.R ?? -1) - R) < 1e-9 {
-                    EnergyCard(title: "1sσg: total energy E(R)", value: g.total)
-                    EnergyCard(title: "1sσg: electronic energy", value: g.energy)
+                    EnergyCard(title: "1sσ_g: total energy E(R)", value: g.total)
+                    EnergyCard(title: "1sσ_g: electronic energy", value: g.energy)
                     EnergyCard(title: "Binding energy at R", value: (-0.5 - g.total) * H2PlusFormat.ev, decimals: 4, unit: "eV")
                 } else {
                     ProgressView().controlSize(.small)
@@ -389,7 +410,7 @@ struct H2PlusSummaryView: View {
             Divider().gridCellUnsizedAxes(.horizontal)
             ForEach(c.curves.filter { $0.Re != nil }, id: \.label) { curve in
                 GridRow {
-                    Text(curve.label + " (exact)").gridColumnAlignment(.leading)
+                    LaTeX.text(curve.stateID.labelText + " (analytic)", size: 12).gridColumnAlignment(.leading)
                     Text(String(format: "%.6f", curve.Re ?? 0))
                     Text(String(format: "%.5f", (curve.Re ?? 0) * Units.bohrToAngstrom))
                     Text(H2PlusFormat.e(curve.Ee ?? 0))
@@ -399,7 +420,7 @@ struct H2PlusSummaryView: View {
             }
             if let l = c.lcaoMinimum {
                 GridRow {
-                    Text("LCAO 1sA + 1sB, ζ = 1").gridColumnAlignment(.leading)
+                    LaTeX.text("LCAO 1s_A + 1s_B, ζ = 1", size: 12).gridColumnAlignment(.leading)
                     Text(String(format: "%.4f", l.Re))
                     Text(String(format: "%.4f", l.Re * Units.bohrToAngstrom))
                     Text(H2PlusFormat.e(l.Ee, 6))
@@ -425,7 +446,7 @@ struct H2PlusSummaryView: View {
     @ViewBuilder
     private func lcaoSection(R: Double) -> some View {
         note("σ_g and σ_u are complicated functions; near each nucleus the Hamiltonian is nearly that of an H atom, so the molecular orbitals are approximated by the combinations of the two 1s orbitals (exponent ζ = 1):")
-        equation(#"\sigma_g = \frac{1s_A + 1s_B}{\sqrt{2(1+S)}},\qquad \sigma_u = \frac{1s_A - 1s_B}{\sqrt{2(1-S)}},\qquad E_\pm = \frac{\alpha\pm\beta}{1\pm S}"#)
+        equation(#"\upsigma_\mathrm{g} = \frac{1\mathrm{s}_A + 1\mathrm{s}_B}{\sqrt{2(1+S)}},\qquad \upsigma_\mathrm{u} = \frac{1\mathrm{s}_A - 1\mathrm{s}_B}{\sqrt{2(1-S)}},\qquad E_\pm = \frac{\alpha\pm\beta}{1\pm S}"#)
         note("with α = ⟨1s_A|Ĥ|1s_A⟩, β = ⟨1s_A|Ĥ|1s_B⟩ (1/R included, as in Ĥ above) and the overlap S = ⟨1s_A|1s_B⟩, in closed form:")
         equation(#"S = e^{-R}\left(1 + R + \frac{R^2}{3}\right),\qquad \alpha = -\frac{1}{2} + e^{-2R}\left(1 + \frac{1}{R}\right),\qquad \beta = -\frac{S}{2} - e^{-R}(1+R) + \frac{S}{R}"#)
         if let l = state.states?.lcao, let g = state.ground, let s = state.states, abs(s.R - R) < 1e-9 {
@@ -436,8 +457,8 @@ struct H2PlusSummaryView: View {
                     Text("S")
                     Text("α (Eₕ)")
                     Text("β (Eₕ)")
-                    Text("σg (Eₕ)")
-                    Text("σu (Eₕ)")
+                    LaTeX.text("σ_g (E_h)", size: 10, weight: .semibold)
+                    LaTeX.text("σ_u (E_h)", size: 10, weight: .semibold)
                 }
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
@@ -459,7 +480,7 @@ struct H2PlusSummaryView: View {
                     Text("")
                 }
                 GridRow {
-                    Text("Exact").gridColumnAlignment(.leading)
+                    Text("Analytic").gridColumnAlignment(.leading)
                     Text("")
                     Text("")
                     Text("")
@@ -471,7 +492,7 @@ struct H2PlusSummaryView: View {
             .font(.callout.monospacedDigit())
             .textSelection(.enabled)
         }
-        note("The minimal basis gives R_e ≈ 2.49 bohr and D_e = 1.76 eV (the lecture notes: R_e ≈ 2.5 bohr) against the exact 2.00 bohr and 2.79 eV: qualitatively right (the bond, σ_g below σ_u), quantitatively too weak. Optimising ζ (Finkelstein and Horowitz 1928: ζ ≈ 1.24, the orbitals contract) gives R_e = 2.00 bohr and D_e = 2.35 eV. Exact: no basis set at all.")
+        note("The minimal basis gives R_e ≈ 2.49 bohr and D_e = 1.76 eV against the exact 2.00 bohr and 2.79 eV: qualitatively right (the bond, σ_g below σ_u), quantitatively too weak. Optimising ζ (Finkelstein and Horowitz 1928: ζ ≈ 1.24, the orbitals contract) gives R_e = 2.00 bohr and D_e = 2.35 eV. Exact: no basis set at all.")
     }
 
     /// The last numerical calculation of H₂⁺ (an SCF in a Gaussian basis) against the exact energy at its R.
@@ -533,12 +554,9 @@ struct H2PlusSummaryView: View {
     }
 
     private func equation(_ latex: String) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            MathView(latex, size: H2PlusSummaryView.equationSize)
-                .padding(.vertical, 4)
-                .padding(.horizontal, 8)
-        }
-        .accessibilityLabel(latex)
+        MathEquation(latex, size: H2PlusSummaryView.equationSize)
+            .padding(.vertical, 4)
+            .padding(.horizontal, 8)
     }
 }
 
@@ -553,9 +571,9 @@ struct H2PlusAnalyticView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Hydrogen molecule ion H₂⁺ · exact solution")
+                    Text("Hydrogen molecule ion H₂⁺ · analytic solution")
                         .font(.title2.weight(.semibold))
-                    LaTeX.text("Φ = N X(ξ) Y(η) Φ_m(φ), E = E_el(R) + 1/R (atomic units, clamped nuclei at z = ∓R/2). Choose R and the state above; click a state of the table.", size: 12)
+                    LaTeX.text("Φ = N X(ξ) Y(η) Φ_m(φ), E = E_{el}(R) + 1/R (atomic units, clamped nuclei at z = ∓R/2). Choose R and the state above; click a state of the table.", size: 12)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -569,7 +587,7 @@ struct H2PlusAnalyticView: View {
                     } else {
                         ProgressView().controlSize(.small)
                     }
-                    Toggle("LCAO curves of the lecture notes (dashed)", isOn: Binding(get: { state.showLCAO }, set: { state.showLCAO = $0 }))
+                    Toggle("LCAO curves (dashed)", isOn: Binding(get: { state.showLCAO }, set: { state.showLCAO = $0 }))
                         .toggleStyle(.checkbox)
                 }
                 .dataPanel()
@@ -632,19 +650,27 @@ private struct H2PlusControls: View {
                 .accessibilityLabel("Internuclear distance R")
                 Picker("State", selection: Binding(get: { state.selected }, set: { state.selected = $0 })) {
                     ForEach(state.states?.states ?? [], id: \.stateID) { s in
-                        Text(s.label + "  " + LaTeX.plain(s.termText)).tag(s.stateID)
+                        // 29.0: typeset (Unicode has no subscript g: the menu had "1sσg ²Σ_g⁺")
+                        Image(nsImage: MathLabel.image("$\(s.latex)$   $\(s.termLatex)$"))
+                            .accessibilityLabel(s.label + " " + s.term)
+                            .tag(s.stateID)
                     }
                     if state.states == nil {
-                        Text("1sσg").tag(H2PlusStateID.ground)
+                        Image(nsImage: MathLabel.image(#"$1\mathrm{s}\upsigma_\mathrm{g}$"#)).tag(H2PlusStateID.ground)
                     }
                 }
                 .fixedSize()
                 .accessibilityLabel("State")
                 if state.selected.m != 0 {
-                    Picker("φ", selection: Binding(get: { state.phi }, set: { state.phi = $0 })) {
-                        Text(state.selected.m == 1 ? "πx (cos φ)" : "cos mφ").tag(H2PlusPhi.cos)
-                        Text(state.selected.m == 1 ? "πy (sin φ)" : "sin mφ").tag(H2PlusPhi.sin)
-                        Text("eⁱᵐᵠ").tag(H2PlusPhi.complex)
+                    // 29.0: typeset (one φ in every label; "πx" had no subscript)
+                    Picker(selection: Binding(get: { state.phi }, set: { state.phi = $0 })) {
+                        Image(nsImage: MathLabel.image(state.selected.m == 1 ? #"$\uppi_x$ ($\cos\varphi$)"# : #"$\cos \mathrm{m}\varphi$"#))
+                            .tag(H2PlusPhi.cos)
+                        Image(nsImage: MathLabel.image(state.selected.m == 1 ? #"$\uppi_y$ ($\sin\varphi$)"# : #"$\sin \mathrm{m}\varphi$"#))
+                            .tag(H2PlusPhi.sin)
+                        Image(nsImage: MathLabel.image(#"$e^{\mathrm{im}\varphi}$"#)).tag(H2PlusPhi.complex)
+                    } label: {
+                        LaTeX.text("φ", size: 13)
                     }
                     .pickerStyle(.segmented)
                     .fixedSize()
@@ -722,7 +748,7 @@ private struct H2PlusFunctionSection: View {
         if !d.etaNodes.isEmpty { text += " (η = " + d.etaNodes.map { IonData.minus(String(format: "%.3f", $0)) }.joined(separator: ", ") + ": hyperboloids; η = 0 is the plane between the nuclei)" }
         text += String(format: "; ∫X² dξ = ∫Y² dη = 1, N = %.6f. ", s.norm)
         if s.m == 0 {
-            text += "Φ and |Φ|² along the internuclear axis (the nuclei at z = ∓R/2, cf. the lecture notes, p. 63: the cusps at the nuclei; σ_g piles up density between them, σ_u has a node there)."
+            text += "Φ and |Φ|² along the internuclear axis (the nuclei at z = ∓R/2: cusps at the nuclei; σ_g piles up density between them, σ_u has a node there)."
         } else {
             text += String(format: "Φ and |Φ|² along a line parallel to the axis, %.1f bohr from it (Φ vanishes on the axis for m ≠ 0).", d.offset)
         }
@@ -781,7 +807,7 @@ private struct H2PlusPlaneSection: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 18) {
+        FittingRow(spacing: 18) {
             ZStack {
                 if let image, let plane {
                     Image(nsImage: image)
@@ -800,7 +826,7 @@ private struct H2PlusPlaneSection: View {
             VStack(alignment: .leading, spacing: 8) {
                 SignLegend()
                 if let plane {
-                    InfoRow("Plane", stateID.m != 0 && phi == .sin ? "yz (φ = 90°/m)" : "xz (φ = 0)")
+                    InfoRow("Plane", latex: stateID.m != 0 && phi == .sin ? "yz (φ = 90°/m)" : "xz (φ = 0)")
                     InfoRow("Shown", String(format: "z, u ∈ [−%.2f, %.2f] bohr", plane.zMax, plane.zMax))
                     InfoRow("|Φ| largest", String(format: "%.4f bohr⁻³ᐟ²", plane.maxAbs))
                 }
@@ -809,7 +835,7 @@ private struct H2PlusPlaneSection: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: 320)
+            .frame(minWidth: 220, maxWidth: 320)
         }
         .dataPanel()
         .task(id: Key(R: R, stateID: stateID, phi: phi)) {
@@ -914,7 +940,7 @@ private struct H2PlusDensitySection: View {
         let id = view.selected
         let n = view.chosen?.unitedN ?? (id.k + id.q + id.m + 1)
         let density = view.density(unitedN: n)
-        HStack(alignment: .top, spacing: 18) {
+        FittingRow(spacing: 18) {
             ZStack {
                 if !meshes.isEmpty {
                     HydrogenSceneView(meshes: meshes, extent: frame, serial: serial,
@@ -938,7 +964,7 @@ private struct H2PlusDensitySection: View {
                 if let s = view.chosen {
                     LaTeX.text(s.labelText + "  (" + s.termText + ")", size: 18, weight: .semibold)
                 }
-                MathView(String(format: #"|\Phi|^2 = %@\cdot\frac{0.05}{n^6} = %@"#,
+                MathView(String(format: #"|\Phi|^2 = %@\cdot\frac{0.05}{\mathrm{n}^6} = %@"#,
                                 view.densityFactor == 1 ? "1" : String(format: "%.3g", view.densityFactor), scientific(density)), size: 15)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Density of the surface")
@@ -971,12 +997,12 @@ private struct H2PlusDensitySection: View {
                     .font(.caption)
                     .frame(maxWidth: 300)
                 }
-                Text("The region where |Φ|² exceeds the density (n of the united atom), as for the H atom; the nuclei on the z axis. 1sσ_g: one body around both nuclei (the bonding density between them), 2pσ_u: two lobes of opposite sign with the nodal plane between the nuclei (the lecture notes, p. 62).")
-                    .font(.caption)
+                LaTeX.text("The region where |Φ|² exceeds the density (n of the united atom), as for the H atom; the nuclei on the z axis. 1sσ_g: one body around both nuclei (the bonding density between them), 2pσ_u: two lobes of opposite sign with the nodal plane between the nuclei.", size: 11)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: 300)
             }
+            .frame(minWidth: 260, alignment: .leading)
         }
         .dataPanel()
         .task(id: Key(R: R, stateID: id, phi: phi, density: density, points: view.quality.points)) {
@@ -987,7 +1013,7 @@ private struct H2PlusDensitySection: View {
             let start = Date()
             let (r, s, p, points) = (R, id, phi, view.quality.points)
             let fkey = FrameKey(R: r, stateID: s, phi: p)
-            let colouring = HydrogenOrbital(n: s.m + 1, l: s.m, m: s.m, real: p != .complex)
+            let coloring: SurfaceColoring = p == .complex ? .phase(m: s.m) : .sign
             do {
                 if framedFor != fkey {
                     // the frame: the surface at the smallest density of the slider (a coarse grid)
@@ -1002,7 +1028,7 @@ private struct H2PlusDensitySection: View {
                 let surfaces = try await Task.detached(priority: .userInitiated) {
                     try PsiLabEngine.h2plusSurface(R: r, state: s, phi: p, density: density, maxPoints: points)
                 }.value
-                let colored = await Task.detached(priority: .userInitiated) { HydrogenMeshes.surface(surfaces, orbital: colouring) }.value
+                let colored = await Task.detached(priority: .userInitiated) { HydrogenMeshes.surface(surfaces, coloring: coloring) }.value
                 if Task.isCancelled { computing = false; return }
                 info = surfaces
                 meshes = colored

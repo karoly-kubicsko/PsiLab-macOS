@@ -407,14 +407,17 @@ nonisolated enum LaTeX {
     }
 
     /// The runs as one SwiftUI Text: subscripts and superscripts at 70 % of `size`, lowered by
-    /// 0.2 and raised by 0.38 of it.
+    /// 0.2 and raised by 0.38 of it. 29.0: φ from Latin Modern Math (LaTeX's \varphi, as in the
+    /// equations: the system font draws the character as \phi), 1.15 times larger to match the
+    /// lowercase letters of the system font.
     static func text(_ source: String, size: CGFloat = 13, weight: Font.Weight = .regular) -> Text {
         var result = Text(verbatim: "")
-        for r in runs(source) {
-            let small = r.position != .base
+        for (r, isPhi) in runs(source).flatMap(phiPieces) {
+            let k = r.position == .base ? size : size * 0.7
             var t = Text(verbatim: r.text)
-                .font(.system(size: small ? size * 0.7 : size, weight: r.bold ? .bold : weight))
-            if r.italic { t = t.italic() }
+                .font(isPhi ? .custom(MathFont.postScriptName, fixedSize: k * 1.15)
+                      : .system(size: k, weight: r.bold ? .bold : weight))
+            if r.italic && !isPhi { t = t.italic() }
             switch r.position {
             case .base: break
             case .sub: t = t.baselineOffset(-size * 0.2)
@@ -423,6 +426,35 @@ nonisolated enum LaTeX {
             result = result + t
         }
         return result
+    }
+
+    /// 29.0: a column heading, "Total energy (E_h)", in the font of the view around it; the subscripts
+    /// and superscripts at `small` pt (8 for a .subheadline).
+    static func heading(_ source: String, small: CGFloat = 8) -> Text {
+        var result = Text(verbatim: "")
+        for r in runs(source) {
+            let t = Text(verbatim: r.text)
+            result = result + (r.position == .base ? t
+                               : t.font(.system(size: small)).baselineOffset(small * (r.position == .sub ? -0.3 : 0.5)))
+        }
+        return result
+    }
+
+    /// A run cut into the characters φ and the text between them.
+    private static func phiPieces(_ run: Run) -> [(Run, Bool)] {
+        guard run.text.contains("φ"), MathFont.available else { return [(run, false)] }
+        var out: [(Run, Bool)] = []
+        for c in run.text {
+            let isPhi = c == "φ"
+            if let last = out.last, last.1 == isPhi {
+                out[out.count - 1].0.text.append(c)
+            } else {
+                var piece = run
+                piece.text = String(c)
+                out.append((piece, isPhi))
+            }
+        }
+        return out
     }
 }
 

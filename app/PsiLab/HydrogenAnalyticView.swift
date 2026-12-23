@@ -11,6 +11,8 @@
 //  - its directional diagram |Y(ϑ, φ)| in 3D and in a plane;
 //  - the surface |ψ|² = c in 3D (c = 0.05/n⁶ as in the Mathematica notebook, adjustable) and the
 //    surfaces of all functions of a shell n = 1 … 10 side by side.
+//  29.0: the shell arranged in columns (l to the right, m downwards, m = 0 on one line),
+//  complex functions coloured by the height z; quantum numbers, i and orbital letters upright.
 //  27.0: the hydrogen-like ions (He⁺ … Ar¹⁷⁺, nuclear charge Z from the sidebar): E_n = −Z²/(2n²) E_h,
 //  the spectral series (×Z²), R_nl(Zr), the surfaces |ψ|² = c·Z³/n⁶ (the shapes of hydrogen, 1/Z the size).
 //
@@ -165,8 +167,9 @@ private struct HydrogenControls: View {
                 .fixedSize()
                 .accessibilityLabel("Function")
                 Picker("Functions", selection: $state.real) {
-                    Text("Real (cos mφ, sin mφ)").tag(true)
-                    Text("Complex (eⁱᵐᵠ)").tag(false)
+                    // 29.0: typeset, so that both have the φ of the equations; m and the imaginary unit upright
+                    Image(nsImage: MathLabel.image(#"Real ($\cos \mathrm{m}\varphi$, $\sin \mathrm{m}\varphi$)"#)).tag(true)
+                    Image(nsImage: MathLabel.image(#"Complex ($e^{\mathrm{im}\varphi}$)"#)).tag(false)
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
@@ -191,7 +194,7 @@ private struct HydrogenSpectrumSection: View {
     @Bindable var state: HydrogenViewState
 
     var body: some View {
-        HStack(alignment: .top, spacing: 18) {
+        FittingRow(spacing: 18) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text("Energy levels by l")
@@ -242,7 +245,8 @@ private struct HydrogenSpectrumSection: View {
 
 private struct GrotrianDiagram: View {
     var state: HydrogenViewState
-    let left: CGFloat = 64, right: CGFloat = 10, top: CGFloat = 26, bottom: CGFloat = 10
+    // 29.0: room for "n = 4  -0.0312" (71 pt); with 64 pt until 28.0 it was cut off at the left
+    let left: CGFloat = 82, right: CGFloat = 10, top: CGFloat = 26, bottom: CGFloat = 10
     let columns = HydrogenOrbital.maxN
 
     /// 27.0: E_n = −Z²/(2n²)
@@ -279,7 +283,7 @@ private struct GrotrianDiagram: View {
                          at: CGPoint(x: left - 6, y: y(0, size)), anchor: .trailing)
                 // column labels
                 for l in 0..<columns {
-                    ctx.draw(Text(HydrogenOrbital.letter(l)).font(.callout.italic()),
+                    ctx.draw(Text(HydrogenOrbital.letter(l)).font(.callout),
                              at: CGPoint(x: xc(l, size), y: top - 14))
                 }
                 // transitions of the series (Δl = ±1)
@@ -520,19 +524,19 @@ private struct HydrogenFunctionCard: View {
                     MathView(realCombination(o), size: 15)
                 }
             }
-            HStack(alignment: .top, spacing: 30) {
+            FittingRow(spacing: 30, lineSpacing: 4) {
                 VStack(alignment: .leading, spacing: 4) {
                     InfoRow("Energy Eₙ", String(format: "%.8f Eₕ", o.energy))
                     InfoRow("", String(format: "%.5f eV", o.energy * HydrogenSpectrum.hartreeToEV))
                     InfoRow("Degeneracy", "\(o.n * o.n)")
                 }
-                .frame(maxWidth: 280)
+                .frame(minWidth: 200, maxWidth: 280)
                 VStack(alignment: .leading, spacing: 4) {
                     InfoRow(o.Z == 1 ? "⟨r⟩ = (3n² − l(l+1))/2" : "⟨r⟩ = (3n² − l(l+1))/(2Z)", String(format: o.Z == 1 ? "%.2f bohr" : "%.3f bohr", o.meanRadius))
                     InfoRow("Radial nodes n − l − 1", "\(o.radialNodes)")
                     InfoRow("Angular nodes l", "\(o.angularNodes)")
                 }
-                .frame(maxWidth: 320)
+                .frame(minWidth: 230, maxWidth: 320)
                 VStack(alignment: .leading, spacing: 4) {
                     InfoRow("|l| = √(l(l+1)) ℏ", String(format: "%.4f ℏ", Double(o.l * (o.l + 1)).squareRoot()))
                     HStack(alignment: .firstTextBaseline) {
@@ -543,7 +547,7 @@ private struct HydrogenFunctionCard: View {
                             .monospacedDigit()
                     }
                 }
-                .frame(maxWidth: 280)
+                .frame(minWidth: 200, maxWidth: 280)
             }
             .font(.callout)
         }
@@ -560,7 +564,7 @@ private struct HydrogenFunctionCard: View {
 
     private func realCombination(_ o: HydrogenOrbital) -> String {
         let k = abs(o.m)
-        let base = "\(o.n)" + HydrogenOrbital.letter(o.l)
+        let base = "\(o.n)\\mathrm{" + HydrogenOrbital.letter(o.l) + "}"   // the orbital letter upright
         // the Cartesian label in TeX (Latin Modern Math has no ² ³ glyphs: x²−y² → x^2-y^2)
         let tex = o.cartesian.map { $0.replacingOccurrences(of: "²", with: "^2").replacingOccurrences(of: "³", with: "^3")
             .replacingOccurrences(of: "−", with: "-") }
@@ -569,7 +573,7 @@ private struct HydrogenFunctionCard: View {
         if o.m > 0 {
             return base + sub + #" = \frac{1}{\sqrt{2}}\left("# + plus + " + " + minus + #"\right)"#
         }
-        return base + sub + #" = \frac{1}{i\sqrt{2}}\left("# + plus + " - " + minus + #"\right)"#
+        return base + sub + #" = \frac{1}{\mathrm{i}\sqrt{2}}\left("# + plus + " - " + minus + #"\right)"#
     }
 }
 
@@ -591,9 +595,10 @@ private struct HydrogenRadialSection: View {
         var nodes: [Double] = []
         var rMax: Double = 0
         var mean: Double = 0
+        var axis = (end: 1.0, step: 0.5)
     }
 
-    /// the end of the r axis: where the radial density of ns (the most extended) has 99.9 % inside
+    /// the end of the curves: where the radial density of ns (the most extended) has 99.9 % inside
     private func rEnd(_ n: Int, Z: Int) -> Double {
         let count = 3000
         let top = (5.0 * Double(n * n) + 20) / Double(Z)
@@ -614,6 +619,7 @@ private struct HydrogenRadialSection: View {
         let count = 600
         let r = (0..<count).map { Double($0) * end / Double(count - 1) }
         var c = Curves()
+        c.axis = AxisSteps.fromZero(to: end)
         let ls = state.allL ? Array(0..<o.n) : [o.l]
         var id = 0
         for l in ls {
@@ -625,14 +631,10 @@ private struct HydrogenRadialSection: View {
                 id += 1
             }
             if l == o.l {
-                for k in 2..<count where R[k - 1] != 0 && (R[k - 1] < 0) != (R[k] < 0) {
-                    c.nodes.append(r[k - 1] + (r[k] - r[k - 1]) * R[k - 1] / (R[k - 1] - R[k]))
-                }
-                var best = 0.0
-                for k in r.indices where r[k] * r[k] * R[k] * R[k] > best {
-                    best = r[k] * r[k] * R[k] * R[k]
-                    c.rMax = r[k]
-                }
+                // 29.0: refined between the plotted points (28.0 gave the best point itself: 1.005 bohr for 1s)
+                let features = RadialFeatures(r: r, R: R) { (try? PsiLabEngine.hydrogenRadial(n: o.n, l: l, r: $0, Z: o.Z)) ?? [] }
+                c.nodes = features.nodes
+                c.rMax = features.maximum
             }
         }
         c.mean = o.meanRadius
@@ -644,8 +646,8 @@ private struct HydrogenRadialSection: View {
         let o = state.orbital
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 18) {
-                chart(c.R, y: "N_{nl}R_{nl}(r) (bohr⁻³ᐟ²)", nodes: c.nodes, marks: [], zeroLine: true)
-                chart(c.P, y: "P(r) = r²N_{nl}²R_{nl}² (bohr⁻¹)", nodes: c.nodes,
+                chart(c.R, y: "N_{nl}R_{nl}(r) (bohr⁻³ᐟ²)", axis: c.axis, nodes: c.nodes, marks: [], zeroLine: true)
+                chart(c.P, y: "P(r) = r²N_{nl}²R_{nl}² (bohr⁻¹)", axis: c.axis, nodes: c.nodes,
                       marks: state.allL ? [] : [("maximum", c.rMax), ("⟨r⟩", c.mean)], zeroLine: false)
             }
             HStack(spacing: 16) {
@@ -677,8 +679,12 @@ private struct HydrogenRadialSection: View {
         return text
     }
 
-    private func chart(_ points: [RadialPoint], y: String, nodes: [Double], marks: [(String, Double)], zeroLine: Bool) -> some View {
-        Chart {
+    private func chart(_ points: [RadialPoint], y: String, axis: (end: Double, step: Double), nodes: [Double],
+                       marks: [(String, Double)], zeroLine: Bool) -> some View {
+        // 29.0: a label that would leave the chart moves inwards. By default Charts makes room for it by widening the
+        // axis (to −5 bohr for 1s); the r axis is given for the same reason
+        let inside = AnnotationOverflowResolution(x: .fit(to: .chart), y: .automatic)
+        return Chart {
             ForEach(points) { p in
                 LineMark(x: .value("r (bohr)", p.r), y: .value(LaTeX.plain(y), p.value), series: .value("function", p.series))
                     .foregroundStyle(by: .value("function", p.series))
@@ -696,19 +702,26 @@ private struct HydrogenRadialSection: View {
                         .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
                 }
             }
+            // 29.0: the label of the left line ends at it, that of the right line starts at it (they overlapped);
+            // ⟨r⟩ is the right one up to n = 3, the maximum for most functions from n = 4 on
             ForEach(Array(marks.enumerated()), id: \.offset) { _, mark in
                 RuleMark(x: .value(mark.0, mark.1))
                     .foregroundStyle(mark.0 == "⟨r⟩" ? Color.orange : Color.green)
                     .lineStyle(StrokeStyle(lineWidth: 1.2, dash: mark.0 == "⟨r⟩" ? [5, 3] : []))
-                    .annotation(position: .top, alignment: .leading) {
-                        Text(mark.0).font(.caption2).foregroundStyle(.secondary)
+                    .annotation(position: .top, alignment: marks.allSatisfy { mark.1 <= $0.1 } ? .trailing : .leading,
+                                overflowResolution: inside) {
+                        Text(mark.0).font(.caption2).foregroundStyle(.secondary).padding(.horizontal, 2)
                     }
             }
         }
+        .chartXScale(domain: 0...axis.end)
+        // with a mark at the end: on a given range Charts chose 0, 25, 50, 75 for 5s (0 … 80), without room for "75"
+        .chartXAxis { AxisMarks(values: AxisSteps.ticks(0...axis.end, step: axis.step)) }
         .chartXAxisLabel("r (bohr)")
-        .chartYAxisLabel { LaTeX.text(y, size: 10) }
+        // 29.0: the title stands above the labels of the lines; from n = 5 on "maximum" ran into it
+        .chartYAxisLabel(spacing: 16) { LaTeX.text(y, size: 10) }
         .chartLegend(state.allL ? .visible : .hidden)
-        .frame(minHeight: 260)
+        .frame(minHeight: 272)
         .frame(maxWidth: .infinity)
         .accessibilityLabel(LaTeX.plain(y))
     }
@@ -727,7 +740,7 @@ private struct HydrogenDirectionalSection: View {
         let o = state.orbital
         VStack(alignment: .leading, spacing: 10) {
             FormulaLine(orbital: o)
-            HStack(alignment: .top, spacing: 18) {
+            FittingRow(spacing: 18) {
                 VStack(alignment: .leading, spacing: 6) {
                     ZStack {
                         if let mesh {
@@ -753,7 +766,7 @@ private struct HydrogenDirectionalSection: View {
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     if o.real { SignLegend() } else { PhaseLegend() }
-                    LaTeX.text("Rules (lecture notes, p. 33): ϑ and φ define a direction; a vector of length |Y(ϑ, φ)| is drawn in that direction; the tips are joined; the sign (or the phase) is marked by the colour. The radial nodes are not seen: they belong to R_{nl}(r). The vector length is |N_{lm}Y_l^m|, the normalised spherical harmonic.", size: 10)
+                    LaTeX.text("Rules: ϑ and φ define a direction; a vector of length |Y(ϑ, φ)| is drawn in that direction; the tips are joined; the sign (or the phase) is marked by the colour. The radial nodes are not seen: they belong to R_{nl}(r). The vector length is |N_{lm}Y_l^m|, the normalised spherical harmonic.", size: 10)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -764,7 +777,7 @@ private struct HydrogenDirectionalSection: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .frame(maxWidth: 300)
+                .frame(minWidth: 200, maxWidth: 300)
             }
         }
         .dataPanel()
@@ -863,7 +876,7 @@ private struct PolarSection: View {
                 p.addLine(to: CGPoint(x: center.x + b.x * scale, y: center.y - b.y * scale))
                 ctx.stroke(p, with: .color(c.colors[k]), lineWidth: 2.2)
             }
-            ctx.draw(Text(String(format: "|Y|max = %.3f", c.radius)).font(.caption2).foregroundStyle(.secondary),
+            ctx.draw(LaTeX.text(String(format: "|Y|_{max} = %.3f", c.radius), size: 10).foregroundStyle(.secondary),
                      at: CGPoint(x: 8, y: size.height - 8), anchor: .bottomLeading)
         }
         .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
@@ -896,7 +909,7 @@ private struct HydrogenDensitySection: View {
         let density = state.density(n: o.n)
         VStack(alignment: .leading, spacing: 10) {
         FormulaLine(orbital: o)
-        HStack(alignment: .top, spacing: 18) {
+        FittingRow(spacing: 18) {
             ZStack {
                 if !meshes.isEmpty, info != nil {
                     HydrogenSceneView(meshes: meshes, extent: frame, serial: serial)
@@ -920,8 +933,8 @@ private struct HydrogenDensitySection: View {
             VStack(alignment: .leading, spacing: 10) {
                 LaTeX.text(o.latexName, size: 18, weight: .semibold)
                 MathView(state.Z == 1
-                         ? String(format: #"|\Psi|^2 = %@\cdot\frac{0.05}{n^6} = %@"#, factorText, scientific(density))
-                         : String(format: #"|\Psi|^2 = %@\cdot\frac{0.05\,Z^3}{n^6} = %@"#, factorText, scientific(density)), size: 15)
+                         ? String(format: #"|\Psi|^2 = %@\cdot\frac{0.05}{\mathrm{n}^6} = %@"#, factorText, scientific(density))
+                         : String(format: #"|\Psi|^2 = %@\cdot\frac{0.05\,Z^3}{\mathrm{n}^6} = %@"#, factorText, scientific(density)), size: 15)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Density of the surface")
                         .font(.caption)
@@ -934,7 +947,7 @@ private struct HydrogenDensitySection: View {
                         Text("×100").font(.caption2)
                     }
                     .frame(maxWidth: 280)
-                    Button("Notebook value 0.05/n⁶") { state.logDensityFactor = 0 }
+                    Button("Reset to 0.05/n⁶") { state.logDensityFactor = 0 }
                         .controlSize(.small)
                         .disabled(state.logDensityFactor == 0)
                 }
@@ -942,7 +955,7 @@ private struct HydrogenDensitySection: View {
                     ForEach(HydrogenQuality.allCases) { Text($0.rawValue + " points").tag($0) }
                 }
                 .fixedSize()
-                if o.real { SignLegend() } else { PhaseLegend() }
+                if o.real { SignLegend() } else { HeightLegend() }
                 if let info {
                     VStack(alignment: .leading, spacing: 3) {
                         InfoRow("Cube", String(format: "±%.1f bohr", info.halfWidth))
@@ -953,12 +966,13 @@ private struct HydrogenDensitySection: View {
                     .font(.caption)
                     .frame(maxWidth: 300)
                 }
-                Text("The region where |ψ|² exceeds the density, as RegionPlot3D in the Mathematica notebook (density 0.05/n⁶; the notebook draws a cube of ±2n² bohr, here the cube reaches just beyond the surface). Nodal planes and cones of the angular part and the nodal spheres of the radial part cut the region into lobes." + (state.Z == 1 ? "" : " For Z = \(state.Z) the density is 0.05·Z³/n⁶: the surfaces of hydrogen, \(state.Z) times smaller (|ψ_Z(r)|² = Z³|ψ_H(Zr)|²)."))
+                Text("The region where |ψ|² exceeds the density (0.05/n⁶ in the middle of the slider), in a cube that reaches just beyond the surface. Nodal planes and cones of the angular part and the nodal spheres of the radial part cut the region into lobes." + (state.Z == 1 ? "" : " For Z = \(state.Z) the density is 0.05·Z³/n⁶: the surfaces of hydrogen, \(state.Z) times smaller (|ψ_Z(r)|² = Z³|ψ_H(Zr)|²)."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: 300)
             }
+            .frame(minWidth: 260, alignment: .leading)
         }
         }
         .dataPanel()
@@ -974,7 +988,7 @@ private struct HydrogenDensitySection: View {
                 let surfaces = try await Task.detached(priority: .userInitiated) {
                     try PsiLabEngine.hydrogenSurface(n: o.n, l: o.l, m: o.m, real: o.real, density: density, maxPoints: points, Z: o.Z)
                 }.value
-                let colored = await Task.detached(priority: .userInitiated) { HydrogenMeshes.surface(surfaces, orbital: o) }.value
+                let colored = await Task.detached(priority: .userInitiated) { HydrogenMeshes.surface(surfaces, coloring: o.real ? .sign : .height) }.value
                 let reach = await Task.detached(priority: .userInitiated) {
                     HydrogenMeshes.reach(n: o.n, l: o.l, density: 0.01 * 0.05 * pow(Double(o.Z), 3) / pow(Double(o.n), 6), Z: o.Z)
                 }.value
@@ -1018,23 +1032,110 @@ private struct FormulaLine: View {
     }
 }
 
+// MARK: - Panels side by side
+
+/// 29.0: views side by side as in an HStack (aligned at the top) while their smallest widths fit, continued
+/// below otherwise. As HStacks the sections of the Analytic pages needed more than the 840 pt that the
+/// default window leaves beside the sidebar: the page grew under the sidebar and past the right edge, and
+/// the tabs of Methods with it.
+nonisolated struct FittingRow: Layout {
+    var spacing: CGFloat
+    var lineSpacing: CGFloat = 18
+
+    private struct Item {
+        var index: Int
+        var proposal: ProposedViewSize
+        var size: CGSize
+    }
+
+    /// the lines with the sizes of their views
+    private func lines(_ width: CGFloat?, _ subviews: Subviews) -> [[Item]] {
+        guard let width, width.isFinite else {
+            return [subviews.indices.map { Item(index: $0, proposal: .unspecified, size: subviews[$0].sizeThatFits(.unspecified)) }]
+        }
+        let least = subviews.map { $0.sizeThatFits(ProposedViewSize(width: 0, height: nil)).width }
+        var groups: [[Int]] = []
+        var used: CGFloat = 0
+        for k in subviews.indices {
+            // half a point of tolerance for rounded widths
+            if !groups.isEmpty, used + spacing + least[k] <= width + 0.5 {
+                groups[groups.count - 1].append(k)
+                used += spacing + least[k]
+            } else {
+                groups.append([k])
+                used = least[k]
+            }
+        }
+        return groups.map { group in
+            // as an HStack: an equal share of what is left, the least flexible view first, but not more
+            // than leaves the others their smallest widths
+            let flexibility = group.map { subviews[$0].sizeThatFits(ProposedViewSize(width: 100_000, height: nil)).width - least[$0] }
+            var left = width - spacing * CGFloat(group.count - 1)
+            var needed = group.reduce(0) { $0 + least[$1] }
+            var items: [Item] = []
+            for (done, j) in group.indices.sorted(by: { flexibility[$0] < flexibility[$1] }).enumerated() {
+                needed -= least[group[j]]
+                let share = ProposedViewSize(width: max(0, min(left / CGFloat(group.count - done), left - needed)), height: nil)
+                let size = subviews[group[j]].sizeThatFits(share)
+                left -= size.width
+                items.append(Item(index: group[j], proposal: share, size: size))
+            }
+            return items.sorted { $0.index < $1.index }
+        }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let all = lines(proposal.width, subviews)
+        let widths = all.map { line in line.reduce(0) { $0 + $1.size.width } + spacing * CGFloat(max(0, line.count - 1)) }
+        let heights = all.map { line in line.map(\.size.height).max() ?? 0 }
+        return CGSize(width: widths.max() ?? 0,
+                      height: heights.reduce(0, +) + lineSpacing * CGFloat(max(0, all.count - 1)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for line in lines(proposal.width ?? bounds.width, subviews) {
+            var x = bounds.minX
+            for item in line {
+                subviews[item.index].place(at: CGPoint(x: x, y: y), anchor: .topLeading, proposal: item.proposal)
+                x += item.size.width + spacing
+            }
+            y += (line.map(\.size.height).max() ?? 0) + lineSpacing
+        }
+    }
+}
+
 // MARK: - Gallery of a shell
 
 /// The |ψ|² surface of one function of the gallery.
 struct HydrogenGalleryEntry {
     var meshes: [ColoredMesh]
+    /// the half width of the cube shown (bohr)
     var halfWidth: Double
-    var image: NSImage?
+    /// the pictures in the light and in the dark appearance
+    var light: NSImage?
+    var dark: NSImage?
 }
 
-/// Every function of a shell: a picture of each (one shared off-screen renderer), and the picture
-/// under the pointer becomes a 3D viewer (drag to rotate, scroll to zoom): one live SceneKit view at
-/// a time, however many functions the shell has. The surfaces are computed when a picture comes on
-/// screen (grid 50³) and kept for the session; the name below a picture draws it above.
+/// Every function of a shell. 29.0: a column for each l = 0 … n − 1, m = −l … +l downwards, m = 0 of every
+/// column on the middle line (until 28.0 a row for each l). The picture under the pointer becomes a 3D
+/// viewer (drag to rotate, scroll to zoom): one live SceneKit view at a time, however many functions the
+/// shell has; the pictures come from one shared off-screen renderer. The surfaces (grid 50³) are computed
+/// one after the other while the overview is on the page, and kept for the session.
 private struct HydrogenGallerySection: View {
     @Bindable var state: HydrogenViewState
+    @Environment(\.colorScheme) private var colorScheme
     @State private var hovered: String?
-    let side: CGFloat = 170
+    private let side: CGFloat = 170
+
+    /// what the pictures depend on
+    private struct Key: Hashable {
+        var n: Int
+        var real: Bool
+        var Z: Int
+        var logDensity: Double
+        var dark: Bool
+    }
 
     private func key(_ o: HydrogenOrbital) -> String {
         "\(o.id)-\(String(format: "%.3f", state.logDensityFactor))"
@@ -1042,59 +1143,62 @@ private struct HydrogenGallerySection: View {
 
     var body: some View {
         let n = state.galleryN
-        let functions = HydrogenOrbital.shell(n, real: state.real, Z: state.Z)
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 14) {
                 Picker("Shell n", selection: $state.galleryN) {
                     ForEach(1...HydrogenOrbital.maxN, id: \.self) { Text("\($0)").tag($0) }
                 }
                 .fixedSize()
-                Text(galleryCaption(count: functions.count))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if state.real { SignLegend() } else { HeightLegend() }
             }
-            ForEach(0..<n, id: \.self) { l in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("l = \(l) (\(HydrogenOrbital.letter(l)))")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                    ScrollView(.horizontal, showsIndicators: true) {
-                        LazyHStack(spacing: 10) {
-                            ForEach(functions.filter { $0.l == l }) { o in
-                                cell(o)
-                            }
+            LaTeX.text(galleryCaption, size: 10)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            ScrollView(.horizontal, showsIndicators: true) {
+                // columns of 2l + 1 pictures, centred: m = 0 of every column on the middle line
+                HStack(alignment: .center, spacing: 10) {
+                    ForEach(0..<n, id: \.self) { l in
+                        VStack(spacing: 10) {
+                            ForEach(HydrogenOrbital.column(n: n, l: l, real: state.real, Z: state.Z)) { cell($0) }
                         }
-                        .padding(.bottom, 6)
                     }
                 }
+                .padding(.bottom, 10)
             }
         }
         .dataPanel()
+        .task(id: Key(n: n, real: state.real, Z: state.Z, logDensity: state.logDensityFactor, dark: colorScheme == .dark)) {
+            await draw(n: n, dark: colorScheme == .dark)
+        }
     }
 
-    /// the caption of the gallery (27.0: in a function, a single expression was too long for the type checker)
-    private func galleryCaption(count: Int) -> String {
-        var text = "\(count) functions (" + (state.real ? "real" : "complex") + "), |Ψ|² = "
+    private var galleryCaption: String {
+        // in steps: a single expression is too long for the type checker
+        let count = state.galleryN * state.galleryN
+        var text = "\(count) \(state.real ? "real" : "complex") function\(count == 1 ? "" : "s"): the region |Ψ|² > "
         if state.densityFactor != 1 { text += String(format: "%.3g · ", state.densityFactor) }
-        text += "0.05"
-        if state.Z != 1 { text += "·\(state.Z)³" }
-        text += "/n⁶, grid 50³ (the notebook: n ≤ 4, PlotPoints 40). Point at a picture to turn it into a 3D viewer (drag to rotate, scroll to zoom); click a name to draw the function above."
-        return text
+        text += state.Z == 1 ? "0.05/n⁶" : "0.05·\(state.Z)³/n⁶"
+        text += ". Columns: l = 0 … n − 1; "
+        if state.real {
+            text += "in a column sin |m|φ above and cos mφ below the function with m = 0, which is on the middle line."
+        } else {
+            text += "in a column m = −l … +l downwards, m = 0 on the middle line."
+        }
+        return text + " Point at a picture to turn it (drag to rotate, scroll to zoom); click a name to draw the function above."
     }
 
     private func cell(_ o: HydrogenOrbital) -> some View {
         let chosen = o == state.orbital
         let k = key(o)
-        let density = state.density(n: o.n)
-        return VStack(spacing: 3) {
+        let entry = state.gallery[k]
+        return VStack(spacing: 4) {
             ZStack {
-                if let entry = state.gallery[k] {
+                if let entry {
                     if entry.meshes.isEmpty {
                         Text("below the density").font(.caption2).foregroundStyle(.secondary)
                     } else if hovered == k {
                         HydrogenSceneView(meshes: entry.meshes, extent: max(entry.halfWidth, 1e-3), serial: 1, compact: true)
-                    } else if let image = entry.image {
+                    } else if let image = colorScheme == .dark ? entry.dark : entry.light {
                         Image(nsImage: image)
                             .resizable()
                             .interpolation(.high)
@@ -1126,23 +1230,40 @@ private struct HydrogenGallerySection: View {
             .help("Draw " + o.plainName + " in the viewer above")
             .accessibilityLabel(o.plainName)
         }
-        .task(id: k) {
-            guard state.gallery[k] == nil else { return }
-            guard let surfaces = try? await Task.detached(priority: .utility, operation: {
-                try PsiLabEngine.hydrogenSurface(n: o.n, l: o.l, m: o.m, real: o.real, density: density, maxPoints: 125_000, Z: o.Z)
-            }).value else { return }
-            let meshes = await Task.detached(priority: .utility) { HydrogenMeshes.surface(surfaces, orbital: o) }.value
+    }
+
+    /// The missing pictures of the shell, the middle line first.
+    private func draw(n: Int, dark: Bool) async {
+        // a short pause while the slider of the density moves
+        try? await Task.sleep(for: .milliseconds(200))
+        let density = state.density(n: n)
+        let functions = (0..<n).flatMap { HydrogenOrbital.column(n: n, l: $0, real: state.real, Z: state.Z) }
+            .sorted { (abs($0.m), $0.l) < (abs($1.m), $1.l) }
+        // the surfaces of earlier densities, once there are many
+        let current = Set(functions.map(key))
+        if state.gallery.count > 400 { state.gallery = state.gallery.filter { current.contains($0.key) } }
+        for o in functions {
             if Task.isCancelled { return }
-            var image: NSImage?
-            if !meshes.isEmpty {
-                if state.renderer == nil { state.renderer = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil) }
-                if let renderer = state.renderer {
-                    let built = HydrogenSceneBuilder.scene(meshes, extent: max(surfaces.halfWidth, 1e-3))
-                    image = HydrogenSceneBuilder.snapshot(built.scene, camera: built.camera,
-                                                          size: CGSize(width: side * 2, height: side * 2), renderer: renderer)
-                }
+            let k = key(o)
+            if state.gallery[k] == nil {
+                guard let surfaces = try? await Task.detached(priority: .utility, operation: {
+                    try PsiLabEngine.hydrogenSurface(n: o.n, l: o.l, m: o.m, real: o.real, density: density, maxPoints: 125_000, Z: o.Z)
+                }).value else { continue }
+                let meshes = await Task.detached(priority: .utility) {
+                    HydrogenMeshes.surface(surfaces, coloring: o.real ? .sign : .height)
+                }.value
+                if Task.isCancelled { return }
+                state.gallery[k] = HydrogenGalleryEntry(meshes: meshes, halfWidth: surfaces.halfWidth)
             }
-            state.gallery[k] = HydrogenGalleryEntry(meshes: meshes, halfWidth: surfaces.halfWidth, image: image)
+            guard var entry = state.gallery[k], !entry.meshes.isEmpty, (dark ? entry.dark : entry.light) == nil else { continue }
+            if state.renderer == nil { state.renderer = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil) }
+            guard let renderer = state.renderer else { return }
+            let built = HydrogenSceneBuilder.scene(entry.meshes, extent: max(entry.halfWidth, 1e-3), dark: dark,
+                                                   picture: true)
+            let image = HydrogenSceneBuilder.snapshot(built.scene, camera: built.camera,
+                                                      size: CGSize(width: side * 2, height: side * 2), renderer: renderer)
+            if dark { entry.dark = image } else { entry.light = image }
+            state.gallery[k] = entry
         }
     }
 }

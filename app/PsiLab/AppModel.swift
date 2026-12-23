@@ -19,13 +19,51 @@ enum DetailTab: Hashable {
 
 /// Pages of the Methods tab (8.0: the molecular orbitals).
 /// 25.0: Analytic (the hydrogen atom, solved exactly) is the first page.
-enum MethodsPage: String, CaseIterable, Identifiable {
+/// 29.0: Møller–Plesset, configuration interaction and quadratic configuration interaction have pages.
+nonisolated enum MethodsPage: String, CaseIterable, Identifiable, Sendable {
     case analytic = "Analytic"
     case hartreeFock = "Hartree–Fock"
+    case mollerPlesset = "Møller–Plesset"
+    case configurationInteraction = "Configuration interaction"
+    case quadraticCI = "Quadratic configuration interaction"
     case coupledCluster = "Coupled cluster"
     case fullCI = "Full-CI"
     case orbitals = "Orbitals"
     var id: String { rawValue }
+
+    /// The name on the tab when the window is too narrow for the full names.
+    var abbreviation: String {
+        switch self {
+        case .mollerPlesset: return "MP"
+        case .configurationInteraction: return "CI"
+        case .quadraticCI: return "QCI"
+        case .coupledCluster: return "CC"
+        default: return rawValue
+        }
+    }
+
+    /// The name within a sentence ("No configuration-interaction result").
+    var resultName: String {
+        switch self {
+        case .configurationInteraction: return "configuration-interaction"
+        case .quadraticCI: return "quadratic configuration-interaction"
+        case .coupledCluster: return "coupled-cluster"
+        default: return rawValue
+        }
+    }
+
+    /// The methods of the page, as in the method menu.
+    var methods: [MethodChoice] {
+        switch self {
+        case .hartreeFock: return [.hf]
+        case .mollerPlesset: return [.mp2, .mp3, .mp4, .mp5]
+        case .configurationInteraction: return [.cisd, .cisdt, .cisdtq]
+        case .quadraticCI: return [.qcisd, .qcisdT, .qcisdt, .qcisdtq]
+        case .coupledCluster: return [.ccsd, .ccsdT, .ccsdt, .ccsdtq]
+        case .fullCI: return [.fci]
+        case .analytic, .orbitals: return []
+        }
+    }
 }
 
 /// Pages of the Scan tab (ΨLab 7.0): the relaxed scan of a job, and the potential curve of
@@ -49,7 +87,7 @@ struct GeometryInputs: Equatable {
 
 /// Pages of the Frequencies tab.
 enum VibrationPage: String, CaseIterable, Identifiable {
-    case frequencies = "Frequencies"
+    case normalModes = "Normal modes"   // 29.0: "Frequencies" is the name of the tab
     case thermochemistry = "Thermochemistry"
     var id: String { rawValue }
 }
@@ -389,7 +427,7 @@ final class AppModel {
     var selectedTab: DetailTab = .summary
     var methodsPage: MethodsPage = .hartreeFock
     /// 25.0: the exact solution of the Schrödinger equation is chosen: the job "Exact solution of the
-    /// Schrödinger equation" and the method "Analytical solution" of the sidebar, offered for the
+    /// Schrödinger equation" and the method "Analytic Solution" of the sidebar, offered for the
     /// one-electron systems (27.0: the hydrogen-like ions H … Ar¹⁷⁺ and H₂⁺; 25.0: the H atom only; see
     /// AppModelExact.swift). The Summary then shows the analytic solution; Run computes nothing.
     /// Choosing another job or method leaves it; another molecule (or charge) hides it until a
@@ -407,7 +445,7 @@ final class AppModel {
     /// 27.0: the inputs of Methods ▸ Analytic for H₂⁺ (the chosen state, the surface)
     let h2plus = H2PlusViewState()
     var scanPage: ScanPage = .potentialCurve
-    var vibrationPage: VibrationPage = .frequencies
+    var vibrationPage: VibrationPage = .normalModes
     var isRunning = false
     var result: PsiLabOutput? {
         didSet { resultSerial += 1 }
@@ -553,6 +591,11 @@ final class AppModel {
         if defaults.object(forKey: "psilabExact") != nil {
             if defaults.bool(forKey: "psilabExact") { chooseExactSolution() } else { analyticChosen = false }
         }
+        // 29.0: -psilabShell 3 -psilabPhi complex: the shell overview of Methods ▸ Analytic, and the φ functions
+        if defaults.object(forKey: "psilabShell") != nil {
+            hydrogen.galleryN = min(max(1, defaults.integer(forKey: "psilabShell")), HydrogenOrbital.maxN)
+        }
+        if let phi = defaults.string(forKey: "psilabPhi") { hydrogen.real = phi.lowercased() != "complex" }
         if let r = defaults.string(forKey: "psilabReference"),
            let choice = ReferenceChoice.allCases.first(where: { $0.rawValue.lowercased() == r.lowercased() }) {
             reference = choice
@@ -632,11 +675,23 @@ final class AppModel {
         if let t = defaults.string(forKey: "psilabTab") {
             switch t.lowercased() {
             case "methods": selectedTab = .methods
-            case "orbitals":
+            case "analytic", "hf", "mp", "ci", "qci", "cc", "fci", "orbitals":
+                // 29.0: every page of the Methods tab (until 28.0 the orbitals only)
                 selectedTab = .methods
-                methodsPage = .orbitals
+                switch t.lowercased() {
+                case "analytic": methodsPage = .analytic
+                case "hf": methodsPage = .hartreeFock
+                case "mp": methodsPage = .mollerPlesset
+                case "ci": methodsPage = .configurationInteraction
+                case "qci": methodsPage = .quadraticCI
+                case "cc": methodsPage = .coupledCluster
+                case "fci": methodsPage = .fullCI
+                default: methodsPage = .orbitals
+                }
             case "optimisation", "optimization": selectedTab = .optimization
-            case "frequencies": selectedTab = .frequencies
+            case "frequencies", "normal modes":
+                selectedTab = .frequencies
+                vibrationPage = .normalModes
             case "thermochemistry":
                 selectedTab = .frequencies
                 vibrationPage = .thermochemistry
@@ -694,7 +749,7 @@ final class AppModel {
     }
 
     /// 25.0: the opening window: Atom/Molecule ▸ H with the job "Exact solution of the Schrödinger
-    /// equation" and the method "Analytical solution"; the Summary shows the analytic solution and
+    /// equation" and the method "Analytic Solution"; the Summary shows the analytic solution and
     /// Methods opens on Analytic. Another job or method of the sidebar computes the H atom
     /// numerically (HF/aug-cc-pV5Z energy prepared: UHF, half a second), which the Summary of the
     /// analytic solution then compares with E₁ = −1/2 E_h.

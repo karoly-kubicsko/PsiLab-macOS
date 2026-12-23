@@ -4,11 +4,12 @@
 //
 //  ΨLab 25.0: the 3D pictures of the hydrogen eigenfunctions (SceneKit, z up):
 //  - the surface |ψ_nlm|² = c (the backend's marching tetrahedra on a cube grid), coloured by the
-//    sign of a real function (blue +, red −) or by the phase of a complex one (a hue for arg ψ =
-//    mφ, + π where R P_l^|m| < 0), as the RegionPlot3D pictures of the Mathematica notebook;
+//    sign of a real function (blue +, red −: the material of the orbital viewer) or, for a complex one,
+//    by the height z, a rainbow from the lowest to the highest point (29.0; until 28.0 by
+//    the phase arg ψ = mφ, which the H₂⁺ page and the directional diagram keep);
 //  - the directional diagram of the angular part: in every direction (ϑ, φ) a vector of length
 //    |Y(ϑ, φ)|, the tips joined into a surface, coloured by the sign (or the phase);
-//  - small off-screen pictures of the surfaces for the gallery of a shell.
+//  - small off-screen pictures of the surfaces for the overview of a shell.
 //
 
 import SwiftUI
@@ -16,20 +17,31 @@ import SceneKit
 import AppKit
 import simd
 
-/// A triangle mesh with a colour per vertex (RGBA).
+/// A triangle mesh with one colour, or with a colour per vertex (sRGB, RGBA).
 nonisolated struct ColoredMesh: Sendable {
+    /// 29.0: one colour for the whole mesh: the positive or the negative part of a real function
+    enum Sign: Sendable { case positive, negative }
+
     var positions: [Float] = []
     var normals: [Float] = []
     var colors: [Float] = []
     var indices: [Int32] = []
+    var sign: Sign?
 
     var vertexCount: Int { positions.count / 3 }
     var triangleCount: Int { indices.count / 3 }
 }
 
 nonisolated enum HydrogenColors {
-    static let positive: (Float, Float, Float) = (0.18, 0.45, 0.95)
-    static let negative: (Float, Float, Float) = (0.93, 0.30, 0.22)
+    /// ψ > 0 blue, ψ < 0 red: LobeMaterial's colours as sRGB components (29.0; the legend, the polar
+    /// diagram and the plane picture of H₂⁺ had the same numbers in another colour space)
+    static let positive = components(LobeMaterial.positive)
+    static let negative = components(LobeMaterial.negative)
+
+    private static func components(_ color: NSColor) -> (Float, Float, Float) {
+        guard let c = color.usingColorSpace(.sRGB) else { return (0.5, 0.5, 0.5) }
+        return (Float(c.redComponent), Float(c.greenComponent), Float(c.blueComponent))
+    }
 
     /// the colour of the phase (radians): a hue circle (0 red, 2π/3 green, 4π/3 blue)
     static func phase(_ angle: Double) -> (Float, Float, Float) {
@@ -51,25 +63,64 @@ nonisolated enum HydrogenColors {
         return (Float(rgb.0), Float(rgb.1), Float(rgb.2))
     }
 
-    /// the colour of a vertex at (x, y): by the sign (real functions) or by the phase mφ (+ π for
-    /// the negative part) of a complex function
-    static func color(x: Float, y: Float, negative: Bool, orbital o: HydrogenOrbital) -> (Float, Float, Float) {
-        if o.real { return negative ? HydrogenColors.negative : HydrogenColors.positive }
-        let phi = atan2(Double(y), Double(x))
-        return phase(Double(o.m) * phi + (negative ? Double.pi : 0))
+    /// 29.0: Mathematica's Hue[h]: h = 0 red, 1/3 green, 2/3 blue, 1 red, fully saturated
+    static func hue(_ h: Double) -> (Float, Float, Float) {
+        let t = min(1, max(0, h)) * 6
+        func channel(_ shift: Double) -> Float {
+            let u = (t + shift).truncatingRemainder(dividingBy: 6)
+            return Float(min(1, max(0, abs(u - 3) - 1)))
+        }
+        return (channel(0), channel(4), channel(2))
     }
+
+    /// 29.0: the colour of the point at the height z of a surface between the heights lo and hi: the hue
+    /// (z − lo)/(hi − lo)
+    static func height(_ z: Float, lo: Float, hi: Float) -> (Float, Float, Float) {
+        hue(hi > lo ? Double((z - lo) / (hi - lo)) : 0)
+    }
+
+    /// 29.0: an sRGB component as the linear light SceneKit expects in the colours of the vertices. Until
+    /// 28.0 the sRGB values were passed on, and every surface looked paler than its colour.
+    static func linear(_ c: Float) -> Float {
+        c <= 0.04045 ? c / 12.92 : Float(pow((Double(c) + 0.055) / 1.055, 2.4))
+    }
+}
+
+/// How the two parts of a |ψ|² surface are coloured.
+nonisolated enum SurfaceColoring: Sendable {
+    case sign            // blue where ψ > 0, red where ψ < 0
+    case height          // a hue from the lowest to the highest point
+    case phase(m: Int)   // a hue for arg ψ = mφ (+ π)
 }
 
 nonisolated enum HydrogenMeshes {
     /// The two parts of the |ψ|² surface with their colours.
-    static func surface(_ s: HydrogenSurfaces, orbital o: HydrogenOrbital) -> [ColoredMesh] {
-        [(s.positive, false), (s.negative, true)].compactMap { pair -> ColoredMesh? in
+    static func surface(_ s: HydrogenSurfaces, coloring: SurfaceColoring) -> [ColoredMesh] {
+        // the heights of the whole surface (both parts)
+        var lo = Float.infinity, hi = -Float.infinity
+        for mesh in [s.positive, s.negative] {
+            for v in 0..<mesh.vertexCount {
+                lo = min(lo, mesh.positions[3 * v + 2])
+                hi = max(hi, mesh.positions[3 * v + 2])
+            }
+        }
+        return [(s.positive, false), (s.negative, true)].compactMap { pair -> ColoredMesh? in
             let (mesh, negative) = pair
             guard mesh.triangleCount > 0 else { return nil }
             var out = ColoredMesh(positions: mesh.positions, normals: mesh.normals, colors: [], indices: mesh.indices)
+            if case .sign = coloring {
+                out.sign = negative ? .negative : .positive
+                return out
+            }
             out.colors.reserveCapacity(mesh.vertexCount * 4)
             for v in 0..<mesh.vertexCount {
-                let c = HydrogenColors.color(x: mesh.positions[3 * v], y: mesh.positions[3 * v + 1], negative: negative, orbital: o)
+                let c: (Float, Float, Float)
+                if case .phase(let m) = coloring {
+                    let phi = atan2(Double(mesh.positions[3 * v + 1]), Double(mesh.positions[3 * v]))
+                    c = HydrogenColors.phase(Double(m) * phi + (negative ? Double.pi : 0))
+                } else {
+                    c = HydrogenColors.height(mesh.positions[3 * v + 2], lo: lo, hi: hi)
+                }
                 out.colors += [c.0, c.1, c.2, 1]
             }
             return out
@@ -161,13 +212,31 @@ nonisolated enum HydrogenMeshes {
     }
 }
 
+/// 29.0: the material of every surface: the lobes of the molecular orbitals and the real functions of
+/// the one-electron systems have the same blue and red.
+enum LobeMaterial {
+    nonisolated static var positive: NSColor { NSColor(calibratedRed: 0.18, green: 0.45, blue: 0.95, alpha: 1) }
+    nonisolated static var negative: NSColor { NSColor(calibratedRed: 0.93, green: 0.30, blue: 0.22, alpha: 1) }
+    /// the ambient light of the viewers (SceneKit adds the light at the camera)
+    static let ambientIntensity: CGFloat = 350
+
+    static func make(_ color: NSColor) -> SCNMaterial {
+        let material = SCNMaterial()
+        material.diffuse.contents = color
+        material.specular.contents = NSColor(white: 1, alpha: 0.35)
+        material.shininess = 0.4
+        material.lightingModel = .blinn
+        material.isDoubleSided = true
+        return material
+    }
+}
+
 /// Builds the scenes (main actor: SceneKit nodes).
 enum HydrogenSceneBuilder {
     static func geometry(_ mesh: ColoredMesh) -> SCNGeometry {
         let stride3 = MemoryLayout<Float>.size * 3
         let positions = mesh.positions.withUnsafeBufferPointer { Data(buffer: $0) }
         let normals = mesh.normals.withUnsafeBufferPointer { Data(buffer: $0) }
-        let colors = mesh.colors.withUnsafeBufferPointer { Data(buffer: $0) }
         let indices = mesh.indices.withUnsafeBufferPointer { Data(buffer: $0) }
         let vertexSource = SCNGeometrySource(data: positions, semantic: .vertex, vectorCount: mesh.vertexCount,
                                              usesFloatComponents: true, componentsPerVector: 3,
@@ -175,31 +244,39 @@ enum HydrogenSceneBuilder {
         let normalSource = SCNGeometrySource(data: normals, semantic: .normal, vectorCount: mesh.vertexCount,
                                              usesFloatComponents: true, componentsPerVector: 3,
                                              bytesPerComponent: MemoryLayout<Float>.size, dataOffset: 0, dataStride: stride3)
+        let element = SCNGeometryElement(data: indices, primitiveType: .triangles, primitiveCount: mesh.triangleCount,
+                                         bytesPerIndex: MemoryLayout<Int32>.size)
+        if let sign = mesh.sign {
+            let g = SCNGeometry(sources: [vertexSource, normalSource], elements: [element])
+            g.materials = [LobeMaterial.make(sign == .positive ? LobeMaterial.positive : LobeMaterial.negative)]
+            return g
+        }
+        var light = mesh.colors
+        for k in light.indices where k % 4 != 3 { light[k] = HydrogenColors.linear(light[k]) }
+        let colors = light.withUnsafeBufferPointer { Data(buffer: $0) }
         let colorSource = SCNGeometrySource(data: colors, semantic: .color, vectorCount: mesh.vertexCount,
                                             usesFloatComponents: true, componentsPerVector: 4,
                                             bytesPerComponent: MemoryLayout<Float>.size, dataOffset: 0,
                                             dataStride: MemoryLayout<Float>.size * 4)
-        let element = SCNGeometryElement(data: indices, primitiveType: .triangles, primitiveCount: mesh.triangleCount,
-                                         bytesPerIndex: MemoryLayout<Int32>.size)
         let g = SCNGeometry(sources: [vertexSource, normalSource, colorSource], elements: [element])
-        let material = SCNMaterial()
-        material.diffuse.contents = NSColor.white
-        material.specular.contents = NSColor(white: 1, alpha: 0.3)
-        material.shininess = 0.35
-        material.lightingModel = .blinn
-        material.isDoubleSided = true
-        g.materials = [material]
+        g.materials = [LobeMaterial.make(.white)]
         return g
     }
 
     /// A scene with the meshes, the axes x, y, z (half length `extent`, bohr or the unit of the
     /// diagram), a dot at the nucleus and a camera looking from (1, −1.3, 0.6) with z up.
     /// 27.0: `nuclei`, the positions of the nuclei (bohr; H₂⁺: two on the z axis).
-    static func scene(_ meshes: [ColoredMesh], extent: Double, axes: Bool = true, background: NSColor? = nil,
+    /// 29.0: `dark`, the colours of the window's appearance (SceneKit took those of the system: a white
+    /// viewer in a dark window). `picture`: for a picture made off screen; the axes and their letters get
+    /// opaque colours, because the off-screen renderer blends the half-transparent system colours to
+    /// white (until 28.0 the pictures of the shells had no visible axes in the light appearance).
+    static func scene(_ meshes: [ColoredMesh], extent: Double, axes: Bool = true, dark: Bool = false, picture: Bool = false,
                       nuclei: [SIMD3<Float>] = [SIMD3<Float>(0, 0, 0)])
         -> (scene: SCNScene, camera: SCNNode) {
         let scene = SCNScene()
-        scene.background.contents = background ?? NSColor.textBackgroundColor
+        scene.background.contents = resolved(.textBackgroundColor, dark: dark)
+        let labelColor = picture ? opaque(.labelColor, dark: dark) : resolved(.labelColor, dark: dark)
+        let axisColor = picture ? opaque(.secondaryLabelColor, dark: dark) : resolved(.secondaryLabelColor, dark: dark)
         let e = Float(max(extent, 1e-6))
         for mesh in meshes where mesh.triangleCount > 0 {
             let node = SCNNode(geometry: geometry(mesh))
@@ -208,7 +285,7 @@ enum HydrogenSceneBuilder {
         }
         let nucleus = SCNSphere(radius: CGFloat(e * 0.018))
         let nm = SCNMaterial()
-        nm.diffuse.contents = NSColor.labelColor
+        nm.diffuse.contents = labelColor
         nucleus.materials = [nm]
         for position in nuclei {
             let node = SCNNode(geometry: nucleus)
@@ -220,7 +297,7 @@ enum HydrogenSceneBuilder {
             for (name, dir) in [("x", SIMD3<Float>(1, 0, 0)), ("y", SIMD3<Float>(0, 1, 0)), ("z", SIMD3<Float>(0, 0, 1))] {
                 let cyl = SCNCylinder(radius: CGFloat(e * 0.005), height: CGFloat(2 * length))
                 let m = SCNMaterial()
-                m.diffuse.contents = NSColor.secondaryLabelColor
+                m.diffuse.contents = axisColor
                 m.lightingModel = .constant
                 cyl.materials = [m]
                 let axis = SCNNode(geometry: cyl)
@@ -232,7 +309,7 @@ enum HydrogenSceneBuilder {
                 text.font = NSFont.systemFont(ofSize: 1, weight: .medium)
                 text.flatness = 0.05
                 let tm = SCNMaterial()
-                tm.diffuse.contents = NSColor.labelColor
+                tm.diffuse.contents = labelColor
                 tm.lightingModel = .constant
                 text.materials = [tm]
                 let label = SCNNode(geometry: text)
@@ -247,7 +324,7 @@ enum HydrogenSceneBuilder {
         let ambient = SCNNode()
         ambient.light = SCNLight()
         ambient.light?.type = .ambient
-        ambient.light?.intensity = 380
+        ambient.light?.intensity = LobeMaterial.ambientIntensity
         scene.rootNode.addChildNode(ambient)
 
         let camera = SCNNode()
@@ -255,6 +332,26 @@ enum HydrogenSceneBuilder {
         placeCamera(camera, extent: extent)
         scene.rootNode.addChildNode(camera)
         return (scene, camera)
+    }
+
+    /// A dynamic system colour as it looks in the light or the dark appearance (a picture made off screen
+    /// does not follow the window).
+    static func resolved(_ color: NSColor, dark: Bool) -> NSColor {
+        var out = color
+        NSAppearance(named: dark ? .darkAqua : .aqua)?.performAsCurrentDrawingAppearance {
+            out = color.usingColorSpace(.sRGB) ?? color
+        }
+        return out
+    }
+
+    /// A half-transparent system colour as it looks on the background of the viewer, without transparency.
+    static func opaque(_ color: NSColor, dark: Bool) -> NSColor {
+        guard let c = resolved(color, dark: dark).usingColorSpace(.sRGB),
+              let b = resolved(.textBackgroundColor, dark: dark).usingColorSpace(.sRGB) else { return color }
+        let a = c.alphaComponent
+        func mix(_ x: CGFloat, _ y: CGFloat) -> CGFloat { a * x + (1 - a) * y }
+        return NSColor(srgbRed: mix(c.redComponent, b.redComponent), green: mix(c.greenComponent, b.greenComponent),
+                       blue: mix(c.blueComponent, b.blueComponent), alpha: 1)
     }
 
     /// The starting view: from (1, −1.3, 0.6), z up, the cube of half width `extent` in the frame.
@@ -341,6 +438,7 @@ struct HydrogenSceneView: View {
     var compact = false
     /// 27.0: the nuclei (bohr): one at the origin (atoms), two on the z axis (H₂⁺)
     var nuclei: [SIMD3<Float>] = [SIMD3<Float>(0, 0, 0)]
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var scene = SCNScene()
     @State private var camera = SCNNode()
@@ -367,11 +465,12 @@ struct HydrogenSceneView: View {
         .onChange(of: serial) { update() }
         .onChange(of: extent) { update() }
         .onChange(of: nuclei) { builtExtent = -1; update() }
+        .onChange(of: colorScheme) { builtExtent = -1; update() }
     }
 
     private func update() {
         if extent != builtExtent {
-            let built = HydrogenSceneBuilder.scene(meshes, extent: extent, nuclei: nuclei)
+            let built = HydrogenSceneBuilder.scene(meshes, extent: extent, dark: colorScheme == .dark, nuclei: nuclei)
             scene = built.scene
             camera = built.camera
             builtExtent = extent
@@ -393,10 +492,28 @@ struct PhaseLegend: View {
                     return Color(red: Double(c.0), green: Double(c.1), blue: Double(c.2))
                 }), center: .center))
                 .frame(width: 22, height: 22)
-            Text("phase arg ψ = mφ (+ π): red 0, green 2π/3, blue 4π/3")
-                .font(.caption)
+            LaTeX.text("phase arg ψ = mφ (+ π): red 0, green 2π/3, blue 4π/3", size: 10)
                 .foregroundStyle(.secondary)
         }
+    }
+}
+
+/// 29.0: the colours of the complex functions: the height z on the surface.
+struct HeightLegend: View {
+    var body: some View {
+        HStack(spacing: 8) {
+            Text("bottom").font(.caption)
+            RoundedRectangle(cornerRadius: 3)
+                .fill(LinearGradient(stops: (0...24).map { k in
+                    let t = Double(k) / 24, c = HydrogenColors.hue(t)
+                    return Gradient.Stop(color: Color(red: Double(c.0), green: Double(c.1), blue: Double(c.2)), location: t)
+                }, startPoint: .leading, endPoint: .trailing))
+                .frame(width: 120, height: 12)
+            Text("top (height z)").font(.caption)
+        }
+        .foregroundStyle(.secondary)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Colour: the height z of the point on the surface, from the bottom to the top")
     }
 }
 

@@ -1,10 +1,9 @@
 // Tests of the analytic hydrogen atom of ΨLab 25.0 (CTest):
-//  - the eigenfunctions of the lecture notes (Ψ_100 … Ψ_32±2, Theoretical Chemistry, p. 32; Ψ_300 with
-//    1/(81√(3π)), the notes print 2/(81√(3π)), which is not normalised) and the
-//    real combinations 2p_x, 2p_y, 3d_xy, 3d_x²-y² (p. 38) at points;
+//  - the eigenfunctions up to n = 3 in closed form (Ψ_100 … Ψ_32±2; Ψ_300 with 1/(81√(3π))) and the
+//    real combinations 2p_x, 2p_y, 3d_xy, 3d_x²-y² at points;
 //  - R_nl normalised and orthogonal for n ≤ 10 (radial quadrature), ⟨r⟩ = (3n² - l(l+1))/2;
 //  - the angular functions (real and complex) normalised, the real ones orthogonal, for l ≤ 9;
-//  - the radial density of 1s has its maximum at 1 bohr, 32.4 % within 1 bohr (p. 41-42);
+//  - the radial density of 1s has its maximum at 1 bohr, 32.4 % within 1 bohr;
 //  - the isosurfaces: the 1s sphere |ψ|² = 0.05 (radius -ln(0.05π)/2), the two lobes of 2p_z, and
 //    every n = 10 function at the density of the Mathematica notebook (0.05/n⁶) is drawn;
 //  - the C API (values and errors).
@@ -78,7 +77,7 @@ double sphere(F f) {
 }  // namespace
 
 int main() {
-    // --- the eigenfunctions of the lecture notes (p. 32) ---
+    // --- the eigenfunctions up to n = 3 in closed form ---
     const double sp = std::sqrt(kPi);
     for (double r : {0.0, 0.3, 1.0, 2.5, 7.0}) {
         for (double t : {0.0, 0.4, 1.2, 2.0, 3.0}) {
@@ -88,7 +87,7 @@ int main() {
             CHECK_NEAR(psi(2, 1, 0, false, r, t, 0.7), r * std::exp(-r / 2) * c / (4 * std::sqrt(2 * kPi)), 1e-13);
             CHECK_NEAR(psi(2, 1, 1, false, r, t, 0.7), r * std::exp(-r / 2) * s / (8 * sp), 1e-13);
             CHECK_NEAR(psi(2, 1, -1, false, r, t, 0.7), r * std::exp(-r / 2) * s / (8 * sp), 1e-13);
-            // the notes print 2/(81√(3π)): the normalised function has 1/(81√(3π)) (∫|ψ|² dV = 1 below)
+            // normalised with 1/(81√(3π)) (∫|ψ|² dV = 1 below)
             CHECK_NEAR(psi(3, 0, 0, false, r, t, 0.7),
                        (27 - 18 * r + 2 * r * r) * std::exp(-r / 3) / (81 * std::sqrt(3 * kPi)), 1e-13);
             CHECK_NEAR(psi(3, 1, 0, false, r, t, 0.7), std::sqrt(2.0) * r * (6 - r) * std::exp(-r / 3) * c / (81 * sp), 1e-13);
@@ -99,7 +98,7 @@ int main() {
             CHECK_NEAR(psi(3, 2, 2, false, r, t, 0.7), r * r * std::exp(-r / 3) * s * s / (162 * sp), 1e-13);
         }
     }
-    // the real combinations (p. 38): 2p_x = r sinθ cosφ e^{-r/2}/(4√(2π)), 2p_y, 3d_xy, 3d_x²-y², 3d_xz
+    // the real combinations: 2p_x = r sinθ cosφ e^{-r/2}/(4√(2π)), 2p_y, 3d_xy, 3d_x²-y², 3d_xz
     for (double x : {-2.0, 0.5, 3.0}) {
         for (double y : {-1.0, 0.7}) {
             for (double z : {-0.4, 1.1}) {

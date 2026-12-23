@@ -157,7 +157,7 @@ struct PotentialCurveView: View {
             .chartXScale(domain: xDomain)
             .chartYScale(domain: yDomain)
             .chartXAxisLabel("R (Å)")
-            .chartYAxisLabel("Total energy (E_h)")
+            .chartYAxisLabel { LaTeX.text("Total energy (E_h)", size: 10) }
             .chartLegend(position: .top, alignment: .trailing)
             .chartOverlay { proxy in
                 // One readout box in an empty corner of the plot area, so the labels can

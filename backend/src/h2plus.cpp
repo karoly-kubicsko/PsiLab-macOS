@@ -652,7 +652,7 @@ double value(const Solution& s, Phi phi, double x, double y, double z) {
 Labels labels(const StateId& s, double ZA, double ZB) {
     static const char* letters = "spdfghik";
     static const char* greek_plain[] = {"σ", "π", "δ", "φ", "γ"};
-    static const char* greek_latex[] = {"\\sigma", "\\pi", "\\delta", "\\phi", "\\gamma"};
+    static const char* greek_latex[] = {"\\upsigma", "\\uppi", "\\updelta", "\\upphi", "\\upgamma"};
     static const char* capital_plain[] = {"Σ", "Π", "Δ", "Φ", "Γ"};
     static const char* capital_latex[] = {"\\Sigma", "\\Pi", "\\Delta", "\\Phi", "\\Gamma"};
     Labels L;
@@ -662,14 +662,15 @@ Labels labels(const StateId& s, double ZA, double ZB) {
     L.gerade = L.united_l % 2 == 0;
     const std::string lch = L.united_l < 8 ? std::string(1, letters[L.united_l]) : "[" + std::to_string(L.united_l) + "]";
     const int mm = std::min(s.m, 4);
-    L.latex = std::to_string(L.united_n) + lch + greek_latex[mm];
+    // 29.0: orbital letters, sigma, pi, … and g/u upright (names of LaTeX's upgreek package)
+    L.latex = std::to_string(L.united_n) + "\\mathrm{" + lch + "}" + greek_latex[mm];
     L.plain = std::to_string(L.united_n) + lch + greek_plain[mm];
     L.term_latex = std::string("{}^2") + capital_latex[mm];
     L.term_plain = std::string("²") + capital_plain[mm];
     if (homonuclear) {
-        L.latex += L.gerade ? "_g" : "_u";
+        L.latex += L.gerade ? "_\\mathrm{g}" : "_\\mathrm{u}";
         L.plain += L.gerade ? "g" : "u";
-        L.term_latex += L.gerade ? "_g" : "_u";
+        L.term_latex += L.gerade ? "_\\mathrm{g}" : "_\\mathrm{u}";
         L.term_plain += L.gerade ? "g" : "u";
     }
     if (s.m == 0) {
@@ -1011,7 +1012,7 @@ std::string run_json(const std::string& input) {
             out["xiNodes"] = nodes(xs, X);
             out["etaNodes"] = nodes(es, Y);
             // ψ along a line parallel to the axis (the axis itself for σ; 1 bohr away for m ≠ 0) and its
-            // square, as the pictures of the lecture notes (p. 63)
+            // square
             const double offset = s.id.m == 0 ? 0.0 : in.value("offset", 1.0);
             const double a0 = (phi == Phi::sine && s.id.m > 0) ? kPi / (2.0 * s.id.m) : 0.0;
             const double zmax = R / 2.0 * xi_end;

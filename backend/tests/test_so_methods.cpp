@@ -388,6 +388,23 @@ static std::vector<double> differences(const Molecule& mol, F f) {
     return d;
 }
 
+// 29.0: the number of unique amplitudes. H2O/STO-3G (5 occupied, 2 virtual orbitals of each spin) has
+// C(7,5)^2 = 441 determinants with M_S = 0: the reference and the single to quadruple excitations.
+static void test_amplitude_counts() {
+    const Molecule mol = water(0.0);
+    const BasisSet b = build_basis(mol, "STO-3G", "");
+    Reference r;
+    build_reference(r, mol, b, "RHF", 1, nullptr);
+    const SOResult res = run_so_method("CISDTQ", r.H, "RHF", tight());
+    const double expected[4] = {20, 120, 200, 100};
+    double total = 1.0;
+    for (const auto& a : res.amplitudes) {
+        check_near("H2O/STO-3G unique amplitudes " + a.name, a.count, expected[a.rank - 1], 0.0);
+        total += a.count;
+    }
+    check_near("H2O/STO-3G determinants of CISDTQ = Full-CI", total, 441.0, 0.0);
+}
+
 static void test_closed_shell_derivatives() {
     Molecule mol = water(0.0);
     BasisSet b = build_basis(mol, "STO-3G", "");
@@ -684,7 +701,7 @@ static void test_open_shell_fci() {
     }
 }
 
-// Arguments (optional): the groups to run (energies, exact, size, closed, uhf, open, fci, long); none: all but
+// Arguments (optional): the groups to run (energies, exact, size, counts, closed, uhf, open, fci, long); none: all but
 // long (28.0, B9, OI-35: the quadruples of LiH/6-31G; ctest psilab_so_long_tests, label long).
 int main(int argc, char** argv) {
     auto run = [&](const char* group) {
@@ -698,6 +715,7 @@ int main(int argc, char** argv) {
         if (run("long")) test_energies(true);
         if (run("exact")) test_exactness();
         if (run("size")) test_size_consistency();
+        if (run("counts")) test_amplitude_counts();
         if (run("closed")) test_closed_shell_derivatives();
         if (run("uhf")) test_uhf_derivatives();
         if (run("open")) test_open_shell_derivatives();

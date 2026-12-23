@@ -39,6 +39,12 @@ nonisolated struct HydrogenOrbital: Hashable, Sendable, Identifiable {
         return out
     }
 
+    /// 29.0: the functions of a column of the shell overview from top to bottom: m = −l … +l (real
+    /// functions: sin |m|φ above m = 0, cos mφ below it, so p_y, p_z, p_x).
+    static func column(n: Int, l: Int, real: Bool, Z: Int = 1) -> [HydrogenOrbital] {
+        (-l...l).map { HydrogenOrbital(n: n, l: l, m: $0, real: real, Z: Z) }
+    }
+
     static func mValues(l: Int, real: Bool) -> [Int] {
         if !real { return Array(-l...l) }
         var out = [0]
@@ -182,8 +188,8 @@ private nonisolated struct PrimePower: Equatable {
 }
 
 nonisolated enum HydrogenFormula {
-    /// ψ_nlm in closed form as LaTeX, in the form of the lecture notes, e.g.
-    /// "\Psi_{310} = \frac{\sqrt{2}}{81\sqrt{\pi}}\,r(6 - r)\,e^{-r/3}\,\cos\vartheta". The prefactor is
+    /// ψ_nlm in closed form as LaTeX, e.g.
+    /// "\Psi_{310} = \frac{\sqrt{2}}{81\sqrt{\pi}}\,r(6 - r)\,e^{-r/3}\cos\vartheta". The prefactor is
     /// sqrt(rational/π) written as (a√b)/(c√(dπ)); the radial polynomial (the Laguerre polynomial in
     /// ρ = 2r/n times ρ^l) and the polynomial in cos ϑ (d^|m|P_l/dx^|m|) have integer coefficients
     /// without a common factor.
@@ -242,30 +248,30 @@ nonisolated enum HydrogenFormula {
         // 26.0: commas between the quantum numbers when one has two digits (Ψ_{10,9,+9}, not Ψ_{109+9})
         let index = n >= 10 ? "\(n),\(l),\(subscriptM(o))" : "\(n)\(l)\(subscriptM(o))"
         var s = "\\Psi_{\(index)} = " + (angularSign < 0 ? "-" : "")
-        // no space after the fraction (TeX's null delimiter space separates it); a thin space before e
+        // 29.0: thin spaces between the factors; TeX's own spacing around \sin and \cos
         s += "\\frac{\(numerator)}{\(denominator)}"
         // r^l (polynomial)
-        if l == 1 { s += "r" } else if l > 1 { s += "r^{\(l)}" }
+        if l >= 1 { s += "\\," + (l == 1 ? "r" : "r^{\(l)}") }
         let rTerms = radialInts.map { ($0.0!, $0.1) }
         if rTerms.count > 1 {
-            s += "\\left(" + polynomial(rTerms, variable: "r", increasing: true) + "\\right)"
+            s += (l == 0 ? "\\," : "") + "(" + polynomial(rTerms, variable: "r", increasing: true) + ")"
         }
         s += "\\,e^{" + exponent(Z: max(1, o.Z), n: n) + "}"
         // sin^|m| ϑ (polynomial in cos ϑ)
-        if am == 1 { s += "\\,\\mathrm{sin}\\,\\vartheta" } else if am > 1 { s += "\\,\\mathrm{sin}^{\(am)}\\vartheta" }
+        if am == 1 { s += "\\sin\\vartheta" } else if am > 1 { s += "\\sin^{\(am)}\\vartheta" }
         let aTerms = angularInts.map { ($0.0!, $0.1) }
         if aTerms.count > 1 {
-            s += "\\left(" + polynomial(aTerms, variable: "\\mathrm{cos}\\,\\vartheta", increasing: false) + "\\right)"
+            s += "\\,(" + polynomial(aTerms, variable: "\\cos\\vartheta", increasing: false) + ")"
         } else if let t = aTerms.first, t.1 > 0 {
-            s += "\\," + (t.1 == 1 ? "\\mathrm{cos}\\,\\vartheta" : "\\mathrm{cos}^{\(t.1)}\\vartheta")
+            s += t.1 == 1 ? "\\cos\\vartheta" : "\\cos^{\(t.1)}\\vartheta"
         }
         // φ
         if o.m != 0 {
             let k = abs(o.m) == 1 ? "" : "\(abs(o.m))"
             if o.real {
-                s += "\\," + (o.m > 0 ? "\\mathrm{cos}" : "\\mathrm{sin}") + "\\,\(k)\\varphi"
+                s += (o.m > 0 ? "\\cos" : "\\sin") + (k.isEmpty ? "" : " " + k) + "\\varphi"
             } else {
-                s += "\\,e^{" + (o.m < 0 ? "-" : "") + "\(k)i\\varphi}"
+                s += "\\,e^{" + (o.m < 0 ? "-" : "") + "\(k)\\mathrm{i}\\varphi}"
             }
         }
         return s
@@ -300,14 +306,65 @@ nonisolated enum HydrogenFormula {
                 s += "\(magnitude)"
             } else {
                 if magnitude != 1 { s += "\(magnitude)" }
-                if variable.hasPrefix("\\mathrm{cos}") {
-                    s += p == 1 ? variable : "\\mathrm{cos}^{\(p)}\\vartheta"
+                if variable.hasPrefix("\\cos") {
+                    s += p == 1 ? variable : "\\cos^{\(p)}\\vartheta"
                 } else {
                     s += p == 1 ? variable : "\(variable)^{\(p)}"
                 }
             }
         }
         return s
+    }
+}
+
+// MARK: - Nodes and maximum of a radial function
+
+/// 29.0: the nodes of R(r) and the highest maximum of the radial density r²R², searched on the plotted points
+/// and then between them: every step samples the interval that is left at 41 points and keeps the two around
+/// the node or the maximum (four steps: 1/160 000 of the distance of two plotted points).
+nonisolated struct RadialFeatures: Equatable {
+    var nodes: [Double] = []
+    var maximum = 0.0
+
+    /// `r`, `R`: the plotted points (increasing r); `radial`: R at other radii (empty: the search stops there)
+    init(r: [Double], R: [Double], radial: ([Double]) -> [Double]) {
+        guard r.count == R.count, r.count > 2 else { return }
+        func changesSign(_ a: Double, _ b: Double) -> Bool { a != 0 && (b == 0 || (a < 0) != (b < 0)) }
+        func sample(_ low: Double, _ high: Double) -> (r: [Double], R: [Double])? {
+            let x = (0...40).map { low + (high - low) * Double($0) / 40 }
+            let y = radial(x)
+            return y.count == x.count ? (x, y) : nil
+        }
+        for k in 2..<r.count where changesSign(R[k - 1], R[k]) {
+            var a = (r: r[k - 1], R: R[k - 1]), b = (r: r[k], R: R[k])
+            for _ in 0..<4 {
+                guard let s = sample(a.r, b.r),
+                      let j = (1...40).first(where: { changesSign(s.R[$0 - 1], s.R[$0]) }) else { break }
+                a = (s.r[j - 1], s.R[j - 1])
+                b = (s.r[j], s.R[j])
+            }
+            nodes.append(a.r + (b.r - a.r) * a.R / (a.R - b.R))
+        }
+        // the index of the largest r|R|
+        func highest(_ x: [Double], _ y: [Double]) -> Int {
+            var best = 0
+            var value = 0.0
+            for k in x.indices {
+                let p = abs(x[k] * y[k])
+                if p > value { (best, value) = (k, p) }
+            }
+            return best
+        }
+        var best = highest(r, R)
+        maximum = r[best]
+        var low = r[max(best - 1, 0)], high = r[min(best + 1, r.count - 1)]
+        for _ in 0..<4 {
+            guard let s = sample(low, high) else { break }
+            best = highest(s.r, s.R)
+            maximum = s.r[best]
+            low = s.r[max(best - 1, 0)]
+            high = s.r[min(best + 1, 40)]
+        }
     }
 }
 

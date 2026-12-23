@@ -104,6 +104,7 @@ std::string job_input_error(const Input& in) {
         if (!e.empty()) return "scan: " + e;
         if (in.scanStart && !std::isfinite(*in.scanStart)) return "scanStart must be a finite number";
     }
+    if (withdrawn_method_name(in.spMethod)) return withdrawn_method_message(in.spMethod);
     if (!in.spMethod.empty() && canonical_method_name(in.spMethod).empty())
         return "spMethod must be HF (RHF), CCSD, CCSD(T), CCSDT, CCSDTQ or FCI";
     if (!in.spBasis.empty() && canonical_basis_name(in.spBasis).empty()) return "unknown basis set '" + in.spBasis + "' for spBasis";

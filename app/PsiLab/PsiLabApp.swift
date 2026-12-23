@@ -213,7 +213,8 @@ struct PsiLabCommands: Commands {
             .disabled(off || model.curvePoints.isEmpty)
         }
 
-        // View > the tabs and their pages (⌘1 … ⌘9)
+        // View > the tabs (⌘1 … ⌘6) and their pages. 29.0: in the order of the window; the pages follow
+        // their tab. Methods: ⌥⇧⌘1 … ⌥⇧⌘8 (⇧⌘3, ⇧⌘4 and ⇧⌘5 are the screenshots of macOS).
         CommandGroup(before: .toolbar) {
             // 20.0: the kind of calculation (the switch at the top of the sidebar)
             Button("Electronic Structure Calculation") { model.calculation = .electronic }
@@ -223,49 +224,52 @@ struct PsiLabCommands: Commands {
                 .keyboardShortcut("n", modifiers: [.command, .control])
                 .disabled(off || model.isRunning || model.isScanning || model.nuclear.isRunning)
             Divider()
-            // 25.0: the analytic hydrogen atom (the opening window): its Summary page and Methods ▸ Analytic
+            // 20.0: the electronic-structure tabs (disabled in the nuclear-motion interface)
             Group {
+                Button("Summary") { model.show(.summary) }
+                    .keyboardShortcut("1", modifiers: [.command])
+                // 25.0: the analytic hydrogen atom (the opening window): its Summary page
                 Button("Hydrogen Atom (Analytic)") {
                     model.chooseAnalytic()
                     model.show(.summary)
                 }
                 .disabled(model.isRunning || model.isScanning)
                 .keyboardShortcut("1", modifiers: [.command, .option])
-                Button("Analytic") { model.show(.methods, methods: .analytic) }
-                    .keyboardShortcut("2", modifiers: [.command, .option])
-                // 27.0: H₂⁺ solved exactly (Molecules ▸ H₂⁺ with the job "Exact solution …")
-                Button("Hydrogen Molecule Ion H₂⁺ (Exact)") {
+                // 27.0: H₂⁺ (Molecules ▸ H₂⁺ with the job "Exact solution …")
+                Button("Hydrogen Molecule Ion H₂⁺ (Analytic)") {
                     model.chooseH2PlusExact()
                     model.show(.summary)
                 }
                 .disabled(model.isRunning || model.isScanning)
-                .keyboardShortcut("3", modifiers: [.command, .option])
+                .keyboardShortcut("2", modifiers: [.command, .option])
             }
             .disabled(off || model.calculation == .nuclear)
-            // 20.0: the electronic-structure tabs (disabled in the nuclear-motion interface)
             Group {
-            Button("Summary") { model.show(.summary) }
-                .keyboardShortcut("1", modifiers: [.command])
-            Button("Hartree–Fock") { model.show(.methods, methods: .hartreeFock) }
-                .keyboardShortcut("2", modifiers: [.command])
-            Button("Coupled Cluster") { model.show(.methods, methods: .coupledCluster) }
-                .keyboardShortcut("3", modifiers: [.command])
-            Button("Full-CI") { model.show(.methods, methods: .fullCI) }
-                .keyboardShortcut("4", modifiers: [.command])
-            Button("Orbitals") { model.show(.methods, methods: .orbitals) }
-                .keyboardShortcut("o", modifiers: [.command, .option])
-            Button("Optimisation") { model.show(.optimization) }
-                .keyboardShortcut("5", modifiers: [.command])
-            Button("Frequencies") { model.show(.frequencies, vibration: .frequencies) }
-                .keyboardShortcut("6", modifiers: [.command])
-            Button("Thermochemistry") { model.show(.frequencies, vibration: .thermochemistry) }
-                .keyboardShortcut("7", modifiers: [.command])
-            Button("Relaxed Scan") { model.show(.potentialCurve, scan: .relaxed) }
-                .keyboardShortcut("0", modifiers: [.command])
-            Button("Potential Curve") { model.show(.potentialCurve, scan: .potentialCurve) }
-                .keyboardShortcut("8", modifiers: [.command])
-            Button("Output") { model.show(.output) }
-                .keyboardShortcut("9", modifiers: [.command])
+                Button("Methods") { model.show(.methods) }
+                    .keyboardShortcut("2", modifiers: [.command])
+                ForEach(Array(MethodsPage.allCases.enumerated()), id: \.element) { k, page in
+                    Button(page.rawValue) { model.show(.methods, methods: page) }
+                        .keyboardShortcut(KeyEquivalent(Character("\(k + 1)")), modifiers: [.command, .option, .shift])
+                }
+            }
+            .disabled(off || model.calculation == .nuclear)
+            Group {
+                Button("Optimisation") { model.show(.optimization) }
+                    .keyboardShortcut("3", modifiers: [.command])
+                Button("Frequencies") { model.show(.frequencies) }
+                    .keyboardShortcut("4", modifiers: [.command])
+                Button("Normal modes") { model.show(.frequencies, vibration: .normalModes) }
+                    .keyboardShortcut("1", modifiers: [.command, .control])
+                Button("Thermochemistry") { model.show(.frequencies, vibration: .thermochemistry) }
+                    .keyboardShortcut("2", modifiers: [.command, .control])
+                Button("Scan") { model.show(.potentialCurve) }
+                    .keyboardShortcut("5", modifiers: [.command])
+                Button("Relaxed scan") { model.show(.potentialCurve, scan: .relaxed) }
+                    .keyboardShortcut("1", modifiers: [.command, .control, .option])
+                Button("Potential curve") { model.show(.potentialCurve, scan: .potentialCurve) }
+                    .keyboardShortcut("2", modifiers: [.command, .control, .option])
+                Button("Output") { model.show(.output) }
+                    .keyboardShortcut("6", modifiers: [.command])
             }
             .disabled(off || model.calculation == .nuclear)
             Divider()

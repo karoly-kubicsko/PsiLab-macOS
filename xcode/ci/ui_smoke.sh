@@ -788,7 +788,7 @@ shard_1() {
     shot "00-launch"
 
     # --- ΨLab 27.0: the exact solutions of the one-electron systems: the hydrogen-like ion He+ (He with
-    # charge +1, doublet; job "Exact solution of the Schrödinger equation", method "Analytical solution",
+    # charge +1, doublet; job "Exact solution of the Schrödinger equation", method "Analytic Solution",
     # basis set faded) and the hydrogen molecule ion H2+ in prolate spheroidal coordinates ---
     echo "== 27.0: He+ and H2+ solved exactly"
     pkill -x "ΨLab" || true
@@ -819,18 +819,23 @@ shard_1() {
     print_shot "x5-ar17-analytic"
     expect "x5-ar17-analytic" "Ar¹⁷⁺ ion (Z = 18) · analytic solution"
     expect_line "x5-ar17-analytic" "2.0250"   # 3 → 2 of Ar¹⁷⁺ in nm
-    view_tab "x6-h2plus-summary" "Hydrogen Molecule Ion H₂⁺ (Exact)"
+    view_tab "x6-h2plus-summary" "Hydrogen Molecule Ion H₂⁺ (Analytic)"
     sleep 10
     print_shot "x6-h2plus-summary"
     # 28.0 (R-09): was a soft grep that could not miss. The minima of the exact curve: Rₑ = 1.997193 bohr,
     # Dₑ = 0.1026346 E_h (psilab::h2plus::minimum; E(Rₑ) = -0.6026346191 E_h)
-    expect "x6-h2plus-summary" "Hydrogen molecule ion H₂⁺ · exact solution of the Schrödinger equation" "1sσg: total energy E(R)"
+    expect "x6-h2plus-summary" "Hydrogen molecule ion H₂⁺ · analytic solution of the Schrödinger equation" "1sσ_g: total energy E(R)"
     expect_line "x6-h2plus-summary" "1.997193" "0.1026346"
     scroll_shot "x7-h2plus-summary-curves" "Potential-energy curves"
-    scroll_shot "x8-h2plus-summary-lcao" "LCAO-MO approximation (lecture notes, pp. 64–67)"
+    scroll_shot "x8-h2plus-summary-lcao" "LCAO-MO approximation"
     view_tab "x9-h2plus-analytic" "Analytic"
     sleep 8
     print_shot "x9-h2plus-analytic"
+    # 29.0: the menu of the states has typeset names (1sσ_g  ²Σ_g⁺)
+    press_control "State" AXPopUpButton
+    sleep 2
+    shot "x9b-h2plus-state-menu"
+    escape_key
     # 28.0 (B8, OI-33): on the 1024-pt screen of the runner the content of Methods ▸ Analytic of H₂⁺ is wider
     # than the detail column (scroll area x 275 w 823, the window 1024 wide) and lies partly under the
     # sidebar: the headings at x 295 were covered up to x ≈ 330 (run 49561977262: the element on top at
@@ -853,7 +858,7 @@ shard_1() {
     sleep 20
     view_tab "x13-h2-charge1-exact-dark" "Summary"
     print_shot "x13-h2-charge1-exact-dark"
-    expect "x13-h2-charge1-exact-dark" "1sσg: total energy E(R)"
+    expect "x13-h2-charge1-exact-dark" "1sσ_g: total energy E(R)"
     expect_line "x13-h2-charge1-exact-dark" "-0.59504411"   # E(R = 1.3 Å) of the exact 1sσg (psilab::h2plus::solve)
 
     # --- ΨLab 25.0: the opening window (the H atom chosen in the sidebar and computed; Summary on the
@@ -875,16 +880,82 @@ shard_1() {
     print_shot "h3-analytic"
     expect "h3-analytic" "Hydrogen atom · analytic solution"
     expect_line "h3-analytic" "656.11"   # Hα (3 → 2) of the fixed-nucleus H atom in nm
+    # 29.0: the exact maximum of the radial density of 1s (28.0: 1.005 bohr, the best plotted point)
+    expect "h3-analytic" "1s: maximum of P(r) at 1.000 bohr, ⟨r⟩ = 1.50 bohr"
+    # 29.0: a part of the page that no picture showed: the emission lines
+    scroll_shot "h3b-analytic-lines" "Emission lines n₂ → n₁"
     scroll_shot "h4-analytic-radial" "Radial function and radial density"
     scroll_shot "h5-analytic-directional" "Directional diagram of the angular part"
     scroll_shot "h6-analytic-density" "Probability density |ψ|²"
     sleep 4
     shot "h6b-analytic-density"
     print_shot "h6b-analytic-density"
+    # 29.0: back up to the diagram in a plane, which no picture showed (before h6 it would leave the heading of the
+    # density in view, and h6 would not scroll to it)
+    scroll_shot "h6c-analytic-directional-plane" "3D: drag to rotate, scroll to zoom"
     scroll_shot "h7-analytic-gallery" "|ψ|² of a whole shell"
     sleep 10
     shot "h7b-analytic-gallery"
     print_shot "h7b-analytic-gallery"
+    # --- ΨLab 29.0: the shell arranged in columns (l to the right, m downwards): the real functions of n = 2 (blue and red as the
+    # orbitals), the complex ones of n = 3 in the dark appearance (the hue of the height z), and a name
+    # clicked in the overview, which draws the function in the viewer above ---
+    echo "== 29.0: |ψ|² of a whole shell, real n = 2 and complex n = 3"
+    pkill -x "ΨLab" || true
+    sleep 3
+    open -n "$APP" --args -appearanceChoice light -psilabShell 2
+    sleep 15
+    view_tab "v1-shell-2-real" "Analytic"
+    press_control "Hide Sidebar" AXButton
+    sleep 2
+    expect "v1-shell-2-real" "Columns: l = 0 … n − 1; in a column sin |m|φ above and cos mφ below"
+    scroll_shot "v1-shell-2-real" "|ψ|² of a whole shell"
+    sleep 10
+    shot "v1b-shell-2-real"
+    print_shot "v1b-shell-2-real"
+    press_control "Show Sidebar" AXButton
+    sleep 2
+    pkill -x "ΨLab" || true
+    sleep 3
+    open -n "$APP" --args -appearanceChoice dark -psilabShell 3 -psilabPhi complex
+    sleep 15
+    view_tab "v2-shell-3-complex-dark" "Analytic"
+    press_control "Hide Sidebar" AXButton
+    sleep 2
+    expect "v2-shell-3-complex-dark" "Columns: l = 0 … n − 1; in a column m = −l … +l downwards"
+    scroll_shot "v2-shell-3-complex-dark" "|ψ|² of a whole shell"
+    sleep 15
+    shot "v2b-shell-3-complex-dark"
+    print_shot "v2b-shell-3-complex-dark"
+    press_control "3p₀" AXButton
+    sleep 2
+    scroll_shot "v3a-directional-3p0-dark" "Directional diagram of the angular part"
+    scroll_shot "v3-density-3p0-complex-dark" "Probability density |ψ|²"
+    sleep 6
+    shot "v3b-density-3p0-complex-dark"
+    print_shot "v3b-density-3p0-complex-dark"
+    press_control "Show Sidebar" AXButton
+    sleep 2
+    pkill -x "ΨLab" || true
+    sleep 3
+    # 29.0: 5s, chosen in the overview: ⟨r⟩ lies left of the maximum; the labels of both lines stand below the title of
+    # the axis, and the r axis starts at 0
+    open -n "$APP" --args -appearanceChoice light -psilabMolecule H -psilabExact YES -psilabShell 5
+    sleep 15
+    select_view "Analytic"
+    sleep 2
+    press_control "5s" AXButton
+    sleep 2
+    dump_tab "v3c-analytic-5s" "" "Methods ▸ Analytic, 5s"
+    expect "v3c-analytic-5s" "5s: maximum of P(r) at 39.923 bohr, ⟨r⟩ = 37.50 bohr, radial nodes at 1.858, 6.429, 14.328, 27.385 bohr"
+    scroll_shot "v3d-analytic-radial-5s" "Radial function and radial density"
+    pkill -x "ΨLab" || true
+    sleep 3
+    # no -psilab… argument here: with one the app starts without the nuclear-motion example, whose stored result the
+    # eigenvector maps below show
+    open -n "$APP" --args -appearanceChoice light
+    sleep 15
+    view_tab "h7c-analytic" "Analytic"
     view_tab "h8-hartree-fock-h-atom" "Hartree–Fock"
     select_view "Nuclear-Motion Calculation"
     sleep 3
@@ -934,7 +1005,7 @@ shard_1() {
     print_shot "e3-h3-optimisation"
     expect "e3-h3-optimisation" "H₃+ · Full-CI/aug-cc-pVDZ · geometry optimisation"
     expect_re "e3-h3-optimisation" "^Stationary point found after [0-9]+ steps$"
-    view_tab "e4-h3-frequencies" "Frequencies"
+    view_tab "e4-h3-frequencies" "Normal modes"
     print_shot "e4-h3-frequencies"
     expect "e4-h3-frequencies" "H₃+ · harmonic frequencies · Full-CI/aug-cc-pVDZ" "2653.45 cm⁻¹"   # terminal version: 2653.45, 2653.57, 3465.72 cm⁻¹
 
@@ -1025,9 +1096,10 @@ shard_2() {
     # Szabo & Ostlund, Modern Quantum Chemistry, App. B: E(SCF) = -2.860662 E_h at R = 1.4632 bohr
     expect_line "01-summary" "-2.86066199" "-2.88071185" "1.36686714"
     view_tab "02-hartree-fock" "Hartree–Fock"
-    expect "02-hartree-fock" "-1.59744813 E_h" "-0.06166852 E_h"   # orbital energies (Szabo & Ostlund: -1.5975, -0.0617)
+    # 29.0: the h of E_h is a subscript, so the text of the value reads "Eh"
+    expect "02-hartree-fock" "-1.59744813 Eh" "-0.06166852 Eh"   # orbital energies (Szabo & Ostlund: -1.5975, -0.0617)
     view_tab "03-full-ci" "Full-CI"
-    view_tab "04-potential-curve" "Potential Curve"
+    view_tab "04-potential-curve" "Potential curve"
 
     echo "== running the potential-curve scan"
     echo "::group::accessibility tree (potential curve tab)"
@@ -1088,7 +1160,7 @@ shard_2() {
     view_shot "dark-01-summary" "Summary"
     view_shot "dark-02-hartree-fock" "Hartree–Fock"
     view_shot "dark-03-full-ci" "Full-CI"
-    view_shot "dark-04-potential-curve" "Potential Curve"
+    view_shot "dark-04-potential-curve" "Potential curve"
     run_scan_button "dark-04-potential-curve"
     sleep 8
     shot "dark-05-curve-after-scan"
@@ -1113,7 +1185,7 @@ shard_2() {
 
     echo "== H2, Full-CI/aug-cc-pVDZ potential curve"
     relaunch -appearanceChoice light -psilabMolecule H2 -psilabBasis aug-cc-pVDZ -psilabMethod FCI
-    view_tab "15-h2-curve" "Potential Curve"
+    view_tab "15-h2-curve" "Potential curve"
     run_scan_button "15-h2-curve"
     sleep 25
     dump_tab "16-h2-curve-after-scan" ""
@@ -1132,7 +1204,7 @@ shard_2() {
     relaunch -appearanceChoice light -psilabMolecule H2O -psilabBasis aug-cc-pVDZ -psilabMethod "CCSD(T)"
     view_tab "19-h2o-ccsd-t-summary" "Summary"
     expect_line "19-h2o-ccsd-t-summary" "-76.2760053269"   # terminal version: -76.2760053269 E_h
-    view_tab "20-h2o-ccsd-t-coupled-cluster" "Coupled Cluster"
+    view_tab "20-h2o-ccsd-t-coupled-cluster" "Coupled cluster"
     press_control "Method" AXPopUpButton
     sleep 2
     shot "21-method-menu"
@@ -1140,7 +1212,7 @@ shard_2() {
 
     echo "== LiH, CCSDT/aug-cc-pVDZ (dark) and H2O CCSDTQ/aug-cc-pVTZ (refused)"
     relaunch -appearanceChoice dark -psilabMolecule LiH -psilabBasis aug-cc-pVDZ -psilabMethod CCSDT
-    view_tab "22-lih-ccsdt-coupled-cluster-dark" "Coupled Cluster"
+    view_tab "22-lih-ccsdt-coupled-cluster-dark" "Coupled cluster"
     relaunch -appearanceChoice light -psilabMolecule H2O -psilabBasis aug-cc-pVTZ -psilabMethod CCSDTQ
     view_tab "23-h2o-ccsdtq-refused" "Summary"
     expect "23-h2o-ccsdtq-refused" "CCSDTQ is not possible here: 5 occupied and 87 virtual orbitals"
@@ -1179,7 +1251,7 @@ shard_2() {
     echo "== LiH CCSD(T)/aug-cc-pVDZ frequencies and thermochemistry"
     relaunch -appearanceChoice light -psilabMolecule LiH -psilabBasis aug-cc-pVDZ -psilabMethod "CCSD(T)" -psilabJob freq
     sleep 15
-    view_tab "33-lih-ccsd-t-frequencies" "Frequencies"
+    view_tab "33-lih-ccsd-t-frequencies" "Normal modes"
     frames "33-lih-mode"
     print_shot "33-lih-ccsd-t-frequencies"
     expect "33-lih-ccsd-t-frequencies" "1449.12 cm⁻¹"
@@ -1198,7 +1270,7 @@ shard_2() {
     sleep 60
     view_tab "35-h2o-job5-summary" "Summary"
     expect_line "35-h2o-job5-summary" "-76.3570587805"
-    view_tab "35b-h2o-job5-frequencies" "Frequencies"
+    view_tab "35b-h2o-job5-frequencies" "Normal modes"
     frames "35b-h2o-modes"
     print_shot "35b-h2o-job5-frequencies"
     expect "35b-h2o-job5-frequencies" "1744.32 cm⁻¹"
@@ -1230,7 +1302,7 @@ shard_2() {
     sleep 15
     view_tab "50-heh-fci-opt-freq-summary" "Summary"
     expect_line "50-heh-fci-opt-freq-summary" "-2.9753932376"
-    view_tab "51-heh-fci-frequencies" "Frequencies"
+    view_tab "51-heh-fci-frequencies" "Normal modes"
     expect "51-heh-fci-frequencies" "3205.54 cm⁻¹"   # terminal version: 3205.54 cm⁻¹
 
     echo "== H2O2 RHF/aug-cc-pVDZ relaxed scan of the H-O-O-H torsion, 0 ... 180 degrees in 30-degree steps"
@@ -1238,7 +1310,7 @@ shard_2() {
     relaunch -appearanceChoice light -psilabMolecule H2O2 -psilabBasis aug-cc-pVDZ -psilabMethod RHF -psilabJob scan -psilabScan "D 3 1 2 4 S 6 30" -psilabScanStart 0 -psilabAutoRun YES -psilabTab scan -psilabPlaySteps YES
     shot "52-h2o2-scan-running"
     sleep 80
-    view_tab "53-h2o2-relaxed-scan" "Relaxed Scan"
+    view_tab "53-h2o2-relaxed-scan" "Relaxed scan"
     frames "53-scan-playing" 1.8
     print_shot "53-h2o2-relaxed-scan"
     expect "53-h2o2-relaxed-scan" "H₂O₂ · HF/aug-cc-pVDZ · relaxed scan of D(H3–O1–O2–H4)"
@@ -1251,7 +1323,7 @@ shard_2() {
     sleep 40
     view_tab "57-nh3-ts-optimisation" "Optimisation"
     print_shot "57-nh3-ts-optimisation"
-    view_tab "58-nh3-ts-frequencies" "Frequencies"
+    view_tab "58-nh3-ts-frequencies" "Normal modes"
     frames "58-nh3-imaginary-mode"
     print_shot "58-nh3-ts-frequencies"
     expect "58-nh3-ts-frequencies" "One imaginary frequency, 872.27i cm⁻¹"   # terminal version: 872.27i cm⁻¹
@@ -1261,7 +1333,7 @@ shard_2() {
     relaunch -appearanceChoice light -psilabMolecule H2O2 -psilabBasis aug-cc-pVDZ -psilabMethod RHF -psilabJob ts+freq -psilabDihedral 160 -psilabTSHessian calcall -psilabAutoRun YES
     sleep 60
     view_tab "60-h2o2-ts-calcall-optimisation" "Optimisation"
-    view_tab "61-h2o2-ts-frequencies" "Frequencies"
+    view_tab "61-h2o2-ts-frequencies" "Normal modes"
     print_shot "61-h2o2-ts-frequencies"
     expect "61-h2o2-ts-frequencies" "One imaginary frequency, 312.54i cm⁻¹"
     pkill -x "ΨLab" || true
@@ -1368,7 +1440,7 @@ shard_3() {
     expect_line "70-co2-custom-summary" "-187.6643575695"
     view_tab "71-co2-custom-optimisation" "Optimisation"
     print_shot "71-co2-custom-optimisation"
-    view_tab "72-co2-custom-frequencies" "Frequencies"
+    view_tab "72-co2-custom-frequencies" "Normal modes"
     expect "72-co2-custom-frequencies" "771.84 cm⁻¹"
     frames "72-co2-bending-mode"
     view_tab "73-co2-custom-output" "Output"
@@ -1380,7 +1452,7 @@ shard_3() {
     view_tab "74-ch4-custom-summary" "Summary"
     expect "74-ch4-custom-summary" "CH₄ · 5 atoms · 10 electrons · from ch4.gjf"
     expect_line "74-ch4-custom-summary" "-40.1996329685"
-    view_tab "75-ch4-custom-frequencies" "Frequencies"
+    view_tab "75-ch4-custom-frequencies" "Normal modes"
     print_shot "75-ch4-custom-frequencies"
     expect "75-ch4-custom-frequencies" "1424.19 cm⁻¹"
     # 28.0 (B8): the pop-up itself (until B8 the heading "Atom/Molecule" was pressed: no menu was open)
@@ -1416,7 +1488,7 @@ shard_3() {
     relaunch -appearanceChoice light -psilabMolecule H2O -psilabBasis aug-cc-pVDZ -psilabMethod CCSD -psilabJob freq -psilabAutoRun YES
     dump_tab "80-h2o-ccsd-analytic-hessian-sidebar" ""
     sleep 60
-    view_tab "81-h2o-ccsd-analytic-frequencies" "Frequencies"
+    view_tab "81-h2o-ccsd-analytic-frequencies" "Normal modes"
     expect "81-h2o-ccsd-analytic-frequencies" "1630.51 cm⁻¹"
     print_shot "81-h2o-ccsd-analytic-frequencies"
     view_tab "82-h2o-ccsd-analytic-output" "Output"
@@ -1446,13 +1518,13 @@ shard_3() {
     expect_line "81-h2o2-summary-3d" "-150.8048706661"
     relaunch -appearanceChoice dark -psilabMolecule NH3 -psilabBasis aug-cc-pVDZ -psilabMethod RHF -psilabJob freq -psilabAutoRun YES -viewer3D.representation spheres -viewer3D.background black
     sleep 25
-    view_tab "82-nh3-freq-3d-spheres-dark" "Frequencies"
+    view_tab "82-nh3-freq-3d-spheres-dark" "Normal modes"
     frames "82-nh3-spheres-mode"
     print_shot "82-nh3-freq-3d-spheres-dark"
     expect "82-nh3-freq-3d-spheres-dark" "1182.22 cm⁻¹"
 
     # --- ΨLab 13.0: an output file opened again ----------------------------------------------------------
-    # examples/outputs/h2o-ccsd-opt-freq.out, written by psilab 28.0 (13.0 until batch B6, OI-46; the three
+    # examples/outputs/h2o-ccsd-opt-freq.out, written by psilab 29.0 (OI-46; the three
     # values below are the same in both): its archive section restores every
     # tab without a calculation (the orbitals are computed again from the basis set and coefficients).
     echo "== open an output file of psilab (H2O CCSD/aug-cc-pVDZ opt+freq): Summary, Optimisation, Frequencies, Orbitals"
@@ -1468,7 +1540,7 @@ shard_3() {
     print_shot "90-opened-output-summary"
     expect_line "90-opened-output-summary" "-76.2708591742"
     view_tab "91-opened-output-optimisation" "Optimisation"
-    view_tab "92-opened-output-frequencies" "Frequencies"
+    view_tab "92-opened-output-frequencies" "Normal modes"
     print_shot "92-opened-output-frequencies"
     expect "92-opened-output-frequencies" "1649.84 cm⁻¹"
     relaunch -appearanceChoice light -psilabOpenOutput "$EXAMPLE_OUT" -psilabTab orbitals
@@ -1510,7 +1582,7 @@ shard_3() {
     view_tab "96-nh3-def2-tzvp-summary" "Summary"
     print_shot "96-nh3-def2-tzvp-summary"
     expect_line "96-nh3-def2-tzvp-summary" "-56.2187489874"
-    view_tab "97-nh3-def2-tzvp-frequencies" "Frequencies"
+    view_tab "97-nh3-def2-tzvp-frequencies" "Normal modes"
     expect "97-nh3-def2-tzvp-frequencies" "1099.10 cm⁻¹"
     relaunch -appearanceChoice dark -psilabMolecule H2O -psilabBasis "6-311++G(3df,3pd)" -psilabMethod "CCSD(T)" -psilabAutoRun YES -psilabTab output
     sleep 20
@@ -1523,7 +1595,7 @@ shard_3() {
     view_tab "99-hi-def2-tzvp-summary" "Summary"
     print_shot "99-hi-def2-tzvp-summary"
     expect_line "99-hi-def2-tzvp-summary" "-297.2420646203"
-    view_tab "99b-hi-def2-tzvp-frequencies" "Frequencies"
+    view_tab "99b-hi-def2-tzvp-frequencies" "Normal modes"
     expect "99b-hi-def2-tzvp-frequencies" "2456.91 cm⁻¹"
     relaunch -appearanceChoice dark -psilabStructure $'2\nPbO\nPb 0 0 0\nO 0 0 1.92\n' -psilabStructureName pbo.xyz -psilabBasis def2-SVP -psilabMethod "CCSD(T)" -psilabAutoRun YES -psilabTab output
     sleep 20
@@ -1542,10 +1614,20 @@ shard_4() {
     view_tab "a0-o2-ump2-summary" "Summary"
     print_shot "a0-o2-ump2-summary"
     expect_line "a0-o2-ump2-summary" "-149.9543197077"
+    # 29.0: the page Methods ▸ Møller–Plesset; the pages of the other families name their methods
+    view_tab "v4-o2-ump2-moller-plesset" "Møller–Plesset"
+    print_shot "v4-o2-ump2-moller-plesset"
+    expect "v4-o2-ump2-moller-plesset" "UMP2 correlation energy" "Perturbation series"
+    expect_line "v4-o2-ump2-moller-plesset" "-149.9543197077"
+    view_tab "v5-o2-ump2-full-ci-page" "Full-CI"
+    print_shot "v5-o2-ump2-full-ci-page"
+    expect "v5-o2-ump2-full-ci-page" "No Full-CI result" "Choose Full-CI in the sidebar"
+    view_tab "v6-o2-ump2-ci-page" "Configuration interaction"
+    expect "v6-o2-ump2-ci-page" "No configuration-interaction result" "Choose CISD, CISDT or CISDTQ in the sidebar and press Run."
     view_tab "a1-o2-ump2-optimisation" "Optimisation"
     print_shot "a1-o2-ump2-optimisation"
     expect "a1-o2-ump2-optimisation" "O₂ · MP2/6-31G* · geometry optimisation" "Stationary point found after 4 steps"
-    view_tab "a1b-o2-ump2-frequencies" "Frequencies"
+    view_tab "a1b-o2-ump2-frequencies" "Normal modes"
     print_shot "a1b-o2-ump2-frequencies"
     expect "a1b-o2-ump2-frequencies" "1412.71 cm⁻¹"
     # 28.0 (B8; B3, OI-02): the thermochemistry of the triplet: q_el = 2S + 1 = 3 in the electronic row, and
@@ -1641,9 +1723,29 @@ shard_4() {
     view_tab "a2-n-rohf-output" "Output"
     relaunch -appearanceChoice light -psilabMolecule H2O -psilabBasis 6-31G -psilabMethod "QCISD(T)" -psilabJob opt+freq -psilabAutoRun YES
     sleep 40
-    view_tab "a3-h2o-qcisdt-frequencies" "Frequencies"
+    view_tab "a3-h2o-qcisdt-frequencies" "Normal modes"
     print_shot "a3-h2o-qcisdt-frequencies"
     expect "a3-h2o-qcisdt-frequencies" "1669.16 cm⁻¹"
+    # 29.0: Methods ▸ Quadratic configuration interaction, and CISD on its own page
+    view_tab "v7-h2o-qcisdt-page" "Quadratic configuration interaction"
+    print_shot "v7-h2o-qcisdt-page"
+    expect "v7-h2o-qcisdt-page" "QCISD correlation energy" "(T) correction" "T₁ diagnostic"
+    relaunch -appearanceChoice dark -psilabMolecule H2O -psilabBasis STO-3G -psilabMethod CISD -psilabAutoRun YES -psilabTab ci
+    sleep 5
+    dump_tab "v8-h2o-cisd-page-dark" ""
+    print_shot "v8-h2o-cisd-page-dark"
+    expect "v8-h2o-cisd-page-dark" "CISD correlation energy" "Weight of the reference determinant" "CI coefficients"
+    # 29.0: coupled cluster on a UHF reference (until 28.0 the page had no result)
+    relaunch -appearanceChoice light -psilabMolecule O2 -psilabBasis STO-3G -psilabMethod "CCSD(T)" -psilabAutoRun YES -psilabTab cc
+    sleep 5
+    dump_tab "v9-o2-uccsdt-page" ""
+    print_shot "v9-o2-uccsdt-page"
+    expect "v9-o2-uccsdt-page" "UCCSD(T) correlation energy"
+    # 29.0: the View menu
+    osascript -e 'tell application "System Events" to tell process "ΨLab" to click menu bar item "View" of menu bar 1' > /dev/null 2>&1 || true
+    sleep 2
+    shot "v10-view-menu"
+    escape_key
     relaunch -appearanceChoice light -psilabMolecule HeH+ -psilabBasis STO-3G -psilabSzaboOstlund YES
     sleep 5
     view_tab "a4-heh-sto3g-summary" "Summary"
@@ -1652,7 +1754,7 @@ shard_4() {
     # H2O2 relaxed scan of the torsion (the larger 3D viewer of a scan point) and NO2 ROMP2 opt+freq
     relaunch -appearanceChoice light -psilabMolecule H2O2 -psilabBasis 6-31G -psilabMethod HF -psilabJob scan -psilabScan "D 3 1 2 4 S 6 30" -psilabScanStart 0 -psilabAutoRun YES
     sleep 30
-    view_tab "a5-h2o2-scan-15" "Relaxed Scan"
+    view_tab "a5-h2o2-scan-15" "Relaxed scan"
     print_shot "a5-h2o2-scan-15"
     expect_line "a5-h2o2-scan-15" "-150.6918971901"
     relaunch -appearanceChoice dark -psilabMolecule NO2 -psilabBasis STO-3G -psilabMethod MP2 -psilabReference ROHF -psilabJob opt+freq -psilabAutoRun YES
@@ -1669,7 +1771,7 @@ shard_4() {
     # made 2-4 threads bit-identical but cost 4.5-7 % at 2 and 4 threads (CO2 HF opt+freq), so it was
     # not adopted (maintainer decision D3) and the tolerance stays.
     expect_re "a6-no2-romp2-summary" '^-201\.51739912[0-9]{2}$'
-    view_tab "a7-no2-romp2-frequencies" "Frequencies"
+    view_tab "a7-no2-romp2-frequencies" "Normal modes"
     print_shot "a7-no2-romp2-frequencies"
     expect "a7-no2-romp2-frequencies" "681.97 cm⁻¹"
     # 16.0: the estimate of an impossible job (Full-CI of Cl2 in aug-cc-pCV5Z) shows its time and memory
@@ -1699,7 +1801,7 @@ shard_4() {
     print_shot "b2-startup-example-optimisation"
     expect "b2-startup-example-optimisation" "No optimisation"
     view_tab "b3-startup-example-frequencies" "Frequencies"
-    expect "b3-startup-example-frequencies" "No frequencies"
+    expect "b3-startup-example-frequencies" "No normal modes"
     relaunch -appearanceChoice light -psilabMolecule HeH+ -psilabBasis STO-3G
     sleep 5
     dump_tab "b4-heh-sto3g-szabo-ostlund-off" ""
@@ -1735,7 +1837,7 @@ shard_4() {
     print_shot "d1-h3-optimisation"
     expect "d1-h3-optimisation" "H₃+ · Full-CI/aug-cc-pVDZ · geometry optimisation"
     expect_re "d1-h3-optimisation" "^Stationary point found after [0-9]+ steps$"
-    view_tab "d2-h3-frequencies" "Frequencies"
+    view_tab "d2-h3-frequencies" "Normal modes"
     print_shot "d2-h3-frequencies"
     expect "d2-h3-frequencies" "2653.45 cm⁻¹"
     expect_re "d2-h3-frequencies" "mdyn/Å \(1 mdyn/Å = 100 N/m|974.88 km/mol"

@@ -471,8 +471,9 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
             for (char c : lower(value))
                 if (c != '-' && c != ' ') m += c;
             const std::string canonical = m == "hartreefock" ? "RHF" : psilab::canonical_method_name(value);
+            if (psilab::withdrawn_method_name(value)) fail(ln, psilab::withdrawn_method_message(value));
             if (canonical.empty())
-                fail(ln, "method must be HF, RHF, UHF, ROHF, MP2, MP3, MP4, MP5, CISD, CISD(T), CISDT, CISDTQ, QCISD, QCISD(T), "
+                fail(ln, "method must be HF, RHF, UHF, ROHF, MP2, MP3, MP4, MP5, CISD, CISDT, CISDTQ, QCISD, QCISD(T), "
                          "QCISDT, QCISDTQ, CCSD, CCSD(T), CCSDT, CCSDTQ or FCI (optionally with the prefix U or RO, e.g. "
                          "UMP2, ROCCSD(T)), got '" + value + "'");
             // 15.0: the method as given, with its reference prefix (HF: RHF for closed-shell singlets,
@@ -601,6 +602,7 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
             for (char c : lower(value))
                 if (c != '-' && c != ' ') m += c;
             const std::string canonical = m == "hartreefock" ? "RHF" : psilab::canonical_method_name(value);
+            if (psilab::withdrawn_method_name(value)) fail(ln, psilab::withdrawn_method_message(value));
             if (canonical.empty())
                 fail(ln, "sp_method must be one of the methods of 'method' (HF, UHF, ROHF, MP2 ... MP5, CISD ... QCISDTQ, "
                          "CCSD ... CCSDTQ, FCI), got '" + value + "'");

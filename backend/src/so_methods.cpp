@@ -488,6 +488,25 @@ double amplitude_count(int m, const Spaces& sp) {
     return n;
 }
 
+// 29.0: the number of unique amplitudes of rank m: sets of m distinct occupied and m distinct virtual spin
+// orbitals with as many beta particles as beta holes. Until 28.0 the size of the dense blocks was divided
+// by (m!)^2, which also counts the amplitudes with a repeated index (always zero): 555.6 instead of 200
+// triples for H2O/STO-3G.
+double unique_amplitudes(int m, const Spaces& sp) {
+    auto choose = [](double n, int k) {
+        double c = 1.0;
+        for (int i = 0; i < k; ++i) c *= (n - i) / (i + 1);
+        return n < k ? 0.0 : std::round(c);
+    };
+    double n = 0.0;
+    for (int a = 0; a <= m; ++a) {
+        const int b = m - a;
+        n += choose(static_cast<double>(sp.o[0]), a) * choose(static_cast<double>(sp.o[1]), b) *
+             choose(static_cast<double>(sp.v[0]), a) * choose(static_cast<double>(sp.v[1]), b);
+    }
+    return n;
+}
+
 void flatten(const std::vector<const BlockTensor*>& xs, std::vector<double>& out) {
     out.clear();
     for (const BlockTensor* x : xs)
@@ -760,9 +779,7 @@ SOResult run_so_method(const std::string& method, const SpatialHamiltonian& H, c
         a.name = s.vars[k].name;
         a.rank = s.vars[k].rank;
         a.norm = sorted_norm(s.t[k], a.rank);
-        double cnt = 0.0;
-        for (const auto& kv : s.t[k].blocks()) cnt += static_cast<double>(kv.second.size());
-        a.count = cnt / (factorial(a.rank) * factorial(a.rank));
+        a.count = unique_amplitudes(a.rank, s.sp);
         res.amplitudes.push_back(a);
         if (a.rank == 1 && s.vars[k].order <= 1) {
             const double nel = s.sp.o[0] + s.sp.o[1];

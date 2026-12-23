@@ -3,7 +3,7 @@
 //  PsiLab
 //
 //  ΨLab 27.0: the one-electron systems whose Schrödinger equation is solved exactly — the job
-//  "Exact solution of the Schrödinger equation" with the method "Analytical solution":
+//  "Exact solution of the Schrödinger equation" with the method "Analytic Solution":
 //  - the hydrogen-like ions: an atom of the menu (H–Ar) whose charge leaves one electron (H, He⁺,
 //    Li²⁺, …, Ar¹⁷⁺; doublet), solved as the H atom with the nuclear charge Z;
 //  - the hydrogen molecule ion H₂⁺ (Molecules ▸ H₂⁺, or H₂ with charge +1; doublet), solved in

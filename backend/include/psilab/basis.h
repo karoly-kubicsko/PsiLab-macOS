@@ -47,13 +47,13 @@ BasisFile parse_gaussian94(const std::string& text);
 struct BasisSetInfo {
     const char* name;    // canonical display name, e.g. "6-311++G(2d,2p)"
     const char* file;    // Gaussian94 file in the basis directory, e.g. "6-311ppg_2d_2p_.gbs"
-    const char* family;  // "Pople 6-31G", "Pople 6-311G", "Karlsruhe def2", "Dunning aug-cc-pVXZ",
-                         // "Dunning aug-cc-pCVXZ"
+    const char* family;  // "Pople STO-nG", "Pople 6-31G", "Pople 6-311G", "Dunning cc-pVXZ", "Dunning aug-cc-pVXZ",
+                         // "Dunning cc-pCVXZ", "Dunning aug-cc-pCVXZ", "Karlsruhe def2"
     bool cartesian_d;    // d shells as six Cartesian functions (6D): the 6-31G family
 };
 
-// The library in display order: the 6-31G family (7 sets), the 6-311G family (9), def2 (9),
-// aug-cc-pVXZ (4) and aug-cc-pCVXZ (4).
+// The library in display order (44 sets): STO-nG (3), the 6-31G family (7), the 6-311G family (9), cc-pVXZ (4),
+// aug-cc-pVXZ (4), cc-pCVXZ (4), aug-cc-pCVXZ (4) and def2 (9).
 const std::vector<BasisSetInfo>& basis_set_library();
 
 // The names of the basis sets offered by ΨLab, in display order.

@@ -123,7 +123,7 @@ struct GeneralSummaryView: View {
                     VStack(spacing: 8) {
                         InfoRow("\(c.reference ?? out.referenceLabel) energy", Fmt.energy10(c.referenceEnergy))
                         ForEach(Array((c.terms ?? []).enumerated()), id: \.offset) { _, t in
-                            InfoRow(t.label, Fmt.energy10(t.value))
+                            InfoRow(latexLabel: t.latexLabel, Fmt.energy10(t.value))
                         }
                         InfoRow("Correlation energy", Fmt.energy10(c.correlationEnergy))
                         InfoRow("\(c.title) energy", Fmt.energy10(c.totalEnergy))
@@ -201,7 +201,7 @@ struct GeneralSummaryView: View {
                 Text(electronsText(mol))
                     .gridCellColumns(4)
                     .gridColumnAlignment(.leading)
-                Text("E_nn = " + Fmt.energy10(mol.nuclearRepulsion) + " E_h")
+                LaTeX.heading("E_{nn} = " + Fmt.energy10(mol.nuclearRepulsion) + " E_h")
                     .gridCellColumns(3)
             }
         }
@@ -358,8 +358,8 @@ struct GeneralHartreeFockView: View {
         Grid(alignment: .trailing, horizontalSpacing: 28, verticalSpacing: 5) {
             GridRow {
                 Text("Iteration").gridColumnAlignment(.leading)
-                Text("Total energy (E_h)")
-                Text("ΔE (E_h)")
+                LaTeX.heading("Total energy (E_h)")
+                LaTeX.heading("ΔE (E_h)")
                 Text("Orbital gradient")
                 Text("DIIS").gridColumnAlignment(.leading)
             }
@@ -429,7 +429,7 @@ struct GeneralFullCIView: View {
                 }
                 ContentUnavailableView(
                     "No Full-CI result",
-                    systemImage: "function",
+                    systemImage: "circle.grid.3x3",   // 29.0: as before the first calculation (FullCIView), not f(x)
                     description: Text(placeholderText)
                 )
             }
@@ -520,7 +520,7 @@ struct GeneralFullCIView: View {
         Grid(alignment: .trailing, horizontalSpacing: 28, verticalSpacing: 5) {
             GridRow {
                 Text("Iteration").gridColumnAlignment(.leading)
-                Text("Total energy (E_h)")
+                LaTeX.heading("Total energy (E_h)")
                 Text("Residual")
                 Text("Subspace")
             }

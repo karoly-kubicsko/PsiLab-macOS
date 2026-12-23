@@ -293,7 +293,8 @@ struct SectionTitle: View {
     }
 
     var body: some View {
-        Text(text)
+        // 29.0: "Energies (E_h)" with the subscript
+        (text.contains("(E_h)") ? LaTeX.heading(text, small: 10.5) : Text(text))
             .font(.title3.weight(.semibold))
     }
 }

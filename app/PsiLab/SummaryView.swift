@@ -11,7 +11,7 @@ struct SummaryView: View {
     var model: AppModel
 
     var body: some View {
-        // 25.0: the analytic hydrogen atom (job "Exact solution", method "Analytical solution")
+        // 25.0: the analytic hydrogen atom (job "Exact solution", method "Analytic Solution")
         // or the summary of the calculation
         content
     }
@@ -91,17 +91,18 @@ struct EnergyCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-                .font(.subheadline)
+            // 29.0: sub- and superscripts ("1sσ_g", "E_h"; they were written with the underscore)
+            LaTeX.text(title, size: NSFont.preferredFont(forTextStyle: .subheadline).pointSize)
                 .foregroundStyle(.secondary)
+                .accessibilityLabel(LaTeX.plain(title))
             Text(decimals == 8 ? Fmt.energy(value) : String(format: "%.*f", Int32(decimals), value))
                 .font(.title3.monospacedDigit().weight(.semibold))
                 .textSelection(.enabled)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-            Text(unit)
-                .font(.caption)
+            LaTeX.text(unit, size: NSFont.preferredFont(forTextStyle: .caption1).pointSize)
                 .foregroundStyle(.secondary)
+                .accessibilityLabel(LaTeX.plain(unit))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
@@ -113,18 +114,40 @@ struct EnergyCard: View {
 struct InfoRow: View {
     var label: String
     var value: String
+    private var isLaTeX = false
+    private var isLabelLaTeX = false
 
     init(_ label: String, _ value: String) {
         self.label = label
         self.value = value
     }
 
+    /// 29.0: a label with sub- and superscripts: "E^{(2)}"
+    init(latexLabel: String, _ value: String) {
+        label = latexLabel
+        self.value = value
+        isLabelLaTeX = true
+    }
+
+    /// 29.0: a value with sub- and superscripts or a φ
+    init(_ label: String, latex: String) {
+        self.label = label
+        value = latex
+        isLaTeX = true
+    }
+
+    /// 29.0: the unit E_h with its subscript
+    private var valueText: Text {
+        if isLaTeX { return LaTeX.text(value) }
+        return value.contains("E_h") ? LaTeX.heading(value, small: 9) : Text(value)
+    }
+
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(label)
+            (isLabelLaTeX ? LaTeX.text(label) : Text(label))
                 .foregroundStyle(.secondary)
             Spacer(minLength: 20)
-            Text(value)
+            valueText
                 .monospacedDigit()
                 .textSelection(.enabled)
         }

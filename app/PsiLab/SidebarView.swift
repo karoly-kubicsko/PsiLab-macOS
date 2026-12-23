@@ -71,7 +71,7 @@ struct SidebarView: View {
 
             if model.isGeneral {
                 jobSection
-                // 25.0: with the exact solution of the H atom the method reads "Analytical solution"
+                // 25.0: with the exact solution of the H atom the method reads "Analytic Solution"
                 // and the other inputs (geometry, reference, basis set, …) are faded: not used
                 generalSections
             } else {
@@ -252,7 +252,7 @@ struct SidebarView: View {
 
     static let analyticTag = "analytic"
     static let exactJobTitle = "Exact solution of the Schrödinger equation"
-    static let analyticMethodTitle = "Analytical solution"
+    static let analyticMethodTitle = "Analytic Solution"
 
     /// The job menu: the jobs of the backend and, for the one-electron systems, the exact solution
     /// (27.0: choosing it makes the system a doublet).
@@ -268,7 +268,7 @@ struct SidebarView: View {
                 })
     }
 
-    /// The method menu: the methods of the backend and, for the one-electron systems, the analytical
+    /// The method menu: the methods of the backend and, for the one-electron systems, the analytic
     /// solution.
     private var methodSelection: Binding<String> {
         Binding(get: { model.showsExactSolution ? SidebarView.analyticTag : model.method.rawValue },
@@ -282,7 +282,7 @@ struct SidebarView: View {
                 })
     }
 
-    static let analyticMethodExplanation = "Analytical solution: separation of the variables in spherical coordinates; the radial equation is solved by the associated Laguerre polynomials, the angular part by the spherical harmonics. Exact (fixed nucleus, non-relativistic): E_1 = −0.5 E_h, no basis set. Choose a numerical method to compute the H atom in a basis set."
+    static let analyticMethodExplanation = "Analytic solution: separation of the variables in spherical coordinates; the radial equation is solved by the associated Laguerre polynomials, the angular part by the spherical harmonics. Exact (fixed nucleus, non-relativistic): E_1 = −0.5 E_h, no basis set. Choose a numerical method to compute the H atom in a basis set."
 
     /// 27.0: the explanation of the job for the chosen one-electron system
     static func jobExplanation(for model: AppModel) -> String {
@@ -302,9 +302,9 @@ struct SidebarView: View {
         switch model.exactSystem {
         case .hydrogenLike(let Z) where Z > 1:
             let e1 = String(format: "%.1f", -0.5 * Double(Z * Z)).replacingOccurrences(of: "-", with: "−")
-            return "Analytical solution: separation of the variables in spherical coordinates; the radial equation is solved by the associated Laguerre polynomials in ρ = 2Zr/n, the angular part by the spherical harmonics. Exact (fixed nucleus, non-relativistic): E_1 = −Z²/2 E_h = \(e1) E_h, no basis set. Choose a numerical method to compute \(IonData.title(Z: Z)) in a basis set."
+            return "Analytic solution: separation of the variables in spherical coordinates; the radial equation is solved by the associated Laguerre polynomials in ρ = 2Zr/n, the angular part by the spherical harmonics. Exact (fixed nucleus, non-relativistic): E_1 = −Z²/2 E_h = \(e1) E_h, no basis set. Choose a numerical method to compute \(IonData.title(Z: Z)) in a basis set."
         case .h2plus:
-            return "Analytical solution: separation of the variables in prolate spheroidal coordinates ξ = (r_A + r_B)/R, η = (r_A − r_B)/R, φ; the equations for X(ξ) and Y(η), coupled by the separation constant λ, are solved by expansions in Laguerre (Hylleraas) and Legendre functions to machine precision (Hylleraas 1931; Bates, Ledsham and Stewart 1953; Scott et al. 2006). Exact within the Born–Oppenheimer approximation: E(R = 2 bohr) = −0.6026342145 E_h. Choose a numerical method to compute H₂⁺ in a basis set."
+            return "Analytic solution: separation of the variables in prolate spheroidal coordinates ξ = (r_A + r_B)/R, η = (r_A − r_B)/R, φ; the equations for X(ξ) and Y(η), coupled by the separation constant λ, are solved by expansions in Laguerre (Hylleraas) and Legendre functions to machine precision (Hylleraas 1931; Bates, Ledsham and Stewart 1953; Scott et al. 2006). Exact within the Born–Oppenheimer approximation: E(R = 2 bohr) = −0.6026342145 E_h. Choose a numerical method to compute H₂⁺ in a basis set."
         default:
             return analyticMethodExplanation
         }

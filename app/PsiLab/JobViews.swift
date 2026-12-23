@@ -257,7 +257,7 @@ struct OptimizationView: View {
                 }
                 Divider().gridCellUnsizedAxes(.horizontal)
                 GridRow {
-                    Text("Energy (E_h)")
+                    LaTeX.heading("Energy (E_h)")
                     Text(Fmt.energy10(opt.initialEnergy))
                     Text(Fmt.energy10(opt.finalEnergy))
                     Text(String(format: "%+.10f", opt.finalEnergy - opt.initialEnergy))
@@ -328,8 +328,8 @@ struct OptimizationView: View {
             Grid(alignment: .trailing, horizontalSpacing: 18, verticalSpacing: 4) {
                 GridRow {
                     Text("Step").gridColumnAlignment(.leading)
-                    Text("Energy (E_h)")
-                    Text("ΔE (E_h)")
+                    LaTeX.heading("Energy (E_h)")
+                    LaTeX.heading("ΔE (E_h)")
                     Text("Max force")
                     Text("RMS force")
                     Text("Max step")
@@ -393,7 +393,7 @@ struct OptimizationView: View {
         let forces = opt.history.compactMap { s in s.criterion(0).map { (step: s.step, value: max($0, 1.0e-12)) } }
         return HStack(alignment: .top, spacing: 16) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Energy relative to the last step (mE_h)")
+                LaTeX.heading("Energy relative to the last step (mE_h)")
                     .font(.subheadline.weight(.semibold))
                 Chart {
                     ForEach(energies, id: \.step) { p in
@@ -644,7 +644,7 @@ struct FrequenciesView: View {
 
             if let out = model.result, let f = out.frequencies {
                 switch model.vibrationPage {
-                case .frequencies:
+                case .normalModes:
                     FrequencyPage(model: model, out: out, f: f)
                 case .thermochemistry:
                     if let t = out.thermochemistry {
@@ -654,7 +654,7 @@ struct FrequenciesView: View {
                     }
                 }
             } else {
-                JobPlaceholder(model: model, title: model.vibrationPage == .frequencies ? "No frequencies" : "No thermochemistry",
+                JobPlaceholder(model: model, title: model.vibrationPage == .normalModes ? "No normal modes" : "No thermochemistry",
                                systemImage: "waveform.path",
                                text: "Choose a job with frequencies (Frequencies, Optimisation + frequencies, TS optimisation + frequencies, with or without a single-point energy) in the sidebar and press Run.")
                     .frame(maxHeight: .infinity)
