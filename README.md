@@ -370,10 +370,11 @@ same calculations run in the terminal on Linux and macOS
     several low states often need a few more, until it is certain that no other symmetry is lower.
   - The output file says in one line when the state found has another symmetry than the determinant of lowest energy, and
     when additional iterations looked for a lower state and found none.
-  - Two weaknesses of the iteration itself are corrected too. In slowly converging calculations (stretched
+  - Three weaknesses of the iteration itself are corrected too. In slowly converging calculations (stretched
     molecules) the trial vectors lost their orthogonality at the restarts, so that the residual stagnated or the energy
-    fell below that of the ground state; such calculations ended as "not converged". And corrections shorter than 1e-8
-    were not projected onto the requested spin.
+    fell below that of the ground state; such calculations ended as "not converged". States of similar energy
+    converged very slowly: from the 30th iteration on, the restarts now keep more vectors. And corrections
+    shorter than 1e-8 were not projected onto the requested spin.
   - The output file and the app name the reference of the calculation. Until 28.0 they wrote "RHF energy" and "RHF
     determinant" for UHF and ROHF too, and "ROHF orbitals" for UHF. The Full-CI of a UHF reference uses the alpha
     orbitals for both spins, so C₀ is the determinant of the lowest alpha orbitals there.
@@ -2456,8 +2457,9 @@ ROHF, `scf_open.cpp`; 28.0: the stability analysis of the SCF solution, `scf_sta
   - *End.* The lowest state has converged, and no other block can come below it, judged by its energy and residual.
   - *Second search.* A block can hold several species of a symmetry that is not a change of signs (Σ⁺ and Δ with
     arbitrarily turned π orbitals), or states of almost the same energy, which the threshold of the residual does not
-    separate. If the spaces of the lowest determinants show such a state, all blocks are searched once more, in the
-    complement of the states found. Two states of almost the same energy are finally optimised together.
+    separate. If the spaces of the lowest determinants show such a state (up to 0.1 Eₕ, plus the correlation energy that
+    this space misses, above the state found), all blocks are searched once more, in the complement of the states
+    found. Two states of almost the same energy are finally optimised together.
   - *Nearly symmetric molecules* (rounded coordinates): the tiny integrals that connect the blocks are left out during
     the search. If they matter for the residual, the final iterations use all integrals.
 - **Limits**: Full-CI is refused, with an explanation, above 2·10⁷ determinants (160 MB per CI
@@ -2495,9 +2497,10 @@ ROHF, `scf_open.cpp`; 28.0: the stability analysis of the SCF solution, `scf_sta
   H₂ 4.8e-3, 6.0e-4, 1.6e-4, 1.9e-5 Eₕ and LiH 3.2e-3, 5.6e-4, 1.4e-4, 2.0e-5 Eₕ above it for
   X = D, T, Q, 5.
 
-- 29.0: the lowest Full-CI states of 23 atoms and molecules (singlets to quintets, nearly symmetric molecules, and two
-  with almost degenerate states) agree with PySCF within 1e-9 Eₕ for every possible reference (RHF, UHF, ROHF); the
-  small ones also in turned orbitals, and four in a general orientation. PySCF solves every irreducible
+- 29.0: the lowest Full-CI states of 25 atoms and molecules (singlets to quintets, nearly symmetric molecules, and four
+  with almost degenerate states) agree with PySCF within 1e-9 Eₕ for every possible reference (RHF, UHF, ROHF; LiH₄⁻:
+  the orbitals of the one-electron Hamiltonian); the small ones also in turned orbitals, and four in a general
+  orientation. PySCF solves every irreducible
   representation separately, small spaces by diagonalising the whole matrix. The gradients and Hessians with both
   references agree with each other, and the gradients with finite differences. HCN⁺ and the derivatives of CO⁺, CO and
   BN form the test `psilab_fci_long_tests` (label `long`).

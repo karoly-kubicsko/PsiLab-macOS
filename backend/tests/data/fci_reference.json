@@ -940,6 +940,103 @@
    ],
    "method": "the whole Hamiltonian matrix",
    "pyscf_seconds": 0.7
+  },
+  {
+   "name": "LiH4-, square, stretched",
+   "charge": -1,
+   "multiplicity": 1,
+   "basis": "STO-3G",
+   "atoms_angstrom": [
+    [
+     "Li",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "H",
+     4.800000000000001,
+     0.0,
+     0.0
+    ],
+    [
+     "H",
+     2.939152317953648e-16,
+     4.800000000000001,
+     0.0
+    ],
+    [
+     "H",
+     -4.800000000000001,
+     5.878304635907296e-16,
+     0.0
+    ],
+    [
+     "H",
+     -8.817456953860944e-16,
+     -4.800000000000001,
+     0.0
+    ]
+   ],
+   "determinants": 15876,
+   "fci_energy": -9.120191424126848,
+   "group": "D2h",
+   "irrep": "Ag",
+   "energies": {
+    "Ag": -9.120191424126848,
+    "B1g": -9.120162590784455,
+    "B2g": -9.052512453250637,
+    "B3g": -9.052512453250635,
+    "Au": -9.052511205345022,
+    "B1u": -8.934038554185639,
+    "B2u": -9.053713808677237,
+    "B3u": -9.053713808677236
+   },
+   "wrong_in_28": [
+    "UHF"
+   ],
+   "method": "fci.direct_spin1_symm, every irreducible representation",
+   "pyscf_seconds": 11.2
+  },
+  {
+   "name": "C2 at 1.8 A",
+   "charge": 0,
+   "multiplicity": 1,
+   "basis": "STO-3G",
+   "atoms_angstrom": [
+    [
+     "C",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "C",
+     0.0,
+     0.0,
+     1.8
+    ]
+   ],
+   "determinants": 44100,
+   "fci_energy": -74.53029228541153,
+   "group": "D2h",
+   "irrep": "Ag",
+   "energies": {
+    "Ag": -74.53029228541153,
+    "B1g": -74.52980779601455,
+    "B2g": -74.43681435205595,
+    "B3g": -74.43681435205593,
+    "Au": -74.47708078526308,
+    "B1u": -74.31168131498761,
+    "B2u": -74.50715417998245,
+    "B3u": -74.50715417998246
+   },
+   "wrong_in_28": [
+    "RHF",
+    "UHF"
+   ],
+   "method": "fci.direct_spin1_symm, every irreducible representation",
+   "pyscf_seconds": 18.5
   }
  ]
 }

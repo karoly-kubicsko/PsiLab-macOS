@@ -28,8 +28,10 @@
 #include <vector>
 
 #include "psilab/ci.h"
+#include "psilab/gto_integrals.h"
 #include "psilab/gradient.h"
 #include "psilab/hessian.h"
+#include "psilab/linalg.h"
 #include "psilab/psilab_api.h"
 #include "psilab/molecular.h"
 #include "psilab/mo_integrals.h"
@@ -435,6 +437,7 @@ struct LowestCase {
     std::vector<std::string> wrong;  // the references with which 28.0 gave a higher state
 
     std::vector<std::string> references() const { return {multiplicity == 1 ? "RHF" : "ROHF", "UHF"}; }
+    bool difficult_scf() const { return name.rfind("LiH4-", 0) == 0; }  // UHF: 130 iterations, another number elsewhere
     ElectronicOptions options(const std::string& reference) const {
         ElectronicOptions o;
         o.reference = reference;
@@ -503,11 +506,12 @@ static void check_lowest(const LowestCase& l, const std::string& reference, cons
 
 // The energies of all references against PySCF, and so against each other. In the two cases with 6-31G the two lowest states
 // are only 2.5e-7 and 1.1e-7 E_h apart, less than the threshold of the residual (1e-6) resolves in the ordinary iteration.
+// In C2 at 1.8 A (1Sigma_g+ and 1Delta_g) they are 4.8e-4 E_h apart, and 28.0 converged to the higher one.
 static void test_lowest_states(const json& ref, bool larger) {
     int run = 0, corrected = 0;
     for (const auto& c : ref["lowest_states"]) {
         const LowestCase l = lowest_case(c);
-        if ((l.determinants > 60000.0) != larger) continue;
+        if ((l.determinants > 60000.0) != larger || l.difficult_scf()) continue;
         for (const std::string& reference : l.references()) {
             check_lowest(l, reference);
             ++run;
@@ -518,7 +522,7 @@ static void test_lowest_states(const json& ref, bool larger) {
             for (const std::string& reference : l.references()) check_lowest(lowest_case(c, false, 1.0e-6), reference, ", H moved by 1e-6 A");
     }
     std::printf("Lowest states against PySCF: %d energies (28.0: %d of them too high)\n", run, corrected);
-    CHECK(run >= (larger ? 4 : 42) && corrected >= (larger ? 3 : 21));
+    CHECK(run >= (larger ? 4 : 44) && corrected >= (larger ? 3 : 23));
 }
 
 // The energy does not depend on the orientation of the molecule (symmetry elements in no coordinate plane).
@@ -531,8 +535,7 @@ static void test_lowest_states_turned(const json& ref) {
 
 // The energy does not depend on the orbitals: those of the SCF (UHF: the alpha orbitals), multiplied by rotations of all
 // pairs of orbitals by up to `strength` (rad). Between 1e-9 and 1e-3 the determinants are nearly symmetric, at 0.1 they
-// have no symmetry. (Much larger rotations make the iteration slow: single determinants are then a bad approximation. For
-// the cases with two almost degenerate states, those in 6-31G, 0.1 rad is already too much.)
+// have no symmetry. (Much larger rotations make the iteration slow: single determinants are then a bad approximation.)
 static void test_orbital_independence(const json& ref) {
     int run = 0, most = 0;
     for (const auto& c : ref["lowest_states"]) {
@@ -546,7 +549,6 @@ static void test_orbital_independence(const json& ref) {
             const RHFResult scf = run_scf(l.mol, l.basis, so);
             CHECK(scf.converged);
             for (double strength : {0.0, 1.0e-9, 1.0e-7, 1.0e-5, 1.0e-3, 0.1}) {
-                if (strength > 0.01 && c["basis"] == "6-31G") continue;
                 Matrix C = scf.C;
                 std::uint64_t seed = 29;
                 for (std::size_t p = 0; p < C.cols(); ++p)
@@ -577,7 +579,88 @@ static void test_orbital_independence(const json& ref) {
         std::printf("  %-52s turned orbitals: largest deviation from PySCF %.1e E_h\n", l.name.c_str(), worst);
     }
     std::printf("Turned orbitals: %d energies, at most %d iterations\n", run, most);
-    CHECK(run >= 152);
+    CHECK(run >= 156);
+}
+
+// The orbitals of the one-electron Hamiltonian H alone, with their energies: no SCF is needed.
+static EigenResult core_orbitals(const LowestCase& l, Matrix& H) {
+    const Matrix V = nuclear_attraction_matrix(l.basis, l.mol);
+    const EigenResult s = symmetric_eigen(overlap_matrix(l.basis));
+    H = kinetic_matrix(l.basis);
+    const std::size_t n = H.rows();
+    Matrix X(n, n);  // S^-1/2
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < n; ++j) {
+            H(i, j) += V(i, j);
+            for (std::size_t k = 0; k < n; ++k) X(i, j) += s.vectors(i, k) * s.vectors(j, k) / std::sqrt(s.values[k]);
+        }
+    EigenResult e = symmetric_eigen(matmul(X, matmul(H, X)));
+    e.vectors = matmul(X, e.vectors);
+    return e;
+}
+
+// Degenerate orbitals (e.g. pi_x and pi_y) are defined only up to a rotation, and it depends on rounding errors which ones the
+// SCF gives. Here they are turned. Fewer symmetries of the molecule are then changes of signs of orbitals, and the ground
+// state can be hidden in the block of a higher state. LiH4- (the SCF is difficult, so core orbitals are used): 28.0 gave a
+// state 2.9e-5 E_h higher or did not converge.
+static void test_turned_degenerate_orbitals(const json& ref) {
+    int run = 0, most = 0;
+    double worst = 0.0;
+    for (const auto& c : ref["lowest_states"]) {
+        const LowestCase l = lowest_case(c);
+        if (l.determinants > 30000.0) continue;
+        const std::vector<std::string> references = l.difficult_scf() ? std::vector<std::string>{"core"} : l.references();
+        for (const std::string& reference : references) {
+            Matrix H, orbitals;
+            std::vector<double> energies;
+            if (reference == "core") {
+                const EigenResult core = core_orbitals(l, H);
+                orbitals = core.vectors;
+                energies = core.values;
+            } else {
+                RHFOptions so;
+                so.reference = reference;
+                so.multiplicity = l.multiplicity;
+                const RHFResult scf = run_scf(l.mol, l.basis, so);
+                CHECK(scf.converged);
+                H = scf.H;
+                orbitals = scf.C;
+                energies = scf.orbital_energies;
+            }
+            for (double angle : {0.0, 0.3, std::acos(-1.0) / 4.0}) {
+                Matrix C = orbitals;
+                int pairs = 0;
+                for (std::size_t p = 1; p < C.cols(); ++p) {
+                    if (std::fabs(energies[p] - energies[p - 1]) > 1.0e-6) continue;
+                    ++pairs;
+                    for (std::size_t m = 0; m < C.rows(); ++m) {
+                        const double a = C(m, p - 1), b = C(m, p);
+                        C(m, p - 1) = std::cos(angle) * a - std::sin(angle) * b;
+                        C(m, p) = std::sin(angle) * a + std::cos(angle) * b;
+                    }
+                }
+                if (pairs == 0) continue;
+                const MOIntegrals mo = transform_to_mo(l.basis, H, C, 0);
+                FCIOptions o;
+                o.residual_tol = ElectronicOptions().fci_residual_tol;
+                o.max_iter = 200;
+                const int electrons = l.mol.electrons(), alpha = (electrons + l.multiplicity - 1) / 2;
+                const FCIResultGeneral r =
+                    run_fci_determinants(mo, alpha, electrons - alpha, l.mol.nuclear_repulsion(), 0.0, o);
+                char label[200];
+                std::snprintf(label, sizeof label, "%s, %d degenerate pairs of %s orbitals turned by %.2f rad", l.name.c_str(), pairs,
+                              reference.c_str(), angle);
+                CHECK(r.converged);
+                check_near(label, r.total_energy, l.energy, 1e-9);
+                worst = std::max(worst, std::fabs(r.total_energy - l.energy));
+                most = std::max(most, r.iterations);
+                ++run;
+            }
+        }
+    }
+    std::printf("Turned degenerate orbitals: %d energies, largest deviation from PySCF %.1e E_h, at most %d iterations\n", run,
+                worst, most);
+    CHECK(run >= 39);
 }
 
 static double largest_difference(const std::vector<double>& a, const std::vector<double>& b) {
@@ -700,6 +783,7 @@ int main(int argc, char** argv) {
             test_limits_and_api();
             test_open_shell_nonconvergence();
             test_lowest_states_turned(ref);
+            test_turned_degenerate_orbitals(ref);
             test_orbital_independence(ref);
             test_report_of_the_reference(ref);
             test_lowest_states_api(ref);

@@ -64,7 +64,8 @@ def tetrahedron(edge, moved=0.0):
 
 
 # 29.0: name, charge, multiplicity, atoms (Å), and the references with which ΨLab 28.0 gave a higher state (more than 1e-9 E_h).
-# In the last cases two states are only about 1e-7 E_h apart.
+# In the two cases with 6-31G the two lowest states are only about 1e-7 E_h apart, in the last two 2.9e-5 (LiH4-) and
+# 4.8e-4 E_h (C2: 1Sigma_g+ and 1Delta_g).
 LOWEST = [
     ("CO+", 1, 2, diatomic("C", "O", 1.1283), "UHF"),
     ("CO", 0, 3, diatomic("C", "O", 1.1283), "UHF"),
@@ -89,6 +90,8 @@ LOWEST = [
     ("HCN+, bent", 1, 2, [("H", 0.05, 0.0, -1.08), ("C", 0.0, 0.0, 0.0), ("N", 0.0, 0.0, 1.18)], "UHF"),
     ("LiH/6-31G at 6.8 A", 0, 5, diatomic("Li", "H", 6.8), "ROHF"),
     ("H4/6-31G, tetrahedron, two atoms moved by 1e-7 A", 0, 1, tetrahedron(1.0, 1.0e-7), "RHF UHF"),
+    ("LiH4-, square, stretched", -1, 1, [("Li", 0.0, 0.0, 0.0)] + ring(4, 4.8 * math.sqrt(2.0)), "UHF"),
+    ("C2 at 1.8 A", 0, 1, diatomic("C", "C", 1.8), "RHF UHF"),
 ]
 
 
