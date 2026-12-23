@@ -106,7 +106,7 @@ struct GeneralSummaryView: View {
                         InfoRow("Electrons in orbitals", "\(f.alphaElectrons + f.betaElectrons) in \(f.orbitals)")
                         InfoRow("Converged", f.converged ? "yes (\(f.iterations) Davidson iterations)" : "no")
                         InfoRow("⟨S²⟩", String(format: "%.8f", f.S2))
-                        InfoRow("Weight of the RHF determinant |C₀|²", String(format: "%.8f", f.hfWeight))
+                        InfoRow("Weight of the \(out.fullCILabels.determinant) |C₀|²", String(format: "%.8f", f.hfWeight))
                         InfoRow("Time", String(format: "%.2f s (integral transformation %.2f s, CI %.2f s)",
                                                f.transformSeconds + f.ciSeconds, f.transformSeconds, f.ciSeconds))
                     }
@@ -470,13 +470,13 @@ struct GeneralFullCIView: View {
                         Text(Fmt.value8(d.coefficient * d.coefficient))
                         Text(orbitals(d.alpha))
                         Text(orbitals(d.beta))
-                        Text(d.excitation == 0 ? "RHF" : "\(d.excitation)")
+                        Text(d.excitation == 0 ? out.fullCILabels.lowest : "\(d.excitation)")
                     }
                 }
             }
             .monospacedDigit()
             .textSelection(.enabled)
-            Text("Occupied molecular orbitals (numbered by RHF orbital energy) of the α and β spin strings.")
+            Text("Occupied molecular orbitals (numbered by \(out.fullCILabels.orbitals) orbital energy) of the α and β spin strings.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

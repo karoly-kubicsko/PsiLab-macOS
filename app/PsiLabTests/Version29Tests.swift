@@ -270,6 +270,38 @@ final class Version29Tests: XCTestCase {
         XCTAssertEqual(try result("CISD").amplitudes?.map(\.excitation), ["single", "double"])
     }
 
+    // MARK: Full-CI of open shells
+
+    /// 29.0: the Full-CI pages and the summary name the reference of the calculation (28.0: "RHF" for UHF and ROHF too).
+    func testFullCINamesItsReference() throws {
+        let fullCI = PsiLabFullCI(converged: true, iterations: 14, totalEnergy: -147.7440354691, electronicEnergy: -175.8,
+                                  correlationEnergy: -0.1118684, S2: 2, hfWeight: 0.93387, orbitals: 10, alphaElectrons: 9,
+                                  betaElectrons: 7, alphaStrings: 10, betaStrings: 120, determinants: 1200,
+                                  leadingDeterminants: [], naturalOccupations: [], history: [], transformSeconds: 0,
+                                  ciSeconds: 0)
+        func summary(_ fixture: String) throws -> (output: PsiLabOutput, lines: [String]) {
+            var out = try Fixtures.output(fixture)
+            out.fullCI = fullCI
+            let m = TestModels.fresh()
+            m.result = out
+            return (out, try XCTUnwrap(m.summaryText()).components(separatedBy: "\n"))
+        }
+        let rhf = try summary("h2o-rhf-ccpvdz.json")
+        XCTAssertEqual(rhf.output.fullCILabels.determinant, "RHF determinant")
+        XCTAssertEqual(rhf.output.fullCILabels.lowest, "RHF")
+        XCTAssertEqual(rhf.output.fullCILabels.orbitals, "RHF")
+        XCTAssertTrue(rhf.lines.contains("  RHF determinant:      |C_0|^2 = 0.933870"), "unchanged")
+        let rohf = try summary("o2-rohf-sto3g.json")
+        XCTAssertEqual(rohf.output.fullCILabels.determinant, "ROHF determinant")
+        XCTAssertEqual(rohf.output.fullCILabels.lowest, "ROHF")
+        XCTAssertTrue(rohf.lines.contains("  ROHF determinant:     |C_0|^2 = 0.933870"))
+        let uhf = try summary("o2-ump2-sto3g.json")
+        XCTAssertEqual(uhf.output.fullCILabels.determinant, "determinant of the UHF α orbitals")
+        XCTAssertEqual(uhf.output.fullCILabels.lowest, "0", "it is not the UHF determinant")
+        XCTAssertEqual(uhf.output.fullCILabels.orbitals, "UHF α")
+        XCTAssertTrue(uhf.lines.contains("  UHF alpha orbitals:   |C_0|^2 = 0.933870"))
+    }
+
     // MARK: Shell overview
 
     func testColumnsOfTheShellOverview() {

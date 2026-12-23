@@ -101,5 +101,942 @@
    "pyscf_seconds": 7909.7,
    "method": "FCI (fci.direct_spin0)"
   }
+ ],
+ "lowest_states_description": "29.0: the lowest state of the spin over all spatial symmetries, which \u03a8Lab must find with RHF, UHF and ROHF orbitals (wrong_in_28: the references with which \u03a8Lab 28.0 gave a higher state)",
+ "lowest_states": [
+  {
+   "name": "CO+",
+   "charge": 1,
+   "multiplicity": 2,
+   "basis": "STO-3G",
+   "atoms_angstrom": [
+    [
+     "C",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "O",
+     0.0,
+     0.0,
+     1.1283
+    ]
+   ],
+   "determinants": 25200,
+   "fci_energy": -110.96771964440981,
+   "group": "C2v",
+   "irrep": "A1",
+   "energies": {
+    "A1": -110.96771964440981,
+    "A2": -110.57652323229709,
+    "B1": -110.8113629715782,
+    "B2": -110.81136297157823
+   },
+   "wrong_in_28": [
+    "UHF"
+   ],
+   "method": "fci.direct_spin1_symm, every irreducible representation",
+   "pyscf_seconds": 7.3
+  },
+  {
+   "name": "CO",
+   "charge": 0,
+   "multiplicity": 3,
+   "basis": "STO-3G",
+   "atoms_angstrom": [
+    [
+     "C",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "O",
+     0.0,
+     0.0,
+     1.1283
+    ]
+   ],
+   "determinants": 9450,
+   "fci_energy": -111.1271092080911,
+   "group": "C2v",
+   "irrep": "B1",
+   "energies": {
+    "A1": -111.02804013822399,
+    "A2": -110.98415381388827,
+    "B1": -111.1271092080911,
+    "B2": -111.1271092080911
+   },
+   "wrong_in_28": [
+    "UHF"
+   ],
+   "method": "fci.direct_spin1_symm, every irreducible representation",
+   "pyscf_seconds": 5.6
+  },
+  {
+   "name": "BN",
+   "charge": 0,
+   "multiplicity": 1,
+   "basis": "STO-3G",
+   "atoms_angstrom": [
+    [
+     "B",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "N",
+     0.0,
+     0.0,
+     1.281
+    ]
+   ],
+   "determinants": 44100,
+   "fci_energy": -78.07590758619372,
+   "group": "C2v",
+   "irrep": "A1",
+   "energies": {
+    "A1": -78.07590758619372,
+    "A2": -77.87578430948638,
+    "B1": -78.01677963881393,
+    "B2": -78.01677963881389
+   },
+   "wrong_in_28": [
+    "RHF",
+    "UHF"
+   ],
+   "method": "fci.direct_spin1_symm, every irreducible representation",
+   "pyscf_seconds": 11.5
+  },
+  {
+   "name": "C2",
+   "charge": 0,
+   "multiplicity": 1,
+   "basis": "STO-3G",
+   "atoms_angstrom": [
+    [
+     "C",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "C",
+     0.0,
+     0.0,
+     1.2425
+    ]
+   ],
+   "determinants": 44100,
+   "fci_energy": -74.69021093964015,
+   "group": "D2h",
+   "irrep": "Ag",
+   "energies": {
+    "Ag": -74.69021093964015,
+    "B1g": -74.51236101843875,
+    "B2g": -74.43156449118345,
+    "B3g": -74.43156449118347,
+    "Au": -74.31559751316658,
+    "B1u": -74.4145479316113,
+    "B2u": -74.5818264415667,
+    "B3u": -74.58182644156673
+   },
+   "wrong_in_28": [
+    "RHF",
+    "UHF"
+   ],
+   "method": "fci.direct_spin1_symm, every irreducible representation",
+   "pyscf_seconds": 16.1
+  },
+  {
+   "name": "C2+",
+   "charge": 1,
+   "multiplicity": 2,
+   "basis": "STO-3G",
+   "atoms_angstrom": [
+    [
+     "C",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "C",
+     0.0,
+     0.0,
+     1.3
+    ]
+   ],
+   "determinants": 52920,
+   "fci_energy": -74.31704402621361,
+   "group": "D2h",
+   "irrep": "B3u",
+   "energies": {
+    "Ag": -74.23568578614491,
+    "B1g": -74.23568578614497,
+    "B2g": -74.21679284586278,
+    "B3g": -74.21679284586273,
+    "Au": -74.12031145528444,
+    "B1u": -74.20577356922429,
+    "B2u": -74.31704402621354,
+    "B3u": -74.31704402621361
+   },
+   "wrong_in_28": [
+    "UHF",
+    "ROHF"
+   ],
+   "method": "fci.direct_spin1_symm, every irreducible representation",
+   "pyscf_seconds": 20.8
+  },
+  {
+   "name": "B2",
+   "charge": 0,
+   "multiplicity": 3,
+   "basis": "STO-3G",
+   "atoms_angstrom": [
+    [
+     "B",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "B",
+     0.0,
+     0.0,
+     1.59
+    ]
+   ],
+   "determinants": 44100,
+   "fci_energy": -48.51723180026375,
+   "group": "D2h",
+   "irrep": "B1g",
+   "energies": {
+    "Ag": -48.248122042645385,
+    "B1g": -48.51723180026375,
+    "B2g": -48.433098291408726,
+    "B3g": -48.43309829140872,
+    "Au": -48.45332722935706,
+    "B1u": -48.45332722935732,
+    "B2u": -48.4794634686733,
+    "B3u": -48.4794634686733
+   },
+   "wrong_in_28": [
+    "UHF",
+    "ROHF"
+   ],
+   "method": "fci.direct_spin1_symm, every irreducible representation",
+   "pyscf_seconds": 14.2
+  },
+  {
+   "name": "N2",
+   "charge": 0,
+   "multiplicity": 3,
+   "basis": "STO-3G",
+   "atoms_angstrom": [
+    [
+     "N",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "N",
+     0.0,
+     0.0,
+     1.0977
+    ]
+   ],
+   "determinants": 9450,
+   "fci_energy": -107.35455587025093,
+   "group": "D2h",
+   "irrep": "B2g",
+   "energies": {
+    "Ag": -106.93373815283438,
+    "B1g": -106.9962839780071,
+    "B2g": -107.35455587025093,
+    "B3g": -107.35455587025088,
+    "Au": -107.27611820722008,
+    "B1u": -107.34013126227246,
+    "B2u": -107.20614475149493,
+    "B3u": -107.20614475149488
+   },
+   "wrong_in_28": [
+    "UHF",
+    "ROHF"
+   ],
+   "method": "fci.direct_spin1_symm, every irreducible representation",
+   "pyscf_seconds": 7.2
+  },
+  {
+   "name": "LiH2, linear",
+   "charge": 0,
+   "multiplicity": 2,
+   "basis": "STO-3G",
+   "atoms_angstrom": [
+    [
+     "Li",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "H",
+     0.0,
+     1.6,
+     9.797174393178826e-17
+    ],
+    [
+     "H",
+     0.0,
+     -1.6,
+     9.797174393178826e-17
+    ]
+   ],
+   "determinants": 735,
+   "fci_energy": -8.360049176221668,
+   "group": "",
+   "irrep": "",
+   "energies": {
+    "all": -8.360049176221668
+   },
+   "wrong_in_28": [
+    "UHF"
+   ],
+   "method": "the whole Hamiltonian matrix",
+   "pyscf_seconds": 0.1
+  },
+  {
+   "name": "LiH2, 179 degrees",
+   "charge": 0,
+   "multiplicity": 2,
+   "basis": "STO-3G",
+   "atoms_angstrom": [
+    [
+     "Li",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "H",
+     0.0,
+     1.5999390769026742,
+     0.013962456797398236
+    ],
+    [
+     "H",
+     0.0,
+     -1.5999390769026742,
+     0.013962456797398236
+    ]
+   ],
+   "determinants": 735,
+   "fci_energy": -8.360051909752626,
+   "group": "",
+   "irrep": "",
+   "energies": {
+    "all": -8.360051909752626
+   },
+   "wrong_in_28": [
+    "UHF"
+   ],
+   "method": "the whole Hamiltonian matrix",
+   "pyscf_seconds": 0.1
+  },
+  {
+   "name": "NH2+",
+   "charge": 1,
+   "multiplicity": 1,
+   "basis": "STO-3G",
+   "atoms_angstrom": [
+    [
+     "N",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "H",
+     0.0,
+     0.8037709686788564,
+     0.6279747048321714
+    ],
+    [
+     "H",
+     0.0,
+     -0.8037709686788564,
+     0.6279747048321714
+    ]
+   ],
+   "determinants": 1225,
+   "fci_energy": -54.50288108575246,
+   "group": "",
+   "irrep": "",
+   "energies": {
+    "all": -54.50288108575246
+   },
+   "wrong_in_28": [
+    "RHF",
+    "UHF"
+   ],
+   "method": "the whole Hamiltonian matrix",
+   "pyscf_seconds": 0.4
+  },
+  {
+   "name": "H2O2+",
+   "charge": 2,
+   "multiplicity": 1,
+   "basis": "STO-3G",
+   "atoms_angstrom": [
+    [
+     "O",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "H",
+     0.0,
+     0.7643704309985203,
+     0.5971916310658886
+    ],
+    [
+     "H",
+     0.0,
+     -0.7643704309985203,
+     0.5971916310658886
+    ]
+   ],
+   "determinants": 1225,
+   "fci_energy": -73.67331114568677,
+   "group": "",
+   "irrep": "",
+   "energies": {
+    "all": -73.67331114568677
+   },
+   "wrong_in_28": [
+    "RHF"
+   ],
+   "method": "the whole Hamiltonian matrix",
+   "pyscf_seconds": 0.5
+  },
+  {
+   "name": "H4, square",
+   "charge": 0,
+   "multiplicity": 1,
+   "basis": "STO-3G",
+   "atoms_angstrom": [
+    [
+     "H",
+     0.848528137423857,
+     0.0,
+     0.0
+    ],
+    [
+     "H",
+     5.19573633741296e-17,
+     0.848528137423857,
+     0.0
+    ],
+    [
+     "H",
+     -0.848528137423857,
+     1.039147267482592e-16,
+     0.0
+    ],
+    [
+     "H",
+     -1.5587209012238879e-16,
+     -0.848528137423857,
+     0.0
+    ]
+   ],
+   "determinants": 36,
+   "fci_energy": -1.9675498846731627,
+   "group": "",
+   "irrep": "",
+   "energies": {
+    "all": -1.9675498846731627
+   },
+   "wrong_in_28": [
+    "RHF",
+    "UHF"
+   ],
+   "method": "the whole Hamiltonian matrix",
+   "pyscf_seconds": 0.0
+  },
+  {
+   "name": "H3, triangle, one atom moved by 1e-5 A",
+   "charge": 0,
+   "multiplicity": 2,
+   "basis": "STO-3G",
+   "atoms_angstrom": [
+    [
+     "H",
+     0.5196252422706632,
+     0.0,
+     0.0
+    ],
+    [
+     "H",
+     -0.2598076211353315,
+     0.45000000000000007,
+     0.0
+    ],
+    [
+     "H",
+     -0.25980762113533185,
+     -0.4499999999999999,
+     0.0
+    ]
+   ],
+   "determinants": 9,
+   "fci_energy": -1.3149706195825055,
+   "group": "",
+   "irrep": "",
+   "energies": {
+    "all": -1.3149706195825055
+   },
+   "wrong_in_28": [
+    "UHF"
+   ],
+   "method": "the whole Hamiltonian matrix",
+   "pyscf_seconds": 0.0
+  },
+  {
+   "name": "C atom",
+   "charge": 0,
+   "multiplicity": 3,
+   "basis": "STO-3G",
+   "atoms_angstrom": [
+    [
+     "C",
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "determinants": 50,
+   "fci_energy": -37.21873353422175,
+   "group": "",
+   "irrep": "",
+   "energies": {
+    "all": -37.21873353422175
+   },
+   "wrong_in_28": [],
+   "method": "the whole Hamiltonian matrix",
+   "pyscf_seconds": 0.0
+  },
+  {
+   "name": "C atom",
+   "charge": 0,
+   "multiplicity": 1,
+   "basis": "STO-3G",
+   "atoms_angstrom": [
+    [
+     "C",
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "determinants": 100,
+   "fci_energy": -37.14618984243497,
+   "group": "",
+   "irrep": "",
+   "energies": {
+    "all": -37.14618984243497
+   },
+   "wrong_in_28": [],
+   "method": "the whole Hamiltonian matrix",
+   "pyscf_seconds": 0.1
+  },
+  {
+   "name": "OH",
+   "charge": 0,
+   "multiplicity": 2,
+   "basis": "STO-3G",
+   "atoms_angstrom": [
+    [
+     "O",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "H",
+     0.0,
+     0.0,
+     0.9697
+    ]
+   ],
+   "determinants": 90,
+   "fci_energy": -74.38713415453137,
+   "group": "",
+   "irrep": "",
+   "energies": {
+    "all": -74.38713415453137
+   },
+   "wrong_in_28": [],
+   "method": "the whole Hamiltonian matrix",
+   "pyscf_seconds": 0.0
+  },
+  {
+   "name": "CH2",
+   "charge": 0,
+   "multiplicity": 3,
+   "basis": "STO-3G",
+   "atoms_angstrom": [
+    [
+     "C",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "H",
+     0.0,
+     0.9878754878699485,
+     0.46065390529736244
+    ],
+    [
+     "H",
+     0.0,
+     -0.9878754878699485,
+     0.46065390529736244
+    ]
+   ],
+   "determinants": 735,
+   "fci_energy": -38.47398061563988,
+   "group": "",
+   "irrep": "",
+   "energies": {
+    "all": -38.47398061563988
+   },
+   "wrong_in_28": [],
+   "method": "the whole Hamiltonian matrix",
+   "pyscf_seconds": 0.1
+  },
+  {
+   "name": "O2",
+   "charge": 0,
+   "multiplicity": 3,
+   "basis": "STO-3G",
+   "atoms_angstrom": [
+    [
+     "O",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "O",
+     0.0,
+     0.0,
+     1.2075
+    ]
+   ],
+   "determinants": 1200,
+   "fci_energy": -147.74403546907118,
+   "group": "",
+   "irrep": "",
+   "energies": {
+    "all": -147.74403546907118
+   },
+   "wrong_in_28": [],
+   "method": "the whole Hamiltonian matrix",
+   "pyscf_seconds": 0.4
+  },
+  {
+   "name": "NO",
+   "charge": 0,
+   "multiplicity": 2,
+   "basis": "STO-3G",
+   "atoms_angstrom": [
+    [
+     "N",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "O",
+     0.0,
+     0.0,
+     1.1508
+    ]
+   ],
+   "determinants": 5400,
+   "fci_energy": -127.65934785080876,
+   "group": "C2v",
+   "irrep": "B1",
+   "energies": {
+    "A1": -127.32007640577913,
+    "A2": -127.34513181266428,
+    "B1": -127.65934785080876,
+    "B2": -127.65934785080876
+   },
+   "wrong_in_28": [],
+   "method": "fci.direct_spin1_symm, every irreducible representation",
+   "pyscf_seconds": 3.1
+  },
+  {
+   "name": "HCN+, linear",
+   "charge": 1,
+   "multiplicity": 2,
+   "basis": "STO-3G",
+   "atoms_angstrom": [
+    [
+     "H",
+     0.0,
+     0.0,
+     -1.08
+    ],
+    [
+     "C",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "N",
+     0.0,
+     0.0,
+     1.18
+    ]
+   ],
+   "determinants": 152460,
+   "fci_energy": -91.42445231364093,
+   "group": "C2v",
+   "irrep": "A1",
+   "energies": {
+    "A1": -91.42445231364093,
+    "A2": -91.0482315361507,
+    "B1": -91.39432516306613,
+    "B2": -91.39432516306624
+   },
+   "wrong_in_28": [
+    "UHF",
+    "ROHF"
+   ],
+   "method": "fci.direct_spin1_symm, every irreducible representation",
+   "pyscf_seconds": 55.0
+  },
+  {
+   "name": "HCN+, bent",
+   "charge": 1,
+   "multiplicity": 2,
+   "basis": "STO-3G",
+   "atoms_angstrom": [
+    [
+     "H",
+     0.05,
+     0.0,
+     -1.08
+    ],
+    [
+     "C",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "N",
+     0.0,
+     0.0,
+     1.18
+    ]
+   ],
+   "determinants": 152460,
+   "fci_energy": -91.42453540595511,
+   "group": "Cs",
+   "irrep": "A'",
+   "energies": {
+    "A'": -91.42453540595511,
+    "A\"": -91.39433999089138
+   },
+   "wrong_in_28": [
+    "UHF"
+   ],
+   "method": "fci.direct_spin1_symm, every irreducible representation",
+   "pyscf_seconds": 73.5
+  },
+  {
+   "name": "LiH/6-31G at 6.8 A",
+   "charge": 0,
+   "multiplicity": 5,
+   "basis": "6-31G",
+   "atoms_angstrom": [
+    [
+     "Li",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "H",
+     0.0,
+     0.0,
+     6.8
+    ]
+   ],
+   "determinants": 330,
+   "fci_energy": -5.747077770030205,
+   "group": "",
+   "irrep": "",
+   "energies": {
+    "all": -5.747077770030205
+   },
+   "wrong_in_28": [
+    "ROHF"
+   ],
+   "method": "the whole Hamiltonian matrix",
+   "pyscf_seconds": 0.1
+  },
+  {
+   "name": "H4/6-31G, tetrahedron, two atoms moved by 1e-7 A",
+   "charge": 0,
+   "multiplicity": 1,
+   "basis": "6-31G",
+   "atoms_angstrom": [
+    [
+     "H",
+     0.35355339059327373,
+     0.35355339059327373,
+     0.35355349059327373
+    ],
+    [
+     "H",
+     -0.35355339059327373,
+     -0.35355339059327373,
+     0.35355349059327373
+    ],
+    [
+     "H",
+     -0.35355339059327373,
+     0.35355339059327373,
+     -0.35355339059327373
+    ],
+    [
+     "H",
+     0.35355339059327373,
+     -0.35355339059327373,
+     -0.35355339059327373
+    ]
+   ],
+   "determinants": 784,
+   "fci_energy": -1.859921354040328,
+   "group": "",
+   "irrep": "",
+   "energies": {
+    "all": -1.859921354040328
+   },
+   "wrong_in_28": [
+    "RHF",
+    "UHF"
+   ],
+   "method": "the whole Hamiltonian matrix",
+   "pyscf_seconds": 0.7
+  },
+  {
+   "name": "LiH4-, square, stretched",
+   "charge": -1,
+   "multiplicity": 1,
+   "basis": "STO-3G",
+   "atoms_angstrom": [
+    [
+     "Li",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "H",
+     4.800000000000001,
+     0.0,
+     0.0
+    ],
+    [
+     "H",
+     2.939152317953648e-16,
+     4.800000000000001,
+     0.0
+    ],
+    [
+     "H",
+     -4.800000000000001,
+     5.878304635907296e-16,
+     0.0
+    ],
+    [
+     "H",
+     -8.817456953860944e-16,
+     -4.800000000000001,
+     0.0
+    ]
+   ],
+   "determinants": 15876,
+   "fci_energy": -9.120191424126848,
+   "group": "D2h",
+   "irrep": "Ag",
+   "energies": {
+    "Ag": -9.120191424126848,
+    "B1g": -9.120162590784455,
+    "B2g": -9.052512453250637,
+    "B3g": -9.052512453250635,
+    "Au": -9.052511205345022,
+    "B1u": -8.934038554185639,
+    "B2u": -9.053713808677237,
+    "B3u": -9.053713808677236
+   },
+   "wrong_in_28": [
+    "UHF"
+   ],
+   "method": "fci.direct_spin1_symm, every irreducible representation",
+   "pyscf_seconds": 11.2
+  },
+  {
+   "name": "C2 at 1.8 A",
+   "charge": 0,
+   "multiplicity": 1,
+   "basis": "STO-3G",
+   "atoms_angstrom": [
+    [
+     "C",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "C",
+     0.0,
+     0.0,
+     1.8
+    ]
+   ],
+   "determinants": 44100,
+   "fci_energy": -74.53029228541153,
+   "group": "D2h",
+   "irrep": "Ag",
+   "energies": {
+    "Ag": -74.53029228541153,
+    "B1g": -74.52980779601455,
+    "B2g": -74.43681435205595,
+    "B3g": -74.43681435205593,
+    "Au": -74.47708078526308,
+    "B1u": -74.31168131498761,
+    "B2u": -74.50715417998245,
+    "B3u": -74.50715417998246
+   },
+   "wrong_in_28": [
+    "RHF",
+    "UHF"
+   ],
+   "method": "fci.direct_spin1_symm, every irreducible representation",
+   "pyscf_seconds": 18.5
+  }
  ]
 }

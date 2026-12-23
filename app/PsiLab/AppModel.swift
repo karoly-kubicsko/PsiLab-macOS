@@ -1372,7 +1372,8 @@ final class AppModel {
             lines.append("  total energy:         " + Fmt.energy10(f.totalEnergy) + " E_h")
             lines.append("  correlation energy:   " + Fmt.energy10(f.correlationEnergy) + " E_h")
             lines.append(String(format: "  <S^2>:                %.6f", f.S2))
-            lines.append(String(format: "  RHF determinant:      |C_0|^2 = %.6f", f.hfWeight))
+            lines.append("  " + (out.fullCILabels.summary + ":").padding(toLength: 22, withPad: " ", startingAt: 0)
+                         + String(format: "|C_0|^2 = %.6f", f.hfWeight))
         }
         if let c = out.coupledCluster {
             lines.append("")

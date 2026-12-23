@@ -6,22 +6,32 @@
 //    exact non-relativistic energies from the literature (variational bound, monotone);
 //  - size estimates, refusals and the JSON API;
 //  - 28.0 (review of 27.0, R-22): an open-shell Full-CI whose Davidson iterations do not
-//    converge reports it as a warning, as the closed-shell one does.
+//    converge reports it as a warning, as the closed-shell one does;
+//  - 29.0: the lowest state of a spin over all spatial symmetries, with RHF, UHF and ROHF orbitals (PySCF), in any
+//    orientation, for nearly symmetric molecules and in arbitrarily turned orbitals; its gradient and Hessian;
+//    the names of the reference in the report.
+// Argument "long": only the larger cases of 29.0 (HCN+, derivatives of CO+, CO and BN; ctest psilab_fci_long_tests).
 // PSILAB_TEST_MAX_DET (default 500000) limits the PySCF comparison; larger cases take minutes.
 // 28.0 (R-11): a value that does not parse is an error, and the program fails if the limit skips
 // every PySCF case or every exact energy.
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "psilab/ci.h"
+#include "psilab/gto_integrals.h"
 #include "psilab/gradient.h"
+#include "psilab/hessian.h"
+#include "psilab/linalg.h"
 #include "psilab/psilab_api.h"
 #include "psilab/molecular.h"
 #include "psilab/mo_integrals.h"
@@ -415,15 +425,458 @@ static void test_open_shell_nonconvergence() {
     CHECK(!cs.converged && has_warning(cs));
 }
 
-int main() {
+// ---------------------------------------------------------------- 29.0: the lowest state over all symmetries
+
+// A case of "lowest_states" in fci_reference.json. `turned`: in a general orientation and position.
+struct LowestCase {
+    std::string name;
+    Molecule mol;
+    BasisSet basis;
+    int multiplicity = 1;
+    double energy = 0.0, determinants = 0.0;
+    std::vector<std::string> wrong;  // the references with which 28.0 gave a higher state
+
+    std::vector<std::string> references() const { return {multiplicity == 1 ? "RHF" : "ROHF", "UHF"}; }
+    bool difficult_scf() const { return name.rfind("LiH4-", 0) == 0; }  // UHF: 130 iterations, another number elsewhere
+    ElectronicOptions options(const std::string& reference) const {
+        ElectronicOptions o;
+        o.reference = reference;
+        o.multiplicity = multiplicity;
+        return o;
+    }
+};
+
+static LowestCase lowest_case(const json& c, bool turned = false, double moved = 0.0) {
+    LowestCase l;
+    l.multiplicity = c["multiplicity"].get<int>();
+    l.name = c["name"].get<std::string>() + " (multiplicity " + std::to_string(l.multiplicity) + ")";
+    std::vector<Atom> atoms;
+    for (const auto& a : c["atoms_angstrom"]) {
+        Atom x;
+        x.symbol = a[0].get<std::string>();
+        x.Z = atomic_number(x.symbol);
+        std::array<double, 3> p{a[1].get<double>(), a[2].get<double>(), a[3].get<double>()};
+        if (atoms.empty()) p[0] += moved;
+        if (turned) {  // by 0.7 about z, 1.1 about x and -0.4 about z, then shifted
+            const std::vector<std::pair<int, double>> rotations = {{2, 0.7}, {0, 1.1}, {2, -0.4}};
+            for (const auto& [axis, angle] : rotations) {
+                const int i = (axis + 1) % 3, j = (axis + 2) % 3;
+                const double u = std::cos(angle) * p[i] - std::sin(angle) * p[j], v = std::sin(angle) * p[i] + std::cos(angle) * p[j];
+                p[i] = u;
+                p[j] = v;
+            }
+            p[0] += 0.31;
+            p[1] -= 0.17;
+            p[2] += 0.52;
+        }
+        for (int k = 0; k < 3; ++k) x.position[k] = p[k] / kBohrInAngstrom;
+        atoms.push_back(x);
+    }
+    l.mol = make_custom_molecule(atoms, c["charge"].get<int>(), c["name"].get<std::string>());
+    l.basis = build_basis(l.mol, c["basis"].get<std::string>(), default_basis_directory());
+    l.energy = c["fci_energy"].get<double>();
+    l.determinants = c["determinants"].get<double>();
+    l.wrong = c["wrong_in_28"].get<std::vector<std::string>>();
+    return l;
+}
+
+static const json& find_case(const json& ref, const char* name) {
+    for (const auto& c : ref["lowest_states"])
+        if (c["name"] == name) return c;
+    throw std::runtime_error(std::string("fci_reference.json: no lowest state of ") + name);
+}
+
+static void check_lowest(const LowestCase& l, const std::string& reference, const std::string& what = "") {
+    const SinglePoint sp = run_single_point(l.mol, l.basis, "FCI", l.options(reference));
+    CHECK(sp.converged && sp.fci);
+    if (!sp.fci) return;
+    const FCIResultGeneral& f = *sp.fci;
+    std::printf("  %-52s %-4s %7zu determinants  E_FCI = %.10f (PySCF %.10f)  %2d it, %zu blocks, %.1f s%s\n",
+                (l.name + what).c_str(), reference.c_str(), f.determinants, f.total_energy, l.energy, f.iterations,
+                f.symmetry_blocks, f.ci_seconds, f.other_symmetry ? ", another symmetry than the start" : "");
+    std::fflush(stdout);
+    const std::string label = l.name + what + " " + reference;
+    const double S = 0.5 * (l.multiplicity - 1);
+    CHECK(f.converged && static_cast<double>(f.determinants) == l.determinants);
+    check_near(label + " E_FCI", f.total_energy, l.energy, 1e-9);
+    check_near(label + " <S^2>", f.s2, S * (S + 1.0), 1e-8);
+    CHECK(f.history.size() == static_cast<std::size_t>(f.iterations));
+    if (!f.history.empty()) check_near(label + " last line of the table", f.history.back().energy, f.total_energy, 1e-11);
+}
+
+// The energies of all references against PySCF, and so against each other. In the two cases with 6-31G the two lowest states
+// are only 2.5e-7 and 1.1e-7 E_h apart, less than the threshold of the residual (1e-6) resolves in the ordinary iteration.
+// In C2 at 1.8 A (1Sigma_g+ and 1Delta_g) they are 4.8e-4 E_h apart, and 28.0 converged to the higher one.
+static void test_lowest_states(const json& ref, bool larger) {
+    int run = 0, corrected = 0;
+    for (const auto& c : ref["lowest_states"]) {
+        const LowestCase l = lowest_case(c);
+        if ((l.determinants > 60000.0) != larger || l.difficult_scf()) continue;
+        for (const std::string& reference : l.references()) {
+            check_lowest(l, reference);
+            ++run;
+        }
+        corrected += static_cast<int>(l.wrong.size());
+        // one atom moved by 1e-6 A: symmetric in all printed digits, but not in the integrals
+        if (l.name.rfind("HCN+, linear", 0) == 0)
+            for (const std::string& reference : l.references()) check_lowest(lowest_case(c, false, 1.0e-6), reference, ", H moved by 1e-6 A");
+    }
+    std::printf("Lowest states against PySCF: %d energies (28.0: %d of them too high)\n", run, corrected);
+    CHECK(run >= (larger ? 4 : 44) && corrected >= (larger ? 3 : 23));
+}
+
+// The energy does not depend on the orientation of the molecule (symmetry elements in no coordinate plane).
+static void test_lowest_states_turned(const json& ref) {
+    for (const char* name : {"CO+", "N2", "LiH2, linear", "NH2+"}) {
+        const LowestCase l = lowest_case(find_case(ref, name), true);
+        for (const std::string& reference : l.references()) check_lowest(l, reference, ", turned");
+    }
+}
+
+// The energy does not depend on the orbitals: those of the SCF (UHF: the alpha orbitals), multiplied by rotations of all
+// pairs of orbitals by up to `strength` (rad). Between 1e-9 and 1e-3 the determinants are nearly symmetric, at 0.1 they
+// have no symmetry. (Much larger rotations make the iteration slow: single determinants are then a bad approximation.)
+static void test_orbital_independence(const json& ref) {
+    int run = 0, most = 0;
+    for (const auto& c : ref["lowest_states"]) {
+        const LowestCase l = lowest_case(c);
+        if (l.determinants > 1500.0) continue;
+        double worst = 0.0;
+        for (const std::string& reference : l.references()) {
+            RHFOptions so;
+            so.reference = reference;
+            so.multiplicity = l.multiplicity;
+            const RHFResult scf = run_scf(l.mol, l.basis, so);
+            CHECK(scf.converged);
+            for (double strength : {0.0, 1.0e-9, 1.0e-7, 1.0e-5, 1.0e-3, 0.1}) {
+                Matrix C = scf.C;
+                std::uint64_t seed = 29;
+                for (std::size_t p = 0; p < C.cols(); ++p)
+                    for (std::size_t q = 0; q < p; ++q) {
+                        seed = seed * 6364136223846793005ull + 1442695040888963407ull;
+                        const double angle = strength * (static_cast<double>(seed >> 11) / 9007199254740992.0 * 2.0 - 1.0);
+                        for (std::size_t m = 0; m < C.rows(); ++m) {
+                            const double a = C(m, p), b = C(m, q);
+                            C(m, p) = std::cos(angle) * a - std::sin(angle) * b;
+                            C(m, q) = std::sin(angle) * a + std::cos(angle) * b;
+                        }
+                    }
+                const MOIntegrals mo = transform_to_mo(l.basis, scf.H, C, 0);
+                FCIOptions o;
+                o.residual_tol = ElectronicOptions().fci_residual_tol;
+                o.max_iter = 200;
+                const FCIResultGeneral r =
+                    run_fci_determinants(mo, scf.n_alpha, scf.n_beta, scf.nuclear_repulsion, scf.total_energy, o);
+                char label[160];
+                std::snprintf(label, sizeof label, "%s, %s orbitals turned by up to %.0e rad", l.name.c_str(), reference.c_str(), strength);
+                CHECK(r.converged);
+                check_near(label, r.total_energy, l.energy, 1e-9);
+                worst = std::max(worst, std::fabs(r.total_energy - l.energy));
+                most = std::max(most, r.iterations);
+                ++run;
+            }
+        }
+        std::printf("  %-52s turned orbitals: largest deviation from PySCF %.1e E_h\n", l.name.c_str(), worst);
+    }
+    std::printf("Turned orbitals: %d energies, at most %d iterations\n", run, most);
+    CHECK(run >= 156);
+}
+
+// The orbitals of the one-electron Hamiltonian H alone, with their energies: no SCF is needed.
+static EigenResult core_orbitals(const LowestCase& l, Matrix& H) {
+    const Matrix V = nuclear_attraction_matrix(l.basis, l.mol);
+    const EigenResult s = symmetric_eigen(overlap_matrix(l.basis));
+    H = kinetic_matrix(l.basis);
+    const std::size_t n = H.rows();
+    Matrix X(n, n);  // S^-1/2
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < n; ++j) {
+            H(i, j) += V(i, j);
+            for (std::size_t k = 0; k < n; ++k) X(i, j) += s.vectors(i, k) * s.vectors(j, k) / std::sqrt(s.values[k]);
+        }
+    EigenResult e = symmetric_eigen(matmul(X, matmul(H, X)));
+    e.vectors = matmul(X, e.vectors);
+    return e;
+}
+
+// Degenerate orbitals (e.g. pi_x and pi_y) are defined only up to a rotation, and it depends on rounding errors which ones the
+// SCF gives. Here they are turned. Fewer symmetries of the molecule are then changes of signs of orbitals, and the ground
+// state can be hidden in the block of a higher state. LiH4- (the SCF is difficult, so core orbitals are used): 28.0 gave a
+// state 2.9e-5 E_h higher or did not converge.
+static void test_turned_degenerate_orbitals(const json& ref) {
+    int run = 0, most = 0;
+    double worst = 0.0;
+    for (const auto& c : ref["lowest_states"]) {
+        const LowestCase l = lowest_case(c);
+        if (l.determinants > 30000.0) continue;
+        const std::vector<std::string> references = l.difficult_scf() ? std::vector<std::string>{"core"} : l.references();
+        for (const std::string& reference : references) {
+            Matrix H, orbitals;
+            std::vector<double> energies;
+            if (reference == "core") {
+                const EigenResult core = core_orbitals(l, H);
+                orbitals = core.vectors;
+                energies = core.values;
+            } else {
+                RHFOptions so;
+                so.reference = reference;
+                so.multiplicity = l.multiplicity;
+                const RHFResult scf = run_scf(l.mol, l.basis, so);
+                CHECK(scf.converged);
+                H = scf.H;
+                orbitals = scf.C;
+                energies = scf.orbital_energies;
+            }
+            for (double angle : {0.0, 0.3, std::acos(-1.0) / 4.0}) {
+                Matrix C = orbitals;
+                int pairs = 0;
+                for (std::size_t p = 1; p < C.cols(); ++p) {
+                    if (std::fabs(energies[p] - energies[p - 1]) > 1.0e-6) continue;
+                    ++pairs;
+                    for (std::size_t m = 0; m < C.rows(); ++m) {
+                        const double a = C(m, p - 1), b = C(m, p);
+                        C(m, p - 1) = std::cos(angle) * a - std::sin(angle) * b;
+                        C(m, p) = std::sin(angle) * a + std::cos(angle) * b;
+                    }
+                }
+                if (pairs == 0) continue;
+                const MOIntegrals mo = transform_to_mo(l.basis, H, C, 0);
+                FCIOptions o;
+                o.residual_tol = ElectronicOptions().fci_residual_tol;
+                o.max_iter = 200;
+                const int electrons = l.mol.electrons(), alpha = (electrons + l.multiplicity - 1) / 2;
+                const FCIResultGeneral r =
+                    run_fci_determinants(mo, alpha, electrons - alpha, l.mol.nuclear_repulsion(), 0.0, o);
+                char label[200];
+                std::snprintf(label, sizeof label, "%s, %d degenerate pairs of %s orbitals turned by %.2f rad", l.name.c_str(), pairs,
+                              reference.c_str(), angle);
+                CHECK(r.converged);
+                check_near(label, r.total_energy, l.energy, 1e-9);
+                worst = std::max(worst, std::fabs(r.total_energy - l.energy));
+                most = std::max(most, r.iterations);
+                ++run;
+            }
+        }
+    }
+    std::printf("Turned degenerate orbitals: %d energies, largest deviation from PySCF %.1e E_h, at most %d iterations\n", run,
+                worst, most);
+    CHECK(run >= 39);
+}
+
+static double largest_difference(const std::vector<double>& a, const std::vector<double>& b) {
+    double d = a.size() == b.size() ? 0.0 : 1.0e9;
+    for (std::size_t i = 0; i < std::min(a.size(), b.size()); ++i) d = std::max(d, std::fabs(a[i] - b[i]));
+    return d;
+}
+
+// Two equal fragments of three orbitals without coupling, turned into each other, and a seventh orbital, with
+// pseudo-random integrals. In the second search the new trial vectors lie almost completely in the space of the old ones. The
+// iteration must not enlarge their tiny parts of other spins; otherwise it diverges after it had almost converged.
+static MOIntegrals two_fragments(std::uint64_t seed) {
+    auto random = [&]() {
+        seed = seed * 6364136223846793005ull + 1442695040888963407ull;
+        return static_cast<double>(seed >> 11) / 9007199254740992.0 * 2.0 - 1.0;
+    };
+    for (int i = 0; i < 5; ++i) random();
+    const int f = 3, n = 7;
+    MOIntegrals mo;
+    mo.n = n;
+    mo.npair = mo.stride = n * (n + 1) / 2;
+    mo.h = Matrix(n, n);
+    mo.eri.assign(mo.npair * mo.stride, 0.0);
+    const double off = std::pow(10.0, -0.5 - std::fabs(random()));
+    const double gap = std::pow(10.0, -1.5 * std::fabs(random()));
+    for (int p = 0; p < f; ++p)
+        for (int q = 0; q <= p; ++q) {
+            const double v = p == q ? -2.0 + gap * p : 0.2 * off * random();
+            for (int z : {0, f}) mo.h(p + z, q + z) = mo.h(q + z, p + z) = v;
+        }
+    mo.h(6, 6) = -2.0 + 6.0 * gap;
+    std::vector<Matrix> factors;  // (pq|rs) = sum_k L^k_pq L^k_rs
+    for (int k = 0; k < 6; ++k) {
+        Matrix a(n, n), b(n, n);
+        for (int p = 0; p < f; ++p)
+            for (int q = 0; q <= p; ++q) {
+                const double r = random(), v = 0.35 * r * (p == q ? 1.0 : off);
+                a(p, q) = a(q, p) = b(p + f, q + f) = b(q + f, p + f) = v;
+            }
+        factors.push_back(a);
+        factors.push_back(b);
+    }
+    Matrix repulsion(n, n);
+    for (int p = 0; p < n; ++p) repulsion(p, p) = 0.3;
+    factors.push_back(repulsion);
+    for (int p = 0; p < f; ++p) {
+        const double angle = 0.7 * random(), c = std::cos(angle), t = std::sin(angle);
+        auto turn = [&](Matrix& m) {
+            for (int i = 0; i < n; ++i) {
+                const double x = m(i, p), y = m(i, p + f);
+                m(i, p) = c * x - t * y;
+                m(i, p + f) = t * x + c * y;
+            }
+            for (int i = 0; i < n; ++i) {
+                const double x = m(p, i), y = m(p + f, i);
+                m(p, i) = c * x - t * y;
+                m(p + f, i) = t * x + c * y;
+            }
+        };
+        turn(mo.h);
+        for (Matrix& m : factors) turn(m);
+    }
+    for (int p = 0; p < n; ++p)
+        for (int q = 0; q <= p; ++q)
+            for (int r = 0; r < n; ++r)
+                for (int u = 0; u <= r; ++u) {
+                    double v = 0.0;
+                    for (const Matrix& m : factors) v += m(p, q) * m(r, u);
+                    mo.eri[MOIntegrals::pair(p, q) * mo.stride + MOIntegrals::pair(r, u)] = v;
+                }
+    return mo;
+}
+
+static void test_spin_of_the_trial_vectors() {
+    FCIOptions o;
+    o.max_iter = 200;
+    o.residual_tol = 1e-9;
+    o.energy_tol = 1e-12;
+    for (std::uint64_t seed : {406, 440}) {
+        const FCIResultGeneral r = run_fci_determinants(two_fragments(seed), 2, 2, 0.0, 0.0, o);
+        std::printf("  two fragments, seed %d: E = %.10f, %d iterations\n", static_cast<int>(seed), r.total_energy, r.iterations);
+        CHECK(r.converged && r.search_first > 0);
+        check_near("two fragments, energy", r.total_energy, seed == 406 ? -7.405652011671 : -7.399841488768, 1e-9);
+        check_near("two fragments, <S^2>", r.s2, 0.0, 1e-8);
+    }
+    // more beta than alpha electrons: the same energy as with the spins exchanged
+    const MOIntegrals mo = two_fragments(1);
+    for (const auto& [a, b] : std::vector<std::pair<int, int>>{{1, 0}, {2, 1}, {3, 1}, {3, 0}}) {
+        const FCIResultGeneral r = run_fci_determinants(mo, a, b, 0.0, 0.0, o), t = run_fci_determinants(mo, b, a, 0.0, 0.0, o);
+        CHECK(r.converged && t.converged);
+        check_near("spins exchanged", t.total_energy, r.total_energy, 1e-10);
+    }
+}
+
+// Gradient, Hessian, dipole moment and natural occupations are the same with both references, and the gradient equals
+// the central differences of the energies. 28.0: another state with one of them, or "Full-CI response: H - E is
+// not positive in the complement of the ground state". A spatially degenerate state (CO, 3Pi) can be another
+// component with the other reference, so only its energy and gradient are compared.
+static void test_lowest_state_derivatives(const json& ref, bool larger) {
+    struct Case {
+        const char* name;
+        bool hessian;
+    };
+    const std::vector<Case> cases = larger ? std::vector<Case>{{"CO+", true}, {"BN", true}, {"CO", false}}
+                                           : std::vector<Case>{{"LiH2, linear", true}, {"NH2+", true}, {"H2O2+", true}};
+    for (const Case& c : cases) {
+        const LowestCase l = lowest_case(find_case(ref, c.name));
+        std::vector<GradientResult> g;
+        std::vector<HessianResult> h;
+        for (const std::string& reference : l.references()) {
+            ElectronicOptions o = l.options(reference);
+            o.fci_residual_tol = 1.0e-10;
+            g.push_back(run_gradient(l.mol, l.basis, "FCI", o));
+            check_near(l.name + " " + reference + " energy of the gradient", g.back().point.energy, l.energy, 1e-9);
+            CHECK(g.back().analytic);
+            if (c.hessian) {
+                h.push_back(run_hessian(l.mol, l.basis, "FCI", o));
+                CHECK(h.back().analytic);
+            }
+        }
+        std::vector<double> n;  // central differences of the energies with two steps, extrapolated (error of fourth order)
+        for (double step : {0.004, 0.002}) {
+            ElectronicOptions o = l.options("UHF");
+            o.fci_residual_tol = 1.0e-10;
+            o.numerical_step = step;
+            const std::vector<double> d = run_gradient(l.mol, l.basis, "FCI", o, nullptr, ElectronicCallbacks(), true).gradient;
+            if (n.empty()) n = d;
+            else for (std::size_t i = 0; i < n.size(); ++i) n[i] = (4.0 * d[i] - n[i]) / 3.0;
+        }
+        const double dg = largest_difference(g[0].gradient, g[1].gradient), dn = largest_difference(g[1].gradient, n);
+        double dh = 0.0, dd = 0.0, dm = 0.0;
+        if (c.hessian) {
+            for (std::size_t i = 0; i < h[0].hessian.rows(); ++i)
+                for (std::size_t j = 0; j < h[0].hessian.cols(); ++j) dh = std::max(dh, std::fabs(h[0].hessian(i, j) - h[1].hessian(i, j)));
+            for (std::size_t i = 0; i < h[0].dipole_derivatives.size(); ++i)
+                for (int k = 0; k < 3; ++k) dd = std::max(dd, std::fabs(h[0].dipole_derivatives[i][k] - h[1].dipole_derivatives[i][k]));
+            for (int k = 0; k < 3; ++k) dm = std::max(dm, std::fabs(g[0].dipole[k] - g[1].dipole[k]));
+        }
+        const double dq = largest_difference(g[0].point.fci->natural_occupations, g[1].point.fci->natural_occupations);
+        std::printf("  %-28s %s - UHF orbitals: gradient %.1e, Hessian %.1e, dipole moment %.1e and derivatives %.1e, natural "
+                    "occupations %.1e; gradient - differences %.1e\n",
+                    l.name.c_str(), l.references()[0].c_str(), dg, dh, dm, dd, dq, dn);
+        check_near(l.name + " gradient, both references", dg, 0.0, 1e-7);
+        check_near(l.name + " gradient - differences of energies", dn, 0.0, 1e-7);
+        check_near(l.name + " Hessian, both references", dh, 0.0, 1e-6);
+        check_near(l.name + " dipole moment, both references", dm, 0.0, 1e-7);
+        check_near(l.name + " dipole derivatives, both references", dd, 0.0, 1e-6);
+        check_near(l.name + " natural occupations, both references", dq, 0.0, 1e-7);
+    }
+}
+
+// The same through the JSON interface of the app and of psilab, whose closed-shell energies have their own path (residual
+// 1e-6): 28.0 gave a higher state for all three molecules with RHF orbitals.
+static void test_lowest_states_api(const json& ref) {
+    for (const char* name : {"H2O2+", "NH2+", "H4, square"}) {
+        const json& c = find_case(ref, name);
+        json atoms = json::array();
+        for (const auto& a : c["atoms_angstrom"])
+            atoms.push_back({{"symbol", a[0]}, {"Z", atomic_number(a[0].get<std::string>())}, {"x", a[1]}, {"y", a[2]}, {"z", a[3]}});
+        for (const char* reference : {"RHF", "UHF"}) {
+            const json input = {{"molecule", "custom"}, {"atoms", atoms}, {"charge", c["charge"]}, {"multiplicity", 1}, {"basis", "STO-3G"},
+                                {"method", "FCI"}, {"reference", reference}, {"printLevel", 2}};
+            const json out = run_json(input.dump());
+            CHECK(out["error"].is_null() && out["fullCI"].is_object());
+            if (!out["fullCI"].is_object()) continue;
+            CHECK(out["fullCI"]["converged"].get<bool>());
+            check_near(std::string("api ") + name + " " + reference + " E_FCI", out["fullCI"]["totalEnergy"].get<double>(),
+                       c["fci_energy"].get<double>(), 1e-9);
+            CHECK(out["report"].get<std::string>().find("note: this state has another spatial symmetry") != std::string::npos);
+        }
+    }
+}
+
+// The report names the reference (28.0: "RHF" for UHF and ROHF too, "ROHF orbitals" for UHF) and says when the state has
+// another symmetry than the start determinant. The lines of an RHF reference are unchanged.
+static void test_report_of_the_reference(const json& ref) {
+    auto report = [&](const char* name, const std::string& reference) {
+        const LowestCase l = lowest_case(find_case(ref, name));
+        const SinglePoint sp = run_single_point(l.mol, l.basis, "FCI", l.options(reference));
+        return fci_report_section(*sp.fci, sp.rhf.total_energy, sp.rhf.reference, 2);
+    };
+    auto has = [](const std::string& text, const std::string& part) { return text.find(part) != std::string::npos; };
+    const std::string note = "    note: this state has another spatial symmetry than the determinant of lowest energy\n";
+    const std::string uhf = report("LiH2, linear", "UHF"), rohf = report("LiH2, linear", "ROHF"), rhf = report("H2O2+", "RHF");
+    CHECK(has(uhf, "    integral transformation to the UHF alpha orbitals: ") && has(uhf, "\n    UHF energy                "));
+    CHECK(has(uhf, "    weight of the determinant of the UHF alpha orbitals |C_0|^2  "));
+    CHECK(has(uhf, "excitation level relative to the lowest UHF alpha orbitals)\n") && has(uhf, note));
+    CHECK(!has(uhf, "RHF") && !has(uhf, "ROHF"));
+    CHECK(has(rohf, "    integral transformation to the ROHF orbitals: ") && has(rohf, "\n    ROHF energy               "));
+    CHECK(has(rohf, "    weight of the ROHF determinant |C_0|^2  ") && has(rohf, "excitation level relative to ROHF)\n"));
+    CHECK(!has(rohf, " RHF") && !has(rohf, note));
+    CHECK(has(rhf, "    integral transformation to the RHF orbitals: ") && has(rhf, "\n    RHF energy                "));
+    CHECK(has(rhf, "    weight of the RHF determinant |C_0|^2  ") && has(rhf, "excitation level relative to RHF)\n") && has(rhf, note));
+}
+
+int main(int argc, char** argv) {
     psilab_test::print_limits();
+    const bool larger = argc > 1 && std::string(argv[1]) == "long";  // only the larger cases of 29.0
     try {
-        test_strings();
-        test_brute_force();
-        test_reference();
-        test_exact_bounds();
-        test_limits_and_api();
-        test_open_shell_nonconvergence();
+        const json ref = json::parse(read_file(std::string(PSILAB_TEST_DATA_DIR) + "/fci_reference.json"));
+        if (!larger) {
+            test_strings();
+            test_brute_force();
+            test_reference();
+            test_exact_bounds();
+            test_limits_and_api();
+            test_open_shell_nonconvergence();
+            test_lowest_states_turned(ref);
+            test_turned_degenerate_orbitals(ref);
+            test_orbital_independence(ref);
+            test_spin_of_the_trial_vectors();
+            test_report_of_the_reference(ref);
+            test_lowest_states_api(ref);
+        }
+        test_lowest_states(ref, larger);
+        test_lowest_state_derivatives(ref, larger);
     } catch (const std::exception& e) {
         std::printf("FAIL exception: %s\n", e.what());
         ++g_failures;

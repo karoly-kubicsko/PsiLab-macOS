@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <functional>
 #include <limits>
+#include <memory>
 #include <stdexcept>
 
 #include "psilab/gto_integrals.h"
@@ -196,13 +197,24 @@ void axpy(double alpha, const std::vector<double>& x, std::vector<double>& y) {
     for (std::size_t i = 0; i < x.size(); ++i) y[i] += alpha * x[i];
 }
 
+// 29.0: the parity label of every string of S (the labels of its occupied orbitals, orbital_parities, added bitwise)
+std::vector<std::uint64_t> string_parities(const StringSpace& S, const std::vector<std::uint64_t>& orbitals) {
+    std::vector<std::uint64_t> label(S.size(), 0);
+    for (std::size_t I = 0; I < S.size(); ++I)
+        for (int k = 0; k < S.electrons(); ++k) label[I] ^= orbitals[S.occupation(I)[k]];
+    return label;
+}
+
 // The Hamiltonian in the determinant basis (applied, never stored).
 class FCIHamiltonian {
 public:
+    // 29.0: with `parity` (one label for every orbital, orbital_parities) the integrals that connect different
+    // parities are left out, so that the symmetry blocks are exactly independent of each other.
     // 28.0 (OI-07): n_alpha = 0 or n_beta = 0 (the H atom, triplet H2) has no opposite-spin term; the
     // (N-1)-electron strings Ka_, Kb_ are then placeholders (0 electrons) and stay unused.
-    FCIHamiltonian(const MOIntegrals& mo, int na, int nb, int threads, double memory_limit_bytes)
-        : mo_(mo), n_(mo.n), threads_(threads), A_(mo.n, na), B_(mo.n, nb),
+    FCIHamiltonian(const MOIntegrals& mo, int na, int nb, int threads, double memory_limit_bytes,
+                   const std::vector<std::uint64_t>& parity = {})
+        : mo_(mo), n_(mo.n), threads_(threads), parity_(parity), A_(mo.n, na), B_(mo.n, nb),
           Ka_(mo.n, std::max(na - 1, 0)), Kb_(mo.n, std::max(nb - 1, 0)) {
         same_ = (na == nb);
         opposite_ = na >= 1 && nb >= 1;
@@ -210,6 +222,16 @@ public:
         if (!same_) exB_ = single_excitations(B_);
         Fa_ = string_hamiltonian(A_, exA_, mo, threads);
         if (!same_) Fb_ = string_hamiltonian(B_, exB_, mo, threads);
+        if (!parity_.empty()) {
+            const auto separate = [&](const StringSpace& S, std::vector<double>& F) {
+                const std::vector<std::uint64_t> label = string_parities(S, parity_);
+                for (std::size_t I = 0; I < S.size(); ++I)
+                    for (std::size_t J = 0; J < S.size(); ++J)
+                        if (label[I] != label[J]) F[I * S.size() + J] = 0.0;
+            };
+            separate(A_, Fa_);
+            if (!same_) separate(B_, Fb_);
+        }
         if (opposite_) {
             creA_ = creations(Ka_, A_);
             creB_ = creations(Kb_, B_);
@@ -242,7 +264,8 @@ public:
                         double* row = M_.data() + (static_cast<std::size_t>(i) * n_ + k) * N2;
                         for (int j = 0; j < n_; ++j) {
                             const double* src = mo.eri.data() + MOIntegrals::pair(i, j) * mo.stride;
-                            for (int l = 0; l < n_; ++l) row[j * n_ + l] = src[MOIntegrals::pair(k, l)];
+                            for (int l = 0; l < n_; ++l)
+                                row[j * n_ + l] = coupled(i, j, k, l) ? src[MOIntegrals::pair(k, l)] : 0.0;
                         }
                     }
             });
@@ -288,7 +311,76 @@ public:
         }
     }
 
+    // 29.0: <Ia Ib| H |Ja Jb> of two determinants, for small model spaces (ModelSpace)
+    double element(std::size_t Ia, std::size_t Ib, std::size_t Ja, std::size_t Jb) const {
+        const std::size_t Na = A_.size(), Nb = B_.size();
+        if (Ia == Ja && Ib == Jb) return diag_[Ia * Nb + Ib];
+        double v = 0.0;
+        if (Ib == Jb) v += Fa_[Ia * Na + Ja];
+        if (Ia == Ja) v += (same_ ? Fa_ : Fb_)[Ib * Nb + Jb];
+        const Step a = step(A_, Ia, Ja), b = step(B_, Ib, Jb);
+        if (!opposite_ || a.differences > 1 || b.differences > 1) return v;
+        auto g = [&](int i, int j, int k, int l) { return coupled(i, j, k, l) ? mo_(i, j, k, l) : 0.0; };
+        if (a.differences == 0) {
+            const std::uint16_t* o = A_.occupation(Ia);
+            for (int k = 0; k < A_.electrons(); ++k) v += b.sign * g(o[k], o[k], b.to, b.from);
+        } else if (b.differences == 0) {
+            const std::uint16_t* o = B_.occupation(Ib);
+            for (int k = 0; k < B_.electrons(); ++k) v += a.sign * g(a.to, a.from, o[k], o[k]);
+        } else {
+            v += a.sign * b.sign * g(a.to, a.from, b.to, b.from);
+        }
+        return v;
+    }
+    // <Ia Ib| S^2 |Ja Jb>, S^2 = M (M + 1) + N_beta - sum_pq E^alpha_qp E^beta_pq
+    double spin_element(std::size_t Ia, std::size_t Ib, std::size_t Ja, std::size_t Jb) const {
+        const Step a = step(A_, Ia, Ja), b = step(B_, Ib, Jb);
+        if (a.differences == 0 && b.differences == 0) {
+            const double M = 0.5 * (A_.electrons() - B_.electrons());
+            double v = M * (M + 1.0) + B_.electrons();
+            const std::uint16_t* oa = A_.occupation(Ia);
+            for (int k = 0; k < B_.electrons(); ++k)
+                if (std::binary_search(oa, oa + A_.electrons(), B_.occupation(Ib)[k])) v -= 1.0;
+            return v;
+        }
+        const bool exchange = a.differences == 1 && b.differences == 1 && a.to == b.from && a.from == b.to;
+        return exchange ? -a.sign * b.sign : 0.0;
+    }
+
 private:
+    // the single excitation that connects two strings, <I| a+_to a_from |J> = sign (differences: 0, 1, or 2 for more)
+    struct Step {
+        int differences = 0, to = 0, from = 0;
+        double sign = 1.0;
+    };
+    static Step step(const StringSpace& S, std::size_t I, std::size_t J) {
+        Step s;
+        if (I == J) return s;
+        const int N = S.electrons();
+        const std::uint16_t *a = S.occupation(I), *b = S.occupation(J);
+        int only_a = 0, only_b = 0, i = 0, j = 0;
+        while (i < N || j < N) {
+            if (j == N || (i < N && a[i] < b[j])) {
+                s.to = a[i++];
+                ++only_a;
+            } else if (i == N || b[j] < a[i]) {
+                s.from = b[j++];
+                ++only_b;
+            } else {
+                ++i;
+                ++j;
+            }
+            if (only_a > 1 || only_b > 1) {
+                s.differences = 2;
+                return s;
+            }
+        }
+        s.differences = 1;
+        for (int k = 0; k < N; ++k)
+            if (a[k] > std::min(s.to, s.from) && a[k] < std::max(s.to, s.from)) s.sign = -s.sign;
+        return s;
+    }
+
     // E = (ij|kl) D for the column pairs (K_a, K_b) with K_a <= K_b only. For C = C^T,
     // E_(k,i)(K_b,K_a) = E_(i,k)(K_a,K_b), so the opposite-spin sigma is T + T^T with T the
     // scatter of these columns (the K_a = K_b columns with weight 1/2). Adds T to S.
@@ -361,6 +453,7 @@ private:
                     for (std::size_t k = 0; k < n; ++k) {
                         double* e = E.data() + (i * n + k) * cols;
                         for (std::size_t l = 0; l < n; ++l) {
+                            if (!coupled(i, j, k, l)) continue;
                             const double w = row[MOIntegrals::pair(k, l)];
                             const double* d = D.data() + (j * n + l) * cols;
                             for (std::size_t c = 0; c < cols; ++c) e[c] += w * d[c];
@@ -404,8 +497,14 @@ private:
         }
     }
 
+    // whether (ij|kl) is kept: always without parities
+    bool coupled(std::size_t i, std::size_t j, std::size_t k, std::size_t l) const {
+        return parity_.empty() || (parity_[i] ^ parity_[j] ^ parity_[k] ^ parity_[l]) == 0;
+    }
+
     const MOIntegrals& mo_;
     int n_, threads_;
+    std::vector<std::uint64_t> parity_;
     bool same_ = true, opposite_ = true, dense_ = false;
     StringSpace A_, B_, Ka_, Kb_;
     Lists<Excitation> exA_, exB_;
@@ -529,7 +628,7 @@ SpinProjector spin_projector(const StringSpace& A, const StringSpace& B, bool sy
     P.s = spin_raising(A, B);
     P.Nb = B.size();
     const int n = A.orbitals(), na = A.electrons(), nb = B.electrons();
-    P.target = 0.5 * (na - nb);
+    P.target = 0.5 * std::abs(na - nb);
     const int N = na + nb;
     const double smax = 0.5 * std::min(N, 2 * n - N);
     for (double Sp = P.target + 1.0; Sp <= smax + 1e-9; Sp += 1.0) {
@@ -537,6 +636,898 @@ SpinProjector spin_projector(const StringSpace& A, const StringSpace& B, bool sy
         P.contaminants.push_back(Sp);
     }
     return P;
+}
+
+// ---- 29.0: the symmetry blocks of the determinant space
+//
+// A change of sign of some orbitals, psi_p -> (-1)^x_p psi_p (x_p = 0 or 1), leaves the MO integrals unchanged if
+//   x_p + x_q = 0 (mod 2) for every h_pq != 0  and  x_p + x_q + x_r + x_s = 0 (mod 2) for every (pq|rs) != 0.
+// H then conserves the parity of the number of electrons in the orbitals with x_p = 1, and it does not couple
+// determinants of different parities. These sign changes are the operations of the point group that are diagonal
+// in the orbitals (at most those of D2h); molecules that dissociate have more. They are found from the integrals
+// alone, so no geometry is needed, and symmetry that the orbitals do not have (UHF) is not assumed.
+
+// Bit k of the label of orbital p is x_p of the k-th independent sign change; integrals below `tol` count as zero.
+std::vector<std::uint64_t> orbital_parities(const MOIntegrals& mo, double tol) {
+    const std::size_t n = static_cast<std::size_t>(mo.n);
+    // orbitals connected by h_pr, (qq|pr) or (qp|qr) have equal signs: classes of orbitals (union-find)
+    std::vector<std::size_t> root(n);
+    for (std::size_t p = 0; p < n; ++p) root[p] = p;
+    auto find = [&](std::size_t p) {
+        while (root[p] != p) p = root[p] = root[root[p]];
+        return p;
+    };
+    for (std::size_t p = 0; p < n; ++p)
+        for (std::size_t r = 0; r < p; ++r) {
+            bool connected = std::fabs(mo.h(p, r)) > tol;
+            for (std::size_t q = 0; q < n && !connected; ++q)
+                connected = std::fabs(mo(q, q, p, r)) > tol || std::fabs(mo(q, p, q, r)) > tol;
+            if (connected) root[find(p)] = find(r);
+        }
+    // one bit for every class (from the 64th class on they share the last bit: fewer blocks, none of them wrong)
+    std::vector<std::uint64_t> label(n, 0);
+    std::vector<std::size_t> classes;
+    for (std::size_t p = 0; p < n; ++p) {
+        const std::size_t c = find(p);
+        std::size_t k = 0;
+        while (k < classes.size() && classes[k] != c) ++k;
+        if (k == classes.size()) classes.push_back(c);
+        label[p] = std::uint64_t{1} << std::min<std::size_t>(k, 63);
+    }
+    // every other integral is an equation for the bits; an equation that is not yet fulfilled removes one bit
+    std::vector<std::uint64_t> pair_label(mo.npair);
+    auto relabel = [&]() {
+        for (std::size_t r = 0, rs = 0; r < n; ++r)
+            for (std::size_t t = 0; t <= r; ++t, ++rs) pair_label[rs] = label[r] ^ label[t];
+    };
+    relabel();
+    for (std::size_t pq = 0; pq < mo.npair; ++pq) {
+        const double* row = mo.eri.data() + pq * mo.stride;
+        for (std::size_t rs = 0; rs <= pq; ++rs) {
+            const std::uint64_t equation = pair_label[pq] ^ pair_label[rs];
+            if (equation == 0 || std::fabs(row[rs]) <= tol) continue;
+            const std::uint64_t bit = equation & (~equation + 1);
+            for (std::uint64_t& l : label)
+                if (l & bit) l ^= equation;
+            relabel();
+        }
+    }
+    return label;
+}
+
+// The largest integral that connects orbitals of different parity (zero for exact symmetry).
+double largest_violation(const MOIntegrals& mo, const std::vector<std::uint64_t>& label) {
+    const std::size_t n = static_cast<std::size_t>(mo.n);
+    double v = 0.0;
+    std::vector<std::uint64_t> pair_label(mo.npair);
+    for (std::size_t p = 0, pq = 0; p < n; ++p)
+        for (std::size_t q = 0; q <= p; ++q, ++pq) {
+            pair_label[pq] = label[p] ^ label[q];
+            if (pair_label[pq] != 0) v = std::max(v, std::fabs(mo.h(p, q)));
+        }
+    for (std::size_t pq = 0; pq < mo.npair; ++pq) {
+        const double* row = mo.eri.data() + pq * mo.stride;
+        for (std::size_t rs = 0; rs <= pq; ++rs)
+            if (pair_label[pq] != pair_label[rs]) v = std::max(v, std::fabs(row[rs]));
+    }
+    return v;
+}
+
+// An estimate of |V x| for a CI vector x, V being the integrals that connect different parities and are left out. Every
+// integral is weighted with the occupation numbers n of the orbitals that it empties:
+//   |V x|^2 = sum_pq h_pq^2 n_q + sum_pqrs (pq|rs)^2 n_q n_s   (each integral with all its permutations).
+// Between high virtual orbitals of large basis sets rounding errors reach 1e-8 E_h, but they do not act on x.
+double neglected_part(const MOIntegrals& mo, const std::vector<std::uint64_t>& label, const StringSpace& A,
+                      const StringSpace& B, const std::vector<double>& x) {
+    if (label.empty()) return 0.0;
+    const std::size_t n = static_cast<std::size_t>(mo.n), Nb = B.size();
+    std::vector<double> occupation(n, 0.0), beta(Nb, 0.0), pair_occupation(mo.npair);
+    for (std::size_t I = 0; I < A.size(); ++I) {
+        double w = 0.0;
+        for (std::size_t J = 0; J < Nb; ++J) {
+            const double c2 = x[I * Nb + J] * x[I * Nb + J];
+            w += c2;
+            beta[J] += c2;
+        }
+        for (int k = 0; k < A.electrons(); ++k) occupation[A.occupation(I)[k]] += w;
+    }
+    for (std::size_t J = 0; J < Nb; ++J)
+        for (int k = 0; k < B.electrons(); ++k) occupation[B.occupation(J)[k]] += beta[J];
+    std::vector<std::uint64_t> pair_label(mo.npair);
+    double sum = 0.0;
+    for (std::size_t p = 0, pq = 0; p < n; ++p)
+        for (std::size_t q = 0; q <= p; ++q, ++pq) {
+            pair_label[pq] = label[p] ^ label[q];
+            pair_occupation[pq] = p == q ? occupation[p] : occupation[p] + occupation[q];
+            if (pair_label[pq] != 0) sum += mo.h(p, q) * mo.h(p, q) * pair_occupation[pq];
+        }
+    for (std::size_t pq = 0; pq < mo.npair; ++pq) {
+        const double* row = mo.eri.data() + pq * mo.stride;
+        for (std::size_t rs = 0; rs <= pq; ++rs)
+            if (pair_label[pq] != pair_label[rs]) sum += row[rs] * row[rs] * pair_occupation[pq] * pair_occupation[rs];
+    }
+    return std::sqrt(sum);
+}
+
+// The blocks of the determinants (I_alpha, I_beta), and block-wise operations on CI vectors.
+class SymmetryBlocks {
+public:
+    // one block: the whole space
+    SymmetryBlocks(std::size_t alpha_strings, std::size_t beta_strings, int threads)
+        : na_(alpha_strings), nb_(beta_strings), threads_(threads) {}
+
+    // The symmetry of the integrals. The orbitals of a symmetric molecule are symmetric up to rounding errors, those of
+    // a nearly symmetric one (rounded coordinates) only approximately: small integrals connect the blocks. They
+    // are accepted if they are at least 30 times smaller than the threshold, i.e. if a gap separates them from all
+    // others.
+    SymmetryBlocks(const MOIntegrals& mo, const StringSpace& A, const StringSpace& B, int threads)
+        : na_(A.size()), nb_(B.size()), threads_(threads) {
+        for (double tol : {1.0e-3, 1.0e-4, 1.0e-5, 1.0e-6, 1.0e-7, 1.0e-8, 1.0e-9}) {
+            std::vector<std::uint64_t> label = orbital_parities(mo, tol);
+            const std::vector<std::uint64_t> la = string_parities(A, label), lb = string_parities(B, label);
+            std::vector<std::uint64_t> ua = la, ub = lb, blocks;
+            for (std::vector<std::uint64_t>* u : {&ua, &ub}) {
+                std::sort(u->begin(), u->end());
+                u->erase(std::unique(u->begin(), u->end()), u->end());
+            }
+            for (std::uint64_t a : ua)
+                for (std::uint64_t b : ub) blocks.push_back(a ^ b);
+            std::sort(blocks.begin(), blocks.end());
+            blocks.erase(std::unique(blocks.begin(), blocks.end()), blocks.end());
+            if (blocks.size() == 1) return;  // no symmetry; a smaller threshold cannot give more
+            const double violation = largest_violation(mo, label);
+            if (violation > tol / 30.0) continue;
+            count_ = blocks.size();
+            coupling_ = violation;
+            parity_ = std::move(label);
+            row_.resize(na_);
+            for (std::size_t I = 0; I < na_; ++I)
+                row_[I] = static_cast<std::uint32_t>(std::lower_bound(ua.begin(), ua.end(), la[I]) - ua.begin());
+            block_.resize(ua.size() * nb_);
+            for (std::size_t a = 0; a < ua.size(); ++a)
+                for (std::size_t J = 0; J < nb_; ++J)
+                    block_[a * nb_ + J] = static_cast<std::uint32_t>(
+                        std::lower_bound(blocks.begin(), blocks.end(), ua[a] ^ lb[J]) - blocks.begin());
+            return;
+        }
+    }
+
+    std::size_t count() const { return count_; }
+    double coupling() const { return coupling_; }  // the largest integral that connects two blocks
+    const std::vector<std::uint64_t>& parity() const { return parity_; }  // the labels of the orbitals (empty: one block)
+    // f(i, k) for every determinant i and its block k, in ascending order of i
+    template <class F>
+    void each(F f) const {
+        each_in(0, na_, f);
+    }
+    // the same in any order and in parallel: f may change only what belongs to the determinant i
+    template <class F>
+    void each_parallel(F f) const {
+        ranges([&](std::size_t, std::size_t first, std::size_t last) { each_in(first, last, f); });
+    }
+
+    // <a|b> of every block
+    std::vector<double> dots(const std::vector<double>& a, const std::vector<double>& b) const {
+        std::vector<double> sums(kRanges * count_, 0.0), total(count_, 0.0);
+        ranges([&](std::size_t r, std::size_t first, std::size_t last) {
+            double* s = sums.data() + r * count_;
+            for (std::size_t I = first; I < last; ++I) {
+                const double *x = a.data() + I * nb_, *y = b.data() + I * nb_;
+                if (count_ == 1) {
+                    double v = 0.0;
+                    for (std::size_t J = 0; J < nb_; ++J) v += x[J] * y[J];
+                    s[0] += v;
+                } else {
+                    const std::uint32_t* k = blocks_of_row(I);
+                    for (std::size_t J = 0; J < nb_; ++J) s[k[J]] += x[J] * y[J];
+                }
+            }
+        });
+        for (std::size_t r = 0; r < kRanges; ++r)
+            for (std::size_t k = 0; k < count_; ++k) total[k] += sums[r * count_ + k];
+        return total;
+    }
+    // y += alpha x with the factor of every block
+    void add(const std::vector<double>& alpha, const std::vector<double>& x, std::vector<double>& y) const {
+        ranges([&](std::size_t, std::size_t first, std::size_t last) {
+            for (std::size_t I = first; I < last; ++I) {
+                const double* xi = x.data() + I * nb_;
+                double* yi = y.data() + I * nb_;
+                if (count_ == 1) {
+                    for (std::size_t J = 0; J < nb_; ++J) yi[J] += alpha[0] * xi[J];
+                } else {
+                    const std::uint32_t* k = blocks_of_row(I);
+                    for (std::size_t J = 0; J < nb_; ++J) yi[J] += alpha[k[J]] * xi[J];
+                }
+            }
+        });
+    }
+    // x divided by the divisor of every block (0: the part of the block is set to zero)
+    void divide(std::vector<double>& x, const std::vector<double>& divisor) const {
+        each_parallel([&](std::size_t i, std::size_t k) { x[i] = divisor[k] != 0.0 ? x[i] / divisor[k] : 0.0; });
+    }
+    // The vectors v_j are replaced by the linear combinations sum_j c[q][k][j] v_j (q: new vector, k: block), without
+    // memory for further vectors. There are at most as many new vectors as old ones.
+    void combine(const std::vector<std::vector<std::vector<double>>>& c, std::vector<std::vector<double>>& v) const {
+        const std::size_t n = c.size(), m = v.size();
+        std::vector<double> coefficients;  // of the block 0, 1, ...
+        for (std::size_t k = 0; k < count_; ++k)
+            for (const auto& q : c) coefficients.insert(coefficients.end(), q[k].begin(), q[k].end());
+        std::vector<double*> x;
+        for (std::vector<double>& u : v) x.push_back(u.data());
+        ranges([&](std::size_t, std::size_t first, std::size_t last) {
+            std::vector<double> t(n);
+            auto f = [&](std::size_t i, std::size_t k) {
+                const double* a = coefficients.data() + k * n * m;
+                for (double& sum : t) {
+                    sum = 0.0;
+                    for (std::size_t j = 0; j < m; ++j) sum += *a++ * x[j][i];
+                }
+                for (std::size_t q = 0; q < n; ++q) x[q][i] = t[q];
+            };
+            each_in(first, last, f);
+        });
+        v.resize(n);
+    }
+    // the part of x in the block k
+    std::vector<double> part(const std::vector<double>& x, std::size_t k) const {
+        std::vector<double> v(x.size());
+        each_parallel([&](std::size_t i, std::size_t l) { v[i] = l == k ? x[i] : 0.0; });
+        return v;
+    }
+
+private:
+    const std::uint32_t* blocks_of_row(std::size_t I) const { return block_.data() + row_[I] * nb_; }
+    template <class F>
+    void each_in(std::size_t first, std::size_t last, F& f) const {
+        for (std::size_t I = first; I < last; ++I) {
+            const std::uint32_t* k = count_ > 1 ? blocks_of_row(I) : nullptr;
+            for (std::size_t J = 0; J < nb_; ++J) f(I * nb_ + J, k ? static_cast<std::size_t>(k[J]) : std::size_t{0});
+        }
+    }
+    // f(r, first, last) for kRanges ranges of alpha strings, on several threads for long vectors. The ranges, and so the
+    // rounding of the sums over them, do not depend on the number of threads.
+    static constexpr std::size_t kRanges = 64;
+    template <class F>
+    void ranges(F f) const {
+        parallel_chunks(na_ * nb_ < 100000 ? 1 : threads_, kRanges,
+                        [&](std::size_t r) { f(r, r * na_ / kRanges, (r + 1) * na_ / kRanges); });
+    }
+
+    std::size_t na_, nb_, count_ = 1;
+    int threads_ = 1;
+    double coupling_ = 0.0;
+    std::vector<std::uint64_t> parity_;
+    std::vector<std::uint32_t> row_, block_;  // alpha string -> row of block_; block_[row][I_beta]
+};
+
+// ---- 29.0: the search for the lowest state over all symmetry blocks
+
+constexpr double kInfinity = std::numeric_limits<double>::infinity();
+
+// The lowest states of a block in the space of its determinants with the lowest diagonal elements (for n_alpha = n_beta
+// the symmetric combinations C = C^T), with a penalty for other spins. They give start vectors and upper bounds of the
+// energy, and they show low states that a search may have missed (missed_states). The number of determinants is about
+// 100: between kModelMin and kModel the cut is made at the largest gap of the diagonal elements, so that
+// determinants equivalent by symmetry stay together and degenerate states stay degenerate.
+constexpr std::size_t kModelMin = 75;
+constexpr std::size_t kModel = 125;
+constexpr std::size_t kLow = 20;       // the number of states whose parts in the Ritz vectors are recorded
+constexpr double kNear = 0.1;          // E_h: the order of two states in the model space can be wrong by about this much
+constexpr double kClose = 0.01;        // E_h, kAmplitude: see missed_states
+constexpr double kAmplitude = 0.01;
+constexpr double kDegenerate = 1.0e-9;  // E_h: two energies closer than this belong to one degenerate level
+constexpr int kSlow = 30;               // iterations of a search, after which the restarts keep more vectors
+struct ModelSpace {
+    std::vector<std::size_t> determinants;  // I_alpha * n + I_beta, ascending diagonal elements
+    std::vector<double> energies;           // ascending
+    Matrix vectors;                         // columns
+    bool complete = false;                  // the model space is the whole block
+
+    // v += weight |state i>
+    void add_state(std::size_t i, double weight, bool symmetric, std::size_t Nb, std::vector<double>& v) const {
+        for (std::size_t j = 0; j < determinants.size(); ++j) {
+            const std::size_t d = determinants[j], transposed = (d % Nb) * Nb + d / Nb;
+            if (symmetric && transposed != d) {
+                v[d] += std::sqrt(0.5) * weight * vectors(j, i);
+                v[transposed] += std::sqrt(0.5) * weight * vectors(j, i);
+            } else {
+                v[d] += weight * vectors(j, i);
+            }
+        }
+    }
+    // <state i|v> for the `count` lowest states (v = v^T if `symmetric`)
+    std::vector<double> overlaps(std::size_t count, bool symmetric, std::size_t Nb, const std::vector<double>& v) const {
+        std::vector<double> o(std::min(count, energies.size()), 0.0);
+        for (std::size_t j = 0; j < determinants.size(); ++j) {
+            const std::size_t d = determinants[j];
+            const double c = (symmetric && d / Nb != d % Nb ? std::sqrt(2.0) : 1.0) * v[d];
+            for (std::size_t i = 0; i < o.size(); ++i) o[i] += vectors(j, i) * c;
+        }
+        return o;
+    }
+};
+
+std::vector<ModelSpace> model_spaces(const FCIHamiltonian& H, const SymmetryBlocks& blocks, double spin) {
+    const std::size_t Nb = H.beta_strings();
+    const bool symmetric = H.same_spin_strings();
+    const std::vector<double>& hd = H.diagonal();
+    std::vector<ModelSpace> models(blocks.count());
+    std::vector<std::size_t> size(blocks.count(), 0);
+    const auto lower = [&](std::size_t a, std::size_t b) { return hd[a] < hd[b] || (hd[a] == hd[b] && a < b); };
+    blocks.each([&](std::size_t i, std::size_t k) {  // max-heaps of the lowest determinants
+        if (symmetric && i % Nb > i / Nb) return;    // one of C(I, J) = C(J, I)
+        ++size[k];
+        std::vector<std::size_t>& d = models[k].determinants;
+        if (d.size() == kModel && !lower(i, d.front())) return;
+        if (d.size() == kModel) {
+            std::pop_heap(d.begin(), d.end(), lower);
+            d.pop_back();
+        }
+        d.push_back(i);
+        std::push_heap(d.begin(), d.end(), lower);
+    });
+    for (std::size_t k = 0; k < blocks.count(); ++k) {
+        ModelSpace& m = models[k];
+        std::sort_heap(m.determinants.begin(), m.determinants.end(), lower);
+        m.complete = m.determinants.size() == size[k];
+        if (!m.complete) {
+            std::size_t cut = kModelMin;
+            auto gap = [&](std::size_t i) { return hd[m.determinants[i]] - hd[m.determinants[i - 1]]; };
+            for (std::size_t i = kModelMin + 1; i < kModel; ++i)
+                if (gap(i) > gap(cut)) cut = i;
+            m.determinants.resize(cut);
+        }
+        const std::size_t n = m.determinants.size();
+        if (n == 0) continue;
+        Matrix T(n, n);
+        for (std::size_t i = 0; i < n; ++i)
+            for (std::size_t j = 0; j <= i; ++j) {
+                const std::size_t Ia = m.determinants[i] / Nb, Ib = m.determinants[i] % Nb;
+                const std::size_t Ja = m.determinants[j] / Nb, Jb = m.determinants[j] % Nb;
+                double h = H.element(Ia, Ib, Ja, Jb), s2 = H.spin_element(Ia, Ib, Ja, Jb);
+                if (symmetric) {
+                    if (Ja != Jb) {
+                        h += H.element(Ia, Ib, Jb, Ja);
+                        s2 += H.spin_element(Ia, Ib, Jb, Ja);
+                    }
+                    const double f = Ia == Ib && Ja != Jb ? std::sqrt(0.5) : (Ia != Ib && Ja == Jb ? std::sqrt(2.0) : 1.0);
+                    h *= f;
+                    s2 *= f;
+                }
+                T(i, j) = T(j, i) = h + s2 - (i == j ? spin * (spin + 1.0) : 0.0);  // penalty S^2 - S (S + 1) in E_h
+            }
+        const EigenResult e = symmetric_eigen(T);
+        m.energies = e.values;
+        m.vectors = e.vectors;
+        if (blocks.count() > 64 && n > kLow && !m.complete) {  // distant atoms: thousands of blocks, so only the low states
+            m.energies.resize(kLow);
+            m.vectors = Matrix(n, kLow);
+            for (std::size_t i = 0; i < n; ++i)
+                for (std::size_t j = 0; j < kLow; ++j) m.vectors(i, j) = e.vectors(i, j);
+        }
+    }
+    return models;
+}
+
+// Davidson's method for the lowest state of the requested spin over all symmetry blocks. H does not leave a block, so an
+// iteration that starts from one determinant finds the lowest state of the block of this determinant only (until
+// 28.0: an excited state if the ground state has another symmetry, e.g. CO+ in UHF orbitals or BN in RHF orbitals).
+// Here every trial vector is the sum of one vector for each block. Because H does not mix them, one product H b
+// serves all blocks: the Rayleigh-Ritz step, the residual, the correction and the orthogonalisation are done block
+// by block, and an iteration costs one product and one pair of vectors, as with one block.
+class BlockDavidson {
+public:
+    BlockDavidson(const SpinProjector& projector, const FCIOptions& options, double nuclear_repulsion,
+                  const FCIProgress& progress, FCIResultGeneral& result)
+        : projector_(projector), opt_(options), e_nuc_(nuclear_repulsion), progress_(progress), r_(result) {}
+
+    struct Search {
+        std::vector<double> start;                    // the first trial vector: one vector, or zero, in every block
+        std::vector<std::vector<double>> more;        // further trial vectors, used if H couples them to the first
+        std::vector<double> bound;                    // an upper bound of the lowest energy of every block, if known
+        std::size_t home = 0;                         // the block preferred if its state is degenerate with the lowest
+        double tol = 0.0;                             // of the residual norm
+        std::size_t subspace = 10;                    // at most this number of trial vectors
+        double energy = kInfinity;                    // of `start`, if it is a converged state
+        const std::vector<double>* found = nullptr;   // the states of an earlier search (of all blocks): this one takes
+        double found_energy = kInfinity;              // place in their complement, for a state below found_energy only
+        const std::vector<ModelSpace>* models = nullptr;  // the parts of their states in the Ritz vectors are recorded
+    };
+
+    // Iterates until the lowest state has converged and no other block can contain a lower one. Returns whether this
+    // was reached within FCIOptions::max_iter; lower(): whether the state lies below found_energy.
+    bool run(const FCIHamiltonian& H, const SymmetryBlocks& blocks, Search s) {
+        const std::size_t nk = blocks.count(), Nd = H.size(), before = r_.history.size();
+        const int first = r_.iterations + 1, limit = r_.iterations + opt_.max_iter;
+        const std::vector<double>& hd = H.diagonal();
+        const bool symmetric = H.same_spin_strings();
+        const FCIIteration known = before > 0 ? r_.history.back() : FCIIteration();
+        std::vector<std::vector<double>> bv, sv;       // trial vectors b and H b
+        std::vector<std::vector<char>> used(nk);       // used[k][i]: b_i has a part in the block k
+        std::vector<Matrix> G(nk, Matrix(s.subspace + 2, s.subspace + 2));  // <b_i| H |b_j>
+        std::vector<std::vector<double>> y(nk), y_prev(nk);  // the Ritz vectors in the b_i, now and one iteration ago
+        std::vector<std::vector<std::vector<double>>> higher(2, y);  // the next two Ritz vectors
+        std::vector<char> finished(nk, 0), converged(nk, 0);
+        std::vector<double> last(nk, s.energy), next(nk, kInfinity), fall(nk, kInfinity);  // next: second state
+        std::vector<std::vector<double>> energies, residuals;  // of all blocks in every iteration
+        std::vector<int> subspaces;                            // number of trial vectors in every iteration
+        s.bound.resize(nk, kInfinity);
+        theta_.assign(nk, kInfinity);
+        residual_.assign(nk, kInfinity);
+        lower_ = s.found == nullptr;
+        present_.clear();
+        for (std::size_t k = 0; s.models && k < nk; ++k) {
+            const std::size_t n = std::min(kLow, (*s.models)[k].energies.size());
+            present_.emplace_back(n, n);
+        }
+        x_.assign(Nd, 0.0);
+        std::vector<double> sx(Nd, 0.0), res(Nd, 0.0), c(nk);
+
+        auto push = [&](std::vector<double>&& v, const std::vector<double>& norm) {
+            bv.push_back(std::move(v));
+            sv.emplace_back();
+            H.apply(bv.back(), sv.back(), symmetric);
+            const std::size_t j = bv.size() - 1;
+            for (std::size_t k = 0; k < nk; ++k) used[k].push_back(norm[k] > 0.0);
+            for (std::size_t i = 0; i <= j; ++i) {
+                const std::vector<double> g = blocks.dots(bv[i], sv[j]);
+                for (std::size_t k = 0; k < nk; ++k) G[k](i, j) = G[k](j, i) = g[k];
+            }
+        };
+        // v -= u <u|v> in every block (c: minus the overlaps)
+        auto remove = [&](const std::vector<double>& u, std::vector<double>& v) {
+            c = blocks.dots(u, v);
+            for (double& a : c) a = -a;
+            blocks.add(c, u, v);
+        };
+        // unit length in every block (zero where the norm is not above `least`); returns the norms (0: set to zero)
+        auto normalise = [&](std::vector<double>& v, double least) {
+            std::vector<double> n = blocks.dots(v, v);
+            for (double& a : n) a = a > least * least ? std::sqrt(a) : 0.0;
+            blocks.divide(v, n);
+            return n;
+        };
+        // the iterations of this search in the table are those of the state that is reported
+        auto finish = [&](bool ok) {
+            for (std::size_t i = 0; i < energies.size(); ++i) {
+                FCIIteration& line = r_.history[before + i];
+                line.energy = lower_ ? energies[i][best_] + e_nuc_ : known.energy;
+                line.residual = lower_ ? residuals[i][best_] : known.residual;
+                line.subspace = lower_ ? subspaces[i] : known.subspace;
+            }
+            return ok;
+        };
+
+        project(blocks, s.start);
+        std::vector<double> n0 = normalise(s.start, 0.0);
+        if (s.found) {
+            for (int pass = 0; pass < 2; ++pass) remove(*s.found, s.start);
+            n0 = normalise(s.start, 1.0e-3);
+        }
+        push(std::move(s.start), n0);
+        for (std::vector<double>& v : s.more) {
+            if (bv.size() == s.subspace || std::fabs(dot(v, sv[0])) < 1.0e-10) continue;
+            for (int pass = 0; pass < 2; ++pass)
+                for (const auto& b : bv) remove(b, v);
+            const std::vector<double> n = normalise(v, 1.0e-3);
+            push(std::move(v), n);
+        }
+
+        for (;;) {
+            const int it = ++r_.iterations;
+            const std::size_t m = bv.size();
+            // Rayleigh-Ritz in every block
+            for (std::size_t k = 0; k < nk; ++k) {
+                y[k].resize(m, 0.0);
+                for (auto& h : higher) h[k].assign(m, 0.0);
+                if (finished[k]) continue;
+                std::vector<std::size_t> idx;
+                for (std::size_t i = 0; i < m; ++i)
+                    if (used[k][i]) idx.push_back(i);
+                if (idx.empty()) {  // no state of this spin
+                    finished[k] = 1;
+                    continue;
+                }
+                Matrix Gm(idx.size(), idx.size());
+                for (std::size_t i = 0; i < idx.size(); ++i)
+                    for (std::size_t j = 0; j < idx.size(); ++j)
+                        Gm(i, j) = 0.5 * (G[k](idx[i], idx[j]) + G[k](idx[j], idx[i]));
+                const EigenResult eg = symmetric_eigen(Gm);
+                if (!energies.empty()) last[k] = theta_[k];
+                theta_[k] = eg.values[0];
+                if (idx.size() > 1) next[k] = std::min(next[k], eg.values[1]);
+                std::fill(y[k].begin(), y[k].end(), 0.0);
+                for (std::size_t i = 0; i < idx.size(); ++i) {
+                    y[k][idx[i]] = eg.vectors(i, 0);
+                    for (std::size_t a = 1; a <= higher.size() && a < idx.size(); ++a)
+                        higher[a - 1][k][idx[i]] = eg.vectors(i, a);
+                }
+            }
+            // the Ritz vectors and their residuals
+            std::fill(x_.begin(), x_.end(), 0.0);
+            std::fill(sx.begin(), sx.end(), 0.0);
+            for (std::size_t i = 0; i < m; ++i) {
+                for (std::size_t k = 0; k < nk; ++k) c[k] = y[k][i];
+                blocks.add(c, bv[i], x_);
+                blocks.add(c, sv[i], sx);
+            }
+            for (std::size_t k = 0; k < present_.size(); ++k) {
+                const std::vector<double> o = (*s.models)[k].overlaps(kLow, symmetric, H.beta_strings(), x_);
+                for (std::size_t i = 0; i < o.size(); ++i)
+                    for (std::size_t j = 0; j < o.size(); ++j) present_[k](i, j) += o[i] * o[j];
+            }
+            blocks.each_parallel([&](std::size_t i, std::size_t k) {
+                res[i] = std::isfinite(theta_[k]) ? sx[i] - theta_[k] * x_[i] : 0.0;
+            });
+            if (s.found) remove(*s.found, res);
+            const std::vector<double> rr = blocks.dots(res, res);
+            for (std::size_t k = 0; k < nk; ++k) {
+                if (std::isfinite(theta_[k])) residual_[k] = std::sqrt(rr[k]);
+                if (!finished[k] && ((residual_[k] < s.tol && std::fabs(theta_[k] - last[k]) < opt_.energy_tol) ||
+                                     residual_[k] < 1.0e-3 * s.tol))  // the latter: exact within the subspace
+                    converged[k] = finished[k] = 1;
+            }
+            // the lowest block (of a degenerate level `home` or else the first one, so that rounding does not decide which
+            // component is reported), and whether another block can still come below it
+            double lowest = *std::min_element(theta_.begin(), theta_.end());
+            best_ = s.home;
+            if (theta_[s.home] > lowest + kDegenerate)
+                for (best_ = 0; theta_[best_] > lowest + kDegenerate;) ++best_;
+            lower_ = !s.found || lowest < s.found_energy - kDegenerate;
+            if (!lower_) lowest = s.found_energy;
+            bool decided = true;
+            for (std::size_t k = 0; k < nk; ++k) {
+                // How far can the energy of the block still fall? By about r^2 / gap (r: residual norm, gap: to the
+                // second state), hardly by more than a few r. This holds only if the lowest state of the block has
+                // appeared in the trial vectors. It has at a small residual, or if the block lies high in the model space.
+                // In a second search, a state close to the one found has to converge: it can still hide a lower one.
+                const double r = residual_[k];
+                const bool close = s.found && theta_[k] < lowest + kClose;
+                fall[k] = finished[k] ? 0.0 : kInfinity;
+                if (!finished[k] && !close && (r < 1.0e-3 || s.bound[k] > s.bound[best_] + kNear)) {
+                    fall[k] = 5.0 * r;
+                    if (r < 1.0e-3 && std::isfinite(next[k]) && next[k] > theta_[k])
+                        fall[k] = std::min(fall[k], 10.0 * r * r / (next[k] - theta_[k]));
+                }
+                const bool open = !finished[k] && !(lower_ && k == best_);
+                if (open && std::min(theta_[k], s.bound[k]) - fall[k] < lowest - kDegenerate) decided = false;
+            }
+            const bool done = decided && (!lower_ || converged[best_]);
+
+            energies.push_back(theta_);
+            residuals.push_back(residual_);
+            subspaces.push_back(static_cast<int>(m));
+            // while the calculation runs: the block `home` (or the state found), until another one is certainly lower
+            const std::size_t shown = done || theta_[s.home] - fall[s.home] > theta_[best_] ? best_ : s.home;
+            FCIIteration line = known;
+            line.iteration = it;
+            if (lower_) line = FCIIteration{it, theta_[shown] + e_nuc_, residual_[shown], static_cast<int>(m)};
+            r_.history.push_back(line);
+            report_progress(JobStage::FullCI, it, line.energy, line.residual);
+            check_cancelled();
+            if (progress_) progress_(line);
+            if (done) return finish(true);
+            if (it >= limit) return finish(false);
+
+            if (m >= s.subspace) {
+                // Thick restart: the trial vectors are replaced by the current and the previous Ritz vectors, in slow
+                // searches also by the next two (29.0: states of similar energy then converge much faster). They are
+                // orthonormalised in the space of the coefficients. Until 28.0 this was done with the vectors b and H b,
+                // whose rounding errors were multiplied by 1 / |x2| (up to 1000) at every restart: in slowly
+                // converging calculations the trial vectors lost their orthogonality, and the residual stagnated or
+                // the energy fell below that of the ground state.
+                const bool slow = it - first >= kSlow;
+                std::vector<std::vector<std::vector<double>>> kept;
+                auto keep = [&](std::vector<std::vector<double>> v, double least) {
+                    bool any = false;
+                    for (std::size_t k = 0; k < nk; ++k) {
+                        v[k].resize(m, 0.0);
+                        for (int pass = 0; pass < 2; ++pass)
+                            for (const auto& u : kept) {
+                                const double overlap = dot(u[k], v[k]);
+                                for (std::size_t i = 0; i < m; ++i) v[k][i] -= overlap * u[k][i];
+                            }
+                        const double norm = std::sqrt(dot(v[k], v[k]));
+                        for (double& a : v[k]) a = norm > least ? a / norm : 0.0;
+                        any = any || norm > least;
+                    }
+                    if (any) kept.push_back(std::move(v));
+                };
+                keep(y, 0.0);
+                keep(y_prev, slow ? 1.0e-7 : 1.0e-3);
+                for (const auto& h : higher)
+                    if (slow && kept.size() + 2 < s.subspace) keep(h, 1.0e-7);
+                blocks.combine(kept, bv);
+                blocks.combine(kept, sv);
+                for (std::size_t k = 0; k < nk; ++k) {
+                    used[k].clear();
+                    for (const auto& u : kept) used[k].push_back(dot(u[k], u[k]) > 0.0);
+                    y[k].assign(kept.size(), 0.0);
+                    y[k][0] = 1.0;
+                }
+                for (std::size_t i = 0; i < bv.size(); ++i)
+                    for (std::size_t j = 0; j < bv.size(); ++j) {
+                        const std::vector<double> g = blocks.dots(bv[i], sv[j]);
+                        for (std::size_t k = 0; k < nk; ++k) G[k](i, j) = g[k];
+                    }
+            }
+            y_prev = y;
+            // Correction vector (diagonal preconditioner), spin projection, orthogonalisation.
+            std::vector<double> t(Nd);
+            blocks.each_parallel([&](std::size_t i, std::size_t k) {
+                double d = finished[k] ? 1.0 : hd[i] - theta_[k];
+                if (std::fabs(d) < 1e-4) d = d < 0 ? -1e-4 : 1e-4;
+                t[i] = finished[k] ? 0.0 : -res[i] / d;
+            });
+            if (symmetric) symmetrize(t, H.alpha_strings());
+            project(blocks, t);
+            for (int pass = 0; pass < 2; ++pass) {
+                if (s.found) remove(*s.found, t);
+                for (const auto& b : bv) remove(b, t);
+                if (pass > 0) break;
+                // If little of t is left, the division by its norm enlarges the tiny parts of other spins that the b_i
+                // contain, in every iteration again; so what is left is projected too.
+                if (symmetric) symmetrize(t, H.alpha_strings());
+                project(blocks, t);
+            }
+            std::vector<double> tn = blocks.dots(t, t);
+            bool any = false;
+            for (std::size_t k = 0; k < nk; ++k) {
+                tn[k] = std::sqrt(tn[k]);
+                if (!finished[k] && tn[k] < 1e-12) {  // nothing new in this block
+                    finished[k] = 1;
+                    converged[k] = residual_[k] < 10.0 * s.tol;
+                }
+                if (finished[k]) tn[k] = 0.0;
+                any = any || tn[k] > 0.0;
+            }
+            if (!any) return finish(!lower_ || converged[best_]);
+            blocks.divide(t, tn);
+            push(std::move(t), tn);
+        }
+    }
+
+    bool lower() const { return lower_; }                            // the last search found a state below found_energy
+    std::size_t best() const { return best_; }                       // the block of the lowest state
+    double energy(std::size_t k) const { return theta_[k]; }         // electronic energy of the block k
+    double residual(std::size_t k) const { return residual_[k]; }
+    // sum of <i|x><x|j> over the Ritz vectors x of all iterations, for the low states i, j of the model space of block k
+    const Matrix& present(std::size_t k) const { return present_[k]; }
+    const std::vector<double>& states() const { return x_; }         // the sum of the lowest states of all blocks
+
+private:
+    // Loewdin's projector; a part of which less than 1e-8 remains has no component of the requested spin
+    void project(const SymmetryBlocks& blocks, std::vector<double>& v) const {
+        if (projector_.contaminants.empty()) return;
+        const std::vector<double> before = blocks.dots(v, v);
+        projector_.apply(v);
+        std::vector<double> keep = blocks.dots(v, v);
+        for (std::size_t k = 0; k < keep.size(); ++k) keep[k] = keep[k] > 1.0e-16 * before[k] ? 1.0 : 0.0;
+        blocks.divide(v, keep);
+    }
+
+    const SpinProjector& projector_;
+    const FCIOptions& opt_;
+    const double e_nuc_;
+    const FCIProgress& progress_;
+    FCIResultGeneral& r_;
+    std::size_t best_ = 0;
+    bool lower_ = true;
+    std::vector<double> theta_, residual_, x_;
+    std::vector<Matrix> present_;
+};
+
+// The first trial vector of the search over all blocks. The block of the start determinant starts from this determinant
+// (for singlets symmetrised), exactly as until 28.0. Every other block starts from the lowest state of its model
+// space, with some of its other low states and a small deterministic pseudo-random part (norm 0.01, as in
+// scf_stability.cpp), so that all states of the block can be reached.
+std::vector<double> start_vector(const FCIHamiltonian& H, const SymmetryBlocks& blocks,
+                                 const std::vector<ModelSpace>& models, std::size_t start, std::size_t home) {
+    const std::size_t Nb = H.beta_strings();
+    const bool symmetric = H.same_spin_strings();
+    std::vector<double> v(H.size(), 0.0);
+    if (blocks.count() > 1) {
+        std::vector<std::size_t> size(blocks.count(), 0);
+        blocks.each([&](std::size_t, std::size_t k) { ++size[k]; });
+        std::uint64_t seed = 0x9E3779B97F4A7C15ull;
+        blocks.each([&](std::size_t i, std::size_t k) {
+            seed = seed * 6364136223846793005ull + 1442695040888963407ull;
+            const double u = static_cast<double>(seed >> 11) / static_cast<double>(1ull << 53) * 2.0 - 1.0;
+            if (k != home && !models[k].complete) v[i] = 1.0e-2 * u / std::sqrt(static_cast<double>(size[k]));
+        });
+        if (symmetric) symmetrize(v, H.alpha_strings());
+    }
+    for (std::size_t k = 0; k < blocks.count(); ++k) {
+        const ModelSpace& m = models[k];
+        if (k == home || m.energies.empty()) continue;
+        m.add_state(0, 1.0, symmetric, Nb, v);
+        for (std::size_t i = 1; i < m.energies.size() && i < 5 && !m.complete; ++i)
+            if (m.energies[i] < m.energies[0] + kNear && m.energies[i] > m.energies[i - 1] + kDegenerate)
+                m.add_state(i, 0.3, symmetric, Nb, v);
+    }
+    const std::size_t transposed = (start % Nb) * Nb + start / Nb;
+    v[start] = 1.0;
+    if (symmetric && transposed != start) v[start] = v[transposed] = std::sqrt(0.5);
+    return v;
+}
+
+// The low states of a block that a search may have missed, as eigenvectors of H in the space of the low states of its model
+// space (the columns of `vectors` refer to these). A state with the amplitude a in the Ritz vectors that lies lower by D
+// than the state found leaves a residual of about a D, and the iteration goes on until it has appeared. If a D is below the
+// threshold of the residual, the iteration can end too early. For a > kAmplitude and D > kClose it cannot. So these
+// states may be missing:
+//   - every other state closer than kClose to the state found (whose energy in the model space is `found`). y: the
+//     overlaps of the states with the lowest state of the block that the search has found;
+//   - every state whose amplitude in the Ritz vectors never exceeded kAmplitude (`present`: BlockDavidson::present). A
+//     block can hold several species of a symmetry that is not a change of signs, e.g. Sigma+ and Delta with arbitrarily
+//     turned pi orbitals, and an iteration that starts from one of them does not reach the others.
+// Both are decided for directions in the space of the states, because single states can be mixtures. Left out are the
+// states higher than `found` by more than kNear plus the part of the correlation energy that the model space misses
+// (`energy`: that of the state found in the whole space). The energies of a complete model space are exact: there the
+// states below `energy` are missing.
+EigenResult missed_states(const ModelSpace& m, const std::vector<double>& y, const Matrix& present, double found,
+                          double energy) {
+    const double highest = m.complete ? energy : found + kNear + std::max(found - energy, 0.0);
+    std::size_t low = 0, close = 0;
+    while (low < y.size() && m.energies[low] < highest) ++low;
+    while (close < low && (m.complete || m.energies[close] < found + kClose)) ++close;
+    std::vector<std::vector<double>> directions;
+    // the directions in the space of the states first ... last - 1 in which the part contained is below `limit`
+    auto collect = [&](std::size_t first, std::size_t last, double limit, auto contained) {
+        if (first == last) return;
+        Matrix P(last - first, last - first);
+        for (std::size_t i = first; i < last; ++i)
+            for (std::size_t j = first; j < last; ++j) P(i - first, j - first) = contained(i, j);
+        const EigenResult u = symmetric_eigen(P);
+        for (std::size_t a = 0; a < last - first && u.values[a] < limit; ++a) {
+            directions.emplace_back(low, 0.0);
+            for (std::size_t i = first; i < last; ++i) directions.back()[i] = u.vectors(i - first, a);
+        }
+    };
+    collect(0, close, 0.3, [&](std::size_t i, std::size_t j) { return m.complete ? 0.0 : y[i] * y[j]; });
+    collect(close, low, kAmplitude * kAmplitude, [&](std::size_t i, std::size_t j) { return present(i, j); });
+    const std::size_t n = directions.size();
+    if (n == 0) return EigenResult();
+    Matrix T(n, n), vectors(low, n);
+    for (std::size_t a = 0; a < n; ++a)
+        for (std::size_t b = 0; b < n; ++b)
+            for (std::size_t i = 0; i < low; ++i) T(a, b) += directions[a][i] * m.energies[i] * directions[b][i];
+    EigenResult e = symmetric_eigen(T);
+    for (std::size_t i = 0; i < low; ++i)
+        for (std::size_t j = 0; j < n; ++j)
+            for (std::size_t a = 0; a < n; ++a) vectors(i, j) += directions[a][i] * e.vectors(a, j);
+    e.vectors = vectors;
+    return e;
+}
+
+// The lowest state of the requested spin over all symmetry blocks: its vector (the energy, the iterations and the notes
+// go into r). At most three searches: over all blocks; for the states that the first one may have missed; and final
+// iterations with everything that can still mix: a second state of almost the same energy, and the integrals that
+// connect the blocks. `H` leaves these integrals out and is replaced by the complete one if they matter.
+std::vector<double> lowest_state(std::unique_ptr<FCIHamiltonian>& H, const MOIntegrals& mo, const SymmetryBlocks& blocks,
+                                 const SpinProjector& projector, std::size_t max_subspace, double nuclear_repulsion,
+                                 const FCIOptions& opt, const FCIProgress& progress, FCIResultGeneral& r) {
+    const std::size_t Nb = H->beta_strings();
+    const bool symmetric = H->same_spin_strings();
+    // The integrals that a nearly symmetric molecule leaves between the blocks (above 1e-7 E_h; below, they are rounding
+    // errors) limit the residual that makes sense before the final iterations.
+    const double tol = blocks.coupling() > 1.0e-7 ? std::max(opt.residual_tol, 3.0 * blocks.coupling()) : opt.residual_tol;
+    const std::vector<ModelSpace> models = model_spaces(*H, blocks, projector.target);
+    BlockDavidson davidson(projector, opt, nuclear_repulsion, progress, r);
+
+    // First search. The start determinant is the one with the lowest diagonal element of all, `home` its block.
+    std::size_t start = 0, home = 0;
+    {
+        const std::vector<double>& hd = H->diagonal();
+        blocks.each([&](std::size_t i, std::size_t k) {
+            if (i > 0 && !(hd[i] < hd[start])) return;
+            start = i;
+            home = k;
+        });
+    }
+    BlockDavidson::Search first;
+    first.start = start_vector(*H, blocks, models, start, home);
+    for (const ModelSpace& m : models) first.bound.push_back(m.energies.empty() ? kInfinity : m.energies[0]);
+    first.home = home;
+    first.tol = tol;
+    first.subspace = max_subspace;
+    first.models = &models;
+    r.converged = davidson.run(*H, blocks, std::move(first));
+    std::size_t best = davidson.best();
+    double energy = davidson.energy(best);
+    const double residual = davidson.residual(best);
+    std::vector<double> states = davidson.states();  // the lowest states of all blocks, in one vector
+    r.symmetry_blocks = blocks.count();
+    std::vector<std::pair<double, std::size_t>> other_blocks;  // lowest possible energy, block
+    for (std::size_t k = 0; k < blocks.count(); ++k)
+        if (k != best) other_blocks.emplace_back(davidson.energy(k) - davidson.residual(k), k);
+
+    // Second search, in all blocks where low states may have been missed. The states found are represented in the model
+    // spaces by the states that resemble them (the largest overlap).
+    auto resembling = [&](std::size_t k) {
+        const std::vector<double> o = models[k].overlaps(kModel, symmetric, Nb, states);
+        std::size_t i = 0;
+        for (std::size_t j = 1; j < o.size(); ++j)
+            if (std::fabs(o[j]) > std::fabs(o[i])) i = j;
+        return models[k].energies[i];
+    };
+    const double found = resembling(best);
+    BlockDavidson::Search second;
+    for (std::size_t k = 0; r.converged && k < blocks.count(); ++k) {
+        if (models[k].energies.empty()) continue;
+        const EigenResult missed = missed_states(models[k], models[k].overlaps(kLow, symmetric, Nb, states),
+                                                 davidson.present(k), found, energy - kDegenerate);
+        const double same = resembling(k);
+        double weight = 1.0;
+        for (std::size_t j = 0; j < missed.values.size(); ++j) {
+            // exactly degenerate with the state found in this block: by symmetry, so also in the whole block
+            if (!models[k].complete && std::fabs(missed.values[j] - same) < kDegenerate) continue;
+            if (second.start.empty()) {
+                second.start.assign(H->size(), 0.0);
+                second.bound.assign(blocks.count(), kInfinity);
+            }
+            second.bound[k] = std::min(second.bound[k], missed.values[j]);
+            for (std::size_t i = 0; i < missed.vectors.rows(); ++i)
+                models[k].add_state(i, weight * missed.vectors(i, j), symmetric, Nb, second.start);
+            weight *= 0.7;  // the lowest state with the largest weight
+        }
+    }
+    std::vector<double> x, partner;  // the lowest state, and one that can still mix with it
+    if (!second.start.empty()) {
+        second.home = best;
+        second.tol = tol;
+        second.subspace = std::max<std::size_t>(3, max_subspace - 1);  // `states` is in memory too
+        second.found = &states;
+        second.found_energy = energy;
+        const int before = r.iterations;
+        r.converged = davidson.run(*H, blocks, std::move(second));
+        if (davidson.lower()) {
+            best = davidson.best();
+            energy = davidson.energy(best);
+            x = blocks.part(davidson.states(), best);
+            partner = blocks.part(states, best);
+        } else {
+            if (davidson.energy(best) - davidson.residual(best) < energy + 10.0 * residual)
+                partner = blocks.part(davidson.states(), best);
+            r.search_first = before + 1;
+            r.search_last = r.iterations;
+        }
+    }
+    if (x.empty()) x = blocks.part(states, best);
+
+    // Final iterations. The integrals left out change the energy only in second order; if they matter for the residual, all
+    // integrals are used now, together with the states of other blocks that they could mix with x.
+    const double neglected = neglected_part(mo, blocks.parity(), H->alpha(), H->beta(), x);
+    const bool all_integrals = neglected > 0.1 * opt.residual_tol || tol > opt.residual_tol;
+    if (r.converged && (all_integrals || !partner.empty())) {
+        BlockDavidson::Search last;
+        last.start = std::move(x);
+        if (!partner.empty()) last.more.push_back(std::move(partner));
+        last.tol = opt.residual_tol;
+        last.subspace = max_subspace;
+        last.energy = energy;
+        if (all_integrals) {
+            std::sort(other_blocks.begin(), other_blocks.end());
+            for (const auto& [lowest, k] : other_blocks)
+                if (lowest < energy + residual + 10.0 * neglected && last.more.size() + 1 < last.subspace)
+                    last.more.push_back(blocks.part(states, k));
+            std::vector<double>().swap(states);
+            const int threads = resolve_threads(opt.threads);
+            const SymmetryBlocks whole(H->alpha_strings(), Nb, threads);
+            H.reset();  // at most one Hamiltonian in memory
+            H = std::make_unique<FCIHamiltonian>(mo, r.alpha, r.beta, threads, opt.memory_limit_mb * 1048576.0);
+            r.converged = davidson.run(*H, whole, std::move(last));
+        } else {
+            last.home = best;
+            r.converged = davidson.run(*H, blocks, std::move(last));
+        }
+        x = davidson.states();
+        energy = davidson.energy(davidson.best());
+    }
+    r.electronic_energy = energy;
+    r.other_symmetry = best != home || std::fabs(x[start]) < 1.0e-5;
+    return x;
 }
 
 }  // namespace
@@ -668,10 +1659,11 @@ FCIResultGeneral run_fci_determinants(const MOIntegrals& mo, int na, int nb, dou
     if (binomial_count(mo.n, na) * binomial_count(mo.n, nb) > kMaxFCIDeterminants)
         throw std::runtime_error("Full-CI: determinant space above the limit");
 
-    const FCIHamiltonian H(mo, na, nb, threads, opt.memory_limit_mb * 1048576.0);
-    const std::size_t Na = H.alpha_strings(), Nb = H.beta_strings(), Nd = H.size();
-    const bool symmetric = H.same_spin_strings();
-    const std::vector<double>& hd = H.diagonal();
+    // 29.0: the symmetry blocks; while they are searched, H leaves out the (tiny) integrals that connect them
+    const SymmetryBlocks blocks(mo, StringSpace(mo.n, na), StringSpace(mo.n, nb), threads);
+    auto hamiltonian = std::make_unique<FCIHamiltonian>(mo, na, nb, threads, opt.memory_limit_mb * 1048576.0, blocks.parity());
+    const std::size_t Na = hamiltonian->alpha_strings(), Nb = hamiltonian->beta_strings(), Nd = hamiltonian->size();
+    const bool symmetric = hamiltonian->same_spin_strings();
 
     FCIResultGeneral r;
     r.orbitals = mo.n;
@@ -680,149 +1672,27 @@ FCIResultGeneral run_fci_determinants(const MOIntegrals& mo, int na, int nb, dou
     r.alpha_strings = Na;
     r.beta_strings = Nb;
     r.determinants = Nd;
-    r.dense_integrals = H.dense();
+    r.dense_integrals = hamiltonian->dense();
 
     // Davidson. Subspace size from the memory that is left for vectors.
     const double ka = binomial_count(mo.n, na - 1), kb = binomial_count(mo.n, nb - 1);
     const int max_sub = davidson_subspace(
         static_cast<double>(Nd),
         fixed_fci_bytes(mo.n, static_cast<double>(mo.stride > 0 ? 0.5 * (std::sqrt(8.0 * mo.stride + 1.0) - 1.0) : mo.n),
-                        static_cast<double>(Na), static_cast<double>(Nb), symmetric, ka, kb, H.dense()),
+                        static_cast<double>(Na), static_cast<double>(Nb), symmetric, ka, kb, hamiltonian->dense()),
         opt.memory_limit_mb * 1048576.0);
     // 15.0: spin adaptation (Loewdin projection onto the requested spin, i.e. the CSF space)
-    const SpinProjector projector = spin_projector(H.alpha(), H.beta(), symmetric);
+    const SpinProjector projector = spin_projector(hamiltonian->alpha(), hamiltonian->beta(), symmetric);
     r.spin_adapted = true;
     r.spin = projector.target;
     r.csfs = csf_count(mo.n, na + nb, projector.target);
-    auto project = [&](std::vector<double>& v) {
-        if (projector.contaminants.empty()) return;
-        std::vector<double> w = v;
-        projector.apply(w);
-        const double nw = std::sqrt(dot(w, w));
-        if (nw > 1e-8) v.swap(w);  // otherwise keep the vector (it has no component of this spin)
-    };
-    std::vector<std::vector<double>> bv, sv;
-    std::vector<double> x(Nd, 0.0), sx(Nd, 0.0), res(Nd, 0.0);
-    {
-        std::size_t start = 0;  // lowest diagonal element (the RHF determinant)
-        for (std::size_t i = 1; i < Nd; ++i)
-            if (hd[i] < hd[start]) start = i;
-        std::vector<double> b0(Nd, 0.0);
-        b0[start] = 1.0;
-        if (symmetric) {
-            const std::size_t ia = start / Nb, ib = start % Nb;
-            if (ia != ib) {
-                b0[start] = std::sqrt(0.5);
-                b0[ib * Nb + ia] = std::sqrt(0.5);
-            }
-        }
-        project(b0);
-        {
-            const double n0 = std::sqrt(dot(b0, b0));
-            for (double& v : b0) v /= n0;
-        }
-        bv.push_back(b0);
-        sv.emplace_back();
-        H.apply(bv.back(), sv.back(), symmetric);
-    }
-    std::vector<std::vector<double>> G(1, std::vector<double>(1, dot(bv[0], sv[0])));
-    double theta = 0.0, theta_prev = 0.0;
-    std::vector<double> y_prev;  // Ritz vector of the previous iteration in the current basis
-    for (int it = 1; it <= opt.max_iter; ++it) {
-        const std::size_t m = bv.size();
-        Matrix Gm(m, m);
-        for (std::size_t i = 0; i < m; ++i)
-            for (std::size_t j = 0; j < m; ++j) Gm(i, j) = 0.5 * (G[i][j] + G[j][i]);
-        const EigenResult eg = symmetric_eigen(Gm);
-        theta = eg.values[0];
-        std::fill(x.begin(), x.end(), 0.0);
-        std::fill(sx.begin(), sx.end(), 0.0);
-        for (std::size_t i = 0; i < m; ++i) {
-            axpy(eg.vectors(i, 0), bv[i], x);
-            axpy(eg.vectors(i, 0), sv[i], sx);
-        }
-        double rn = 0.0;
-        for (std::size_t i = 0; i < Nd; ++i) {
-            res[i] = sx[i] - theta * x[i];
-            rn += res[i] * res[i];
-        }
-        rn = std::sqrt(rn);
-        FCIIteration rec{it, theta + nuclear_repulsion, rn, static_cast<int>(m)};
-        r.history.push_back(rec);
-        r.iterations = it;
-        report_progress(JobStage::FullCI, it, rec.energy, rn);
-        check_cancelled();
-        if (progress) progress(rec);
-        if (rn < opt.residual_tol && (it > 1 && std::fabs(theta - theta_prev) < opt.energy_tol)) {
-            r.converged = true;
-            break;
-        }
-        if (rn < 1e-3 * opt.residual_tol) {  // exact within the subspace
-            r.converged = true;
-            break;
-        }
-        theta_prev = theta;
-        std::vector<double> y_now(m);
-        for (std::size_t i = 0; i < m; ++i) y_now[i] = eg.vectors(i, 0);
-        if (static_cast<int>(m) >= max_sub) {
-            // Thick restart: keep the current and the previous Ritz vector (orthonormalised).
-            std::vector<double> x2(Nd, 0.0), s2(Nd, 0.0);
-            for (std::size_t i = 0; i < y_prev.size(); ++i) {
-                axpy(y_prev[i], bv[i], x2);
-                axpy(y_prev[i], sv[i], s2);
-            }
-            const double c = dot(x, x2);
-            axpy(-c, x, x2);
-            axpy(-c, sx, s2);
-            const double n2 = std::sqrt(dot(x2, x2));
-            bv.assign(1, x);
-            sv.assign(1, sx);
-            y_now.assign(1, 1.0);
-            if (n2 > 1e-3) {
-                for (double& v : x2) v /= n2;
-                for (double& v : s2) v /= n2;
-                bv.push_back(std::move(x2));
-                sv.push_back(std::move(s2));
-                y_now.push_back(0.0);
-            }
-            G.assign(bv.size(), std::vector<double>(bv.size(), 0.0));
-            for (std::size_t i = 0; i < bv.size(); ++i)
-                for (std::size_t j = 0; j < bv.size(); ++j) G[i][j] = dot(bv[i], sv[j]);
-        }
-        y_prev = y_now;
-        y_prev.push_back(0.0);  // the correction vector added below
-        // Correction vector (diagonal preconditioner), singlet projection, orthogonalisation.
-        std::vector<double> t(Nd);
-        for (std::size_t i = 0; i < Nd; ++i) {
-            double d = hd[i] - theta;
-            if (std::fabs(d) < 1e-4) d = d < 0 ? -1e-4 : 1e-4;
-            t[i] = -res[i] / d;
-        }
-        if (symmetric) symmetrize(t, Na);
-        project(t);
-        for (int pass = 0; pass < 2; ++pass)
-            for (const auto& b : bv) axpy(-dot(b, t), b, t);
-        const double tn = std::sqrt(dot(t, t));
-        if (tn < 1e-12) {
-            r.converged = rn < 10.0 * opt.residual_tol;
-            break;
-        }
-        for (double& v : t) v /= tn;
-        bv.push_back(std::move(t));
-        sv.emplace_back();
-        H.apply(bv.back(), sv.back(), symmetric);
-        const std::size_t k = bv.size() - 1;
-        for (auto& row : G) row.push_back(0.0);
-        G.emplace_back(k + 1, 0.0);
-        for (std::size_t i = 0; i <= k; ++i) {
-            G[i][k] = dot(bv[i], sv[k]);
-            G[k][i] = G[i][k];
-        }
-    }
+    // 29.0: the lowest state over all symmetry blocks
+    std::vector<double> x = lowest_state(hamiltonian, mo, blocks, projector, static_cast<std::size_t>(max_sub),
+                                         nuclear_repulsion, opt, progress, r);
 
-    r.electronic_energy = theta;
-    r.total_energy = theta + nuclear_repulsion;
+    r.total_energy = r.electronic_energy + nuclear_repulsion;
     r.correlation_energy = r.total_energy - rhf_energy;
+    const FCIHamiltonian& H = *hamiltonian;
 
     // Normalise the final vector and analyse it.
     const double xn = std::sqrt(dot(x, x));

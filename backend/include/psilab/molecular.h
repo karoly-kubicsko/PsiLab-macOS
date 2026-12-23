@@ -159,7 +159,7 @@ void run_molecular(MolecularResult& result, const RHFProgress& progress = RHFPro
                    const FCIProgress& fci_progress = FCIProgress(), const CCProgress& cc_progress = CCProgress());
 
 // The Full-CI and coupled-cluster sections of the report (also used by the job output).
-std::string fci_report_section(const FCIResultGeneral& f, double rhf_energy, int level);
+std::string fci_report_section(const FCIResultGeneral& f, double scf_energy, const std::string& reference, int level);
 std::string cc_report_section(const CCResult& c, int level);
 // 15.0: the section of a method of the spin-orbital engine (energies by order or component,
 // amplitude norms, T1 diagnostic, convergence).

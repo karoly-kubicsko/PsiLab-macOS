@@ -15,6 +15,10 @@
 // S_- S_+ + M_S (M_S + 1). The CI is then exactly the CI in the space of the configuration state
 // functions (CSFs) of that spin: spin-pure, also for open shells and when a state of higher spin
 // lies lower; the number of CSFs (Weyl-Paldus) is reported with the number of determinants.
+// 29.0: the lowest state over all spatial symmetries. H does not couple determinants of different symmetry, and
+// until 28.0 the iteration started from one determinant and stayed in its symmetry, so that the result could be an
+// excited state and depend on the orbitals. The symmetry blocks are found from the MO integrals, and one Davidson
+// iteration serves all of them (each trial vector is the sum of one vector per block), at the cost of one.
 #pragma once
 
 #include <cstddef>
@@ -78,7 +82,7 @@ struct FCIOptions {
     bool keep_vector = false;  // return the CI vector (for density matrices and gradients)
     int threads = 0;
     double memory_limit_mb = 4096.0;
-    int max_iter = 100;
+    int max_iter = 100;  // 29.0: of every search for the lowest state (up to three, see ci.cpp)
     double residual_tol = 1.0e-6;
     double energy_tol = 1.0e-10;
 };
@@ -93,7 +97,7 @@ struct FCIIteration {
 struct FCIDeterminant {
     double coefficient = 0.0;
     std::vector<int> alpha, beta;  // occupied MOs, 1-based
-    int excitation = 0;            // relative to the RHF determinant
+    int excitation = 0;            // relative to the determinant of the lowest orbitals
 };
 
 struct FCIResultGeneral {
@@ -118,11 +122,18 @@ struct FCIResultGeneral {
     double transform_seconds = 0.0, ci_seconds = 0.0;
     std::vector<double> vector;   // normalised CI vector C(I_alpha, I_beta), if FCIOptions::keep_vector
     bool dense_integrals = false;  // (ij|kl) as an n^2 x n^2 matrix for the matrix products
+    // 29.0: the symmetry blocks of the determinants (1: the orbitals have no symmetry); whether the state found has
+    // another symmetry than the determinant with the lowest diagonal element, from which the iteration starts; and the
+    // first and last iteration that looked for another, lower state without finding one (0: not needed)
+    std::size_t symmetry_blocks = 1;
+    bool other_symmetry = false;
+    int search_first = 0, search_last = 0;
 };
 
 using FCIProgress = std::function<void(const FCIIteration&)>;
 
-// Full-CI in the MO basis (electronic Hamiltonian from `mo`), lowest root of spin S = (n_alpha - n_beta)/2.
+// Full-CI in the MO basis (electronic Hamiltonian from `mo`), lowest root of spin S = (n_alpha - n_beta)/2
+// (29.0: over all spatial symmetries, so the energy does not depend on the orbitals).
 // 28.0 (OI-07): n_alpha = 0 or n_beta = 0 is allowed (no opposite-spin term).
 FCIResultGeneral run_fci_determinants(const MOIntegrals& mo, int n_alpha, int n_beta, double nuclear_repulsion,
                                       double rhf_energy, const FCIOptions& options,
