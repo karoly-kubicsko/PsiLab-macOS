@@ -134,7 +134,7 @@ std::string fci_section_impl(const FCIResultGeneral& f, double scf_energy, const
                      : strprintf("    Davidson NOT converged after %d iterations\n", f.iterations);
     if (f.search_first > 0)  // 29.0
         s += strprintf("    iterations %d to %d looked for a lower state and %s\n", f.search_first,
-                    f.search_last, f.converged ? "found none" : "did not converge");
+                    f.search_last, f.converged || f.search_last < f.iterations ? "found none" : "did not converge");
     if (f.other_symmetry)  // 29.0
         s += "    note: this state has another spatial symmetry than the determinant of lowest energy\n";
     s += "\nFull-CI energies (E_h)\n";

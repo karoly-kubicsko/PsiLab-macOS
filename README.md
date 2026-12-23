@@ -2285,7 +2285,7 @@ Version 15.0 adds open shells, the atoms H–Ar, more molecules and methods, and
 molecule = O2                # also H2+, H3+, H5+, N2, F2, Cl2, NO, NO2, CO, CO2, N2O, H2CO, CH4, atoms H ... Ar
 charge   = 0                 # every molecule (default: the molecule's own)
 multiplicity = 3             # 2S+1 (default: the ground state, e.g. 3 for O2, 4 for N)
-reference = UHF              # RHF | UHF | ROHF (default RHF for singlets, UHF otherwise)
+reference = UHF              # RHF | UHF | ROHF (default RHF for singlets, UHF otherwise; open-shell Full-CI: ROHF)
 method   = QCISD             # HF, MP2 ... MP5, CISD, CISDT, CISDTQ, QCISD ... QCISDTQ, CCSD ... CCSDTQ, FCI; UMP2, ROMP2, ...
 basis    = 6-31G*            # 15.0 also STO-1G, STO-2G, STO-3G for every molecule
 job      = opt+freq
@@ -2447,19 +2447,21 @@ ROHF, `scf_open.cpp`; 28.0: the stability analysis of the SCF solution, `scf_sta
   iteration that starts from one determinant cannot leave its symmetry.
   - *Blocks.* The symmetry blocks are found from the MO integrals: all changes of sign of orbitals that leave h_pq and
     (pq|rs) unchanged (linear equations over the integers modulo 2). They are the operations of D₂ₕ and its
-    subgroups that the orbitals really have. No geometry is needed, and nothing is assumed about UHF orbitals.
+    subgroups that the orbitals really have; dissociated molecules have more. No geometry is needed, and nothing is
+    assumed about UHF orbitals.
   - *One iteration for all blocks.* Every trial vector is the sum of one vector per block. H does not mix them, so one
     product HC serves all; the small eigenvalue problem, the residual and the orthogonalisation are done block by block.
     An iteration costs one product and one pair of vectors, as before.
   - *Start.* The block of the determinant of lowest energy starts from this determinant. The other blocks start from the
     exact states in the space of their lowest determinants (about 100), plus a small pseudo-random part. If two
-    blocks have the same energy (²Π), the state of the first of them is reported.
+    blocks have the same energy (²Π), the state in the block of that determinant is reported, or else in the first of
+    them.
   - *End.* The lowest state has converged, and no other block can come below it, judged by its energy and residual.
   - *Second search.* A block can hold several species of a symmetry that is not a change of signs (Σ⁺ and Δ with
     arbitrarily turned π orbitals), or states of almost the same energy, which the threshold of the residual does not
     separate. If the spaces of the lowest determinants show such a state (up to 0.1 Eₕ, plus the correlation energy that
-    this space misses, above the state found), all blocks are searched once more, in the complement of the states
-    found. Two states of almost the same energy are finally optimised together.
+    this space misses, above the state found), the blocks concerned are searched once more, in the complement of the
+    states found. Two states of almost the same energy are finally optimised together.
   - *Nearly symmetric molecules* (rounded coordinates): the tiny integrals that connect the blocks are left out during
     the search. If they matter for the residual, the final iterations use all integrals.
 - **Limits**: Full-CI is refused, with an explanation, above 2·10⁷ determinants (160 MB per CI

@@ -669,6 +669,92 @@ static double largest_difference(const std::vector<double>& a, const std::vector
     return d;
 }
 
+// Two equal fragments of three orbitals without coupling, turned into each other, and a seventh orbital, with
+// pseudo-random integrals. In the second search the new trial vectors lie almost completely in the space of the old ones. The
+// iteration must not enlarge their tiny parts of other spins; otherwise it diverges after it had almost converged.
+static MOIntegrals two_fragments(std::uint64_t seed) {
+    auto random = [&]() {
+        seed = seed * 6364136223846793005ull + 1442695040888963407ull;
+        return static_cast<double>(seed >> 11) / 9007199254740992.0 * 2.0 - 1.0;
+    };
+    for (int i = 0; i < 5; ++i) random();
+    const int f = 3, n = 7;
+    MOIntegrals mo;
+    mo.n = n;
+    mo.npair = mo.stride = n * (n + 1) / 2;
+    mo.h = Matrix(n, n);
+    mo.eri.assign(mo.npair * mo.stride, 0.0);
+    const double off = std::pow(10.0, -0.5 - std::fabs(random()));
+    const double gap = std::pow(10.0, -1.5 * std::fabs(random()));
+    for (int p = 0; p < f; ++p)
+        for (int q = 0; q <= p; ++q) {
+            const double v = p == q ? -2.0 + gap * p : 0.2 * off * random();
+            for (int z : {0, f}) mo.h(p + z, q + z) = mo.h(q + z, p + z) = v;
+        }
+    mo.h(6, 6) = -2.0 + 6.0 * gap;
+    std::vector<Matrix> factors;  // (pq|rs) = sum_k L^k_pq L^k_rs
+    for (int k = 0; k < 6; ++k) {
+        Matrix a(n, n), b(n, n);
+        for (int p = 0; p < f; ++p)
+            for (int q = 0; q <= p; ++q) {
+                const double r = random(), v = 0.35 * r * (p == q ? 1.0 : off);
+                a(p, q) = a(q, p) = b(p + f, q + f) = b(q + f, p + f) = v;
+            }
+        factors.push_back(a);
+        factors.push_back(b);
+    }
+    Matrix repulsion(n, n);
+    for (int p = 0; p < n; ++p) repulsion(p, p) = 0.3;
+    factors.push_back(repulsion);
+    for (int p = 0; p < f; ++p) {
+        const double angle = 0.7 * random(), c = std::cos(angle), t = std::sin(angle);
+        auto turn = [&](Matrix& m) {
+            for (int i = 0; i < n; ++i) {
+                const double x = m(i, p), y = m(i, p + f);
+                m(i, p) = c * x - t * y;
+                m(i, p + f) = t * x + c * y;
+            }
+            for (int i = 0; i < n; ++i) {
+                const double x = m(p, i), y = m(p + f, i);
+                m(p, i) = c * x - t * y;
+                m(p + f, i) = t * x + c * y;
+            }
+        };
+        turn(mo.h);
+        for (Matrix& m : factors) turn(m);
+    }
+    for (int p = 0; p < n; ++p)
+        for (int q = 0; q <= p; ++q)
+            for (int r = 0; r < n; ++r)
+                for (int u = 0; u <= r; ++u) {
+                    double v = 0.0;
+                    for (const Matrix& m : factors) v += m(p, q) * m(r, u);
+                    mo.eri[MOIntegrals::pair(p, q) * mo.stride + MOIntegrals::pair(r, u)] = v;
+                }
+    return mo;
+}
+
+static void test_spin_of_the_trial_vectors() {
+    FCIOptions o;
+    o.max_iter = 200;
+    o.residual_tol = 1e-9;
+    o.energy_tol = 1e-12;
+    for (std::uint64_t seed : {406, 440}) {
+        const FCIResultGeneral r = run_fci_determinants(two_fragments(seed), 2, 2, 0.0, 0.0, o);
+        std::printf("  two fragments, seed %d: E = %.10f, %d iterations\n", static_cast<int>(seed), r.total_energy, r.iterations);
+        CHECK(r.converged && r.search_first > 0);
+        check_near("two fragments, energy", r.total_energy, seed == 406 ? -7.405652011671 : -7.399841488768, 1e-9);
+        check_near("two fragments, <S^2>", r.s2, 0.0, 1e-8);
+    }
+    // more beta than alpha electrons: the same energy as with the spins exchanged
+    const MOIntegrals mo = two_fragments(1);
+    for (const auto& [a, b] : std::vector<std::pair<int, int>>{{1, 0}, {2, 1}, {3, 1}, {3, 0}}) {
+        const FCIResultGeneral r = run_fci_determinants(mo, a, b, 0.0, 0.0, o), t = run_fci_determinants(mo, b, a, 0.0, 0.0, o);
+        CHECK(r.converged && t.converged);
+        check_near("spins exchanged", t.total_energy, r.total_energy, 1e-10);
+    }
+}
+
 // Gradient, Hessian, dipole moment and natural occupations are the same with both references, and the gradient equals
 // the central differences of the energies. 28.0: another state with one of them, or "Full-CI response: H - E is
 // not positive in the complement of the ground state". A spatially degenerate state (CO, 3Pi) can be another
@@ -785,6 +871,7 @@ int main(int argc, char** argv) {
             test_lowest_states_turned(ref);
             test_turned_degenerate_orbitals(ref);
             test_orbital_independence(ref);
+            test_spin_of_the_trial_vectors();
             test_report_of_the_reference(ref);
             test_lowest_states_api(ref);
         }

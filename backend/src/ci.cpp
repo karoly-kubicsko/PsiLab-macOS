@@ -628,7 +628,7 @@ SpinProjector spin_projector(const StringSpace& A, const StringSpace& B, bool sy
     P.s = spin_raising(A, B);
     P.Nb = B.size();
     const int n = A.orbitals(), na = A.electrons(), nb = B.electrons();
-    P.target = 0.5 * (na - nb);
+    P.target = 0.5 * std::abs(na - nb);
     const int N = na + nb;
     const double smax = 0.5 * std::min(N, 2 * n - N);
     for (double Sp = P.target + 1.0; Sp <= smax + 1e-9; Sp += 1.0) {
@@ -1000,6 +1000,12 @@ std::vector<ModelSpace> model_spaces(const FCIHamiltonian& H, const SymmetryBloc
         const EigenResult e = symmetric_eigen(T);
         m.energies = e.values;
         m.vectors = e.vectors;
+        if (blocks.count() > 64 && n > kLow && !m.complete) {  // distant atoms: thousands of blocks, so only the low states
+            m.energies.resize(kLow);
+            m.vectors = Matrix(n, kLow);
+            for (std::size_t i = 0; i < n; ++i)
+                for (std::size_t j = 0; j < kLow; ++j) m.vectors(i, j) = e.vectors(i, j);
+        }
     }
     return models;
 }
@@ -1045,6 +1051,7 @@ public:
         std::vector<char> finished(nk, 0), converged(nk, 0);
         std::vector<double> last(nk, s.energy), next(nk, kInfinity), fall(nk, kInfinity);  // next: second state
         std::vector<std::vector<double>> energies, residuals;  // of all blocks in every iteration
+        std::vector<int> subspaces;                            // number of trial vectors in every iteration
         s.bound.resize(nk, kInfinity);
         theta_.assign(nk, kInfinity);
         residual_.assign(nk, kInfinity);
@@ -1087,6 +1094,7 @@ public:
                 FCIIteration& line = r_.history[before + i];
                 line.energy = lower_ ? energies[i][best_] + e_nuc_ : known.energy;
                 line.residual = lower_ ? residuals[i][best_] : known.residual;
+                line.subspace = lower_ ? subspaces[i] : known.subspace;
             }
             return ok;
         };
@@ -1189,6 +1197,7 @@ public:
 
             energies.push_back(theta_);
             residuals.push_back(residual_);
+            subspaces.push_back(static_cast<int>(m));
             // while the calculation runs: the block `home` (or the state found), until another one is certainly lower
             const std::size_t shown = done || theta_[s.home] - fall[s.home] > theta_[best_] ? best_ : s.home;
             FCIIteration line = known;
@@ -1256,6 +1265,11 @@ public:
             for (int pass = 0; pass < 2; ++pass) {
                 if (s.found) remove(*s.found, t);
                 for (const auto& b : bv) remove(b, t);
+                if (pass > 0) break;
+                // If little of t is left, the division by its norm enlarges the tiny parts of other spins that the b_i
+                // contain, in every iteration again; so what is left is projected too.
+                if (symmetric) symmetrize(t, H.alpha_strings());
+                project(blocks, t);
             }
             std::vector<double> tn = blocks.dots(t, t);
             bool any = false;
