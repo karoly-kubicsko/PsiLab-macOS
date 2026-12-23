@@ -672,7 +672,7 @@ void write_estimate(OutputWriter& w, const MolecularResult& p, const JobEstimate
 void write_correlated(OutputWriter& w, const SinglePoint& sp) {
     if (sp.so) w.write(so_report_section(*sp.so, 1));
     if (sp.cc) w.write(cc_report_section(*sp.cc, 1));
-    if (sp.fci) w.write(fci_report_section(*sp.fci, sp.rhf.total_energy, 1));
+    if (sp.fci) w.write(fci_report_section(*sp.fci, sp.rhf.total_energy, sp.rhf.reference, 1));
 }
 
 void write_termination(OutputWriter& w, JobResult& r, double seconds, const AppendixWriter& appendix) {

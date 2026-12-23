@@ -104,7 +104,10 @@ std::string orbital_list(const std::vector<int>& o) {
     return s;
 }
 
-std::string fci_section_impl(const FCIResultGeneral& f, double rhf_energy, int level) {
+// 29.0: the lines name the reference of the calculation (28.0: "RHF" for UHF and ROHF too, and "ROHF orbitals" for UHF);
+// the Full-CI of a UHF reference uses the alpha orbitals for both spins.
+std::string fci_section_impl(const FCIResultGeneral& f, double scf_energy, const std::string& reference, int level) {
+    const bool uhf = reference == "UHF";
     const int mult = f.alpha - f.beta + 1;
     static const char* spin_names[] = {"singlet", "doublet", "triplet", "quartet", "quintet", "sextet", "septet"};
     const std::string spin_name = mult >= 1 && mult <= 7 ? spin_names[mult - 1] : strprintf("multiplicity %d", mult);
@@ -117,7 +120,7 @@ std::string fci_section_impl(const FCIResultGeneral& f, double rhf_energy, int l
         s += strprintf("    spin-adapted: %s configuration state functions with S = %g (Weyl–Paldus), the Davidson\n"
                     "    vectors projected onto S = %g (Loewdin projector from S^2), sigma = H c in the determinants\n",
                     thousands(static_cast<std::size_t>(std::llround(f.csfs))).c_str(), f.spin, f.spin);
-    s += strprintf("    integral transformation to the %s orbitals: %.2f s\n", f.alpha == f.beta ? "RHF" : "ROHF",
+    s += strprintf("    integral transformation to the %s orbitals: %.2f s\n", uhf ? "UHF alpha" : reference.c_str(),
                 f.transform_seconds);
     s += f.alpha == f.beta ? "    Davidson method: diagonal preconditioner, singlet projection (C = C^T),\n"
                            : "    Davidson method: diagonal preconditioner,\n";
@@ -129,13 +132,20 @@ std::string fci_section_impl(const FCIResultGeneral& f, double rhf_energy, int l
     }
     s += f.converged ? strprintf("    Davidson converged in %d iterations (%.2f s)\n", f.iterations, f.ci_seconds)
                      : strprintf("    Davidson NOT converged after %d iterations\n", f.iterations);
+    if (f.search_first > 0)  // 29.0
+        s += strprintf("    iterations %d to %d looked for a lower state and %s\n", f.search_first,
+                    f.search_last, f.converged ? "found none" : "did not converge");
+    if (f.other_symmetry)  // 29.0
+        s += "    note: this state has another spatial symmetry than the determinant of lowest energy\n";
     s += "\nFull-CI energies (E_h)\n";
-    s += strprintf("    RHF energy                %20.10f\n", rhf_energy);
+    s += strprintf("    %-26s%20.10f\n", (reference + " energy").c_str(), scf_energy);
     s += strprintf("    Full-CI energy            %20.10f\n", f.total_energy);
     s += strprintf("    correlation energy        %20.10f\n", f.correlation_energy);
     s += strprintf("    <S^2>                     %20.10f\n", f.s2);
-    s += strprintf("    weight of the RHF determinant |C_0|^2  %.8f\n", f.hf_weight);
-    s += "\nLeading determinants (occupied MOs, alpha | beta; excitation level relative to RHF)\n";
+    s += strprintf("    weight of the %s |C_0|^2  %.8f\n",
+                uhf ? "determinant of the UHF alpha orbitals" : (reference + " determinant").c_str(), f.hf_weight);
+    s += strprintf("\nLeading determinants (occupied MOs, alpha | beta; excitation level relative to %s)\n",
+                uhf ? "the lowest UHF alpha orbitals" : reference.c_str());
     for (const auto& d : f.leading)
         s += strprintf("    %+12.8f   %-14s | %-14s  %d\n", d.coefficient, orbital_list(d.alpha).c_str(),
                     orbital_list(d.beta).c_str(), d.excitation);
@@ -193,8 +203,8 @@ std::string cc_section_impl(const CCResult& c, int level) {
 
 }  // namespace
 
-std::string fci_report_section(const FCIResultGeneral& f, double rhf_energy, int level) {
-    return fci_section_impl(f, rhf_energy, level);
+std::string fci_report_section(const FCIResultGeneral& f, double scf_energy, const std::string& reference, int level) {
+    return fci_section_impl(f, scf_energy, reference, level);
 }
 
 std::string cc_report_section(const CCResult& c, int level) { return cc_section_impl(c, level); }
@@ -883,7 +893,7 @@ std::string molecular_report(const MolecularResult& r) {
     } else {
         s += orbitals(h.orbital_energies, h.n_occupied, "Orbital energies");
     }
-    if (r.fci) s += fci_section_impl(*r.fci, r.rhf->total_energy, level);
+    if (r.fci) s += fci_section_impl(*r.fci, h.total_energy, h.reference, level);
     if (r.cc) s += cc_section_impl(*r.cc, level);
     if (r.so) s += so_report_section(*r.so, level);
     return s;

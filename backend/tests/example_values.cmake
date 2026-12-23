@@ -1,21 +1,26 @@
 # ΨLab 28.0 (review of 27.0, R-32): runs an example input file and compares key values of its output with
 # stored values (27.0 checked only the exit status of the psilab_example* tests).
 #   ARGS    the command and its arguments, separated by "|"
-#   OUTPUT  the output file the command writes
+#   OUTPUT  the output file the command writes; 29.0: without it, the text that the command prints is checked
 #   NAME    the example's name in VALUES
 #   VALUES  a file with lines "name | label | regular expression | expected | tolerance | source"; the regular
 #           expression has one group, the number (fixed-point notation); expected and tolerance are decimal
 #           numbers. CMake's arithmetic is integer only: numbers are compared as integers in units of 1e-10.
 string(REPLACE "|" ";" command "${ARGS}")
-file(REMOVE "${OUTPUT}")
+if(DEFINED OUTPUT)
+  file(REMOVE "${OUTPUT}")
+endif()
 execute_process(COMMAND ${command} RESULT_VARIABLE status OUTPUT_VARIABLE out ERROR_VARIABLE err)
 if(NOT "${status}" STREQUAL "0")
   message(FATAL_ERROR "exit status ${status}\n${out}\n${err}")
 endif()
-if(NOT EXISTS "${OUTPUT}")
+if(NOT DEFINED OUTPUT)
+  set(text "${out}")
+elseif(NOT EXISTS "${OUTPUT}")
   message(FATAL_ERROR "no output file ${OUTPUT}")
+else()
+  file(READ "${OUTPUT}" text)
 endif()
-file(READ "${OUTPUT}" text)
 
 # a decimal number in fixed-point notation -> integer in units of 1e-10 (digits beyond the tenth are dropped)
 function(to_fixed str result)

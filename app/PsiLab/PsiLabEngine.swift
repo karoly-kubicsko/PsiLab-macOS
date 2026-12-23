@@ -983,6 +983,17 @@ nonisolated struct PsiLabOutput: Codable, Sendable, Equatable {
     /// 15.0: the reference of the SCF ("RHF", "UHF", "ROHF").
     var referenceLabel: String { rhf?.reference ?? reference ?? "RHF" }
 
+    /// 29.0: the names a Full-CI page uses for the reference (28.0: "RHF" for UHF and ROHF too). The Full-CI of a UHF
+    /// reference uses the alpha orbitals for both spins, so its determinant C₀ is not the UHF determinant.
+    var fullCILabels: (determinant: String, lowest: String, orbitals: String, summary: String) {
+        let r = referenceLabel
+        if r == "UHF" {
+            return (determinant: "determinant of the UHF α orbitals", lowest: "0", orbitals: "UHF α",
+                    summary: "UHF alpha orbitals")
+        }
+        return (determinant: "\(r) determinant", lowest: r, orbitals: r, summary: "\(r) determinant")
+    }
+
     /// 28.0 (OI-13): what the app shows for this output: nil without an error, "Calculation
     /// cancelled." for a cancelled run, else the backend's message as it is (a refusal, a failed
     /// calculation, the non-finite-result error of R-25, "internal error").
@@ -1047,7 +1058,7 @@ nonisolated struct PsiLabProgress: Sendable, Equatable {
         case 2:
             return String(format: "SCF iteration %ld · E = %.8f E_h · gradient %.1e", iteration, energy, residual)
         case 3:
-            return "Transforming the integrals to the RHF orbitals…"
+            return "Transforming the integrals to the molecular orbitals…"
         case 4:
             if iteration == 0 { return "Full-CI: setting up the string Hamiltonian…" }
             return String(format: "Full-CI · Davidson iteration %ld · E = %.8f E_h · residual %.1e",

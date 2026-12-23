@@ -343,8 +343,40 @@ same calculations run in the terminal on Linux and macOS
 ## Versions
 
 ### 29.0
-**The equations of the one-electron systems typeset as LaTeX does, the functions of a shell of the hydrogen atom arranged by l and m, pages for Møller–Plesset, CI and QCI, and a new View menu.**
+**The equations of the one-electron systems typeset as LaTeX does, the functions of a shell of the hydrogen atom arranged by l and m, pages for Møller–Plesset, CI and QCI, a new View menu, and a correction of Full-CI, which could return an excited state.**
 
+- **Full-CI finds the lowest state of the requested spin**, whatever the reference. Until 28.0 the Davidson iteration
+  started from the determinant of lowest energy and found the lowest state with the spatial symmetry of *this
+  determinant*: an excited state if the ground state has another symmetry. This happened mostly with UHF
+  orbitals, but with RHF and ROHF orbitals too. Examples (STO-3G, E_h; 29.0 equals PySCF):
+
+  | Molecule | Ground state | References with a wrong state | 28.0 | 29.0 |
+  |---|---|---|---|---|
+  | CO⁺, 1.1283 Å | ²Σ⁺ | UHF | −110.8113629716 | −110.9677196444 |
+  | CO triplet, 1.1283 Å | ³Π | UHF | −111.0280401382 | −111.1271092081 |
+  | BN singlet, 1.281 Å | ¹Σ⁺ | RHF, UHF | −78.0167796388 | −78.0759075862 |
+  | C₂ singlet, 1.2425 Å | ¹Σ_g⁺ | RHF, UHF | −74.5818264416 | −74.6902109396 |
+  | B₂ triplet, 1.59 Å | ³Σ_g⁻ | UHF, ROHF | −48.4794634687 | −48.5172318003 |
+  | N₂ triplet, 1.0977 Å | ³Π_g | UHF, ROHF | −107.3401312623 | −107.3545558703 |
+  | NH₂⁺ singlet, 1.02 Å, 104° | ¹A₁ | RHF, UHF | −54.4397789355 | −54.5028810858 |
+
+  - Gradients, Hessians, natural orbitals and optimisations belonged to the same wrong state, or the Hessian stopped with
+    "H - E is not positive in the complement of the ground state". They use the same routine and are corrected with it.
+    A Full-CI result of an earlier version for an open-shell molecule, or for a singlet with low-lying excited states
+    (e.g. C₂, BN, CH₂), should be repeated.
+  - Now all spatial symmetries are searched at the same time, at the cost of one: see
+    [the C++ backend](README.md#general-molecules-h2-lih-h2o-version-30). Correct results keep their energy. Closed-shell
+    molecules near their equilibrium geometry also keep their number of iterations; open shells and molecules with
+    several low states often need a few more, until it is certain that no other symmetry is lower.
+  - The output file says in one line when the state found has another symmetry than the determinant of lowest energy, and
+    when additional iterations looked for a lower state and found none.
+  - Two weaknesses of the iteration itself are corrected too. In slowly converging calculations (stretched
+    molecules) the trial vectors lost their orthogonality at the restarts, so that the residual stagnated or the energy
+    fell below that of the ground state; such calculations ended as "not converged". And corrections shorter than 1e-8
+    were not projected onto the requested spin.
+  - The output file and the app name the reference of the calculation. Until 28.0 they wrote "RHF energy" and "RHF
+    determinant" for UHF and ROHF too, and "ROHF orbitals" for UHF. The Full-CI of a UHF reference uses the alpha
+    orbitals for both spins, so C₀ is the determinant of the lowest alpha orbitals there.
 - **Equations** (Summary and Methods ▸ Analytic of H, the hydrogen-like ions and H₂⁺). `MathLayout.swift` sets
   them by the rules of TeX (*The TeXbook*, Appendix G) with the metrics of the font's own MATH table (Latin
   Modern Math), and `MathView.swift` draws the outlines of the glyphs; until 28.0 the views were stacked with a
@@ -2400,7 +2432,8 @@ ROHF, `scf_open.cpp`; 28.0: the stability analysis of the SCF solution, `scf_sta
   iterations, energy components, virial ratio, orbital energies).
 
 - **Full-CI** (`mo_integrals.cpp`, `ci.cpp`): all electrons correlated, determinants with
-  M_S = 0, lowest singlet state (15.0: the lowest state of any multiplicity 2S + 1, M_S = S). The two-electron integrals are transformed to the RHF orbitals
+  M_S = 0, lowest singlet state (15.0: the lowest state of any multiplicity 2S + 1, M_S = S; 29.0: over all spatial
+  symmetries). The two-electron integrals are transformed to the RHF orbitals (15.0: ROHF, or the alpha orbitals of UHF)
   integral-direct (shell quartets → (μν|rs) → (pq|rs), matrix products). The CI vector is a matrix
   C(I_α, I_β) over occupation strings; σ = HC is built from the one-spin string Hamiltonian F
   (σ = CF + FC) and, for the opposite-spin part, the (N−1)-electron resolution of the identity:
@@ -2408,7 +2441,25 @@ ROHF, `scf_open.cpp`; 28.0: the stability analysis of the SCF solution, `scf_sta
   (cost n⁶ for two electrons per spin, instead of n⁸), then the scatter back with a⁺_i a⁺_k.
   Davidson method with diagonal preconditioner; the trial vectors are kept symmetric (C = Cᵀ), which
   removes triplet components. Output: energy, correlation energy, ⟨S²⟩ (= |S₊Ψ|²), weight of the
-  RHF determinant, leading determinants, natural-orbital occupation numbers.
+  reference determinant, leading determinants, natural-orbital occupation numbers.
+- **The lowest state of all symmetries** (29.0). H does not couple determinants of different spatial symmetry, so an
+  iteration that starts from one determinant cannot leave its symmetry.
+  - *Blocks.* The symmetry blocks are found from the MO integrals: all changes of sign of orbitals that leave h_pq and
+    (pq|rs) unchanged (linear equations over the integers modulo 2). They are the operations of D₂ₕ and its
+    subgroups that the orbitals really have. No geometry is needed, and nothing is assumed about UHF orbitals.
+  - *One iteration for all blocks.* Every trial vector is the sum of one vector per block. H does not mix them, so one
+    product HC serves all; the small eigenvalue problem, the residual and the orthogonalisation are done block by block.
+    An iteration costs one product and one pair of vectors, as before.
+  - *Start.* The block of the determinant of lowest energy starts from this determinant. The other blocks start from the
+    exact states in the space of their lowest determinants (about 100), plus a small pseudo-random part. If two
+    blocks have the same energy (²Π), the state of the first of them is reported.
+  - *End.* The lowest state has converged, and no other block can come below it, judged by its energy and residual.
+  - *Second search.* A block can hold several species of a symmetry that is not a change of signs (Σ⁺ and Δ with
+    arbitrarily turned π orbitals), or states of almost the same energy, which the threshold of the residual does not
+    separate. If the spaces of the lowest determinants show such a state, all blocks are searched once more, in the
+    complement of the states found. Two states of almost the same energy are finally optimised together.
+  - *Nearly symmetric molecules* (rounded coordinates): the tiny integrals that connect the blocks are left out during
+    the search. If they matter for the residual, the final iterations use all integrals.
 - **Limits**: Full-CI is refused, with an explanation, above 2·10⁷ determinants (160 MB per CI
   vector) or above the memory limit (`fciMemoryMB`, default 4 GB). Determinants per case:
 
@@ -2444,6 +2495,12 @@ ROHF, `scf_open.cpp`; 28.0: the stability analysis of the SCF solution, `scf_sta
   H₂ 4.8e-3, 6.0e-4, 1.6e-4, 1.9e-5 Eₕ and LiH 3.2e-3, 5.6e-4, 1.4e-4, 2.0e-5 Eₕ above it for
   X = D, T, Q, 5.
 
+- 29.0: the lowest Full-CI states of 23 atoms and molecules (singlets to quintets, nearly symmetric molecules, and two
+  with almost degenerate states) agree with PySCF within 1e-9 Eₕ for every possible reference (RHF, UHF, ROHF); the
+  small ones also in turned orbitals, and four in a general orientation. PySCF solves every irreducible
+  representation separately, small spaces by diagonalising the whole matrix. The gradients and Hessians with both
+  references agree with each other, and the gradients with finite differences. HCN⁺ and the derivatives of CO⁺, CO and
+  BN form the test `psilab_fci_long_tests` (label `long`).
 - Full-CI energies agree with PySCF to every printed digit (10 decimals; `reference/pyscf_fci_reference.py`
   → `backend/tests/data/fci_reference.json`): H₂ in aug-cc-pV{D,T,Q,5}Z (reference: PySCF CCSD, which
   is exact for two electrons) and LiH in aug-cc-pVDZ, aug-cc-pCVDZ, aug-cc-pVTZ (PySCF's determinant

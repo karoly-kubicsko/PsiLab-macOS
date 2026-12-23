@@ -165,6 +165,10 @@ target_compile_definitions(psilab_fci_tests PRIVATE
 add_test(NAME psilab_fci_tests COMMAND psilab_fci_tests)
 set_tests_properties(psilab_fci_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 7200)
+# 29.0: the larger cases of the lowest states (HCN+; derivatives of CO+, CO and BN). Label long, see psilab_so_long_tests.
+add_test(NAME psilab_fci_long_tests COMMAND psilab_fci_tests long)
+set_tests_properties(psilab_fci_long_tests PROPERTIES LABELS long
+  ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 7200)
 # ΨLab 4.0: coupled cluster (brute-force references, PySCF, Full-CI).
 add_executable(psilab_cc_tests backend/tests/test_cc.cpp)
 target_link_libraries(psilab_cc_tests PRIVATE psilab_core)
@@ -198,6 +202,10 @@ add_test(NAME psilab_example_h2o
 add_test(NAME psilab_example_nuclear
   COMMAND ${CMAKE_COMMAND} "-DARGS=$<TARGET_FILE:psilab>|${CMAKE_CURRENT_SOURCE_DIR}/examples/water-levels.inp|${CMAKE_CURRENT_BINARY_DIR}/water-levels.out"
           -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/water-levels.out -DNAME=nuclear ${PSILAB_EXAMPLE_VALUES})
+# 29.0: Full-CI of CO+ in UHF orbitals from an XYZ file and the command line (28.0: an excited state, -110.8113629716 E_h)
+add_test(NAME psilab_example_fci_uhf
+  COMMAND ${CMAKE_COMMAND} "-DARGS=$<TARGET_FILE:psilab>|${CMAKE_CURRENT_SOURCE_DIR}/examples/carbon-monoxide.xyz|charge=1|multiplicity=2|basis=STO-3G|method=FCI|reference=UHF"
+          -DNAME=fci-uhf ${PSILAB_EXAMPLE_VALUES})
 # 29.0: the help names every basis set of the library (cc-pVXZ and cc-pCVXZ were missing since 16.0)
 add_test(NAME psilab_help_basis_sets
   COMMAND ${CMAKE_COMMAND} "-DPSILAB=$<TARGET_FILE:psilab>" -P ${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/cli_help.cmake)
