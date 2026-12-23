@@ -1,6 +1,7 @@
 # ΨLab — a native macOS quantum-chemistry app: electronic structure and nuclear motion
 
-**Current version: 29.0** — see [Versions](#versions).
+**Version 29.0, in development** — see [Versions](#versions). The newest version to download is
+[28.0](https://github.com/karoly-kubicsko/PsiLab-macOS/releases/tag/v28.0).
 
 ΨLab does two kinds of calculation, chosen at the top of the sidebar (23.0: one in each window or
 tab): the **electronic structure** of atoms and small molecules and (20.0) the **nuclear motion** of
@@ -3765,6 +3766,7 @@ XcodeGen project spec in `xcode/project.yml`; the unit tests are in `app/PsiLabT
      in `backend/include/psilab/jobs.h` (the backend workflow fails when they differ), and the
      build number `CURRENT_PROJECT_VERSION` in `xcode/project.yml` to its major number (28.0 → 28;
      checked since 28.0, OI-06). Write the version's entry under *Versions* as `### <version>`.
+     Set the line *Current version* at the top of this README.
   2. Push a tag `v<version>` on that commit of `main` or a later one, e.g.
      `git tag v28.0 <commit> && git push origin v28.0`. The tag may be pushed before the builds of
      the commit have finished.
