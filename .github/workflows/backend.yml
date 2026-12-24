@@ -427,7 +427,7 @@ jobs:
       - name: Basis sets of 14.0 (6-31G family 6D, 6-311G, def2; energies, gradients, Hessian, orbitals)
         run: python3 reference/pyscf_basis_sets_reference.py --check
 
-      - name: Sextuple-zeta sets (29.0; a part of the energies, a gradient and a Hessian of H2, basis functions up to l = 6)
+      - name: Sextuple-zeta sets (29.0; energies of Ne, N and B with HF, MP2 and ROMP2, basis functions up to l = 6)
         run: |
           python3 reference/pyscf_sextuple_reference.py --check --only Ne cc-pV6Z MP2
           python3 reference/pyscf_sextuple_reference.py --check --only N cc-pV6Z

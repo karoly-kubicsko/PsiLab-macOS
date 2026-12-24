@@ -362,11 +362,10 @@ final class Version29Tests: XCTestCase {
         XCTAssertNotEqual(BasisIdentity.groups["cc-pCV6Z"]?["O"], BasisIdentity.groups["cc-pV6Z"]?["O"])
     }
 
-    /// 29.0: MP2 with little memory in cc-pV6Z (i functions)
+    /// 29.0: MP2 with little memory
     func testMP2WithLittleMemory() throws {
-        let out = try Fixtures.output("ne-mp2-ccpv6z.json")
-        XCTAssertEqual(out.basis?.functions, 140)
-        XCTAssertEqual(out.basis?.maxL, 6)
+        let out = try Fixtures.output("h2o-mp2-ccpvtz-100mb.json")
+        XCTAssertEqual(out.basis?.functions, 58)
         let c = try XCTUnwrap(out.correlated)
         XCTAssertEqual(c.page, .mollerPlesset)
         XCTAssertEqual(c.integralPasses, 1)
@@ -375,7 +374,7 @@ final class Version29Tests: XCTestCase {
         let e = try XCTUnwrap(out.estimate?.correlated)
         XCTAssertEqual(e.integralPasses, 1)
         XCTAssertNil(e.determinants)
-        XCTAssertLessThan(e.memoryMB, 2048)
+        XCTAssertLessThan(e.memoryMB, 100)
         // the other codes have no passes
         XCTAssertNil(try Fixtures.output("h2o-mp6-sto3g.json").correlated?.integralPasses)
     }

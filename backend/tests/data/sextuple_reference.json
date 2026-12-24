@@ -96,7 +96,7 @@
    "basis": "cc-pV5Z",
    "method": "HF",
    "reference": "RHF",
-   "long": false,
+   "long": true,
    "functions": 153,
    "scf": -1777.8481035316527,
    "energy": -1777.8481035316527
@@ -107,7 +107,7 @@
    "basis": "aug-cc-pV5Z",
    "method": "HF",
    "reference": "RHF",
-   "long": false,
+   "long": true,
    "functions": 202,
    "scf": -758.2148559783086,
    "energy": -758.2148559783086
@@ -118,7 +118,7 @@
    "basis": "cc-pV6Z",
    "method": "CCSD",
    "reference": "RHF",
-   "long": false,
+   "long": true,
    "functions": 182,
    "scf": -1.1336192363729853,
    "energy": -1.1743456549486306
@@ -145,6 +145,160 @@
    "scf": -128.54706208731187,
    "energy": -128.54706208731187
   },
+  "energy H2 aug-cc-pV6Z CCSD RHF": {
+   "kind": "energy",
+   "system": "H2",
+   "basis": "aug-cc-pV6Z",
+   "method": "CCSD",
+   "reference": "RHF",
+   "long": true,
+   "functions": 254,
+   "scf": -1.1336202602632053,
+   "energy": -1.174359955943851
+  },
+  "energy B aug-cc-pCV6Z MP2 ROHF": {
+   "kind": "energy",
+   "system": "B",
+   "basis": "aug-cc-pCV6Z",
+   "method": "MP2",
+   "reference": "ROHF",
+   "long": true,
+   "functions": 279,
+   "scf": -24.529133930373845,
+   "energy": -24.631375489925585
+  },
+  "energy Ne cc-pCV6Z MP2 RHF": {
+   "kind": "energy",
+   "system": "Ne",
+   "basis": "cc-pCV6Z",
+   "method": "MP2",
+   "reference": "RHF",
+   "long": true,
+   "functions": 230,
+   "scf": -128.54706113635834,
+   "energy": -128.92684103706262
+  },
+  "energy Ne aug-cc-pV6Z CCSD RHF": {
+   "kind": "energy",
+   "system": "Ne",
+   "basis": "aug-cc-pV6Z",
+   "method": "CCSD",
+   "reference": "RHF",
+   "long": true,
+   "functions": 189,
+   "scf": -128.54706208731187,
+   "energy": -128.90450924719588
+  },
+  "energy N aug-cc-pCV6Z MP2 UHF": {
+   "kind": "energy",
+   "system": "N",
+   "basis": "aug-cc-pCV6Z",
+   "method": "MP2",
+   "reference": "UHF",
+   "long": true,
+   "functions": 279,
+   "scf": -54.404537767509396,
+   "energy": -54.570052916324855
+  },
+  "energy Ar aug-cc-pCV6Z HF RHF": {
+   "kind": "energy",
+   "system": "Ar",
+   "basis": "aug-cc-pCV6Z",
+   "method": "HF",
+   "reference": "RHF",
+   "long": true,
+   "functions": 324,
+   "scf": -526.8174842987256,
+   "energy": -526.8174842987256
+  },
+  "energy S aug-cc-pV6Z MP2 UHF": {
+   "kind": "energy",
+   "system": "S",
+   "basis": "aug-cc-pV6Z",
+   "method": "MP2",
+   "reference": "UHF",
+   "long": true,
+   "functions": 193,
+   "scf": -397.5133522230112,
+   "energy": -397.89044681483654
+  },
+  "energy Zn aug-cc-pV5Z HF RHF": {
+   "kind": "energy",
+   "system": "Zn",
+   "basis": "aug-cc-pV5Z",
+   "method": "HF",
+   "reference": "RHF",
+   "long": true,
+   "functions": 202,
+   "scf": -1777.8481036293588,
+   "energy": -1777.8481036293588
+  },
+  "energy BH cc-pCV6Z MP2 RHF": {
+   "kind": "energy",
+   "system": "BH",
+   "basis": "cc-pCV6Z",
+   "method": "MP2",
+   "reference": "RHF",
+   "long": true,
+   "functions": 321,
+   "scf": -25.131625212290974,
+   "energy": -25.261520060867504
+  },
+  "energy BH aug-cc-pV6Z HF RHF": {
+   "kind": "energy",
+   "system": "BH",
+   "basis": "aug-cc-pV6Z",
+   "method": "HF",
+   "reference": "RHF",
+   "long": true,
+   "functions": 316,
+   "scf": -25.131630094770223,
+   "energy": -25.131630094770223
+  },
+  "energy HF cc-pV6Z CCSD RHF": {
+   "kind": "energy",
+   "system": "HF",
+   "basis": "cc-pV6Z",
+   "method": "CCSD",
+   "reference": "RHF",
+   "long": true,
+   "functions": 231,
+   "scf": -100.07074793031023,
+   "energy": -100.4255495305491
+  },
+  "energy HCl cc-pV6Z HF RHF": {
+   "kind": "energy",
+   "system": "HCl",
+   "basis": "cc-pV6Z",
+   "method": "HF",
+   "reference": "RHF",
+   "long": true,
+   "functions": 235,
+   "scf": -460.11272951745,
+   "energy": -460.11272951745
+  },
+  "energy N2 cc-pV6Z MP2 RHF": {
+   "kind": "energy",
+   "system": "N2",
+   "basis": "cc-pV6Z",
+   "method": "MP2",
+   "reference": "RHF",
+   "long": true,
+   "functions": 280,
+   "scf": -108.99308583797252,
+   "energy": -109.48747957427422
+  },
+  "energy H2O cc-pV6Z MP2 RHF": {
+   "kind": "energy",
+   "system": "H2O",
+   "basis": "cc-pV6Z",
+   "method": "MP2",
+   "reference": "RHF",
+   "long": true,
+   "functions": 322,
+   "scf": -76.06740702191121,
+   "energy": -76.40532573631577
+  },
   "gradient H2-stretched cc-pV6Z HF": {
    "kind": "gradient",
    "system": "H2-stretched",
@@ -159,6 +313,182 @@
     -0.00909845330850953,
     0.018196906617018005,
     0.08188607977657292
+   ]
+  },
+  "gradient H2-stretched cc-pV6Z MP2": {
+   "kind": "gradient",
+   "system": "H2-stretched",
+   "basis": "cc-pV6Z",
+   "method": "MP2",
+   "long": true,
+   "energy": -1.149915356869464,
+   "gradient": [
+    0.008710449039289206,
+    -0.017420898075114682,
+    -0.0783940413458123,
+    -0.008710449039276216,
+    0.01742089807523184,
+    0.07839404134564038
+   ]
+  },
+  "gradient H2-stretched cc-pV6Z CCSD": {
+   "kind": "gradient",
+   "system": "H2-stretched",
+   "basis": "cc-pV6Z",
+   "method": "CCSD",
+   "long": true,
+   "energy": -1.1585849493548552,
+   "gradient": [
+    0.008014865446828667,
+    -0.016029730886983506,
+    -0.07213378896516665,
+    -0.008014865446799899,
+    0.016029730886939708,
+    0.07213378896507433
+   ]
+  },
+  "gradient BH cc-pV6Z HF": {
+   "kind": "gradient",
+   "system": "BH",
+   "basis": "cc-pV6Z",
+   "method": "HF",
+   "long": true,
+   "energy": -25.131621613979704,
+   "gradient": [
+    -5.997154289500177e-17,
+    -5.290497045768726e-17,
+    -0.004966661023525831,
+    5.997154289452056e-17,
+    5.29049704569552e-17,
+    0.004966661023527719
+   ]
+  },
+  "gradient N2 cc-pV6Z HF": {
+   "kind": "gradient",
+   "system": "N2",
+   "basis": "cc-pV6Z",
+   "method": "HF",
+   "long": true,
+   "energy": -108.99308583797252,
+   "gradient": [
+    2.6378205315865206e-17,
+    6.948606940095105e-17,
+    -0.10832811688323396,
+    -2.6378205313239877e-17,
+    -6.948606904875305e-17,
+    0.10832811688321975
+   ]
+  },
+  "hessian H2-stretched cc-pV6Z": {
+   "kind": "hessian",
+   "system": "H2-stretched",
+   "basis": "cc-pV6Z",
+   "long": true,
+   "hessian": [
+    [
+     0.048911768877262674,
+     -0.001529654748049376,
+     -0.006883446366097078,
+     -0.048911768877265616,
+     0.0015296547889679848,
+     0.006883446550354527
+    ],
+    [
+     -0.001529654788968127,
+     0.051206250978205914,
+     0.013766892732197555,
+     0.0015296547480492702,
+     -0.05120625097821288,
+     -0.013766892732444413
+    ],
+    [
+     -0.006883446550354895,
+     0.013766892732444608,
+     0.11009795877698875,
+     0.0068834463660878975,
+     -0.01376689273217617,
+     -0.11009795877696898
+    ],
+    [
+     -0.048911768877265616,
+     0.0015296547480492702,
+     0.0068834463660878975,
+     0.04891176887726506,
+     -0.001529654748049246,
+     -0.006883446366096793
+    ],
+    [
+     0.0015296547889679848,
+     -0.05120625097821288,
+     -0.01376689273217617,
+     -0.0015296547889679987,
+     0.05120625097820308,
+     0.01376689273219614
+    ],
+    [
+     0.006883446550354527,
+     -0.013766892732444413,
+     -0.11009795877696898,
+     -0.006883446550354409,
+     0.013766892732442818,
+     0.11009795877697262
+    ]
+   ]
+  },
+  "hessian BH cc-pV6Z": {
+   "kind": "hessian",
+   "system": "BH",
+   "basis": "cc-pV6Z",
+   "long": true,
+   "hessian": [
+    [
+     0.002132622298149811,
+     -7.472954121190183e-16,
+     -5.5225613063516786e-17,
+     -0.002132622298757769,
+     6.886031975202193e-16,
+     5.522556644251541e-17
+    ],
+    [
+     -6.886031975204465e-16,
+     0.002132622298205211,
+     -8.022289468076675e-17,
+     7.472954121191698e-16,
+     -0.0021326222987594345,
+     8.022232081252035e-17
+    ],
+    [
+     -5.5225566469173585e-17,
+     -8.022232083514567e-17,
+     0.2032351346111656,
+     5.522558304575677e-17,
+     8.022278970880998e-17,
+     -0.20323513463122422
+    ],
+    [
+     -0.002132622298757769,
+     7.472954121191698e-16,
+     5.522558304575677e-17,
+     0.0021326222987598786,
+     -7.28814196413159e-16,
+     -5.52256130391611e-17
+    ],
+    [
+     6.886031975202193e-16,
+     -0.0021326222987594345,
+     8.022278970880998e-17,
+     -7.214695700731632e-16,
+     0.0021326222987571586,
+     -8.022289466043307e-17
+    ],
+    [
+     5.522556644251541e-17,
+     8.022232081252035e-17,
+     -0.20323513463122422,
+     -5.522556643452839e-17,
+     -8.022232082526361e-17,
+     0.2032351346111303
+    ]
    ]
   },
   "orbitals N aug-cc-pV6Z": {
@@ -490,6 +820,21 @@
     ]
    }
   },
+  "series C": {
+   "kind": "series",
+   "system": "C",
+   "multiplicity": 3,
+   "energies": {
+    "cc-pVXZ": [
+     -37.69367664529944,
+     -37.69372956304059
+    ],
+    "aug-cc-pVXZ": [
+     -37.69368995020143,
+     -37.6937323221736
+    ]
+   }
+  },
   "series N": {
    "kind": "series",
    "system": "N",
@@ -520,6 +865,21 @@
     ]
    }
   },
+  "series F": {
+   "kind": "series",
+   "system": "F",
+   "multiplicity": 2,
+   "energies": {
+    "cc-pVXZ": [
+     -99.41604563303056,
+     -99.41626664053737
+    ],
+    "aug-cc-pVXZ": [
+     -99.41608754295191,
+     -99.41627850903416
+    ]
+   }
+  },
   "series Ne": {
    "kind": "series",
    "system": "Ne",
@@ -543,6 +903,36 @@
     ]
    }
   },
+  "series Al": {
+   "kind": "series",
+   "system": "Al",
+   "multiplicity": 2,
+   "energies": {
+    "cc-pVXZ": [
+     -241.880741031627,
+     -241.88080156140614
+    ],
+    "aug-cc-pVXZ": [
+     -241.88075089871222,
+     -241.88080510028894
+    ]
+   }
+  },
+  "series Si": {
+   "kind": "series",
+   "system": "Si",
+   "multiplicity": 3,
+   "energies": {
+    "cc-pVXZ": [
+     -288.85881438256035,
+     -288.8589082711345
+    ],
+    "aug-cc-pVXZ": [
+     -288.8588247177946,
+     -288.85891103023397
+    ]
+   }
+  },
   "series P": {
    "kind": "series",
    "system": "P",
@@ -555,6 +945,36 @@
     "aug-cc-pVXZ": [
      -340.7191600394111,
      -340.71925058836587
+    ]
+   }
+  },
+  "series S": {
+   "kind": "series",
+   "system": "S",
+   "multiplicity": 3,
+   "energies": {
+    "cc-pVXZ": [
+     -397.5131598057566,
+     -397.5133309636588
+    ],
+    "aug-cc-pVXZ": [
+     -397.51320731181096,
+     -397.5133522230112
+    ]
+   }
+  },
+  "series Cl": {
+   "kind": "series",
+   "system": "Cl",
+   "multiplicity": 2,
+   "energies": {
+    "cc-pVXZ": [
+     -459.4897125925625,
+     -459.48989664594603
+    ],
+    "aug-cc-pVXZ": [
+     -459.489744918164,
+     -459.489911744967
     ]
    }
   },

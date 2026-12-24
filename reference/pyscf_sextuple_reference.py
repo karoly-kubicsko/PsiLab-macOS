@@ -48,8 +48,8 @@ SYSTEMS = {
 ENERGIES = [
     ("He", "aug-cc-pV6Z", "CCSD", "RHF", False), ("Be", "cc-pV6Z", "CCSD", "RHF", False), ("B", "cc-pV6Z", "MP2", "UHF", False),
     ("N", "cc-pV6Z", "MP2", "ROHF", False), ("N", "cc-pV6Z", "HF", "UHF", False), ("Ne", "cc-pV6Z", "MP2", "RHF", False),
-    ("S", "cc-pV6Z", "HF", "ROHF", False), ("Ar", "cc-pV6Z", "HF", "RHF", False), ("Zn", "cc-pV5Z", "HF", "RHF", False),
-    ("Sc3+", "aug-cc-pV5Z", "HF", "RHF", False), ("H2", "cc-pV6Z", "CCSD", "RHF", False), ("H2", "cc-pV6Z", "MP2", "RHF", False),
+    ("S", "cc-pV6Z", "HF", "ROHF", False), ("Ar", "cc-pV6Z", "HF", "RHF", False), ("Zn", "cc-pV5Z", "HF", "RHF", True),
+    ("Sc3+", "aug-cc-pV5Z", "HF", "RHF", True), ("H2", "cc-pV6Z", "CCSD", "RHF", True), ("H2", "cc-pV6Z", "MP2", "RHF", False),
     ("Ne", "aug-cc-pV6Z", "HF", "RHF", False),
     ("H2", "aug-cc-pV6Z", "CCSD", "RHF", True), ("B", "aug-cc-pCV6Z", "MP2", "ROHF", True), ("Ne", "cc-pCV6Z", "MP2", "RHF", True),
     ("Ne", "aug-cc-pV6Z", "CCSD", "RHF", True), ("N", "aug-cc-pCV6Z", "MP2", "UHF", True), ("Ar", "aug-cc-pCV6Z", "HF", "RHF", True),
@@ -59,7 +59,7 @@ ENERGIES = [
 ]
 GRADIENTS = [("H2-stretched", "cc-pV6Z", "HF", False), ("H2-stretched", "cc-pV6Z", "MP2", True), ("H2-stretched", "cc-pV6Z", "CCSD", True),
              ("BH", "cc-pV6Z", "HF", True), ("N2", "cc-pV6Z", "HF", True)]  # N2: i functions on two atoms
-HESSIANS = [("H2-stretched", "cc-pV6Z", False), ("BH", "cc-pV6Z", True)]
+HESSIANS = [("H2-stretched", "cc-pV6Z", True), ("BH", "cc-pV6Z", True)]
 SERIES = {"H": 2, "He": 1, "B": 2, "C": 3, "N": 4, "O": 3, "F": 2, "Ne": 1, "Al": 2, "Si": 3, "P": 4, "S": 3, "Cl": 2, "Ar": 1}
 
 
@@ -176,12 +176,16 @@ def main():
     ap.add_argument("--only", nargs="*", default=[])
     args = ap.parse_args()
     stored = json.loads(OUT.read_text())["cases"] if OUT.exists() else {}
-    cases, worst = dict(stored), 0.0
+    cases, worst, done, missing = dict(stored), 0.0, 0, []
     for key, f, a in tasks():
         if not all(w in key.split() for w in args.only):
             continue
         r = f(*a)
-        diff = max((abs(x - y) for x, y in zip(numbers(r), numbers(stored[key]))), default=0.0) if key in stored else float("nan")
+        done += 1
+        old = numbers(stored.get(key, {}))
+        if len(old) != len(numbers(r)):  # not stored, or stored with other contents
+            missing.append(key)
+        diff = max((abs(x - y) for x, y in zip(numbers(r), old)), default=0.0)
         worst = max(worst, diff if args.check else 0.0)
         print(f"{key:45s} {r.get('energy', 0.0):18.10f}  difference from the stored values {diff:.1e}", flush=True)
         cases[key] = r
@@ -190,9 +194,9 @@ def main():
             OUT.write_text(json.dumps({"program": "PySCF " + rr.pyscf.__version__, "generated_by": "reference/pyscf_sextuple_reference.py",
                                        "cases": {k: cases[k] for k in order if k in cases}}, indent=1) + "\n")
     if args.check:
-        print(f"largest difference: {worst:.1e}")
-        return 0 if worst < 1e-7 else 1
-    return 0
+        print(f"{done} cases, largest difference: {worst:.1e}" + (f"; not in the stored file: {missing}" if missing else ""))
+        return 0 if done and not missing and worst < 1e-7 else 1
+    return 0 if done else 1
 
 
 if __name__ == "__main__":

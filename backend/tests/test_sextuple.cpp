@@ -95,6 +95,7 @@ static const std::map<std::string, System>& systems() {
         {"N2", {0, 1, {{"N", {0, 0, 0}}, {"N", {0, 0, 1.0977}}}}},
         {"H2O", {0, 1, {{"O", {0, 0, 0}}, {"H", {0.75695033, 0, 0.58588228}}, {"H", {-0.75695033, 0, 0.58588228}}}}},
         {"NH2", {0, 2, {{"N", {0, 0, 0}}, {"H", {0, 0.8, 0.6}}, {"H", {0, -0.8, 0.6}}}}},
+        {"NH", {0, 3, {{"N", {0, 0, 0}}, {"H", {0, 0, 1.0362}}}}},
         {"LiH", {0, 1, {{"Li", {0, 0, 0}}, {"H", {0, 0, 1.5949}}}}},
     };
     return s;
@@ -435,17 +436,20 @@ static void test_mp2_code() {
     CHECK(low["error"].is_null() && low["correlated"]["integralPasses"] == 1 && low["estimate"]["correlated"]["integralPasses"] == 1);
     CHECK(low["estimate"]["correlated"]["feasible"] == true && low["estimate"]["correlated"]["memoryMB"].get<double>() < 100);
     CHECK(contains(low["report"], "with little memory"));
+    CHECK(!low["correlated"].is_null() && low["correlated"]["method"] == "MP2");
     in["fciMemoryMB"] = 6000;
     const json full = run(in);
     CHECK(!full["correlated"].contains("integralPasses") && !full["estimate"]["correlated"].contains("integralPasses"));
     check_max("NH2 ROMP2/cc-pVTZ with 100 MB and with 6 GB", std::fabs(final_energy(low) - final_energy(full)), 1e-10);
+    in = input_of("NH", "cc-pVTZ", "MP2", "ROHF");
     in["job"] = "opt";
     const json opt_full = run(in);
     in["fciMemoryMB"] = 100;
     const json opt_low = run(in);
+    CHECK(opt_low["estimate"]["correlated"]["integralPasses"] == 1 && !opt_full["estimate"]["correlated"].contains("integralPasses"));
     CHECK(opt_full["error"].is_null() && opt_low["error"].is_null());
     if (opt_low["error"].is_null() && opt_full["error"].is_null())
-        check_max("NH2 ROMP2/cc-pVTZ optimised with numerical gradients (100 MB) and analytic ones",
+        check_max("NH ROMP2/cc-pVTZ optimised with numerical gradients (100 MB) and analytic ones",
                   std::fabs(opt_low["job"]["finalEnergy"].get<double>() - opt_full["job"]["finalEnergy"].get<double>()), 2e-7);
 }
 
@@ -482,11 +486,11 @@ static void test_jobs(bool long_cases) {
     std::printf("-- jobs with sextuple-zeta sets\n");
     // H2/cc-pV6Z, R_e and wavenumber against the 5Z values and the Hartree-Fock limit (R_e = 1.386 bohr, 4580 cm^-1)
     json in = input_of("H2", "cc-pV6Z", long_cases ? "CCSD" : "HF");
-    in["job"] = "opt+freq";
+    in["job"] = long_cases ? "opt+freq" : "opt";
     const json r = run(in);
     CHECK(r["error"].is_null());
     if (r["error"].is_null()) {
-        CHECK(r["job"]["converged"] == true || r["job"]["optimization"]["converged"] == true);
+        CHECK(r["optimization"]["converged"] == true && r["job"]["termination"] == "normal");
         in["basis"] = "cc-pV5Z";
         const json five = run(in);
         CHECK(r["job"]["finalEnergy"].get<double>() < five["job"]["finalEnergy"].get<double>());
@@ -512,6 +516,11 @@ int main(int argc, char** argv) {
     try {
         const json cases = json::parse(read_file(std::string(PSILAB_TEST_DATA_DIR) + "/sextuple_reference.json"))["cases"];
         const auto start = Clock::now();
+        // the numbers of cases of the reference script: a missing case must not be passed over
+        std::map<std::string, int> count;
+        for (const auto& item : cases.items()) ++count[item.value()["kind"].get<std::string>() + (item.value().value("long", false) ? " long" : "")];
+        CHECK((count == std::map<std::string, int>{{"energy", 10}, {"energy long", 17}, {"gradient", 1}, {"gradient long", 4}, {"hessian long", 2},
+                                                   {"orbitals", 1}, {"series", 14}}));
         if (!long_cases) {
             test_files();
             test_function_values(cases["orbitals N aug-cc-pV6Z"]);
