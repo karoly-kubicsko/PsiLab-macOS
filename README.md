@@ -2672,7 +2672,8 @@ H takes the aug-cc-pVXZ functions)
   of all, because displaced geometries have less symmetry; for the same reason the estimate counts their determinants.
 - **Nearly symmetric geometries** (rounded coordinates), lowest state: the search uses the group that holds within 10⁻³ bohr. An energy
   ends there if the small integrals between the representations change it by less than 10⁻¹⁰ E_h (second-order estimate, printed).
-  Otherwise, and for gradients and Hessians, the last iterations use all integrals in the group that holds exactly.
+  Otherwise, and for gradients and Hessians, the last iterations use all integrals in the group that holds exactly. Their residual
+  limit follows the distance to the next state, so that a nearly degenerate partner cannot change the energy by more than 10⁻¹⁰ E_h.
 - **Derivatives.** The one- and two-particle densities and transition densities come from the same intermediates as σ. A displacement
   or an electric field changes the representation; each part of the response (H − E) cˣ = −(Hˣ − Eˣ) c is solved in its own
   representation (only the linearly independent equations, as many as there are symmetry-adapted displacements), for the lowest

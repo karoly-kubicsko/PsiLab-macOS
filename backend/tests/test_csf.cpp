@@ -567,6 +567,20 @@ static void test_near_symmetry() {
             CHECK(sp.fci->group == "C2v" && (moved < 1e-7 || sp.fci->asymmetry > 0.4 * moved));
             if (moved > 1e-5) CHECK(!g.point.fci->exact_group.empty());
         }
+    // Rounded coordinates of rings in degenerate states: a partner 2e-8 to 2e-7 E_h higher in another representation of C2v (H3 with
+    // 4 A, H5+ with 1.5 A and H5 with 3 A), with which the rounding mixes the state. Charge, multiplicity, reference; atoms
+    const json rings = json::parse(R"([
+        [[0, 2, "ROHF"], [["H", 1.525, -0.417, 1.383], ["H", -1.785, 1.601, 0.398], ["H", -1.181, -2.078, -1.05]]],
+        [[1, 1, "RHF"], [["H", -0.73608, 0.06166, 2.07307], ["H", 0.13816, -0.73198, 1.14795], ["H", -0.29793, -0.44844, -0.25897], ["H", -1.44169, 0.52044, -0.20338], ["H", -1.71248, 0.83569, 1.2379]]],
+        [[0, 2, "UHF"], [["H", -0.43414, -0.58454, 1.71045], ["H", 2.41967, -0.02418, 0.9744], ["H", 2.80388, -0.79314, -1.89981], ["H", 0.18753, -1.82874, -2.94012], ["H", -1.81368, -1.69982, -0.70885]]]
+    ])");
+    for (const json& c : rings) {
+        const Molecule ring = molecule_of(c[1], c[0][0], "ring");
+        ElectronicOptions r = options_of(c[0][2], c[0][1]);
+        const double csf = run_single_point(ring, basis_of(ring, "STO-3G"), "FCI", r).energy;
+        r.full_ci.algorithm = "determinants";
+        check_near("ring of " + std::to_string(ring.atoms.size()) + " H atoms, rounded", csf, run_single_point(ring, basis_of(ring, "STO-3G"), "FCI", r).energy, 1e-9);
+    }
     // a chosen representation needs an exactly symmetric geometry; a wrong name lists the right ones
     Molecule m = molecule_of(water, 0, "H2O");
     m.atoms[1].position[1] += 1e-4;

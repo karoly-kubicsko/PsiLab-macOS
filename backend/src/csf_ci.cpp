@@ -1424,7 +1424,8 @@ CSFResult run_fci_csf(const MOIntegrals& mo, const CSFSymmetry& symmetry, int na
                         last.more.push_back(std::move(c));
                     }
                 }
-                last.tol = opt.residual_tol;
+                // a state at a small distance `gap` mixes in with residual^2 / gap: below 1e-10 E_h
+                last.tol = std::min(opt.residual_tol, std::max(1.0e-9, std::sqrt(1.0e-10 * std::max(gap, 0.0))));
                 last.subspace = subspace;
                 last.energy = best[first].energy;
                 FCIResultGeneral other = best[first].r;  // the iterations of a partner count only if it is the lower one

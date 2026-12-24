@@ -209,8 +209,9 @@ def state_energies(charge, multiplicity, basis, group, atoms):
         solver = (fci.direct_spin0_symm if singlet else fci.direct_spin1_symm).FCI(mol)
         solver.wfnsym, solver.orbsym = int(p), parity
         fci.addons.fix_spin_(solver, shift=0.5, ss=S * (S + 1))
-        solver.conv_tol, solver.max_cycle, solver.max_space, solver.nroots = 1e-12, 300, 20, 1 if na * nb > 10 ** 6 else 3
+        solver.conv_tol, solver.max_cycle, solver.max_space, solver.nroots = 1e-12, 400, 40, 1 if na * nb > 10 ** 6 else 3
         e, c = solver.kernel(h, g, n, nelec, ecore=mol.energy_nuc())
+        assert np.all(solver.converged), f"{name}: the iterations did not converge"
         e, c = (e, c) if solver.nroots > 1 else ([e], [c])
         good = [float(x) for x, v in zip(e, c) if abs(s_squared(v, n, nelec) - S * (S + 1)) < 1e-4]
         energies[name] = min(good)
