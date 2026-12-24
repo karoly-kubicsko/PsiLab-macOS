@@ -323,7 +323,8 @@ int main() {
         CHECK(contains(error_of(with({{"scan", "2 1 3 S 4 30"}, {"scanStart", 100.0}})), "angles must stay between"));
         CHECK(contains(error_of(with({{"scan", "1 2 S 4 -0.2"}})), "bonds must stay between"));
         CHECK(contains(error_of({{"molecule", "LiH"}, {"job", "scan"}, {"scan", "2 1 3 S 2 10"}}), "does not exist"));
-        CHECK(contains(error_of(with({{"method", "CCSDTQ"}, {"scan", "1 2 S 2 0.05"}})), "not possible"));
+        // 29.0: refused because of the memory (aug-cc-pVTZ); until 28.0 CCSDTQ scans of H2O in every basis set
+        CHECK(contains(error_of(with({{"method", "CCSDTQ"}, {"basis", "aug-cc-pVTZ"}, {"scan", "1 2 S 2 0.05"}})), "not possible"));
         const json e = run(with({{"scan", "2 1 3 S 8 5.0"}, {"estimateOnly", true}}));
         CHECK(e["error"].is_null());
         const json& st = e["job"]["estimate"]["steps"][0];

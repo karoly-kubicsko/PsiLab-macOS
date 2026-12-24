@@ -1,0 +1,738 @@
+// ΨLab 29.0: tests of the string-based methods (string_vectors.h, string_methods.h), of the choice between them and
+// the spin-orbital engine (method_choice.h), of all their derivatives, and of the Hessian from energies (hessian.h).
+// Groups of psilab_so_tests: "strings" (all of these) and "strings-long" (CTest label long).
+//  - the operations on random vectors: transpose of the product, <x|H|y> from H y and from the densities, the parts
+//    of H, closed-shell and general kernels, 1 and 3 threads;
+//  - energies, Moller-Plesset orders and norms of the amplitudes of every rank against the determinant-space references
+//    of reference/so_brute_force.py (string_reference.json): MP2 ... MP6, CI-n, QCI-n, CC-n for n = 2 ... 6, RHF, UHF,
+//    ROHF; CI-n = CC-n = Full-CI for 5 and 6 electrons;
+//  - energies, components, norms, densities and second-order responses against the spin-orbital engine;
+//  - size consistency at 100 Å;
+//  - analytic gradients and Hessians of the new methods against finite differences;
+//  - the Hessian from energies against the analytic one;
+//  - the choice of the code, the estimates, the notes and refusals; cancellation; every job type.
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <map>
+#include <random>
+#include <set>
+
+#include "psilab/constants.h"
+#include "psilab/gradient.h"
+#include "psilab/helpers.h"
+#include "psilab/hessian.h"
+#include "psilab/job.h"
+#include "psilab/method_choice.h"
+#include "psilab/psilab_api.h"
+#include "psilab/string_methods.h"
+#include "psilab/string_vectors.h"
+#include "so_test_helpers.h"
+
+namespace {
+
+using namespace psilab::strings;
+
+void check(const std::string& name, bool ok) {
+    ++g_checks;
+    if (!ok) ++g_failures;
+    std::printf("%s %s\n", ok ? "ok  " : "FAIL", name.c_str());
+}
+
+bool contains(const std::string& s, const std::string& part) { return s.find(part) != std::string::npos; }
+
+using Clock = std::chrono::steady_clock;
+double seconds_of(Clock::time_point t0) { return std::chrono::duration<double>(Clock::now() - t0).count(); }
+
+// ---- operations ---------------------------------------------------------------------------------------------------
+
+// Symmetric in p <-> q, r <-> s; (pq|rs) of one spin also in pq <-> rs
+double model_integral(int a, int b, std::size_t p, std::size_t q, std::size_t r, std::size_t s) {
+    auto pair = [](int spin, std::size_t x, std::size_t y) {
+        const double u = static_cast<double>(std::min(x, y)), v = static_cast<double>(std::max(x, y));
+        return std::cos(1.3 * u + 0.7 * v * v + 0.4 * spin) + 0.2 * u;
+    };
+    return pair(a, p, q) * pair(b, r, s);
+}
+
+void test_operations() {
+    std::printf("-- operations on vectors of determinants\n");
+    std::mt19937 rng(29);
+    std::normal_distribution<double> normal;
+    struct Case {
+        int occ[2], vir[2];
+        bool closed;
+    };
+    for (const Case& c : {Case{{3, 2}, {3, 4}, false}, Case{{3, 3}, {3, 3}, true}, Case{{2, 0}, {3, 4}, false}, Case{{4, 1}, {2, 5}, false}}) {
+        const std::string label = strprintf("%d+%d electrons, %d+%d virtual%s: ", c.occ[0], c.occ[1], c.vir[0], c.vir[1], c.closed ? ", closed shell" : "");
+        const StringSpaces sp(c.occ, c.vir, 6, c.closed, 3), one(c.occ, c.vir, 6, c.closed, 1), general(c.occ, c.vir, 6, false, 2);
+        const int top = sp.max_rank();
+        auto random = [&](int lo, int hi) {
+            StringVector v(sp, lo, hi);
+            for (double& x : v.data()) x = normal(rng);
+            if (c.closed) v.mirror();
+            return v;
+        };
+        auto in = [&](const StringSpaces& other, const StringVector& v) {
+            StringVector u(other, v.lo(), v.hi());
+            u.data() = v.data();
+            return u;
+        };
+        auto difference = [](const StringVector& x, const StringVector& y) {
+            double d = 0.0;
+            for (std::size_t i = 0; i < x.size(); ++i) d = std::max(d, std::fabs(x.data()[i] - y.data()[i]));
+            return d;
+        };
+        Matrix h[2];
+        for (int s = 0; s < 2; ++s) {
+            const std::size_t n = static_cast<std::size_t>(c.occ[s] + c.vir[s]);
+            h[s] = Matrix(n, n);
+            for (std::size_t p = 0; p < n; ++p)
+                for (std::size_t q = 0; q < n; ++q) h[s](p, q) = std::sin(0.9 * static_cast<double>((p + 1) * (q + 1)) + (c.closed ? 0 : s));
+        }
+        const bool closed = c.closed;
+        const IntegralFunction g = [closed](int a, int b, std::size_t p, std::size_t q, std::size_t r, std::size_t s) {
+            return closed ? model_integral(0, 0, p, q, r, s) : model_integral(a, b, p, q, r, s);
+        };
+        const StringIntegrals I = string_integrals(sp, h, g), I1 = string_integrals(one, h, g), IG = string_integrals(general, h, g);
+        const auto unit = [](int, int) { return 1.0; };
+        // <z|x y> = <y+ z|x>
+        double worst = 0.0, threads = 0.0, kernels = 0.0;
+        for (int lo = 0; lo <= std::min(2, top); ++lo)
+            for (int hi = std::max(lo, 1); hi <= top; ++hi) {
+                const StringVector x = random(lo, hi), y = random(0, top), z = random(0, top);
+                StringVector p(sp, 0, top), q(sp, lo, hi);
+                add_product(p, x, y, unit, 0, top);
+                add_contraction(q, y, z, unit, lo, hi);
+                worst = std::max(worst, std::fabs(p.dot(z) - q.dot(x)) / (1.0 + std::fabs(p.dot(z))));
+                StringVector p1(one, 0, top), pg(general, 0, top), qg(general, lo, hi);
+                add_product(p1, in(one, x), in(one, y), unit, 0, top);
+                threads = std::max(threads, difference(p, p1));
+                add_product(pg, in(general, x), in(general, y), unit, 0, top);
+                add_contraction(qg, in(general, y), in(general, z), unit, lo, hi);
+                kernels = std::max({kernels, difference(p, pg), difference(q, qg)});
+            }
+        check_small(label + "<z|x y> - <y+ z|x>", worst, 1e-12);
+        // H and its parts
+        double energy = 0.0, parts = 0.0;
+        for (const Part part : {Part::Full, Part::Fock, Part::Fluctuation, Part::Lowering, Part::Raising})
+            for (int xhi = 1; xhi <= top; ++xhi)
+                for (int yhi = 1; yhi <= top; ++yhi) {
+                    const StringVector x = random(xhi / 2, xhi), y = random(0, yhi);
+                    StringVector hx(sp, 0, yhi), h1(one, 0, yhi), hg(general, 0, yhi), ty(sp, xhi / 2, xhi);
+                    add_apply(hx, part, I, x);
+                    add_apply(h1, part, I1, in(one, x));
+                    add_apply(hg, part, IG, in(general, x));
+                    threads = std::max(threads, difference(hx, h1));
+                    kernels = std::max(kernels, difference(hx, hg));
+                    add_apply(ty, transposed(part), I, y);
+                    const double e = hx.dot(y);
+                    parts = std::max(parts, std::fabs(e - ty.dot(x)) / (1.0 + std::fabs(e)));
+                    if (xhi + yhi < top && xhi != yhi) continue;  // the densities of some combinations
+                    StringDensity D(sp);
+                    D.add(part, y, x);
+                    SODensities d;
+                    D.collect(d);
+                    double t = 0.0;
+                    for (int s = 0; s < 2; ++s)
+                        for (std::size_t a = 0; a < d.D[s].rows(); ++a)
+                            for (std::size_t b = 0; b < d.D[s].cols(); ++b) t += d.D[s](a, b) * h[s](a, b);
+                    const std::size_t na = static_cast<std::size_t>(d.n[0]), nb = static_cast<std::size_t>(d.n[1]);
+                    auto contract = [&](const std::vector<double>& G, std::size_t n, std::size_t m, int s1, int s2) {
+                        for (std::size_t a = 0; a < n; ++a)
+                            for (std::size_t b = 0; b < n; ++b)
+                                for (std::size_t r = 0; r < m; ++r)
+                                    for (std::size_t s = 0; s < m; ++s) t += G[((a * n + b) * m + r) * m + s] * g(s1, s2, a, b, r, s);
+                    };
+                    contract(d.Gaa, na, na, 0, 0);
+                    contract(d.Gbb, nb, nb, 1, 1);
+                    contract(d.Gab, na, nb, 0, 1);
+                    energy = std::max(energy, std::fabs(t - e) / (1.0 + std::fabs(e)));
+                }
+        check_small(label + "<y|H x> - <H+ y|x>, every part of H", parts, 1e-12);
+        check_small(label + "<y|H|x> - Tr(D h) - Tr(G g), every part of H", energy, 1e-11);
+        {
+            const StringVector x = random(0, top);
+            StringVector full(sp, 0, top), sum(sp, 0, top);
+            add_apply(full, Part::Full, I, x);
+            add_apply(sum, Part::Fock, I, x);
+            add_apply(sum, Part::Fluctuation, I, x);
+            check_small(label + "H = H0 + V", difference(full, sum), 1e-11);
+            double low = 0.0;
+            for (int r = 2; r <= top; ++r) {
+                StringVector xr(sp, r, r), a(sp, r - 2, r - 2), b(sp, r - 2, r - 2);
+                xr.add(1.0, x);
+                add_apply(a, Part::Full, I, xr);
+                add_apply(b, Part::Lowering, I, xr);
+                low = std::max(low, difference(a, b));
+            }
+            check_small(label + "the lowering part of H", low, 1e-11);
+        }
+        check(label + "the same bits with 1 and 3 threads", threads == 0.0);
+        if (c.closed) check_small(label + "closed-shell kernels - general kernels", kernels, 1e-11);
+    }
+}
+
+// ---- references ------------------------------------------------------------------------------------------------------
+
+// Tolerances: E 1e-10 E_h (the plan of 29.0); norms 1e-8 (first order in the amplitudes, which converge to 1e-11).
+void test_references() {
+    std::printf("-- energies and amplitudes against the determinant-space references (string_reference.json)\n");
+    const json data = json::parse(read_file(std::string(PSILAB_TEST_DATA_DIR) + "/string_reference.json"));
+    std::set<std::string> seen;
+    double worst = 0.0;
+    for (const auto& c : data["cases"]) {
+        const std::string name = c["name"], ref = c["reference"], label = name + " " + ref + " ";
+        Molecule mol = molecule_from(c["atoms"], c["charge"].get<int>());
+        const BasisSet b = build_basis(mol, basis_name(c["basis_file"].get<std::string>()), "");
+        Reference r;
+        build_reference(r, mol, b, ref, c["multiplicity"].get<int>(), nullptr);
+        check_near(label + "SCF", r.scf.total_energy, c["scf"].get<double>(), 1e-9);
+        const double full = c["energies"]["Full-CI"].get<double>();
+        const int electrons = c["electrons"].get<int>();
+        for (auto it = c["energies"].begin(); it != c["energies"].end(); ++it) {
+            const std::string m = it.key();
+            if (m == "Full-CI") continue;
+            const SOResult x = run_string_method(m, r.H, ref, tight());
+            check_near(label + m, x.total_energy, it.value().get<double>(), 1e-10);
+            worst = std::max(worst, std::fabs(x.total_energy - it.value().get<double>()));
+            if (!x.converged) check(label + m + " converged", false);
+            seen.insert(m);
+            if (m == "MP6") {
+                double d = 0.0;
+                for (const auto& t : x.terms) d = std::max(d, std::fabs(t.value - c["mp_orders"][t.label].get<double>()));
+                check_small(label + "MP orders E(2) ... E(6)", d, 1e-10);
+            }
+            if (c["amplitude_norms"].contains(m)) {
+                double d = 0.0;
+                const auto& norms = c["amplitude_norms"][m];
+                for (std::size_t k = 0; k < norms.size(); ++k) d = std::max(d, std::fabs(x.amplitudes[k].norm - norms[k].get<double>()));
+                check_small(label + m + ": norms of the amplitudes of every rank", d, 1e-8);
+            }
+            const std::string family = m.substr(0, 2), excitations = m.substr(2);
+            const int n = excitations == "SDTQ56" ? 6 : (excitations == "SDTQ5" ? 5 : 0);
+            if ((family == "CI" || family == "CC") && n >= electrons)
+                check_near(label + m + " = Full-CI", x.total_energy, full, 1e-10);
+            if (m.rfind("QCISDTQ5", 0) == 0) std::printf("info %s%s - Full-CI %+.3e E_h (QCI is not exact)\n", label.c_str(), m.c_str(), x.total_energy - full);
+        }
+    }
+    std::printf("info largest deviation from a reference energy %.1e E_h\n", worst);
+    check("all 20 methods are compared", seen.size() == 20);
+}
+
+// ---- the spin-orbital engine --------------------------------------------------------------------------------------------
+
+// (pq|rs) symmetrised in p <-> q, r <-> s and, for one spin, pq <-> rs, minus its exchange counterpart (the same-spin
+// density is defined up to the antisymmetry of the integrals)
+double density_difference(const SODensities& a, const SODensities& b) {
+    double worst = 0.0;
+    auto at = [](std::size_t n, std::size_t m, std::size_t p, std::size_t q, std::size_t r, std::size_t s) { return ((p * n + q) * m + r) * m + s; };
+    auto symmetrised = [&](const std::vector<double>& G, std::size_t n, std::size_t m, bool same) {
+        std::vector<double> S(G.size());
+        for (std::size_t p = 0; p < n; ++p)
+            for (std::size_t q = 0; q < n; ++q)
+                for (std::size_t r = 0; r < m; ++r)
+                    for (std::size_t s = 0; s < m; ++s) {
+                        double v = G[at(n, m, p, q, r, s)] + G[at(n, m, q, p, r, s)] + G[at(n, m, p, q, s, r)] + G[at(n, m, q, p, s, r)];
+                        if (same) v = 0.5 * (v + G[at(n, m, r, s, p, q)] + G[at(n, m, s, r, p, q)] + G[at(n, m, r, s, q, p)] + G[at(n, m, s, r, q, p)]);
+                        S[at(n, m, p, q, r, s)] = 0.25 * v;
+                    }
+        return S;
+    };
+    for (int k = 0; k < 2; ++k) {
+        const std::size_t n = static_cast<std::size_t>(a.n[k]);
+        for (std::size_t p = 0; p < n; ++p)
+            for (std::size_t q = 0; q < n; ++q) worst = std::max(worst, 0.5 * std::fabs(a.D[k](p, q) + a.D[k](q, p) - b.D[k](p, q) - b.D[k](q, p)));
+        const std::vector<double> A = symmetrised(k ? a.Gbb : a.Gaa, n, n, true), B = symmetrised(k ? b.Gbb : b.Gaa, n, n, true);
+        for (std::size_t p = 0; p < n; ++p)
+            for (std::size_t q = 0; q < n; ++q)
+                for (std::size_t r = 0; r < n; ++r)
+                    for (std::size_t s = 0; s < n; ++s)
+                        worst = std::max(worst, std::fabs(A[at(n, n, p, q, r, s)] - A[at(n, n, p, s, r, q)] - B[at(n, n, p, q, r, s)] + B[at(n, n, p, s, r, q)]));
+    }
+    const std::size_t n = static_cast<std::size_t>(a.n[0]), m = static_cast<std::size_t>(a.n[1]);
+    const std::vector<double> A = symmetrised(a.Gab, n, m, false), B = symmetrised(b.Gab, n, m, false);
+    for (std::size_t i = 0; i < A.size(); ++i) worst = std::max(worst, std::fabs(A[i] - B[i]));
+    return worst;
+}
+
+// The densities and responses of the methods with quadruples take the spin-orbital engine about 2 minutes: long group.
+void test_engines(bool long_group) {
+    std::printf("-- the string-based code against the spin-orbital engine%s\n", long_group ? ": derivatives with quadruples" : "");
+    struct Case {
+        std::vector<Atom> atoms;
+        std::string name, ref;
+        int mult;
+        std::vector<std::string> methods;
+    };
+    auto atom = [](int Z, double x, double y, double z) {
+        Atom a;
+        a.Z = Z;
+        a.position = {x, y, z};
+        return a;
+    };
+    const std::vector<Atom> lih = {atom(3, 0, 0, 0), atom(1, 0, 0, 3.0)}, nh2 = {atom(7, 0, 0, 0.1), atom(1, 1.9, 0.1, 1.2), atom(1, -1.8, 0, 1.3)};
+    const std::vector<Case> cases = {
+        {lih, "LiH", "RHF", 1, {"MP2", "MP3", "MP4", "MP5", "MP6", "CISD", "CISDT", "CISDTQ", "QCISD", "QCISDT", "QCISDTQ", "CCSD", "CCSDT", "CCSDTQ"}},
+        {lih, "LiH", "UHF", 3, {"MP3", "MP5", "CISDTQ", "QCISDT", "CCSDT"}},
+        {lih, "LiH", "ROHF", 3, {"MP4", "MP5", "CISDT", "QCISDTQ", "CCSDT"}},
+        {nh2, "NH2", "UHF", 2, {"MP4", "CISDT", "QCISD", "CCSD"}},
+        {nh2, "NH2", "ROHF", 2, {"MP4", "CISD", "QCISDT", "CCSD"}},
+    };
+    for (const Case& c : cases) {
+        const Molecule mol = make_custom_molecule(c.atoms, 0, c.name);
+        const BasisSet b = build_basis(mol, "STO-3G", "");
+        Reference r;
+        build_reference(r, mol, b, c.ref, c.mult, nullptr);
+        const std::size_t n = static_cast<std::size_t>(r.H.n[0]);
+        // two perturbations of the integrals: a displacement-like one with a two-electron part, and a one-electron one
+        std::vector<HamiltonianDerivative> P(2);
+        for (int k = 0; k < 2; ++k)
+            for (int s = 0; s < 2; ++s) {
+                P[static_cast<std::size_t>(k)].h[s] = Matrix(n, n);
+                for (std::size_t p = 0; p < n; ++p)
+                    for (std::size_t q = 0; q < n; ++q)
+                        P[static_cast<std::size_t>(k)].h[s](p, q) = 0.05 * std::cos(1.0 + static_cast<double>((p + 1) * (q + 1)) * (k + 1) * (c.ref == "RHF" ? 1 : 1 + s));
+            }
+        const SpatialHamiltonian* H = &r.H;
+        P[0].g = [H](int a, int e, std::size_t p, std::size_t q, std::size_t s, std::size_t t) { return 0.1 * H->g(a, e, p, q, s, t); };
+        for (const std::string& m : c.methods) {
+            const std::string label = c.name + " " + c.ref + " " + m;
+            const bool with_response = c.name != "NH2" || m == "CCSD" || m == "MP4", quadruples = so_method_max_rank(m) > 3;
+            if (long_group && !quadruples) continue;
+            SOResult x = run_string_method(m, r.H, c.ref, tight()), y = run_so_method(m, r.H, c.ref, tight());
+            double d = std::fabs(x.total_energy - y.total_energy), norms = 0.0;
+            bool same = x.terms.size() == y.terms.size() && x.amplitudes.size() == y.amplitudes.size();
+            for (std::size_t k = 0; same && k < x.terms.size(); ++k) {
+                same = same && x.terms[k].label == y.terms[k].label;
+                d = std::max(d, std::fabs(x.terms[k].value - y.terms[k].value));
+            }
+            for (std::size_t k = 0; same && k < x.amplitudes.size(); ++k) {
+                same = same && x.amplitudes[k].name == y.amplitudes[k].name && x.amplitudes[k].count == y.amplitudes[k].count;
+                norms = std::max(norms, std::fabs(x.amplitudes[k].norm - y.amplitudes[k].norm));
+            }
+            check(label + ": the same components and amplitudes", same && x.string_based && !y.string_based);
+            check_small(label + ": energy and components", d, 1e-11);
+            check_small(label + ": norms of the amplitudes, T1 diagnostic", std::max(norms, std::fabs(x.t1_diagnostic - y.t1_diagnostic)), 1e-9);
+            if (!with_response || quadruples != long_group) continue;
+            const SODensities dx = so_densities(x, tight()), dy = so_densities(y, tight());
+            check_small(label + ": densities", dx.lambda_converged && dy.lambda_converged ? density_difference(dx, dy) : 1.0, 1e-9);
+            const SOSecondOrder sx = so_second_order(x, P, tight()), sy = so_second_order(y, P, tight());
+            double e = 0.0;
+            for (std::size_t k = 0; k < 2; ++k) {
+                e = std::max(e, density_difference(sx.dD[k], sy.dD[k]));
+                for (std::size_t l = 0; l < 2; ++l) e = std::max(e, std::fabs(sx.pair(k, l) - sy.pair(k, l)));
+            }
+            check_small(label + ": density responses and pair terms", sx.converged && sy.converged ? e : 1.0, 1e-8);
+        }
+    }
+}
+
+// ---- size consistency -------------------------------------------------------------------------------------------------------
+
+Atom bohr_atom(int Z, double x, double y, double z) {
+    Atom a;
+    a.Z = Z;
+    a.position = {x, y, z};
+    return a;
+}
+Atom angstrom_atom(int Z, double x, double y, double z) {
+    return bohr_atom(Z, x / kBohrInAngstrom, y / kBohrInAngstrom, z / kBohrInAngstrom);
+}
+
+// E(A...H2) - E(A) - E(H2) at 100 Å, less the same of the SCF energy (1e-10 E_h, rounding of the integrals between
+// charges 100 Å apart). H2 is perpendicular to the axis and A is chosen so that no multipole interaction is left.
+void test_size(bool long_group) {
+    std::printf("-- size consistency at 100 angstrom\n");
+    const std::vector<Atom> h2 = {angstrom_atom(1, 100.0, 0, 0), angstrom_atom(1, 100.0, 0, 0.74)};
+    std::vector<Atom> ch3 = {angstrom_atom(6, 0, 0, 0.12)};
+    for (int k = 0; k < 3; ++k) ch3.push_back(angstrom_atom(1, 1.6 * std::cos(2 * codata2018::kPi * k / 3), 1.6 * std::sin(2 * codata2018::kPi * k / 3), 0));
+    struct Case {
+        std::string name, ref;
+        std::vector<Atom> a;
+        int mult;
+        bool is_long;
+    };
+    const std::vector<Case> cases = {
+        {"BH...H2", "RHF", {angstrom_atom(5, 0, 0, 0), angstrom_atom(1, 0, 0, 1.4)}, 1, false},
+        {"BeH...H2", "UHF", {angstrom_atom(4, 0, 0, 0), angstrom_atom(1, 0, 0, 1.5)}, 2, false},
+        {"BeH...H2", "ROHF", {angstrom_atom(4, 0, 0, 0), angstrom_atom(1, 0, 0, 1.5)}, 2, false},
+        {"CH3...H2", "UHF", ch3, 2, true},
+        {"CH3...H2", "ROHF", ch3, 2, true},
+    };
+    for (const Case& c : cases) {
+        if (c.is_long != long_group) continue;
+        std::vector<Atom> all = c.a;
+        all.insert(all.end(), h2.begin(), h2.end());
+        Reference r[3];
+        const std::vector<Atom>* atoms[3] = {&all, &c.a, &h2};
+        for (int k = 0; k < 3; ++k) {
+            const Molecule m = make_custom_molecule(*atoms[k], 0, "x");
+            build_reference(r[k], m, build_basis(m, "STO-3G", ""), k == 2 ? "RHF" : c.ref, k == 2 ? 1 : c.mult, nullptr);
+        }
+        const double scf = r[0].scf.total_energy - r[1].scf.total_energy - r[2].scf.total_energy;
+        std::printf("info %s %s SCF: %+.1e E_h\n", c.name.c_str(), c.ref.c_str(), scf);
+        for (const char* m : {"MP6", "QCISDTQ5", "QCISDTQ56", "CCSDTQ5", "CCSDTQ56", "CISDTQ5", "CISDTQ56"}) {
+            double e[3];
+            for (int k = 0; k < 3; ++k) e[k] = run_string_method(m, r[k].H, k == 2 ? "RHF" : c.ref, tight()).total_energy;
+            const double d = e[0] - e[1] - e[2] - scf;
+            if (std::string(m).rfind("CI", 0) == 0) std::printf("info %s %s %s: %+.2e E_h (CI is not size-consistent)\n", c.name.c_str(), c.ref.c_str(), m, d);
+            else check_small(c.name + " " + c.ref + " " + m + ": E(AB) - E(A) - E(B)", d, 5e-10);
+        }
+    }
+}
+
+// ---- derivatives ----------------------------------------------------------------------------------------------------------------
+
+ElectronicOptions tight_electronic(const std::string& ref, int mult) {
+    ElectronicOptions o;
+    o.reference = ref;
+    o.multiplicity = mult;
+    o.scf_energy_tol = 1e-13;
+    o.scf_gradient_tol = 1e-11;
+    o.scf_max_iter = 300;
+    o.cc_amplitude_tol = 1e-11;
+    o.cc_energy_tol = 1e-13;
+    return o;
+}
+
+Molecule moved(const Molecule& mol, const std::vector<double>& direction, double f) {
+    Molecule m = mol;
+    for (std::size_t x = 0; x < direction.size(); ++x) m.atoms[x / 3].position[x % 3] += f * direction[x];
+    return m;
+}
+
+struct TestMolecule {
+    std::string name;
+    std::vector<Atom> atoms;
+    int charge, mult;
+};
+
+const std::map<std::string, TestMolecule>& test_molecules() {
+    // distorted, without symmetry; CH3 stretched, so that five- and six-fold excitations matter
+    static const std::map<std::string, TestMolecule> m = {
+        {"H2O", {"H2O", {bohr_atom(8, 0, 0, 0.1), bohr_atom(1, 1.9, 0.1, 1.2), bohr_atom(1, -1.7, 0, 1.3)}, 0, 1}},
+        {"BH", {"BH", {bohr_atom(5, 0, 0, 0), bohr_atom(1, 0.4, 0, 3.2)}, 0, 1}},
+        {"NH2", {"NH2", {bohr_atom(7, 0, 0, 0.1), bohr_atom(1, 2.2, 0.1, 1.3), bohr_atom(1, -2.1, 0, 1.4)}, 0, 2}},
+        {"NH2 near its minimum", {"NH2", {bohr_atom(7, 0, 0, 0.1), bohr_atom(1, 1.6, 0.1, 1.25), bohr_atom(1, -1.55, 0, 1.3)}, 0, 2}},
+        {"CH3", {"CH3", {bohr_atom(6, 0, 0, 0.2), bohr_atom(1, 3.0, 0, 0), bohr_atom(1, -1.5, 2.7, 0.1), bohr_atom(1, -1.4, -2.6, 0)}, 0, 2}},
+        {"NH3", {"NH3", {bohr_atom(7, 0, 0, 0.3), bohr_atom(1, 1.9, 0, -0.3), bohr_atom(1, -0.9, 1.6, -0.4), bohr_atom(1, -0.95, -1.7, -0.3)}, 0, 1}},
+        {"BeH2", {"BeH2", {bohr_atom(4, 0, 0, 0), bohr_atom(1, 0, 0, 2.6), bohr_atom(1, 0, 0, -2.4)}, 0, 1}},
+    };
+    return m;
+}
+
+// Along one direction that moves every atom: g d against four-point differences of energies, H d and the dipole
+// derivatives against differences of analytic gradients and their dipole moments.
+void check_derivatives(const std::string& molecule, const std::string& ref, const std::string& method, double tol_g, double tol_h, double h = 0.005) {
+    const TestMolecule& t = test_molecules().at(molecule);
+    const Molecule mol = make_custom_molecule(t.atoms, t.charge, t.name);
+    const BasisSet b = build_basis(mol, "STO-3G", "");
+    const ElectronicOptions o = tight_electronic(ref, t.mult);
+    const std::string label = molecule + " " + ref + " " + method;
+    const std::size_t n3 = 3 * mol.atoms.size();
+    std::vector<double> d(n3);
+    for (std::size_t x = 0; x < n3; ++x) d[x] = std::cos(1.0 + 2.3 * static_cast<double>(x));
+    const GradientResult g = run_gradient(mol, b, method, o);
+    check(label + ": analytic gradient by the string-based code",
+          g.analytic && g.point.so && g.point.so->string_based && contains(g.description, "string-based code") && g.point.warnings.empty());
+    HessianOptions ho;
+    ho.reference = &g;
+    ho.response_tol = 1e-10;
+    const HessianResult H = run_hessian(mol, b, method, o, ho);
+    check(label + ": analytic Hessian", H.analytic && H.has_dipole_derivatives && contains(H.description, "string-based code"));
+    if (!g.analytic || !H.analytic) return;
+    double gd = 0.0, fd = 0.0;
+    std::vector<double> hd(n3, 0.0), fg(n3, 0.0);
+    double md[3] = {0, 0, 0}, fm[3] = {0, 0, 0};
+    for (std::size_t x = 0; x < n3; ++x) {
+        gd += g.gradient[x] * d[x];
+        for (std::size_t y = 0; y < n3; ++y) hd[x] += H.hessian(x, y) * d[y];
+        for (std::size_t c = 0; c < 3; ++c) md[c] += H.dipole_derivatives[x][c] * d[x];
+    }
+    const double steps[4] = {1, -1, 2, -2}, weights[4] = {8, -8, -1, 1};
+    for (int k = 0; k < 4; ++k) {
+        const Molecule m = moved(mol, d, steps[k] * h);
+        const GradientResult p = run_gradient(m, basis_at_geometry(b, m), method, o, &g.point.rhf.C, ElectronicCallbacks(), false, &g.point.rhf.Cb);
+        const double w = weights[k] / (12.0 * h);
+        fd += w * p.point.energy;
+        for (std::size_t x = 0; x < n3; ++x) fg[x] += w * p.gradient[x];
+        for (std::size_t c = 0; c < 3; ++c) fm[c] += w * p.dipole[c];
+    }
+    double wh = 0.0, wm = 0.0;
+    for (std::size_t x = 0; x < n3; ++x) wh = std::max(wh, std::fabs(hd[x] - fg[x]));
+    for (std::size_t c = 0; c < 3; ++c) wm = std::max(wm, std::fabs(md[c] - fm[c]));
+    check_small(label + ": gradient against differences of energies", gd - fd, tol_g);
+    check_small(label + ": Hessian against differences of gradients", wh, tol_h);
+    check_small(label + ": dipole derivatives against differences of dipoles", wm, tol_h);
+}
+
+void test_derivatives() {
+    std::printf("-- analytic gradients and Hessians against finite differences\n");
+    for (const char* m : {"MP6", "CCSDT", "CCSDTQ"}) check_derivatives("H2O", "RHF", m, 1e-7, 1e-6);
+    for (const char* m : {"MP6", "CISDTQ5", "CISDTQ56", "QCISDTQ5", "QCISDTQ56", "CCSDTQ5", "CCSDTQ56"}) check_derivatives("BH", "RHF", m, 1e-7, 1e-6);
+    for (const char* ref : {"UHF", "ROHF"})
+        for (const char* m : {"MP6", "CISDTQ5", "QCISDTQ5", "CCSDTQ5"}) check_derivatives("NH2", ref, m, 1e-7, 5e-6, 0.003);
+    for (const char* ref : {"UHF", "ROHF"})
+        for (const char* m : {"CISDTQ56", "QCISDTQ56", "CCSDTQ56"}) check_derivatives("CH3", ref, m, 1e-7, 5e-6, 0.003);
+}
+
+// The Hessian from energies (second differences) against the analytic one, away from the stationary points: the error is
+// that of the differences, so it must fall by about a factor of four with half the step.
+void test_energy_hessian() {
+    std::printf("-- the Hessian from energies against the analytic Hessian\n");
+    struct Case {
+        const char *molecule, *ref, *method;
+        int energies, field_energies;
+    };
+    for (const Case& c : {Case{"H2O", "RHF", "CCSDTQ5", 13, 24}, Case{"NH3", "RHF", "MP2", 43, 42}, Case{"NH3", "RHF", "RHF", 43, 42},
+                          Case{"BeH2", "RHF", "CISDTQ5", 21, 30}, Case{"NH2 near its minimum", "UHF", "MP3", 13, 24},
+                          Case{"NH2 near its minimum", "ROHF", "QCISDTQ5", 13, 24}}) {
+        const TestMolecule& t = test_molecules().at(c.molecule);
+        const Molecule mol = make_custom_molecule(t.atoms, t.charge, t.name);
+        const BasisSet b = build_basis(mol, "STO-3G", "");
+        ElectronicOptions o;
+        o.reference = c.ref;
+        o.multiplicity = t.mult;
+        const std::string label = strprintf("%s %s %s", c.molecule, c.ref, c.method);
+        const GradientResult g = run_gradient(mol, b, c.method, o);
+        HessianOptions ho;
+        ho.reference = &g;
+        const HessianResult A = run_hessian(mol, b, c.method, o, ho);
+        ho.from_energies = true;
+        double error[2] = {0, 0}, dipole[2] = {0, 0};
+        for (int k = 0; k < 2; ++k) {
+            ho.step = k ? 0.01 : 0.02;
+            const HessianResult E = run_hessian(mol, b, c.method, o, ho);
+            for (std::size_t x = 0; x < A.hessian.rows(); ++x) {
+                for (std::size_t y = 0; y < A.hessian.rows(); ++y) error[k] = std::max(error[k], std::fabs(A.hessian(x, y) - E.hessian(x, y)));
+                for (std::size_t q = 0; q < 3; ++q) dipole[k] = std::max(dipole[k], std::fabs(A.dipole_derivatives[x][q] - E.dipole_derivatives[x][q]));
+            }
+            if (k) check(label + ": number of energies", E.energy_evaluations == c.energies + c.field_energies);
+        }
+        const NumericalHessianCost cost = numerical_hessian_cost(mol, false, true);
+        check(label + ": the announced number of energies", A.analytic && cost.energies == c.energies && cost.field_energies == c.field_energies);
+        check_small(label + ": Hessian, step 0.01 bohr", error[1], 1.5e-4);
+        check_small(label + ": Hessian, error(0.01) / error(0.02) - 1/4", error[1] / error[0] - 0.25, 0.03);
+        check_small(label + ": dipole derivatives, step 0.01 bohr", dipole[1], 1.5e-4);
+        check_small(label + ": dipole derivatives, error(0.01) / error(0.02) - 1/4", dipole[1] / dipole[0] - 0.25, 0.08);
+    }
+}
+
+// ---- the choice of the code, estimates, cancellation ------------------------------------------------------------------------------
+
+json run_json(const json& input, const char* label = nullptr) {
+    const auto t0 = Clock::now();
+    char* r = psilab_run_job(input.dump().c_str(), nullptr);
+    const json j = json::parse(r);
+    psilab_free(r);
+    if (label) std::printf("     %-60s %5.1f s%s\n", label, seconds_of(t0), j["error"].is_null() ? "" : (" error: " + j["error"].get<std::string>()).c_str());
+    return j;
+}
+
+void test_choice() {
+    std::printf("-- the choice of the code, estimates and refusals\n");
+    auto choice = [](const char* m, const char* ref, int na, int nb, int n, int derivative, double limit) {
+        return choose_method_code(m, ref, na, nb, n, n, 3, derivative, limit);
+    };
+    // H2O/6-31G, 4 GB: the spin-orbital engine while it fits
+    check("H2O/6-31G MP2, CISD, QCISDT: spin-orbital engine",
+          choice("MP2", "RHF", 5, 5, 13, 0, 4096).code == MethodCode::SpinOrbital && choice("CISD", "RHF", 5, 5, 13, 2, 4096).code == MethodCode::SpinOrbital &&
+              choice("QCISDT", "RHF", 5, 5, 13, 0, 4096).code == MethodCode::SpinOrbital);
+    for (int d = 0; d < 3; ++d)
+        for (const char* m : {"MP5", "CISDTQ", "QCISDTQ"}) {
+            const MethodChoice c = choice(m, "RHF", 5, 5, 13, d, 4096);
+            check(strprintf("H2O/6-31G %s, derivative %d: string-based code, %.0f MB", m, d, c.memory_mb), c.code == MethodCode::Strings && c.fits);
+        }
+    check("MP6 and five-fold excitations: string-based code, also with much memory",
+          choice("MP6", "RHF", 5, 5, 7, 0, 1e6).code == MethodCode::Strings && choice("CCSDTQ5", "UHF", 5, 4, 7, 2, 1e6).code == MethodCode::Strings);
+    check("closed-shell CCSDT and CCSDTQ: derivatives by the string-based code",
+          lagrangian_method("CCSDT", "RHF") && !uses_so_engine("CCSDT", "RHF") && choice("CCSDTQ", "RHF", 5, 5, 13, 1, 4096).code == MethodCode::Strings);
+    check("(T) stays with the spin-orbital engine", choice("QCISD(T)", "RHF", 5, 5, 60, 0, 100).code == MethodCode::SpinOrbital && !choice("QCISD(T)", "RHF", 5, 5, 60, 0, 100).fits);
+    const MethodChoice big = choice("CCSDTQ56", "RHF", 5, 5, 24, 0, 4096);
+    check(strprintf("H2O/cc-pVDZ CCSDTQ56 does not fit into 4 GB (%.0f GB)", big.memory_mb / 1024), !big.fits && big.memory_mb > 4096);
+
+    // The same calculation with both codes, chosen by the memory limit (fciMemoryMB). With 280 MB the gradient of
+    // H2O/STO-3G MP5 fits with the spin-orbital engine (about 180 MB), its Hessian (290 MB) only with the string-based code
+    // (220 MB), which then computes the amplitudes again.
+    const json h2o = {{"molecule", "H2O"}, {"basis", "STO-3G"}, {"method", "MP5"}, {"job", "freq"}};
+    json small = h2o;
+    small["fciMemoryMB"] = 280;
+    const json a = run_json(h2o, "H2O/STO-3G MP5 frequencies, 4096 MB"), b = run_json(small, "H2O/STO-3G MP5 frequencies, 280 MB");
+    check("MP5 frequencies with 4096 MB and with 280 MB", a["error"].is_null() && b["error"].is_null() && !b["correlated"].contains("stringBased"));
+    if (a["error"].is_null() && b["error"].is_null()) {
+        check_near("the same energy", b["correlated"]["totalEnergy"].get<double>(), a["correlated"]["totalEnergy"].get<double>(), 1e-9);
+        double w = 0.0, i = 0.0;
+        const auto &ma = a["frequencies"]["modes"], &mb = b["frequencies"]["modes"];
+        for (std::size_t k = 0; k < ma.size(); ++k) {
+            w = std::max(w, std::fabs(ma[k]["wavenumber"].get<double>() - mb[k]["wavenumber"].get<double>()));
+            i = std::max(i, std::fabs(ma[k]["irIntensity"].get<double>() - mb[k]["irIntensity"].get<double>()));
+        }
+        check_small("the same wavenumbers (cm-1)", w, 1e-3);
+        check_small("the same IR intensities (km/mol)", i, 1e-3);
+        check("both Hessians are analytic, by the two codes", contains(b["output"].get<std::string>(), "string-based code (2n+2 rule)") &&
+                                                contains(a["output"].get<std::string>(), "spin-orbital engine (2n+2 rule)"));
+    }
+    // too little memory for the analytic derivatives: the estimate says so, and the job runs from energies
+    json tiny = {{"molecule", "H2O"}, {"basis", "STO-3G"}, {"method", "MP6"}, {"job", "freq"}, {"fciMemoryMB", 180}, {"estimateOnly", true}};
+    const json e = run_json(tiny);
+    check("MP6 with 180 MB: numerical derivatives announced",
+          e["error"].is_null() && e["job"]["estimate"]["steps"][0]["analytic"] == false && contains(e["job"]["estimate"]["steps"][0]["how"], "MP6 energies"));
+    tiny.erase("estimateOnly");
+    const json f = run_json(tiny, "H2O/STO-3G MP6 frequencies from energies, 180 MB");
+    json full = tiny;
+    full.erase("fciMemoryMB");
+    const json n = run_json(full, "H2O/STO-3G MP6 frequencies");
+    check("both run", f["error"].is_null() && n["error"].is_null());
+    if (f["error"].is_null() && n["error"].is_null()) {
+        double w = 0.0;
+        for (std::size_t k = 0; k < 3; ++k)
+            w = std::max(w, std::fabs(f["frequencies"]["modes"][k]["wavenumber"].get<double>() - n["frequencies"]["modes"][k]["wavenumber"].get<double>()));
+        check_small("wavenumbers from energies and analytic (cm-1)", w, 0.5);
+    }
+    // refusal, estimate, notes
+    const json r = run_json({{"molecule", "H2O"}, {"basis", "cc-pVDZ"}, {"method", "CCSDTQ56"}});
+    check("CCSDTQ56 of H2O/cc-pVDZ is refused with the memory", !r["error"].is_null() && contains(r["error"], "CCSDTQ56 would need about") && contains(r["error"], "determinants"));
+    const json x = run_json({{"molecule", "H2O"}, {"basis", "6-31G"}, {"method", "CISDTQ"}, {"estimateOnly", true}});
+    check("CISDTQ of H2O/6-31G is possible now", x["error"].is_null() && x["estimate"]["correlated"]["feasible"] == true &&
+                                                   x["estimate"]["correlated"]["engine"] == "string-based" && x["estimate"]["correlated"]["determinants"].get<double>() > 1e5);
+    const json y = run_json({{"molecule", "LiH"}, {"basis", "STO-3G"}, {"method", "CCSDTQ56"}});
+    check("CCSDTQ56 of LiH: the note says that at most quadruple excitations are possible",
+          y["error"].is_null() && contains(y.dump(), "At most quadruple excitations are possible") && contains(y.dump(), "identical to Full-CI"));
+    const json z = run_json({{"molecule", "LiH"}, {"basis", "STO-3G"}, {"method", "FCI"}});
+    check_near("LiH/STO-3G CCSDTQ56 = Full-CI", y["correlated"]["totalEnergy"].get<double>(), z["fullCI"]["totalEnergy"].get<double>(), 1e-9);
+    const json q = run_json({{"molecule", "H2O"}, {"basis", "STO-3G"}, {"method", "MP7"}});
+    check("an unknown method: the message names every method", contains(q["error"], "MP6") && contains(q["error"], "CISDTQ56") && contains(q["error"], "QCISDTQ5") && contains(q["error"], "CCSDTQ56 or FCI"));
+    // cancellation during the amplitude equations
+    {
+        const TestMolecule& t = test_molecules().at("CH3");
+        const Molecule mol = make_custom_molecule(t.atoms, 0, "CH3");
+        Reference s;
+        build_reference(s, mol, build_basis(mol, "STO-3G", ""), "UHF", 2, nullptr);
+        Job job;
+        bool cancelled = false;
+        int iterations = 0;
+        try {
+            JobScope scope(&job);
+            run_string_method("CCSDTQ56", s.H, "UHF", tight(), [&](const SOIteration& it) {
+                iterations = it.iteration;
+                if (it.iteration == 3) job.cancelled = true;
+            });
+        } catch (const Cancelled&) {
+            cancelled = true;
+        }
+        check("cancellation in iteration 3", cancelled && iterations == 3);
+    }
+}
+
+// Every job type with every new method (and closed-shell CCSDT, CCSDTQ), RHF, UHF and ROHF.
+void test_jobs() {
+    std::printf("-- job types\n");
+    const std::vector<std::string> methods = {"MP6", "CISDTQ5", "CISDTQ56", "QCISDTQ5", "QCISDTQ56", "CCSDTQ5", "CCSDTQ56"};
+    auto good = [](const json& r) { return r["error"].is_null() && r["job"]["termination"] == "normal"; };
+    auto wavenumbers = [](const json& r) {
+        std::vector<double> w;
+        for (const auto& m : r["frequencies"]["modes"]) w.push_back(m["wavenumber"].get<double>());
+        return w;
+    };
+    auto imaginary = [](const json& r) {
+        int n = 0;
+        for (const auto& m : r["frequencies"]["modes"]) n += m["imaginary"] == true;
+        return n;
+    };
+    std::map<std::string, std::vector<double>> w;
+    std::vector<std::string> closed = methods;
+    closed.push_back("CCSDT");
+    closed.push_back("CCSDTQ");
+    closed.push_back("FCI");
+    for (const std::string& m : closed) {
+        const json r = run_json({{"molecule", "H2O"}, {"basis", "STO-3G"}, {"method", m}, {"job", "opt+freq"}}, ("H2O " + m + " opt+freq").c_str());
+        check("H2O " + m + ": optimised, analytic Hessian, three real vibrations",
+              good(r) && r["optimization"]["converged"] == true && wavenumbers(r).size() == 3 && wavenumbers(r)[0] > 1000.0 &&
+                  contains(r["output"], "analytic (" ) && r["frequencies"]["energyEvaluations"] == 0);
+        if (good(r)) w[m] = wavenumbers(r);
+    }
+    // four excitations are all of H2O/STO-3G: CI-n and CC-n with n >= 4 are Full-CI
+    for (const char* m : {"CISDTQ5", "CISDTQ56", "CCSDTQ", "CCSDTQ5", "CCSDTQ56"}) {
+        double d = 1.0;
+        if (w[m].size() == 3 && w["FCI"].size() == 3) d = std::max({std::fabs(w[m][0] - w["FCI"][0]), std::fabs(w[m][1] - w["FCI"][1]), std::fabs(w[m][2] - w["FCI"][2])});
+        check_small(std::string("H2O ") + m + ": wavenumbers = Full-CI (cm-1)", d, 0.05);
+    }
+    for (const char* ref : {"UHF", "ROHF"})
+        for (const std::string& m : methods) {
+            const json r = run_json({{"molecule", "H2O"}, {"charge", 1}, {"multiplicity", 2}, {"basis", "STO-3G"}, {"method", m}, {"reference", ref}, {"job", "opt+freq"}},
+                                    ("H2O+ " + std::string(ref) + " " + m + " opt+freq").c_str());
+            check("H2O+ " + std::string(ref) + " " + m + ": optimised, three real vibrations",
+                  good(r) && r["optimization"]["converged"] == true && wavenumbers(r).size() == 3 && wavenumbers(r)[0] > 500.0);
+        }
+    // 29.0: closed-shell CCSDT and CCSDTQ of custom and four-atom molecules (refused until 28.0), wrongly refused
+    // open-shell ones (NH3+, a custom H2O+), and an atom
+    const json atoms = json::array({{{"symbol", "O"}, {"x", 0}, {"y", 0}, {"z", 0}}, {{"symbol", "H"}, {"x", 0.76}, {"y", 0}, {"z", 0.59}}, {{"symbol", "H"}, {"x", -0.76}, {"y", 0}, {"z", 0.59}}});
+    for (const char* m : {"CCSDT", "CCSDTQ"}) {
+        const json r = run_json({{"molecule", "custom"}, {"atoms", atoms}, {"basis", "STO-3G"}, {"method", m}, {"job", "freq"}}, (std::string("custom H2O ") + m + " freq").c_str());
+        check(std::string("custom H2O ") + m + ": three vibrations", good(r) && wavenumbers(r).size() == 3);
+        // the open shell with the spin-orbital engine: CCSDTQ takes minutes there, so the estimate alone
+        json input = {{"molecule", "custom"}, {"atoms", atoms}, {"charge", 1}, {"multiplicity", 2}, {"basis", "STO-3G"}, {"method", m}, {"job", "freq"}};
+        if (std::string(m) == "CCSDTQ") input["estimateOnly"] = true;
+        const json q = run_json(input, (std::string("custom H2O+ UHF ") + m + " freq").c_str());
+        if (std::string(m) == "CCSDTQ") check("custom H2O+ UHF CCSDTQ: possible, analytic", q["error"].is_null() && q["job"]["estimate"]["refusal"].is_null() && q["job"]["estimate"]["steps"][0]["analytic"] == true);
+        else check(std::string("custom H2O+ UHF ") + m + ": three vibrations", good(q) && wavenumbers(q).size() == 3);
+    }
+    {
+        const json r = run_json({{"molecule", "NH3"}, {"basis", "STO-3G"}, {"method", "CCSDT"}, {"job", "ts+freq"}, {"angle", 119.0}}, "NH3 CCSDT ts+freq (inversion)");
+        check("NH3 CCSDT: planar transition state with one imaginary frequency",
+              good(r) && imaginary(r) == 1);
+        const json t = run_json({{"molecule", "NH3"}, {"basis", "STO-3G"}, {"method", "MP6"}, {"job", "ts+freq"}, {"angle", 119.0}}, "NH3 MP6 ts+freq (inversion)");
+        check("NH3 MP6: planar transition state with one imaginary frequency", good(t) && imaginary(t) == 1);
+        const json s = run_json({{"molecule", "H2O"}, {"basis", "STO-3G"}, {"method", "CCSDTQ5"}, {"job", "scan"}, {"scan", "1 2 S 2 0.05"}}, "H2O CCSDTQ5 relaxed scan");
+        check("H2O CCSDTQ5: relaxed scan of three points", good(s) && s["scan"]["points"].size() == 3);
+        const json u = run_json({{"molecule", "H2O"}, {"basis", "STO-3G"}, {"method", "HF"}, {"job", "opt+freq+sp"}, {"spMethod", "QCISDTQ56"}, {"spBasis", "STO-3G"}}, "H2O HF opt+freq, QCISDTQ56 single point");
+        check("H2O: single point QCISDTQ56 at the HF geometry", good(u) && u["correlated"]["label"] == "QCISDTQ56");
+        const json v = run_json({{"molecule", "LiH"}, {"basis", "6-31G"}, {"method", "CCSDTQ56"}, {"job", "opt"}}, "LiH/6-31G CCSDTQ56 opt");
+        check("LiH/6-31G CCSDTQ56: optimised", good(v) && v["optimization"]["converged"] == true);
+        const json be = run_json({{"molecule", "custom"}, {"atoms", json::array({{{"symbol", "Be"}, {"x", 0}, {"y", 0}, {"z", 0}}})}, {"basis", "STO-3G"}, {"method", "CCSDT"}, {"job", "freq"}});
+        check("Be atom CCSDT freq: the usual message", !be["error"].is_null() && contains(be["error"], "A single atom has no geometry"));
+    }
+}
+
+// H2O/6-31G: every level against reference/string_levels.py (1,656,369 determinants), and the table of the README.
+void test_levels() {
+    std::printf("-- H2O/6-31G: all levels\n");
+    const json data = json::parse(read_file(std::string(PSILAB_TEST_DATA_DIR) + "/string_levels_reference.json"));
+    std::vector<Atom> atoms;
+    for (const auto& a : data["atoms_bohr"])
+        atoms.push_back(bohr_atom(atomic_number(a[0].get<std::string>()), a[1][0].get<double>(), a[1][1].get<double>(), a[1][2].get<double>()));
+    const Molecule mol = make_custom_molecule(atoms, 0, "H2O");
+    Reference r;
+    build_reference(r, mol, build_basis(mol, "6-31G", ""), "RHF", 1, nullptr);
+    check_near("H2O/6-31G SCF", r.scf.total_energy, data["energies"]["SCF"].get<double>(), 1e-9);
+    const double full = data["energies"]["Full-CI"].get<double>();
+    for (auto it = data["energies"].begin(); it != data["energies"].end(); ++it) {
+        const std::string m = it.key();
+        if (!string_method(m)) continue;
+        SOOptions o = tight();
+        o.amplitude_tol = 1e-10;
+        const SOResult x = run_string_method(m, r.H, "RHF", o);
+        check_near("H2O/6-31G " + m, x.total_energy, it.value().get<double>(), 2e-9);
+        std::printf("info H2O/6-31G %-9s - Full-CI %+11.3f uE_h, %d iterations, %.1f s\n", m.c_str(), (x.total_energy - full) * 1e6, x.iterations, x.seconds);
+    }
+}
+
+}  // namespace
+
+void run_string_tests(const std::function<bool(const char*)>& run) {
+    const bool all = run("strings");
+    if (all || run("strings-operations")) test_operations();
+    if (all || run("strings-references")) test_references();
+    if (all || run("strings-engines")) test_engines(false);
+    if (all || run("strings-size")) test_size(false);
+    if (all || run("strings-derivatives")) test_derivatives();
+    if (all || run("strings-hessian")) test_energy_hessian();
+    if (all || run("strings-choice")) test_choice();
+    if (all || run("strings-jobs")) test_jobs();
+    if (run("strings-long")) {
+        test_levels();
+        test_engines(true);
+        test_size(true);
+    }
+}

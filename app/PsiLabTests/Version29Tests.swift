@@ -214,7 +214,7 @@ final class Version29Tests: XCTestCase {
         XCTAssertFalse(MethodChoice.families.flatMap(\.methods).contains(.cisdT))
         XCTAssertNil(MethodChoice(name: "CISD(T)"), "launch arguments")
         XCTAssertEqual(MethodChoice(name: "QCISD(T)"), .qcisdT)
-        XCTAssertEqual(MethodChoice.allCases.count, 17)
+        XCTAssertEqual(MethodChoice.allCases.count, 24)   // 17, and the seven string-based methods
         // an output file of an earlier version keeps its title
         XCTAssertEqual(MethodChoice.title(of: "CISD(T)"), "CISD(T)")
     }
@@ -268,6 +268,95 @@ final class Version29Tests: XCTestCase {
         }
         XCTAssertEqual(try XCTUnwrap(try result("CISD").referenceWeight), 0.5, accuracy: 1e-12)   // 1/(1 + 0.36 + 0.64)
         XCTAssertEqual(try result("CISD").amplitudes?.map(\.excitation), ["single", "double"])
+    }
+
+    // MARK: MP6 and five- and six-fold excitations (the string-based code)
+
+    func testNewMethodsOfTheMenu() {
+        XCTAssertEqual(MethodsPage.mollerPlesset.methods.map(\.rawValue), ["MP2", "MP3", "MP4", "MP5", "MP6"])
+        XCTAssertEqual(MethodsPage.configurationInteraction.methods.map(\.rawValue),
+                       ["CISD", "CISDT", "CISDTQ", "CISDTQ5", "CISDTQ56"])
+        XCTAssertEqual(MethodsPage.quadraticCI.methods.map(\.rawValue),
+                       ["QCISD", "QCISD(T)", "QCISDT", "QCISDTQ", "QCISDTQ5", "QCISDTQ56"])
+        XCTAssertEqual(MethodsPage.coupledCluster.methods.map(\.rawValue),
+                       ["CCSD", "CCSD(T)", "CCSDT", "CCSDTQ", "CCSDTQ5", "CCSDTQ56"])
+        XCTAssertTrue(MethodChoice.ccsdtq5.isCoupledCluster && MethodChoice.ccsdtq56.isCoupledCluster)
+        XCTAssertFalse(MethodChoice.qcisdtq56.isCoupledCluster || MethodChoice.cisdtq5.isCoupledCluster)
+        XCTAssertEqual(MethodChoice(name: "ccsdtq56"), .ccsdtq56, "launch arguments")
+        XCTAssertEqual(MethodsPage.coupledCluster.choiceText,
+                       "Choose CCSD, CCSD(T), CCSDT, CCSDTQ, CCSDTQ5 or CCSDTQ56 in the sidebar and press Run.")
+        XCTAssertEqual(Set(MethodChoice.allCases.map(\.explanation)).count, MethodChoice.allCases.count, "a text for every method")
+        XCTAssertNil(SavedMolecule.gaussianMethod("MP6"), "Gaussian has no keyword")
+        XCTAssertNil(SavedMolecule.gaussianMethod("UCCSDTQ5"))
+    }
+
+    /// 29.0: every correlated method has an analytic Hessian on every reference (28.0: not closed-shell CCSDT, CCSDTQ).
+    func testAnalyticHessiansOfEveryMethod() {
+        let m = TestModels.fresh()
+        for (molecule, multiplicity) in [(MoleculeChoice.h2o, 1), (.h2o, 3)] {
+            m.molecule = molecule
+            m.multiplicity = multiplicity
+            for method in MethodChoice.allCases {
+                m.method = method
+                XCTAssertEqual(m.hasAnalyticCorrelatedHessian, method != .hf, "\(method.rawValue), multiplicity \(multiplicity)")
+            }
+        }
+    }
+
+    func testMP6Result() throws {
+        let out = try Fixtures.output("h2o-mp6-sto3g.json")
+        let c = try XCTUnwrap(out.correlated)
+        XCTAssertEqual(c.page, .mollerPlesset)
+        XCTAssertEqual(c.terms?.map(\.latexLabel), ["E^{(2)}", "E^{(3)}", "E^{(4)}", "E^{(5)}", "E^{(6)}"])
+        XCTAssertEqual(c.stages.count, 5, "the orders 1 to 5 of the wave function")
+        XCTAssertEqual(c.referenceEnergy + (c.terms ?? []).reduce(0) { $0 + $1.value }, c.totalEnergy, accuracy: 1e-9)
+        XCTAssertEqual(try XCTUnwrap(c.history?.last?.totalEnergy), c.totalEnergy, accuracy: 1e-9)
+        let e = try XCTUnwrap(out.estimate?.correlated)
+        XCTAssertEqual(e.method, "MP6")
+        XCTAssertEqual(e.engine, "string-based")
+        XCTAssertGreaterThan(try XCTUnwrap(e.determinants), 0)
+        XCTAssertGreaterThan(e.memoryMB, 0)
+        XCTAssertTrue(e.feasible)
+        // the estimate of the spin-orbital engine has no determinants
+        let mp2 = try XCTUnwrap(try Fixtures.output("o2-ump2-sto3g.json").estimate?.correlated)
+        XCTAssertEqual(mp2.method, "UMP2")
+        XCTAssertNil(mp2.determinants)
+    }
+
+    /// Open shell; the page of coupled cluster shows it as one energy, not as a (T) method.
+    func testCoupledClusterWithSixFoldExcitations() throws {
+        let c = try XCTUnwrap(try Fixtures.output("nh2-uccsdtq56-sto3g.json").correlated)
+        XCTAssertEqual(c.title, "UCCSDTQ56")
+        XCTAssertEqual(c.page, .coupledCluster)
+        XCTAssertEqual(c.terms?.count, 1)
+        XCTAssertEqual(c.amplitudes?.map(\.excitation), ["single", "double", "triple", "quadruple", "quintuple", "sextuple"])
+        XCTAssertEqual(c.amplitudes?.map(\.latexName), ["T_1", "T_2", "T_3", "T_4", "T_5", "T_6"])
+        let amplitudes = try XCTUnwrap(c.amplitudes)
+        // NH2/STO-3G: 5 alpha and 4 beta electrons in 7 orbitals: at most 2 + 3 excitations: C(5,2) C(2,2) C(4,3) C(3,3)
+        XCTAssertEqual(amplitudes[4].count, 40)
+        XCTAssertGreaterThan(amplitudes[4].norm, 0)
+        XCTAssertEqual(amplitudes[5].count, 0)
+        XCTAssertEqual(amplitudes[5].normText, "0.000000")
+        XCTAssertEqual(PsiLabCorrelatedAmplitudes(name: "T5", rank: 5, count: 1, norm: 0.0000123).normText, "1.230e-05")
+        XCTAssertEqual(PsiLabCorrelatedAmplitudes(name: "T2", rank: 2, count: 1, norm: 0.123456789).normText, "0.123457")
+    }
+
+    /// 29.0: Copy Summary as Text contains MPn, CI, QCI and open-shell coupled cluster.
+    func testSummaryOfCorrelatedMethods() throws {
+        func lines(_ fixture: String) throws -> [String] {
+            let m = TestModels.fresh()
+            m.result = try Fixtures.output(fixture)
+            return try XCTUnwrap(m.summaryText()).components(separatedBy: "\n")
+        }
+        let mp6 = try lines("h2o-mp6-sto3g.json")
+        XCTAssertTrue(mp6.contains("MP6"))
+        XCTAssertEqual(mp6.filter { $0.hasPrefix("  E(") }.count, 5)
+        let cc = try lines("nh2-uccsdtq56-sto3g.json")
+        XCTAssertTrue(cc.contains("UCCSDTQ56"))
+        XCTAssertTrue(cc.contains { $0.hasPrefix("  T1 diagnostic:") })
+        XCTAssertFalse(cc.contains { $0.hasPrefix("  correlation:") }, "one term: not listed separately")
+        let rhf = try lines("h2o-rhf-ccpvdz.json")
+        XCTAssertFalse(rhf.contains { $0.hasPrefix("  correlation energy:") }, "unchanged")
     }
 
     // MARK: Full-CI of open shells

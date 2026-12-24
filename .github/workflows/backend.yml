@@ -142,9 +142,13 @@ jobs:
           grep -q "Stationary point found" job5.out
           grep -q "Normal termination" job5.out
           sed -n '/---- Summary/,$p' job5.out
-          printf 'molecule = H2O\nmethod = CCSDTQ\njob = freq\nfci_memory = 8 GB\n' > h2o-ccsdtq.inp
-          if ./build/psilab h2o-ccsdtq.inp > h2o-ccsdtq.out; then echo "CCSDTQ frequencies of H2O must be refused"; exit 1; fi
-          grep -q "CCSDTQ frequencies for H2O is not possible" h2o-ccsdtq.out
+          # 29.0: analytic CCSDTQ frequencies (until 28.0 refused); in aug-cc-pVDZ the energy does not fit into 4 GB
+          printf 'molecule = H2O\nmethod = CCSDTQ\nbasis = STO-3G\njob = freq\n' > h2o-ccsdtq.inp
+          ./build/psilab h2o-ccsdtq.inp > h2o-ccsdtq.out
+          grep -q "analytic (CCSDTQ: amplitude responses along 3 internal directions" h2o-ccsdtq.out
+          printf 'molecule = H2O\nmethod = CCSDTQ\njob = freq\n' > h2o-ccsdtq.inp
+          if ./build/psilab h2o-ccsdtq.inp > h2o-ccsdtq.out; then echo "CCSDTQ of H2O/aug-cc-pVDZ must be refused with 4 GB"; exit 1; fi
+          grep -q "CCSDTQ is not possible here" h2o-ccsdtq.out
 
       - name: Terminal version, relaxed scan (7.0)
         run: |

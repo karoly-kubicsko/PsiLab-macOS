@@ -1186,14 +1186,12 @@ CorrelatedHessianResult open_shell_scf_hessian_check(const Molecule& mol, const 
     return hessian_core(mol, basis, scf, aa, bb, ab, d, SecondOrder(), nt, 1024.0, dipoles);
 }
 
-double open_shell_hessian_bytes(const std::string& method, const int nocc[2], int n_mo, int n_basis, int n_atoms) {
+double open_shell_hessian_bytes(double method_bytes, double amplitudes, int n_mo, int n_basis, int n_atoms) {
     const double n = n_mo, N = n_basis;
     const double npert = std::max(0, 3 * n_atoms - 6) + 3.0;
     const double P = n * (n + 1) / 2.0, NP = N * (N + 1) / 2.0;
-    const int nvir[2] = {n_mo - nocc[0], n_mo - nocc[1]};
-    const SOSize so = estimate_so_method(method, nocc, nvir);
-    double b = 2.0 * so.memory_bytes;                          // the method's graph, amplitudes and multipliers
-    b += 8.0 * npert * so.amplitudes * 2.0;                    // amplitude responses
+    double b = method_bytes;                                   // the method's graph, amplitudes and multipliers
+    b += 8.0 * npert * amplitudes * 2.0;                       // amplitude responses
     b += 8.0 * npert * 3.0 * n * n * n * n;                    // density responses (full arrays)
     b += 8.0 * (npert + 1.0) * 3.0 * P * P;                    // perturbed Hamiltonians (pair matrices)
     b += 8.0 * 6.0 * n * n * n * n;                            // the densities (full and packed)

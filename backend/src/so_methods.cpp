@@ -10,9 +10,11 @@
 #include <sstream>
 #include <stdexcept>
 
+#include "psilab/amplitude_diis.h"
 #include "psilab/gto_integrals.h"
 #include "psilab/helpers.h"
 #include "psilab/job.h"
+#include "psilab/string_methods.h"
 
 namespace psilab {
 
@@ -60,7 +62,8 @@ struct MethodInfo {
 bool method_info(const std::string& m, MethodInfo& info) {
     static const std::map<std::string, MethodInfo> table = {
         {"MP2", {"MP", 2, false, 0}},       {"MP3", {"MP", 3, false, 0}},       {"MP4", {"MP", 4, false, 0}},
-        {"MP5", {"MP", 5, false, 0}},       {"CISD", {"CI", 2, false, 0}},      {"CISD(T)", {"CI", 2, true, 2.0}},
+        {"MP5", {"MP", 5, false, 0}},       {"MP6", {"MP", 6, false, 0}},  // 29.0: a check of the string-based MP6
+        {"CISD", {"CI", 2, false, 0}},      {"CISD(T)", {"CI", 2, true, 2.0}},
         {"CISDT", {"CI", 3, false, 0}},     {"CISDTQ", {"CI", 4, false, 0}},    {"QCISD", {"QCI", 2, false, 0}},
         {"QCISD(T)", {"QCI", 2, true, 2.0}}, {"QCISDT", {"QCI", 3, false, 0}},  {"QCISDTQ", {"QCI", 4, false, 0}},
         {"CCSD", {"CC", 2, false, 0}},      {"CCSD(T)", {"CC", 2, true, 1.0}},  {"CCSDT", {"CC", 3, false, 0}},
@@ -106,7 +109,7 @@ bool so_engine_method(const std::string& canonical) {
 int so_method_max_rank(const std::string& canonical) {
     MethodInfo i;
     if (!method_info(canonical, i)) return 0;
-    if (i.family == "MP") return i.rank == 5 ? 4 : (i.rank == 4 ? 3 : 2);
+    if (i.family == "MP") return i.rank >= 5 ? 4 : (i.rank == 4 ? 3 : 2);
     return i.triples ? 3 : i.rank;
 }
 
@@ -523,72 +526,6 @@ void unflatten(const std::vector<double>& in, const std::vector<BlockTensor*>& x
         }
 }
 
-// DIIS (Pulay) on flattened vectors; returns the extrapolated vector or the last one.
-class Diis {
-public:
-    explicit Diis(int size) : size_(size) {}
-    std::vector<double> extrapolate(const std::vector<double>& x, const std::vector<double>& err) {
-        xs_.push_back(x);
-        es_.push_back(err);
-        if (static_cast<int>(xs_.size()) > size_) {
-            xs_.erase(xs_.begin());
-            es_.erase(es_.begin());
-        }
-        const std::size_t m = xs_.size();
-        if (m < 2) return x;
-        const std::size_t N = m + 1;
-        std::vector<double> B(N * N, 0.0), rhs(N, 0.0);
-        double scale = 0.0;
-        for (std::size_t i = 0; i < m; ++i)
-            for (std::size_t j = 0; j <= i; ++j) {
-                double v = 0.0;
-                for (std::size_t k = 0; k < es_[i].size(); ++k) v += es_[i][k] * es_[j][k];
-                B[i * N + j] = B[j * N + i] = v;
-                scale = std::max(scale, v);
-            }
-        if (scale <= 0.0) return x;
-        for (std::size_t i = 0; i < m; ++i)
-            for (std::size_t j = 0; j < m; ++j) B[i * N + j] /= scale;
-        for (std::size_t i = 0; i < m; ++i) B[i * N + m] = B[m * N + i] = -1.0;
-        rhs[m] = -1.0;
-        // Gaussian elimination
-        std::vector<double> a = B, b = rhs;
-        for (std::size_t c = 0; c < N; ++c) {
-            std::size_t piv = c;
-            for (std::size_t r = c + 1; r < N; ++r)
-                if (std::fabs(a[r * N + c]) > std::fabs(a[piv * N + c])) piv = r;
-            if (std::fabs(a[piv * N + c]) < 1e-14) {
-                xs_.erase(xs_.begin());
-                es_.erase(es_.begin());
-                return x;
-            }
-            if (piv != c) {
-                for (std::size_t q = 0; q < N; ++q) std::swap(a[piv * N + q], a[c * N + q]);
-                std::swap(b[piv], b[c]);
-            }
-            for (std::size_t r = c + 1; r < N; ++r) {
-                const double f = a[r * N + c] / a[c * N + c];
-                for (std::size_t q = c; q < N; ++q) a[r * N + q] -= f * a[c * N + q];
-                b[r] -= f * b[c];
-            }
-        }
-        std::vector<double> cvec(N, 0.0);
-        for (std::size_t r = N; r-- > 0;) {
-            double sum = b[r];
-            for (std::size_t q = r + 1; q < N; ++q) sum -= a[r * N + q] * cvec[q];
-            cvec[r] = sum / a[r * N + r];
-        }
-        std::vector<double> out(x.size(), 0.0);
-        for (std::size_t i = 0; i < m; ++i)
-            for (std::size_t k = 0; k < out.size(); ++k) out[k] += cvec[i] * xs_[i][k];
-        return out;
-    }
-
-private:
-    int size_;
-    std::vector<std::vector<double>> xs_, es_;
-};
-
 std::vector<double> diagonal_of(const BlockTensor& f, int spin, const Spaces& sp) {
     const Tensor* t = f.find(spin ? 3u : 0u);
     const std::size_t d = sp.dim(f.modes()[0], spin);
@@ -632,6 +569,7 @@ SOSize estimate_so_method(const std::string& method, const int nocc[2], const in
         if (n >= 3) ranks.insert(ranks.end(), {1, 2});
         if (n >= 4) ranks.insert(ranks.end(), {1, 2, 3});
         if (n >= 5) ranks.insert(ranks.end(), {1, 2, 3, 4});
+        if (n >= 6) ranks.insert(ranks.end(), {1, 2, 3, 4});
     } else {
         for (int m = 1; m <= mi.rank; ++m) ranks.push_back(m);
         if (mi.triples) ranks.push_back(3);
@@ -879,6 +817,7 @@ void collect_densities(const SOMethodState& s, const std::function<const BlockTe
 }  // namespace
 
 SODensities so_densities(SOResult& result, const SOOptions& opt, const SOProgress& progress) {
+    if (result.strings) return string_densities(result, opt, progress);  // 29.0
     SOMethodState& s = *result.state;
     std::vector<std::size_t> all;
     for (std::size_t k = 0; k < s.vars.size(); ++k) all.push_back(k);
@@ -980,6 +919,7 @@ CorrelatedDensity so_closed_shell_density(const SODensities& d) {
 
 SOSecondOrder so_second_order(SOResult& result, const std::vector<HamiltonianDerivative>& pert, const SOOptions& opt,
                               const SOProgress& progress) {
+    if (result.strings) return string_second_order(result, pert, opt, progress);  // 29.0
     SOMethodState& s = *result.state;
     if (!s.lambda_done) throw std::logic_error("so_second_order: the Lambda equations have not been solved");
     SOSecondOrder out;

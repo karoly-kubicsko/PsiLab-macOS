@@ -237,8 +237,9 @@ static void test_formula_and_checks() {
     const json h2o = json::array({{{"symbol", "H"}, {"x", 0.757}, {"y", 0}, {"z", 0.587}},
                                   {{"symbol", "O"}, {"x", 0}, {"y", 0}, {"z", 0}},
                                   {{"symbol", "H"}, {"x", -0.757}, {"y", 0}, {"z", 0.587}}});
-    CHECK(contains(estimate({{"atoms", h2o}, {"method", "CCSDT"}, {"job", "freq"}}), "Hessian from energies is not available"));
-    CHECK(estimate({{"atoms", h2o}, {"method", "CCSDT"}, {"job", "opt"}}).empty());  // numerical gradients: 6 energies
+    // 29.0: possible (until 28.0 "a Hessian from energies is not available"); test_string_methods.cpp runs such jobs
+    CHECK(estimate({{"atoms", h2o}, {"method", "CCSDT"}, {"job", "freq"}}).empty());
+    CHECK(estimate({{"atoms", h2o}, {"method", "CCSDT"}, {"job", "opt"}}).empty());
     const json e = run({{"molecule", "custom"}, {"atoms", h2o}, {"estimateOnly", true}, {"job", "opt+freq"}, {"method", "CCSD"}});
     CHECK(e["error"].is_null() && e["molecule"]["formula"] == "H2O" && e["molecule"]["custom"] == true);
     CHECK(e["input"]["atoms"].size() == 3 && e["input"]["multiplicity"] == 1);

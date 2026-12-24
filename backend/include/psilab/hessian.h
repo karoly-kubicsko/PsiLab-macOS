@@ -77,6 +77,13 @@ double analytic_hessian_bytes(const std::string& canonical_method, int n_occupie
 double analytic_hessian_bytes(const std::string& canonical_method, const std::string& reference, int n_alpha, int n_beta,
                               int n_mo, int n_basis, int n_atoms);
 
+// 29.0: the memory (bytes) of an analytic Hessian from so_densities() and so_second_order() (method_choice.h):
+// `method_bytes` for the vectors of the method and `amplitudes` for each response.
+double lagrangian_hessian_bytes(double method_bytes, double amplitudes, bool closed_shell, int n_mo, int n_basis, int n_atoms);
+// 29.0: the memory (MB) of the analytic Hessian with the code that run_hessian() uses for this memory limit.
+double analytic_hessian_mb(const std::string& canonical_method, const std::string& reference, int n_alpha, int n_beta,
+                           int n_mo, int n_basis, int n_atoms, double limit_mb);
+
 // Number of gradient (analytic-gradient methods) or energy (CCSDT, CCSDTQ) evaluations of a
 // numerical Hessian of this molecule, without the reference point (for the estimates).
 struct NumericalHessianCost {

@@ -702,14 +702,22 @@ int main() {
     // ---- refusals and estimates
     std::printf("Refusals and estimates\n");
     {
-        // with 8 GB the CCSDTQ energy of H2O/aug-cc-pVDZ is possible (5.5 GB), its frequencies are not
-        json r = run({{"molecule", "H2O"}, {"method", "CCSDTQ"}, {"job", "freq"}, {"fciMemoryMB", 8192}});
-        CHECK(!r["error"].is_null() && contains(r["error"].get<std::string>(), "CCSDTQ frequencies for H2O is not possible"));
+        // with 4 GB the CCSDTQ energy of H2O/aug-cc-pVDZ (5.5 GB) is not possible
+        json r = run({{"molecule", "H2O"}, {"method", "CCSDTQ"}, {"job", "freq"}});
+        CHECK(!r["error"].is_null() && contains(r["error"].get<std::string>(), "CCSDTQ is not possible here"));
         CHECK(r["job"]["termination"] == "refused");
         CHECK(contains(r["output"].get<std::string>(), "NOT POSSIBLE"));
         CHECK(contains(r["output"].get<std::string>(), "Error termination"));
-        r = run({{"molecule", "H2O"}, {"method", "CCSDTQ"}, {"job", "opt"}, {"estimateOnly", true}, {"fciMemoryMB", 8192}});
-        CHECK(contains(r["job"]["estimate"]["refusal"].get<std::string>(), "CCSDTQ optimisation for H2O is not possible"));
+        // 29.0: with 8 GB the energy is possible, and the derivatives from energies (until 28.0 refused for CCSDTQ of
+        // H2O); whether the job fits into three days depends on the number of threads. In a small basis set
+        // everything is analytic
+        r = run({{"molecule", "H2O"}, {"method", "CCSDTQ"}, {"job", "freq"}, {"estimateOnly", true}, {"fciMemoryMB", 8192}});
+        CHECK(r["job"]["estimate"]["steps"][0]["evaluations"].get<int>() == 19);
+        CHECK(contains(r["job"]["estimate"]["steps"][0]["how"].get<std::string>(), "9 CCSDTQ energies"));
+        CHECK(r["job"]["estimate"]["refusal"].is_null() || contains(r["job"]["estimate"]["refusal"].get<std::string>(), "limit: three days"));
+        r = run({{"molecule", "H2O"}, {"method", "CCSDTQ"}, {"basis", "6-31G"}, {"job", "opt"}, {"estimateOnly", true}});
+        CHECK(r["job"]["estimate"]["refusal"].is_null() && r["job"]["estimate"]["steps"][0]["analytic"] == true);
+        CHECK(contains(r["job"]["estimate"]["steps"][0]["how"].get<std::string>(), "string-based code"));
         r = run({{"molecule", "H2O"}, {"method", "CCSDTQ"}, {"job", "energy"}, {"estimateOnly", true}, {"fciMemoryMB", 8192}});
         CHECK(r["job"]["estimate"]["refusal"].is_null());
         r = run({{"molecule", "H2O"}, {"method", "CCSDTQ"}, {"job", "energy"}, {"estimateOnly", true}});

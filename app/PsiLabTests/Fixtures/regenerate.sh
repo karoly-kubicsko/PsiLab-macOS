@@ -81,6 +81,19 @@ cat > "$WORK/o2-ump2-sto3g.in.json" <<'EOF'
 EOF
 psilab_json o2-ump2-sto3g
 
+# 4a. 29.0: the string-based methods: H2O MP6/STO-3G and NH2 (doublet, UHF) CCSDTQ56/STO-3G, a molecule with
+#     five-fold, but no six-fold excitations
+cat > "$WORK/h2o-mp6-sto3g.in.json" <<'EOF'
+{"molecule":"H2O","basis":"STO-3G","method":"MP6","basisDirectory":"basis","job":"energy","printLevel":2,"threads":1}
+EOF
+psilab_json h2o-mp6-sto3g
+cat > "$WORK/nh2-uccsdtq56-sto3g.in.json" <<'EOF'
+{"molecule":"custom","atoms":[{"symbol":"N","x":0,"y":0,"z":0},{"symbol":"H","x":0.95,"y":0,"z":0.62},
+ {"symbol":"H","x":-0.95,"y":0,"z":0.62}],"charge":0,"multiplicity":2,"basis":"STO-3G","method":"CCSDTQ56",
+ "reference":"UHF","basisDirectory":"basis","job":"energy","printLevel":2,"threads":1}
+EOF
+psilab_json nh2-uccsdtq56-sto3g
+
 # 4b. 28.0 (OI-01): O2 ROHF/STO-3G, the canonical ROHF orbitals (occupations 2/1/0 and the note)
 cat > "$WORK/o2-rohf-sto3g.in.json" <<'EOF'
 {"molecule":"O2","R":0,"basis":"STO-3G","method":"HF","reference":"ROHF","basisDirectory":"basis",

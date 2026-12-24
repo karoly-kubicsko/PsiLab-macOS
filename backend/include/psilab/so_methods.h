@@ -101,7 +101,8 @@ struct SOAmplitudeInfo {
     double count = 0.0;       // unique amplitudes
 };
 
-class SOMethodState;  // graph, engine and amplitudes (kept for the derivatives)
+class SOMethodState;      // graph, engine and amplitudes (kept for the derivatives)
+class StringMethodState;  // 29.0: the same for the string-based methods (string_methods.h)
 
 struct SOResult {
     std::string method;
@@ -117,6 +118,8 @@ struct SOResult {
     std::vector<SOIteration> history;
     double seconds = 0.0;
     std::shared_ptr<SOMethodState> state;  // for densities and responses
+    std::shared_ptr<StringMethodState> strings;  // 29.0: instead of `state` after run_string_method()
+    bool string_based = false;                   // 29.0: computed by the string-based code (string_methods.h)
 };
 
 // Size of a method: stored amplitudes (dense spin blocks) and memory estimate (bytes).

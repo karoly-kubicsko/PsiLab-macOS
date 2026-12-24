@@ -82,6 +82,9 @@ add_library(psilab_core STATIC
   backend/src/scf_stability.cpp
   backend/src/so_engine.cpp
   backend/src/so_methods.cpp
+  backend/src/string_methods.cpp
+  backend/src/method_choice.cpp
+  backend/src/string_vectors.cpp
   backend/src/so_derivatives.cpp
   backend/src/uhf_correlated.cpp
   backend/src/open_shell_correlated.cpp
@@ -369,7 +372,7 @@ add_test(NAME psilab_basis_tests COMMAND psilab_basis_tests)
 set_tests_properties(psilab_basis_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 3600)
 # ΨLab 15.0: MPn, CI, QCI and CC on RHF and UHF references (brute-force references), derivatives.
-add_executable(psilab_so_tests backend/tests/test_so_methods.cpp)
+add_executable(psilab_so_tests backend/tests/test_so_methods.cpp backend/tests/test_string_methods.cpp)
 target_link_libraries(psilab_so_tests PRIVATE psilab_core)
 target_include_directories(psilab_so_tests PRIVATE third_party)
 target_compile_definitions(psilab_so_tests PRIVATE
@@ -381,6 +384,14 @@ set_tests_properties(psilab_so_tests PROPERTIES
 # push and pull-request jobs run ctest -LE long, the weekly job rhf-full runs ctest -L long.
 add_test(NAME psilab_so_long_tests COMMAND psilab_so_tests long)
 set_tests_properties(psilab_so_long_tests PROPERTIES LABELS long
+  ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 7200)
+# ΨLab 29.0: the string-based methods (MP6, five- and six-fold excitations), the choice between the two codes and the
+# Hessian from energies: groups of the same program (test_string_methods.cpp).
+add_test(NAME psilab_string_tests COMMAND psilab_so_tests strings)
+set_tests_properties(psilab_string_tests PROPERTIES
+  ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 3600)
+add_test(NAME psilab_string_long_tests COMMAND psilab_so_tests strings-long)
+set_tests_properties(psilab_string_long_tests PROPERTIES LABELS long
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 7200)
 
 # ΨLab 28.0 (review of 27.0, R-16): SCF stability analysis (RHF, UHF, ROHF; check, follow, off) against

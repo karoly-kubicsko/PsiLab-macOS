@@ -1,5 +1,7 @@
 #include "psilab/output.h"
 #include "psilab/molecular.h"
+#include "psilab/method_choice.h"
+#include "psilab/string_methods.h"
 
 #include "psilab/gradient.h"
 #include "psilab/helpers.h"
@@ -221,8 +223,9 @@ std::string so_report_section(const SOResult& r, int level) {
                           : qci ? " (quadratic configuration interaction, all electrons correlated)"
                                 : " (coupled cluster, all electrons correlated)") +
          "\n";
-    s += strprintf("  %s on the %s reference; spin-orbital engine (dense spin blocks, verified equations)\n",
-                r.converged ? "converged" : "NOT converged", r.reference.c_str());
+    s += strprintf("  %s on the %s reference; %s\n", r.converged ? "converged" : "NOT converged", r.reference.c_str(),
+                r.string_based ? "string-based code (determinants sorted by excitation level)"
+                               : "spin-orbital engine (dense spin blocks, verified equations)");
     s += strprintf("  reference energy (%s)        %20.10f E_h\n", r.reference.c_str(), r.reference_energy);
     double running = r.reference_energy;
     for (const auto& t : r.terms) {
@@ -254,11 +257,14 @@ std::string compact_upper(const std::string& method) {
     return m;
 }
 
+// 29.0: MP6 and the methods with all five-fold ("5") and six-fold ("6") excitations
+constexpr const char* kCorrelatedNames[] = {
+    "MP2",   "MP3",      "MP4",    "MP5",     "MP6",      "CISD",      "CISDT", "CISDTQ",  "CISDTQ5", "CISDTQ56", "QCISD",
+    "QCISD(T)", "QCISDT", "QCISDTQ", "QCISDTQ5", "QCISDTQ56", "CCSD", "CCSD(T)", "CCSDT",   "CCSDTQ",   "CCSDTQ5", "CCSDTQ56", "FCI"};
+
 // 29.0: CISD(T) is not offered any more; the engine (so_methods.cpp) keeps it, see withdrawn_method_name
 std::string correlated_name(const std::string& m) {
-    static const char* names[] = {"CCSD", "CCSD(T)", "CCSDT", "CCSDTQ", "FCI", "MP2", "MP3", "MP4", "MP5", "CISD",
-                                  "CISDT", "CISDTQ", "QCISD", "QCISD(T)", "QCISDT", "QCISDTQ"};
-    for (const char* n : names)
+    for (const char* n : kCorrelatedNames)
         if (m == n) return n;
     if (m == "CCSD[T]") return "CCSD(T)";
     if (m == "QCISD[T]") return "QCISD(T)";
@@ -267,6 +273,27 @@ std::string correlated_name(const std::string& m) {
     return "";
 }
 }  // namespace
+
+namespace {
+// 29.0: what the highest excitations of a method with five- or six-fold excitations are in a small molecule or basis
+std::string excitation_note(const std::string& method, const int nocc[2], const int nvir[2]) {
+    const std::string excitations = method.rfind("QCI", 0) == 0 ? method.substr(3) : method.substr(std::min<std::size_t>(2, method.size()));
+    if (excitations != "SDTQ5" && excitations != "SDTQ56") return "";
+    static const char* fold[] = {"no", "single", "double", "triple", "quadruple", "five-fold", "six-fold"};
+    const int n = excitations == "SDTQ5" ? 5 : 6;
+    const int possible = std::min(nocc[0], nvir[0]) + std::min(nocc[1], nvir[1]);
+    if (possible > n || possible < 0) return "";
+    const std::string what = strprintf("At most %s excitations are possible with these electrons and basis functions", fold[possible]);
+    if (method.rfind("QCI", 0) == 0) return possible == n ? "" : what + "; the higher ones of " + method + " are zero.";
+    return what + ", so " + method + " is exact (identical to Full-CI).";
+}
+}  // namespace
+
+std::string correlated_methods_text() {
+    std::string s;
+    for (const char* n : kCorrelatedNames) s += (s.empty() ? "" : (std::string(n) == "FCI" ? " or " : ", ")) + std::string(n);
+    return s;
+}
 
 MethodSpec parse_method_spec(const std::string& text) {
     const std::string m = compact_upper(text);
@@ -375,8 +402,8 @@ std::string validate_molecular(const MolecularInput& in) {
     }
     if (withdrawn_method_name(in.method)) return withdrawn_method_message(in.method);
     if (canonical_method_name(in.method).empty())
-        return "method must be HF (RHF, UHF, ROHF), MP2, MP3, MP4, MP5, CISD, CISDT, CISDTQ, QCISD, QCISD(T), "
-               "QCISDT, QCISDTQ, CCSD, CCSD(T), CCSDT, CCSDTQ or FCI (with U or RO for the reference, e.g. UMP2)";
+        return "method must be HF (RHF, UHF, ROHF), " + correlated_methods_text() +
+               " (with U or RO for the reference, e.g. UMP2)";
     if (!in.reference.empty() && canonical_reference_name(in.reference).empty())
         return "reference must be RHF, UHF or ROHF";
     if (!std::isfinite(in.fci_memory_mb) || in.fci_memory_mb < 64.0)
@@ -538,23 +565,38 @@ MolecularResult prepare_molecular(const MolecularInput& input) {
     if (uses_so_engine(r.input.method, r.reference)) {
         const int nbf = r.basis.n_functions;
         const int on[2] = {ab.first, ab.second}, vn[2] = {nbf - ab.first, nbf - ab.second};
-        const SOSize sz = estimate_so_method(r.input.method, on, vn);
         CostEstimate::SOCost c;
         c.method = method_label(r.input.method, r.reference);
-        c.amplitudes = sz.amplitudes;
-        c.memory_bytes = sz.memory_bytes;
-        // dense contractions at about 1.5 GFlop/s per thread (portable GEMM, measured), 20 iterations
-        const double iterations = r.input.method.rfind("MP", 0) == 0 ? 2.0 * (r.input.method[2] - '1') : 20.0;
-        c.seconds = iterations * sz.flops_per_iteration / (1.5e9 * e.threads) +
-                    2.0 * estimate_rhf_seconds(r.basis, false, e.threads, 1);
+        // 29.0: the spin-orbital engine, or the string-based code where that does not fit (method_choice.h)
+        const MethodChoice choice = choose_method_code(r.input.method, r.reference, ab.first, ab.second, nbf, nbf,
+                                                       static_cast<int>(r.molecule.atoms.size()), 0, r.input.fci_memory_mb);
+        c.memory_bytes = choice.memory_mb * 1048576.0;
+        const double transformation = 2.0 * estimate_rhf_seconds(r.basis, false, e.threads, 1);
+        if (choice.code == MethodCode::Strings) {
+            const StringSize sz = estimate_string_method(r.input.method, on, vn, r.reference == "RHF");
+            c.strings = true;
+            c.amplitudes = sz.amplitudes;
+            c.determinants = sz.determinants;
+            c.seconds = sz.seconds[0] / e.threads + transformation;
+        } else {
+            const SOSize sz = estimate_so_method(r.input.method, on, vn);
+            c.amplitudes = sz.amplitudes;
+            // dense contractions at about 1.5 GFlop/s per thread (portable GEMM, measured), 20 iterations
+            const double iterations = r.input.method.rfind("MP", 0) == 0 ? 2.0 * (r.input.method[2] - '1') : 20.0;
+            c.seconds = iterations * sz.flops_per_iteration / (1.5e9 * e.threads) + transformation;
+        }
+        const std::string limit = excitation_note(r.input.method, on, vn);
+        if (!limit.empty()) r.notes.push_back(limit);
         if (vn[0] <= 0 && vn[1] <= 0) {
             c.feasible = false;
             c.reason = "there are no virtual orbitals to correlate in this basis set";
         } else if (c.memory_bytes / 1048576.0 > r.input.fci_memory_mb) {
             c.feasible = false;
-            c.reason = strprintf("%s would need about %s of memory (limit %.1f GB): %s amplitudes in dense spin blocks.",
-                              c.method.c_str(), estimate_memory_mb(c.memory_bytes / 1048576.0).c_str(), r.input.fci_memory_mb / 1024.0,
-                              thousands_d(c.amplitudes).c_str());
+            c.reason = strprintf("%s would need about %s of memory (limit %.1f GB): %s amplitudes%s.", c.method.c_str(),
+                              estimate_memory_mb(c.memory_bytes / 1048576.0).c_str(), r.input.fci_memory_mb / 1024.0,
+                              thousands_d(c.amplitudes).c_str(),
+                              c.strings ? (", vectors of " + thousands_d(c.determinants) + " determinants").c_str()
+                                        : " in dense spin blocks");
         } else if (c.seconds > kMaxCCSeconds) {
             c.feasible = false;
             c.reason = strprintf("%s would take about %s; ΨLab refuses calculations above three days.", c.method.c_str(),
@@ -828,8 +870,10 @@ std::string molecular_report(const MolecularResult& r) {
                     estimate_memory_mb(c.memory_bytes / (1024.0 * 1024.0)).c_str(), human_seconds(e.total_seconds).c_str());
     }
     if (e.so)
-        s += strprintf("    %s: %s amplitudes (dense spin blocks), about %s of memory, estimated time %s\n",
+        s += strprintf("    %s: %s amplitudes%s, about %s of memory, estimated time %s\n",
                     e.so->method.c_str(), thousands_d(e.so->amplitudes).c_str(),
+                    e.so->strings ? (", vectors of " + thousands_d(e.so->determinants) + " determinants (string-based code)").c_str()
+                                  : " (dense spin blocks)",
                     estimate_memory_mb(e.so->memory_bytes / 1048576.0).c_str(), human_seconds(e.total_seconds).c_str());
     for (const auto& w : r.warnings) s += "Warning: " + w + "\n";
     if (!r.refusal.empty()) s += "NOT POSSIBLE: " + r.refusal + "\n";

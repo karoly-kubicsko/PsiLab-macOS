@@ -509,7 +509,7 @@ static void test_api() {
                          R"({"molecule":"H2O","angle":200})",
                          R"({"molecule":"H2","R":-1})",
                          R"({"molecule":"H2","R":0.1})",
-                         R"({"molecule":"H2","method":"MP6"})",
+                         R"({"molecule":"H2","method":"MP7"})",  // 29.0: MP6 is a method
                          R"({"molecule":"H2O","multiplicity":2})",
                          R"({"molecule":"H2","threads":-2})",
                          R"({"molecule":"H2","basis":7})",

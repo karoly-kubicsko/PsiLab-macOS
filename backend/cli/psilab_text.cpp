@@ -473,9 +473,8 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
             const std::string canonical = m == "hartreefock" ? "RHF" : psilab::canonical_method_name(value);
             if (psilab::withdrawn_method_name(value)) fail(ln, psilab::withdrawn_method_message(value));
             if (canonical.empty())
-                fail(ln, "method must be HF, RHF, UHF, ROHF, MP2, MP3, MP4, MP5, CISD, CISDT, CISDTQ, QCISD, QCISD(T), "
-                         "QCISDT, QCISDTQ, CCSD, CCSD(T), CCSDT, CCSDTQ or FCI (optionally with the prefix U or RO, e.g. "
-                         "UMP2, ROCCSD(T)), got '" + value + "'");
+                fail(ln, "method must be HF, RHF, UHF, ROHF, " + psilab::correlated_methods_text() +
+                         " (optionally with the prefix U or RO, e.g. UMP2, ROCCSD(T)), got '" + value + "'");
             // 15.0: the method as given, with its reference prefix (HF: RHF for closed-shell singlets,
             // UHF otherwise, as in Gaussian; UMP2, ROCCSD(T), ...)
             {
@@ -604,8 +603,8 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
             const std::string canonical = m == "hartreefock" ? "RHF" : psilab::canonical_method_name(value);
             if (psilab::withdrawn_method_name(value)) fail(ln, psilab::withdrawn_method_message(value));
             if (canonical.empty())
-                fail(ln, "sp_method must be one of the methods of 'method' (HF, UHF, ROHF, MP2 ... MP5, CISD ... QCISDTQ, "
-                         "CCSD ... CCSDTQ, FCI), got '" + value + "'");
+                fail(ln, "sp_method must be one of the methods of 'method' (HF, UHF, ROHF, MP2 ... MP6, CISD ... CISDTQ56, "
+                         "QCISD ... QCISDTQ56, CCSD ... CCSDTQ56, FCI), got '" + value + "'");
             s.input.spMethod = canonical;
         } else if (k == "sp_basis") {
             s.input.spBasis = psilab::canonical_basis_name(value);

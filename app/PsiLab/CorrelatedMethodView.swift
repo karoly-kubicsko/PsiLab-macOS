@@ -3,8 +3,8 @@
 //  PsiLab
 //
 //  ΨLab 29.0: the pages Methods ▸ Møller–Plesset, Configuration interaction and Quadratic configuration
-//  interaction: the results of the spin-orbital engine (MP2 … MP5, CISD … CISDTQ, QCISD … QCISDTQ), laid
-//  out as the pages of Hartree–Fock, coupled cluster and Full-CI: energies, amplitudes, iterations. Coupled
+//  interaction: the results of the spin-orbital engine and of the string-based code (MP2 … MP6,
+//  CISD … CISDTQ56, QCISD … QCISDTQ56), laid out as the pages of Hartree–Fock, coupled cluster and Full-CI: energies, amplitudes, iterations. Coupled
 //  cluster on an open-shell reference (UHF, ROHF) comes from the same engine; the Coupled cluster page shows
 //  it with CorrelatedResultPage (until 28.0 that page had no result for it).
 //
@@ -51,12 +51,10 @@ struct CorrelatedMethodView: View {
         if page.methods.contains(model.method), let refusal = model.refusal {
             return refusal
         }
-        let names = page.methods.map(\.title)
-        let choice = "Choose " + names.dropLast().joined(separator: ", ") + " or " + (names.last ?? "") + " in the sidebar and press Run."
         if let out = model.result, out.isGeneral {
-            return "This result is \(out.methodTitle). " + choice
+            return "This result is \(out.methodTitle). " + page.choiceText
         }
-        return choice
+        return page.choiceText
     }
 }
 
@@ -175,7 +173,7 @@ struct CorrelatedResultPage: View {
                         LaTeX.text(a.latexName)
                         Text(a.excitation)
                         Text(Fmt.count(a.count))
-                        Text(String(format: "%.6f", a.norm))
+                        Text(a.normText)
                     }
                 }
             }

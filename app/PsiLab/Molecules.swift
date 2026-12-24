@@ -312,18 +312,25 @@ nonisolated enum MethodChoice: String, CaseIterable, Identifiable, Sendable {
     case mp3 = "MP3"
     case mp4 = "MP4"
     case mp5 = "MP5"
+    case mp6 = "MP6"         // 29.0
     case cisd = "CISD"
     case cisdT = "CISD(T)"   // 29.0: not offered any more (see allCases); names old output files
     case cisdt = "CISDT"
     case cisdtq = "CISDTQ"
+    case cisdtq5 = "CISDTQ5"     // 29.0: "5", "6": all five-fold and all six-fold excitations
+    case cisdtq56 = "CISDTQ56"
     case qcisd = "QCISD"
     case qcisdT = "QCISD(T)"
     case qcisdt = "QCISDT"
     case qcisdtq = "QCISDTQ"
+    case qcisdtq5 = "QCISDTQ5"
+    case qcisdtq56 = "QCISDTQ56"
     case ccsd = "CCSD"
     case ccsdT = "CCSD(T)"
     case ccsdt = "CCSDT"
     case ccsdtq = "CCSDTQ"
+    case ccsdtq5 = "CCSDTQ5"
+    case ccsdtq56 = "CCSDTQ56"
     case fci = "FCI"
 
     var id: String { rawValue }
@@ -334,10 +341,10 @@ nonisolated enum MethodChoice: String, CaseIterable, Identifiable, Sendable {
     /// The sections of the method menu.
     static let families: [MethodFamily] = [
         MethodFamily(title: "Hartree–Fock", methods: [.hf]),
-        MethodFamily(title: "Møller–Plesset perturbation theory", methods: [.mp2, .mp3, .mp4, .mp5]),
-        MethodFamily(title: "Configuration interaction", methods: [.cisd, .cisdt, .cisdtq]),
-        MethodFamily(title: "Quadratic configuration interaction", methods: [.qcisd, .qcisdT, .qcisdt, .qcisdtq]),
-        MethodFamily(title: "Coupled cluster", methods: [.ccsd, .ccsdT, .ccsdt, .ccsdtq]),
+        MethodFamily(title: "Møller–Plesset perturbation theory", methods: [.mp2, .mp3, .mp4, .mp5, .mp6]),
+        MethodFamily(title: "Configuration interaction", methods: [.cisd, .cisdt, .cisdtq, .cisdtq5, .cisdtq56]),
+        MethodFamily(title: "Quadratic configuration interaction", methods: [.qcisd, .qcisdT, .qcisdt, .qcisdtq, .qcisdtq5, .qcisdtq56]),
+        MethodFamily(title: "Coupled cluster", methods: [.ccsd, .ccsdT, .ccsdt, .ccsdtq, .ccsdtq5, .ccsdtq56]),
         // 16.0: Full-CI, the exact limit of every method above, at the end of the menu
         MethodFamily(title: "Full configuration interaction", methods: [.fci]),
     ]
@@ -351,18 +358,13 @@ nonisolated enum MethodChoice: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// ΨLab 10.0: an analytic Hessian beyond the SCF (closed-shell references; 15.0 every method
-    /// of the spin-orbital engine and Full-CI, CCSD, CCSD(T); CCSDT and CCSDTQ numerical).
-    var hasAnalyticCorrelatedHessian: Bool {
-        switch self {
-        case .hf, .ccsdt, .ccsdtq: return false
-        default: return true
-        }
-    }
+    /// ΨLab 10.0: an analytic Hessian beyond the SCF. 29.0: every correlated method, on every reference
+    /// (until 28.0 closed-shell CCSDT and CCSDTQ had numerical derivatives only).
+    var hasAnalyticCorrelatedHessian: Bool { self != .hf }
 
     var isCoupledCluster: Bool {
         switch self {
-        case .ccsd, .ccsdT, .ccsdt, .ccsdtq: return true
+        case .ccsd, .ccsdT, .ccsdt, .ccsdtq, .ccsdtq5, .ccsdtq56: return true
         default: return false
         }
     }
@@ -375,18 +377,25 @@ nonisolated enum MethodChoice: String, CaseIterable, Identifiable, Sendable {
         case .mp3: return "Third-order Møller–Plesset perturbation theory."
         case .mp4: return "Fourth-order Møller–Plesset perturbation theory, MP4(SDTQ)."
         case .mp5: return "Fifth-order Møller–Plesset perturbation theory (singles to quadruples)."
+        case .mp6: return "Sixth-order Møller–Plesset perturbation theory (all excitations that reach the sixth order)."
         case .cisd: return "Configuration interaction with single and double excitations."
         case .cisdT: return "CISD plus the perturbative triples correction (T) of the CISD amplitudes."
         case .cisdt: return "Configuration interaction up to triple excitations."
         case .cisdtq: return "Configuration interaction up to quadruple excitations."
+        case .cisdtq5: return "Configuration interaction up to all quintuple (five-fold) excitations."
+        case .cisdtq56: return "Configuration interaction up to all sextuple (six-fold) excitations."
         case .qcisd: return "Quadratic configuration interaction with single and double excitations (Pople 1987)."
         case .qcisdT: return "QCISD plus the perturbative triples correction (T)."
         case .qcisdt: return "Quadratic configuration interaction with full triple excitations."
         case .qcisdtq: return "Quadratic configuration interaction up to quadruple excitations."
+        case .qcisdtq5: return "Quadratic configuration interaction up to all quintuple (five-fold) excitations."
+        case .qcisdtq56: return "Quadratic configuration interaction up to all sextuple (six-fold) excitations."
         case .ccsd: return "Coupled cluster with single and double excitations."
         case .ccsdT: return "CCSD plus the perturbative triples correction (T)."
         case .ccsdt: return "Coupled cluster with single, double and triple excitations."
         case .ccsdtq: return "Coupled cluster up to quadruple excitations."
+        case .ccsdtq5: return "Coupled cluster up to all quintuple (five-fold) excitations."
+        case .ccsdtq56: return "Coupled cluster up to all sextuple (six-fold) excitations."
         case .fci: return "Full configuration interaction: exact in the basis set."
         }
     }

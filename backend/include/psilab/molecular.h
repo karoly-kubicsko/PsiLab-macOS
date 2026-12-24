@@ -69,7 +69,9 @@ struct CostEstimate {
     // 15.0: the spin-orbital engine (MPn, CI, QCI, open-shell coupled cluster)
     struct SOCost {
         std::string method;      // label with the reference, e.g. "UMP4", "QCISD(T)"
-        double amplitudes = 0.0; // stored amplitudes (dense spin blocks)
+        bool strings = false;    // 29.0: the string-based code (method_choice.h), otherwise the spin-orbital engine
+        double amplitudes = 0.0; // stored amplitudes (dense spin blocks; string-based code: the unique ones)
+        double determinants = 0.0;  // 29.0, string-based code: in the longest vector
         double memory_bytes = 0.0;
         double seconds = 0.0;
         bool feasible = true;
@@ -101,6 +103,9 @@ struct MolecularResult {
     std::string reference = "RHF";      // 15.0: the reference used (effective)
     std::string report;
 };
+
+// 29.0: the correlated methods that can be chosen, for messages: "MP2, MP3, ... CCSDTQ56 or FCI".
+std::string correlated_methods_text();
 
 // Canonical method name ("RHF", "CCSD", "CCSD(T)", "CCSDT", "CCSDTQ", "FCI"; 15.0: "MP2" ... "MP5",
 // "CISD", "CISDT", "CISDTQ", "QCISD", "QCISD(T)", "QCISDT", "QCISDTQ") of a name

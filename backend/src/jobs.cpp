@@ -12,7 +12,9 @@
 #include "psilab/gto_derivatives.h"
 #include "psilab/helpers.h"
 #include "psilab/job.h"
+#include "psilab/method_choice.h"
 #include "psilab/output.h"
+#include "psilab/string_methods.h"
 
 namespace psilab {
 
@@ -44,6 +46,28 @@ ElectronicOptions electronic_options(const MolecularResult& p) {
     return o;
 }
 
+// 29.0: alpha and beta electrons of the prepared calculation.
+std::pair<int, int> spin_electrons(const MolecularResult& p) {
+    try {
+        return alpha_beta_electrons(p.molecule.electrons(), p.input.multiplicity);
+    } catch (const std::exception&) {
+        return {p.molecule.electrons() / 2, p.molecule.electrons() / 2};
+    }
+}
+
+// 29.0: the code of a method of lagrangian_method() for the gradient (1) or the Hessian (2)
+MethodChoice method_choice(const MolecularResult& p, int derivative) {
+    const auto ab = spin_electrons(p);
+    return choose_method_code(p.input.method, p.reference, ab.first, ab.second, p.basis.n_functions, p.basis.n_functions,
+                              static_cast<int>(p.molecule.atoms.size()), derivative, p.input.fci_memory_mb);
+}
+
+StringSize string_size(const MolecularResult& p) {
+    const auto ab = spin_electrons(p);
+    const int nbf = p.basis.n_functions, on[2] = {ab.first, ab.second}, vn[2] = {nbf - ab.first, nbf - ab.second};
+    return estimate_string_method(p.input.method, on, vn, p.reference.empty() || p.reference == "RHF");
+}
+
 // Cost of one gradient (seconds); sets *how. Calibrated against measured times (4 threads,
 // x86-64): an RHF gradient costs about 4 RHF energies (3.2-4.0 measured for H2O aug-cc-pVDZ to
 // aug-cc-pVQZ); correlated analytic gradients 1.1-2 times the sum of their parts, so that sum
@@ -60,15 +84,28 @@ double gradient_seconds(const MolecularResult& p, bool* analytic, std::string* h
             ? static_cast<int>(2 * vibrational_directions(p.molecule).size())  // 9.0: custom molecules
             : (nat == 2 ? 2 : (nat == 4 ? (p.molecule.name == "H2O2" ? 8 : 12) : (c2v_or_diatomic ? 4 : 6)));
     *energies = 0;
-    if (e.so && analytic_gradient_method(m, p.reference)) {
-        // 15.0: the spin-orbital engine: amplitudes, multipliers (about as many iterations), densities, Z-vector
-        *analytic = true;
-        *how = "analytic gradient (" + e.so->method + ": Lambda equations of the automatically differentiated "
-               "Lagrangian, relaxed densities, Z-vector)";
+    if (lagrangian_method(m, p.reference)) {
+        // 15.0: the spin-orbital engine: amplitudes, multipliers (about as many iterations), densities, Z-vector.
+        // 29.0: or the string-based code; until 28.0 an analytic gradient was announced also where run_gradient()
+        // changes to numerical ones because of the memory
+        const MethodChoice choice = method_choice(p, 1);
         const double n5 = 6.0 * std::pow(static_cast<double>(nbf), 5) / (4.0e9 * std::max(1, e.threads));
-        return 2.5 * e.total_seconds + 3.0 * e.rhf_seconds + n5 + 0.2;
-    }
-    if (analytic_gradient_method(m, p.reference)) {
+        const std::string label = psilab::method_label(m, p.reference);
+        if (choice.fits) {
+            *analytic = true;
+            if (choice.code == MethodCode::Strings) {
+                *how = "analytic gradient (" + label + ": Lambda equations of the exactly differentiated Lagrangian "
+                       "(string-based code), relaxed densities, Z-vector)";
+                const StringSize z = string_size(p);
+                return (z.seconds[0] + z.seconds[1]) / std::max(1, e.threads) + 3.0 * e.rhf_seconds + n5 + 0.2;
+            }
+            *how = "analytic gradient (" + label + ": Lambda equations of the automatically differentiated "
+                   "Lagrangian, relaxed densities, Z-vector)";
+            return 2.5 * e.total_seconds + 3.0 * e.rhf_seconds + n5 + 0.2;
+        }
+        *how = strprintf("numerical gradient (%d %s energies; the analytic gradient would need %s)",
+                         numerical_energies, m.c_str(), estimate_memory_mb(choice.memory_mb).c_str());
+    } else if (analytic_gradient_method(m, p.reference)) {
         const double need = analytic_gradient_bytes(m, nocc, nbf, nbf) / (1024.0 * 1024.0);
         if (need <= p.input.fci_memory_mb) {
             *analytic = true;
@@ -325,15 +362,9 @@ JobEstimate estimate_job(const MolecularResult& p, const JobSettings& s, const M
     if (!p.refusal.empty()) est.refusal = p.refusal;
     const int nbf = p.basis.n_functions, nocc = p.molecule.electrons() / 2;
     // 15.0: alpha and beta electrons (open-shell Hessians)
-    int n_alpha = nocc, n_beta = nocc;
-    try {
-        const auto ab = alpha_beta_electrons(p.molecule.electrons(), p.input.multiplicity);
-        n_alpha = ab.first;
-        n_beta = ab.second;
-    } catch (const std::exception&) {
-    }
-    const double hessian_mb = analytic_hessian_bytes(m, p.reference, n_alpha, n_beta, nbf, nbf,
-                                                     static_cast<int>(p.molecule.atoms.size())) / 1048576.0;
+    const int n_alpha = spin_electrons(p).first, n_beta = spin_electrons(p).second;
+    const double hessian_mb = analytic_hessian_mb(m, p.reference, n_alpha, n_beta, nbf, nbf,
+                                                  static_cast<int>(p.molecule.atoms.size()), p.input.fci_memory_mb);
     if (t == "energy") {
         JobStepEstimate st{"Energy", m, p.input.basis, "single point", true, 1, "energies", e.total_seconds, 0.0};
         est.steps.push_back(st);
@@ -345,7 +376,17 @@ JobEstimate estimate_job(const MolecularResult& p, const JobSettings& s, const M
     std::string how;
     int grad_energies = 0;
     const double tg = gradient_seconds(p, &analytic, &how, &grad_energies);
-    const double grad_mb = analytic && m != "RHF" ? analytic_gradient_bytes(m, nocc, nbf, nbf) / (1024.0 * 1024.0) : 0.0;
+    double grad_mb = analytic && m != "RHF" ? analytic_gradient_bytes(m, nocc, nbf, nbf) / (1024.0 * 1024.0) : 0.0;
+    if (analytic && lagrangian_method(m, p.reference)) {  // 29.0
+        const MethodChoice choice = method_choice(p, 1);
+        if (choice.code == MethodCode::Strings) grad_mb = choice.memory_mb;
+    }
+    // 29.0: seconds of the analytic correlated Hessian: responses along the internal directions (and the fields)
+    auto analytic_hessian_seconds = [&](int responses) {
+        if (lagrangian_method(m, p.reference) && method_choice(p, 2).code == MethodCode::Strings)
+            return 3.0 * tg + responses * (string_size(p).seconds[2] / std::max(1, e.threads) + 0.05);
+        return ((m == "FCI" ? 0.6 : 1.5) * responses + 3.0) * tg;
+    };
     est.memory_mb = grad_mb;
     if (e.fci) est.memory_mb = std::max(est.memory_mb, e.fci->memory_bytes / (1024.0 * 1024.0));
     if (e.cc) est.memory_mb = std::max(est.memory_mb, e.cc->memory_bytes / (1024.0 * 1024.0));
@@ -357,9 +398,7 @@ JobEstimate estimate_job(const MolecularResult& p, const JobSettings& s, const M
         hessian_mb <= p.input.fci_memory_mb;
     const bool analytic_initial = correlated_hessian_fits && s.initial_hessian != "lindh";
     const double initial_hessian_seconds =
-        analytic_initial
-            ? ((m == "FCI" ? 0.6 : 1.5) * static_cast<double>(vibrational_directions(p.molecule).size()) + 3.0) * tg
-            : 0.0;
+        analytic_initial ? analytic_hessian_seconds(static_cast<int>(vibrational_directions(p.molecule).size())) : 0.0;
     auto hessian_estimate = [&]() {
         JobStepEstimate st;
         st.name = "Hessian";
@@ -394,7 +433,7 @@ JobEstimate estimate_job(const MolecularResult& p, const JobSettings& s, const M
                                    "components (IR intensities), %s orbital response of all %zu coordinates, Z-vector",
                                    m == "FCI" ? "CI-vector" : "amplitude", dirs, dirs == 1 ? "" : "s",
                                    open ? ("coupled-perturbed " + p.reference).c_str() : "CPHF", 3 * p.molecule.atoms.size());
-            st.seconds = ((m == "FCI" ? 0.6 : 1.5) * responses + 3.0) * tg;
+            st.seconds = analytic_hessian_seconds(responses);
             st.memory_mb = hessian_mb;
         } else if (analytic && uses_cartesian_displacements(p.molecule)) {
             // 9.0: custom molecules, Cartesian directions orthogonal to translations and rotations
@@ -544,39 +583,9 @@ JobEstimate estimate_job(const MolecularResult& p, const JobSettings& s, const M
     }
     if (est.refusal.empty() && p.molecule.atoms.size() == 1)
         est.refusal = "A single atom has no geometry to optimise, scan or vibrate: only the energy job is possible.";
-    if (est.refusal.empty() && (m == "CCSDT" || m == "CCSDTQ") && uses_cartesian_displacements(p.molecule) &&
-        (job_has_frequencies(t) || job_has_ts(t))) {
-        const NumericalHessianCost c = numerical_hessian_cost(p.molecule, false, true);
-        est.refusal = strprintf(
-            "%s %s for a custom molecule of %zu atoms are not possible: %s has no analytic gradient, and a Hessian "
-            "from energies is not available (it would need about %d %s energies of %s each). Use CCSD(T) for the "
-            "Hessian, and %s in the single-point step of job 5.",
-            m.c_str(), job_has_ts(t) ? "transition-state searches" : "frequencies", p.molecule.atoms.size(), m.c_str(),
-            c.energies, m.c_str(), human_time(e.total_seconds).c_str(), m.c_str());
-    }
     if (est.refusal.empty() && job_has_ts(t) && p.molecule.atoms.size() == 2)
         est.refusal = "A diatomic molecule has no transition state: its energy depends on the bond length only. Use a "
                       "relaxed scan (job scan) for the potential curve.";
-    if (est.refusal.empty() && (m == "CCSDT" || m == "CCSDTQ") && p.molecule.atoms.size() == 4 &&
-        (job_has_frequencies(t) || job_has_ts(t))) {
-        est.refusal = strprintf(
-            "%s %s for %s are not possible: %s has no analytic gradient, and a Hessian from energies is "
-            "not available for four atoms (it would need about 140 %s energies of %s each). Use CCSD(T) for the "
-            "Hessian.",
-            m.c_str(), job_has_ts(t) ? "transition-state searches" : "frequencies", p.molecule.name.c_str(), m.c_str(),
-            m.c_str(), human_time(e.total_seconds).c_str());
-    }
-    if (est.refusal.empty() && m == "CCSDTQ" && p.molecule.name == "H2O") {
-        const NumericalHessianCost c = numerical_hessian_cost(p.molecule, false, true);
-        est.refusal = strprintf(
-            "CCSDTQ %s for H2O is not possible: CCSDTQ has no analytic gradient, so %s would need %s CCSDTQ energies "
-            "of %s each (%.1f GB of memory). Use CCSD(T) or CCSDT for the geometry and the frequencies, and CCSDTQ in "
-            "the single-point step of job 5.",
-            job_has_frequencies(t) ? "frequencies" : (job_has_scan(t) ? "scans" : "optimisation"),
-            job_has_frequencies(t) ? "the Hessian" : "every optimisation step",
-            job_has_frequencies(t) ? std::to_string(c.energies + c.field_energies).c_str() : "4",
-            human_time(e.total_seconds).c_str(), e.cc ? e.cc->memory_bytes / 1073741824.0 : 0.0);
-    }
     if (est.refusal.empty() && est.total_seconds > kMaxCCSeconds)
         est.refusal = strprintf("The %s would take %s (limit: three days). Use a smaller basis set or a cheaper method.",
                                 job_title(t).c_str(), human_time(est.total_seconds).c_str());
@@ -657,8 +666,10 @@ void write_estimate(OutputWriter& w, const MolecularResult& p, const JobEstimate
         w.line(strprintf("    %s: %d occupied, %d virtual orbitals, %s amplitudes, about %s", e.cc->method.c_str(),
                          e.cc->occupied, e.cc->virtuals, count(e.cc->amplitudes).c_str(), bytes(e.cc->memory_bytes).c_str()));
     if (e.so)
-        w.line(strprintf("    %s: %s amplitudes in dense spin blocks (spin-orbital engine), about %s", e.so->method.c_str(),
-                         count(e.so->amplitudes).c_str(), bytes(e.so->memory_bytes).c_str()));
+        w.line(strprintf("    %s: %s amplitudes %s, about %s", e.so->method.c_str(), count(e.so->amplitudes).c_str(),
+                         e.so->strings ? ("and vectors of " + count(e.so->determinants) + " determinants (string-based code)").c_str()
+                                       : "in dense spin blocks (spin-orbital engine)",
+                         bytes(e.so->memory_bytes).c_str()));
     for (const auto& n : est.notes) w.line("    " + n);
     if (est.memory_mb > 0) w.line(strprintf("    memory of the derivative steps: about %s", estimate_memory_mb(est.memory_mb).c_str()));
     w.line("    total: " + human_time(est.total_seconds) + strprintf(" on %d threads", e.threads));

@@ -1030,6 +1030,14 @@ struct EstimatePanel: View {
                             InfoRow("Orbitals (occ./virt.)", "\(c.occupied) / \(c.virtuals)")
                             InfoRow("\(MethodChoice.title(of: c.method)) memory", Fmt.memory(c.memoryMB))
                         }
+                        // 29.0: MPn, CI, QCI, open-shell and high-order coupled cluster (until 28.0 not shown)
+                        if let c = e.correlated {
+                            InfoRow("\(c.method) amplitudes", Fmt.count(c.amplitudes))
+                            if let determinants = c.determinants {
+                                InfoRow("Determinants (longest vector)", Fmt.count(determinants))
+                            }
+                            InfoRow("\(c.method) memory", Fmt.memory(c.memoryMB))
+                        }
                         // 16.0: the estimated times also of impossible jobs (marked as such)
                         let impossible = model.refusal != nil
                         if let j = out.job, j.type != "energy" {

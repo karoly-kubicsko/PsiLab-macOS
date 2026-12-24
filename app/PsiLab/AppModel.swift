@@ -52,14 +52,20 @@ nonisolated enum MethodsPage: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// 29.0: "Choose MP2, MP3 … or MP6 in the sidebar and press Run."
+    var choiceText: String {
+        let names = methods.map(\.title)
+        return "Choose " + names.dropLast().joined(separator: ", ") + " or " + (names.last ?? "") + " in the sidebar and press Run."
+    }
+
     /// The methods of the page, as in the method menu.
     var methods: [MethodChoice] {
         switch self {
         case .hartreeFock: return [.hf]
-        case .mollerPlesset: return [.mp2, .mp3, .mp4, .mp5]
-        case .configurationInteraction: return [.cisd, .cisdt, .cisdtq]
-        case .quadraticCI: return [.qcisd, .qcisdT, .qcisdt, .qcisdtq]
-        case .coupledCluster: return [.ccsd, .ccsdT, .ccsdt, .ccsdtq]
+        case .mollerPlesset: return [.mp2, .mp3, .mp4, .mp5, .mp6]
+        case .configurationInteraction: return [.cisd, .cisdt, .cisdtq, .cisdtq5, .cisdtq56]
+        case .quadraticCI: return [.qcisd, .qcisdT, .qcisdt, .qcisdtq, .qcisdtq5, .qcisdtq56]
+        case .coupledCluster: return [.ccsd, .ccsdT, .ccsdt, .ccsdtq, .ccsdtq5, .ccsdtq56]
         case .fullCI: return [.fci]
         case .analytic, .orbitals: return []
         }
@@ -205,12 +211,8 @@ final class AppModel {
         return method == .fci ? .rohf : .uhf
     }
 
-    /// 15.0: an analytic Hessian beyond the SCF for the method on this reference. UHF and ROHF:
-    /// every correlated method (CCSDT and CCSDTQ included) and Full-CI; RHF: all but CCSDT, CCSDTQ.
-    var hasAnalyticCorrelatedHessian: Bool {
-        if method == .hf { return false }
-        return effectiveReference == .rhf ? method.hasAnalyticCorrelatedHessian : true
-    }
+    /// 15.0: an analytic Hessian beyond the SCF for the method on this reference; 29.0: every correlated method.
+    var hasAnalyticCorrelatedHessian: Bool { method.hasAnalyticCorrelatedHessian }
     /// 17.0: off by default (HeH⁺ in STO-nG is then a general molecule); on with the switch in the
     /// sidebar or the launch argument -psilabSzaboOstlund YES.
     var hehSzaboOstlund = false
@@ -836,7 +838,7 @@ final class AppModel {
             input.optAlgorithm = gediis && !job.hasTransitionState ? "gediis" : "rfo"
             input.eigenTest = eigenTest
             input.hessian = analyticHessian ? "analytic" : "numerical"
-            // "auto": the analytic Hessian (HF, Full-CI, CCSD, CCSD(T)) where possible, else Lindh's model
+            // "auto": the analytic Hessian where possible, else Lindh's model
             input.initialHessian = hasAnalyticCorrelatedHessian && !analyticInitialHessian ? "model" : "auto"
         } else {
             input.molecule = MoleculeChoice.heh.rawValue
@@ -1386,6 +1388,20 @@ final class AppModel {
             lines.append("  total energy:         " + Fmt.energy10(c.totalEnergy) + " E_h")
             lines.append("  correlation energy:   " + Fmt.energy10(c.totalCorrelation) + " E_h")
             lines.append(String(format: "  T1 diagnostic:        %.6f", c.t1Diagnostic))
+        }
+        // 29.0: MPn, CI, QCI, and coupled cluster of the correlated engines (until 28.0 missing here)
+        if let c = out.correlated {
+            lines.append("")
+            lines.append(c.title)
+            lines.append("  converged:            \(c.converged ? "yes" : "no") (\(c.iterations) iterations)")
+            for t in c.terms ?? [] where (c.terms ?? []).count > 1 {
+                lines.append("  " + (t.label + ":").padding(toLength: 22, withPad: " ", startingAt: 0) + Fmt.energy10(t.value) + " E_h")
+            }
+            lines.append("  total energy:         " + Fmt.energy10(c.totalEnergy) + " E_h")
+            lines.append("  correlation energy:   " + Fmt.energy10(c.correlationEnergy) + " E_h")
+            if c.page == .quadraticCI || c.page == .coupledCluster, let t1 = c.t1Diagnostic {
+                lines.append(String(format: "  T1 diagnostic:        %.6f", t1))
+            }
         }
         if let j = out.job, j.type != "energy" {
             lines.append("")

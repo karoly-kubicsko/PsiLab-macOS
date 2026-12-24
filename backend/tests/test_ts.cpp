@@ -269,7 +269,8 @@ int main() {
             return j["error"].is_null() ? std::string() : j["error"].get<std::string>();
         };
         CHECK(contains(err({{"molecule", "LiH"}, {"job", "ts"}}), "A diatomic molecule has no transition state"));
-        CHECK(contains(err({{"molecule", "NH3"}, {"method", "CCSDT"}, {"job", "ts"}}), "CCSDT transition-state searches for NH3"));
+        // 29.0: possible (until 28.0 refused: "CCSDT transition-state searches for NH3 are not possible")
+        CHECK(run({{"molecule", "NH3"}, {"method", "CCSDT"}, {"basis", "STO-3G"}, {"job", "ts"}, {"estimateOnly", true}})["job"]["estimate"]["refusal"].is_null());
         CHECK(contains(err({{"molecule", "H2O"}, {"job", "ts"}, {"tsHessian", "readfc"}}),
                        "tsHessian must be calcfc, calcall or recalcfc"));  // 15.0: RecalcFC=N
         CHECK(contains(err({{"molecule", "H2O"}, {"job", "ts"}, {"tsHessian", "recalcfc"}}), "RecalcFC=N needs N >= 1"));

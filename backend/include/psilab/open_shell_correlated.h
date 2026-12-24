@@ -105,6 +105,7 @@ double open_shell_fci_gradient_bytes(int n_alpha, int n_beta, int n_mo, int n_ba
 double open_shell_fci_hessian_bytes(int n_alpha, int n_beta, int n_mo, int n_basis, int n_atoms);
 
 // Memory (bytes) of open_shell_correlated_hessian: n orbitals, N basis functions.
-double open_shell_hessian_bytes(const std::string& method, const int nocc[2], int n_mo, int n_basis, int n_atoms);
+// 29.0: `method_bytes`: the vectors of the method; `amplitudes` of each response (lagrangian_hessian_bytes, hessian.h)
+double open_shell_hessian_bytes(double method_bytes, double amplitudes, int n_mo, int n_basis, int n_atoms);
 
 }  // namespace psilab

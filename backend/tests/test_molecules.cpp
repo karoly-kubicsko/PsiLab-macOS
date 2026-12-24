@@ -462,8 +462,12 @@ int main() {
         };
         CHECK(contains(err({{"molecule", "NH3"}, {"method", "FCI"}}), "Full-CI for NH3 is impossible"));
         CHECK(contains(err({{"molecule", "H2O2"}, {"method", "FCI"}}), "Full-CI for H2O2 is impossible"));
-        CHECK(contains(err({{"molecule", "NH3"}, {"method", "CCSDT"}, {"job", "freq"}}),
-                       "CCSDT frequencies for NH3 are not possible"));
+        // 29.0: CCSDT frequencies of four atoms are possible (until 28.0 refused): 6 directions and 3 fields
+        {
+            const json r = run({{"molecule", "NH3"}, {"method", "CCSDT"}, {"basis", "STO-3G"}, {"job", "freq"}});
+            CHECK(r["error"].is_null() && r["frequencies"]["modes"].size() == 6);
+            CHECK(contains(r["output"].get<std::string>(), "analytic (CCSDT: amplitude responses along 6 internal directions"));
+        }
         CHECK(contains(err({{"molecule", "NH3"}, {"angle", 125.0}}), "between 60 and 120"));
         CHECK(contains(err({{"molecule", "H2O2"}, {"angle", 178.0}}), "between 30 and 175"));
         CHECK(contains(err({{"molecule", "H2O2"}, {"ROO", 0.1}}), "R(O–O)"));

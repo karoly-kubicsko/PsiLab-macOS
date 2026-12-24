@@ -60,9 +60,9 @@ struct CoupledClusterView: View {
             return refusal
         }
         if let out = model.result, out.isGeneral, !(MethodChoice(rawValue: out.input.method)?.isCoupledCluster ?? false) {
-            return "This result is \(out.methodTitle). Choose CCSD, CCSD(T), CCSDT or CCSDTQ in the sidebar and press Run."
+            return "This result is \(out.methodTitle). " + MethodsPage.coupledCluster.choiceText
         }
-        return "Choose CCSD, CCSD(T), CCSDT or CCSDTQ in the sidebar and press Run."
+        return MethodsPage.coupledCluster.choiceText
     }
 
     private func energies(_ c: PsiLabCoupledCluster) -> some View {
