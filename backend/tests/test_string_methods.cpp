@@ -37,11 +37,25 @@
 #include <thread>
 
 // ---- memory in use, counted by the global operator new of this program (portable, unlike the resident memory) --------
+// The sanitizers have their own operator new; with them the memory is not counted.
+#if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
+#define PSILAB_COUNT_MEMORY 0
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer) || __has_feature(thread_sanitizer)
+#define PSILAB_COUNT_MEMORY 0
+#endif
+#endif
+#ifndef PSILAB_COUNT_MEMORY
+#define PSILAB_COUNT_MEMORY 1
+#endif
 
 static std::atomic<std::size_t> g_bytes{0}, g_peak{0};
+
+#if PSILAB_COUNT_MEMORY
 static constexpr std::size_t kHeader = 16;  // keeps the alignment of malloc
 
-void* operator new(std::size_t n) {
+// not inlined: otherwise GCC sees the shifted pointer and warns about it
+__attribute__((noinline)) void* operator new(std::size_t n) {
     char* p = static_cast<char*>(std::malloc(n + kHeader));
     if (!p) throw std::bad_alloc();
     *reinterpret_cast<std::size_t*>(p) = n;
@@ -51,13 +65,14 @@ void* operator new(std::size_t n) {
     }
     return p + kHeader;
 }
-void operator delete(void* q) noexcept {
+__attribute__((noinline)) void operator delete(void* q) noexcept {
     if (!q) return;
     char* p = static_cast<char*>(q) - kHeader;
     g_bytes.fetch_sub(*reinterpret_cast<std::size_t*>(p));
     std::free(p);
 }
-void operator delete(void* q, std::size_t) noexcept { operator delete(q); }
+__attribute__((noinline)) void operator delete(void* q, std::size_t) noexcept { operator delete(q); }
+#endif
 
 namespace {
 
@@ -717,11 +732,12 @@ void test_estimates() {
         double used = static_cast<double>(g_peak.load() - before);
         for (const auto& a : x.amplitudes) used += 8.0 * length_vectors * a.count;
         const std::string label = strprintf("%s/%s %s %s", k.name, k.basis, k.ref, k.method);
-        check(strprintf("%s: memory %.0f MB, estimated %.0f MB", label.c_str(), used / 1048576, z.memory_bytes[0] / 1048576),
-              used < 1.05 * z.memory_bytes[0] && z.memory_bytes[0] < 2.5 * used + 2.5e8);
+        if (PSILAB_COUNT_MEMORY)
+            check(strprintf("%s: memory %.0f MB, estimated %.0f MB", label.c_str(), used / 1048576, z.memory_bytes[0] / 1048576),
+                  used < 1.05 * z.memory_bytes[0] && z.memory_bytes[0] < 2.5 * used + 2.5e8);
         const double estimated = z.seconds[0] / std::max(1u, std::thread::hardware_concurrency());
         std::printf("info %s: about %.2f s, estimated %.2f s\n", label.c_str(), seconds, estimated);
-        if (seconds > 1.0) check(label + ": time within a factor of 15", estimated > seconds / 15 && estimated < 15 * seconds);
+        if (PSILAB_COUNT_MEMORY && seconds > 1.0) check(label + ": time within a factor of 15", estimated > seconds / 15 && estimated < 15 * seconds);
     }
     // the analytic Hessian: the density responses need the most
     {
@@ -734,7 +750,9 @@ void test_estimates() {
         HessianResult H = run_hessian(mol, b, "CCSDT", o);
         const double used = static_cast<double>(g_peak.load() - before) / 1048576;
         const double estimated = analytic_hessian_mb("CCSDT", "RHF", 1, 1, b.n_functions, b.n_functions, 2, o.fci_memory_mb);
-        check(strprintf("H2/cc-pVTZ CCSDT Hessian: memory %.0f MB, estimated %.0f MB", used, estimated), H.analytic && used < 1.05 * estimated && estimated < 2.5 * used + 250);
+        check("H2/cc-pVTZ CCSDT Hessian: analytic", H.analytic);
+        if (PSILAB_COUNT_MEMORY)
+            check(strprintf("H2/cc-pVTZ CCSDT Hessian: memory %.0f MB, estimated %.0f MB", used, estimated), used < 1.05 * estimated && estimated < 2.5 * used + 250);
     }
     // the job estimates: every number that the output announces
     const json linear = run_json({{"molecule", "H2O"}, {"basis", "STO-3G"}, {"method", "MP6"}, {"angle", 180.0}, {"job", "freq"}, {"hessian", "numerical"}});

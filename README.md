@@ -446,7 +446,7 @@ same calculations run in the terminal on Linux and macOS
   without the dependent ones; calculations that converged are not changed.
 - The time announced for MP5, CISDTQ, QCISDTQ and open-shell CCSDTQ with the spin-orbital engine was up to 100 times too short.
   The estimate of a numerical Hessian counts what is computed (18 gradients for linear H₂O; no electric fields inside
-  optimisations). The *Input* section of the output repeats `hessian` for every correlated method.
+  optimisations). The *Input* section of the output repeats `hessian = numerical` for every correlated method.
 - The app shows the number of stored amplitudes and the memory of MPn, CI, QCI and open-shell coupled cluster in *Size of the
   calculation*, and *Copy Summary as Text* contains their results; both were missing.
 - **Frequencies** has the pages *Normal modes* and *Thermochemistry*.
