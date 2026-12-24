@@ -5,6 +5,7 @@
 #include "psilab/scf_derivatives.h"
 #include "psilab/so_derivatives.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>

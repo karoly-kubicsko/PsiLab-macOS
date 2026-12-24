@@ -5,10 +5,14 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
+#include <functional>
 #include <limits>
 #include <map>
+#include <memory>
 #include <numeric>
 #include <stdexcept>
+#include <tuple>
 
 #include "psilab/ci_davidson.h"
 #include "psilab/csf_strings.h"

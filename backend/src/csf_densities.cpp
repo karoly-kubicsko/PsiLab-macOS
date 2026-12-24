@@ -7,7 +7,10 @@
 //   opposite spin    D(K; pr) (opposite_columns),            <a+_pa a+_rb a_sb a_qa> = sum D_x(pr) D_y(qs)
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <functional>
 #include <list>
+#include <memory>
 #include <numeric>
 #include <stdexcept>
 

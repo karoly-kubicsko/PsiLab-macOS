@@ -2,6 +2,7 @@
 #include "psilab/helpers.h"
 #include "psilab/open_shell_correlated.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>

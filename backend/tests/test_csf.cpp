@@ -312,7 +312,8 @@ static void test_random_vectors() {
             a.parts = {{t, z}};
             b.parts = {{g, y}};
             const SODensities mine = csf_spin_densities(state, a, b, 2);
-            for (const auto& [u, v] : {std::make_pair(&mine.Gaa, &reference.Gaa), std::make_pair(&mine.Gbb, &reference.Gbb), std::make_pair(&mine.Gab, &reference.Gab)})
+            const std::vector<double>*const blocks[3][2] = {{&mine.Gaa, &reference.Gaa}, {&mine.Gbb, &reference.Gbb}, {&mine.Gab, &reference.Gab}};
+            for (const auto& [u, v] : blocks)
                 for (std::size_t i = 0; i < u->size(); ++i) densities = std::max(densities, std::fabs((*u)[i] - (*v)[i]));
         }
     }

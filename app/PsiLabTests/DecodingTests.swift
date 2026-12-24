@@ -415,9 +415,15 @@ final class DecodingTests: XCTestCase {
         XCTAssertEqual(fci.alphaStrings, 49_177_128)
         XCTAssertEqual(Fmt.count(fci.determinants), "2.42e+15")
         XCTAssertEqual(Fmt.count(fci.alphaStrings), "49,177,128")
-        // one CI vector: 8 bytes per determinant, 17.2 PB as in the backend's message
+        // one vector: 8 bytes per determinant of the largest representation, 4.3 PB as in the backend's message (29.0; until
+        // 28.0 all determinants, 17.2 PB)
+        let largest = try XCTUnwrap(fci.largestDeterminants)
+        XCTAssertEqual(largest, 604598586819800, accuracy: 1)
         XCTAssertEqual(Fmt.memory(fci.determinants * 8 / 1_048_576), "17.2 PB")
-        XCTAssertTrue(try XCTUnwrap(fci.reason).contains("one CI vector alone would need 17.2 PB"))
+        XCTAssertEqual(Fmt.memory(largest * 8 / 1_048_576), "4.3 PB")
+        let reason = try XCTUnwrap(fci.reason)
+        XCTAssertTrue(reason.contains("6.05e+14 of them in the largest representation (A1)"), reason)
+        XCTAssertTrue(reason.contains("One vector of determinants alone would need 4.3 PB"), reason)
         XCTAssertTrue(try XCTUnwrap(out.refusal).hasPrefix("Full-CI is not possible here"), "as the backend writes it (28.0)")
         XCTAssertEqual(out.job?.estimate.refusal, out.refusal)
     }
