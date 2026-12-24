@@ -554,6 +554,39 @@ double estimate_stability_seconds(const BasisSet& basis, bool eri_stored, int th
     return with_integrals - estimate_rhf_seconds(basis, true, threads, 0);
 }
 
+namespace {
+// 29.0: two parts of the calculation that the estimates left out until 28.0. They are counted for basis sets with i functions
+// only; the estimates of all other sets are unchanged.
+bool complete_estimate(const BasisSet& basis) { return basis.max_l >= 6; }
+
+// The SCF of every element for the superposition of atomic densities: one pass over the integrals of the atom where they are
+// stored. Recomputed integrals: the density is spherical, so the screening leaves the work of about four full passes.
+double atomic_guess_seconds(const Molecule& mol, const BasisSet& basis, double memory_mb, int threads) {
+    double seconds = 0.0;
+    std::vector<int> done;
+    for (std::size_t a = 0; a < mol.atoms.size(); ++a) {
+        if (std::find(done.begin(), done.end(), mol.atoms[a].Z) != done.end()) continue;
+        done.push_back(mol.atoms[a].Z);
+        BasisSet atom;
+        for (const Shell& s : basis.shells)
+            if (s.atom == static_cast<int>(a)) {
+                atom.shells.push_back(s);
+                atom.n_functions += s.size();
+            }
+        const double mb = static_cast<double>(unique_eri_count(static_cast<std::size_t>(atom.n_functions))) * 8.0 / 1048576.0;
+        const bool stored = memory_mb > 0.0 && mb <= memory_mb;
+        seconds += estimate_rhf_seconds(atom, stored, threads, stored ? 15 : 4);
+    }
+    return seconds;
+}
+
+// The matrix products of the transformation to molecular orbitals: (rs|mu nu), then (rs|pq); UHF: three times.
+double transformation_products_seconds(int n_basis, bool uhf, int threads) {
+    const double n = n_basis, pairs = 0.5 * n * (n + 1.0);
+    return (uhf ? 3.0 : 1.0) * 4.0 * pairs * n * n * n / (2.4e9 * std::max(1, threads));
+}
+}  // namespace
+
 MolecularResult prepare_molecular(const MolecularInput& input) {
     const std::string problem = validate_molecular(input);
     if (!problem.empty()) throw std::runtime_error(problem);
@@ -651,6 +684,7 @@ MolecularResult prepare_molecular(const MolecularInput& input) {
     e.threads = resolve_threads(r.input.threads);
     e.rhf_seconds =
         estimate_rhf_seconds(r.basis, e.eri_stored, e.threads, expected_scf_iterations(r.molecule.name));
+    if (complete_estimate(r.basis)) e.rhf_seconds += atomic_guess_seconds(r.molecule, r.basis, r.input.memory_mb, e.threads);
     e.total_seconds = e.rhf_seconds;
     // 28.0 (R-16): the stability analysis of a stable solution costs about as much as kStabilityFockBuilds SCF
     // iterations (the Davidson iterations, whose kinds share one pass over the integrals); an instability adds the
@@ -672,6 +706,9 @@ MolecularResult prepare_molecular(const MolecularInput& input) {
                                                        largest_shell_pair(r.basis), e.threads);
         c.memory_bytes = choice.memory_mb * 1048576.0;
         const double transformation = 2.0 * estimate_rhf_seconds(r.basis, false, e.threads, 1);
+        const double products = complete_estimate(r.basis) ? transformation_products_seconds(nbf, r.reference == "UHF", e.threads) +
+                                                                 (r.reference == "UHF" ? 2.0 * transformation : 0.0)
+                                                           : 0.0;
         if (choice.code == MethodCode::OccupiedIntegrals) {  // the integrals again in every pass
             const MP2Size sz = estimate_mp2_energy(on, vn, r.reference == "RHF", nbf, largest_shell_pair(r.basis), e.threads, r.input.fci_memory_mb);
             c.passes = sz.passes;
@@ -682,11 +719,11 @@ MolecularResult prepare_molecular(const MolecularInput& input) {
             c.strings = true;
             c.amplitudes = sz.amplitudes;
             c.determinants = sz.determinants;
-            c.seconds = sz.seconds[0] / e.threads + transformation;
+            c.seconds = sz.seconds[0] / e.threads + transformation + products;
         } else {
             const SOSize sz = estimate_so_method(r.input.method, on, vn);
             c.amplitudes = sz.amplitudes;
-            c.seconds = so_method_seconds(r.input.method, sz, e.threads) + transformation;
+            c.seconds = so_method_seconds(r.input.method, sz, e.threads) + transformation + products;
         }
         const std::string limit = excitation_note(r.input.method, on, vn);
         if (!limit.empty()) r.notes.push_back(limit);

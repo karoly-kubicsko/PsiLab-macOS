@@ -6,7 +6,8 @@
 //  - Hartree-Fock energies fall from 5Z to 6Z;
 //  - MP2 with little memory (mp2_energy.h) against the other two codes, in one and in several passes over the integrals;
 //  - jobs with 6Z sets, time and memory estimates.
-// "psilab_sextuple_tests long" runs the larger cases (CTest label long).
+// "psilab_sextuple_tests long" runs the larger cases (CTest label long); by hand, "psilab_sextuple_tests long Zn" only those whose
+// key in the reference file contains "Zn" ("series", "jobs": these groups).
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -37,6 +38,8 @@ using nlohmann::json;
 using namespace psilab;
 
 static int g_checks = 0, g_failures = 0;
+static std::string g_only;  // empty: every case
+static bool selected(const std::string& key) { return key.find(g_only) != std::string::npos; }
 
 static void check_max(const std::string& name, double worst, double tol) {
     ++g_checks;
@@ -268,11 +271,16 @@ static void test_energies(const json& cases, bool long_cases) {
     std::printf("-- energies against PySCF (%s cases)\n", long_cases ? "long" : "short");
     std::map<std::string, double> worst;
     for (const auto& [key, r] : cases.items()) {
-        if (r["kind"] != "energy" || r["long"] != long_cases) continue;
+        if (r["kind"] != "energy" || r["long"] != long_cases || !selected(key)) continue;
         const std::string method = r["method"], reference = r["reference"];
         const auto t0 = Clock::now();
         json in = input_of(r["system"], r["basis"], method, reference);
-        if (method == "MP2") in["fciMemoryMB"] = 2000;  // with the code of mp2_energy.h
+        if (method == "MP2") {
+            in["fciMemoryMB"] = 2000;  // with the code of mp2_energy.h
+            // the MP2 energy is linear in the error of the orbitals: N2 differs by 8e-9 E_h with the default 1e-7, by 1e-10 with 1e-9
+            in["gradientConvergence"] = 1e-9;
+            in["energyConvergence"] = 1e-12;
+        }
         const json out = run(in);
         if (!out["error"].is_null() || out["rhf"].is_null()) {
             ++g_checks;
@@ -290,13 +298,13 @@ static void test_energies(const json& cases, bool long_cases) {
         worst[method] = std::max(worst[method], diff);
         CHECK(!contains(out["report"].get<std::string>(), " nan"));
     }
-    for (const auto& [method, w] : worst) check_max(method + " energies with i functions vs PySCF", w, method == "HF" ? 1e-9 : 1e-8);
+    for (const auto& [method, w] : worst) check_max(method + " energies with i functions vs PySCF", w, method == "HF" ? 1e-9 : method == "MP2" ? 2e-9 : 1e-8);
 }
 
 static void test_derivatives(const json& cases, bool long_cases) {
     std::printf("-- gradients and Hessians against PySCF\n");
     for (const auto& [key, r] : cases.items()) {
-        if ((r["kind"] != "gradient" && r["kind"] != "hessian") || r["long"] != long_cases) continue;
+        if ((r["kind"] != "gradient" && r["kind"] != "hessian") || r["long"] != long_cases || !selected(key)) continue;
         const System& s = systems().at(r["system"]);
         const Molecule m = molecule(s);
         const BasisSet b = build_basis(m, r["basis"], "");
@@ -356,7 +364,7 @@ static void test_series(const json& cases, bool long_cases) {
     int families = 0;
     double worst = 0.0;
     for (const auto& [key, r] : cases.items()) {
-        if (r["kind"] != "series") continue;
+        if (r["kind"] != "series" || !selected(key)) continue;
         const std::string symbol = r["system"];
         for (const auto& [family, e] : r["energies"].items()) {
             ++families;
@@ -374,7 +382,7 @@ static void test_series(const json& cases, bool long_cases) {
             }
         }
     }
-    CHECK(families == 14 * 2 + 2 * 2);
+    if (g_only.empty()) CHECK(families == 14 * 2 + 2 * 2);
     check_max("UHF energies of the atoms vs PySCF", worst, 1e-9);
 }
 
@@ -513,6 +521,7 @@ static void test_jobs(bool long_cases) {
 
 int main(int argc, char** argv) {
     const bool long_cases = argc > 1 && std::strcmp(argv[1], "long") == 0;
+    if (long_cases && argc > 2) g_only = argv[2];
     try {
         const json cases = json::parse(read_file(std::string(PSILAB_TEST_DATA_DIR) + "/sextuple_reference.json"))["cases"];
         const auto start = Clock::now();
@@ -530,7 +539,8 @@ int main(int argc, char** argv) {
         test_energies(cases, long_cases);
         test_derivatives(cases, long_cases);
         test_series(cases, long_cases);
-        test_jobs(long_cases);
+        if (selected("jobs")) test_jobs(long_cases);
+        if (!g_only.empty()) std::printf("only the cases with \"%s\"\n", g_only.c_str());
         std::printf("%.0f s\n", psilab::seconds_since(start));
     } catch (const std::exception& e) {
         std::printf("FAIL exception: %s\n", e.what());

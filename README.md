@@ -4005,7 +4005,8 @@ use the relaxed scan for custom molecules.
 - **Integrals.** The recurrences are general in l, so only the limits of the tables changed; the integrals of all other sets are
   the same to the last bit. Precision: the recurrences lose digits for two shells of high l on different atoms. A single integral
   of two pairs of i shells can deviate by 10⁻⁹ (h: 6 · 10⁻¹¹, g: 2 · 10⁻¹²; found with extended precision). Energies and gradients are
-  not affected: N₂/cc-pV6Z (Hartree–Fock) agrees with PySCF within 10⁻¹² E_h and 6 · 10⁻¹¹ E_h/bohr.
+  not affected: N₂/cc-pV6Z (Hartree–Fock) agrees with PySCF within 10⁻¹² E_h and 6 · 10⁻¹¹ E_h/bohr, its MP2 energy within 2 · 10⁻¹⁰ E_h (SCF
+  converged to 10⁻⁹).
 - **MP2 with little memory** (`mp2_energy.cpp`). The other codes keep all molecular integrals; H₂O would need 15.7 GB in cc-pV5Z and
   about 100 GB in cc-pV6Z. This code computes only (ia|μν) with one occupied orbital i, for as many i as fit into the memory limit, and
   repeats the pass over the integrals for the others. The energy is E⁽²⁾ = Σ |f_ia|² / D_ia + ¼ Σ |⟨ij||ab⟩|² / D_ijab in
@@ -4018,9 +4019,17 @@ Time and memory (4 threads, 2.1 GHz x86-64, integrals recomputed in every iterat
 |---|---|---|---|---|
 | MP2/cc-pV5Z (refused until 28.0) | 201 | 42 s (Hartree–Fock 35 s) | 229 MB | −76.3958609715 E_h |
 | MP2/cc-pV6Z | 322 | 4.8 min (Hartree–Fock 3.9 min) | 900 MB | −76.4053241765 E_h |
+| CCSD/cc-pV6Z | 322 | 17 min | 2.2 GB | −76.4059725400 E_h |
+| MP2/aug-cc-pV6Z | 443 | 15 min (Hartree–Fock 13 min) | 2.0 GB | −76.4063121606 E_h |
 
-The stability check of the SCF solution (`scf_stability = check`, the default) takes about twice as long as the Hartree–Fock
-calculation itself in such large sets; `scf_stability = off` leaves it out.
+- The stability check of the SCF solution (`scf_stability = check`, the default) is estimated to take about twice as long as the
+  Hartree–Fock calculation itself in such large sets; `scf_stability = off` leaves it out.
+- Sc–Zn have long contractions: Hartree–Fock of a Zn atom takes 13 min in cc-pV5Z (cc-pVQZ: 3.4 min).
+- **Estimates.** For sets with i functions the estimate also counts the calculation of the atomic start density and, for MPn, CI, QCI
+  and open-shell coupled cluster, the matrix products and the memory of the integral transformation. The estimates of all other
+  sets are as before: there these parts are still missing, so the time announced for a single atom or for MPn with more than
+  about 100 basis functions can be 2 to 6 times too short, and the memory of these methods too low by the transformed integrals
+  (for UHF three sets of them).
 
 **Verification** (`psilab_sextuple_tests`, and `psilab_sextuple_long_tests` with the label `long`; `reference/pyscf_sextuple_reference.py`):
 
