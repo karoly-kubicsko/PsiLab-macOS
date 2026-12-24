@@ -665,21 +665,22 @@ nonisolated enum BasisSets {
         BasisFamily(title: "Pople 6-311G",
                     names: ["6-311G", "6-311G*", "6-311+G", "6-311+G*", "6-311+G**", "6-311++G*", "6-311++G**",
                             "6-311++G(2d,2p)", "6-311++G(3df,3pd)"]),
-        // 16.0: the Dunning sets (with cc-pVXZ and cc-pCVXZ) before the Karlsruhe sets
+        // 16.0: the Dunning sets (with cc-pVXZ and cc-pCVXZ) before the Karlsruhe sets; 29.0: to X = 6
         BasisFamily(title: "Dunning cc-pVXZ",
-                    names: ["cc-pVDZ", "cc-pVTZ", "cc-pVQZ", "cc-pV5Z"]),
+                    names: ["cc-pVDZ", "cc-pVTZ", "cc-pVQZ", "cc-pV5Z", "cc-pV6Z"]),
         BasisFamily(title: "Dunning aug-cc-pVXZ",
-                    names: ["aug-cc-pVDZ", "aug-cc-pVTZ", "aug-cc-pVQZ", "aug-cc-pV5Z"]),
+                    names: ["aug-cc-pVDZ", "aug-cc-pVTZ", "aug-cc-pVQZ", "aug-cc-pV5Z", "aug-cc-pV6Z"]),
         BasisFamily(title: "Dunning cc-pCVXZ (core-valence)",
-                    names: ["cc-pCVDZ", "cc-pCVTZ", "cc-pCVQZ", "cc-pCV5Z"]),
+                    names: ["cc-pCVDZ", "cc-pCVTZ", "cc-pCVQZ", "cc-pCV5Z", "cc-pCV6Z"]),
         BasisFamily(title: "Dunning aug-cc-pCVXZ (core-valence)",
-                    names: ["aug-cc-pCVDZ", "aug-cc-pCVTZ", "aug-cc-pCVQZ", "aug-cc-pCV5Z"]),
+                    names: ["aug-cc-pCVDZ", "aug-cc-pCVTZ", "aug-cc-pCVQZ", "aug-cc-pCV5Z", "aug-cc-pCV6Z"]),
         BasisFamily(title: "Karlsruhe def2 (ECPs beyond Kr)",
                     names: ["def2-SVP", "def2-mTZVP", "def2-mTZVPP", "def2-TZVP", "def2-TZVPP", "def2-TZVPPD",
                             "def2-QZVP", "def2-QZVPP", "def2-QZVPPD"]),
     ]
 
-    /// All 44 basis sets of the library in menu order (15.0 with STO-1G, STO-2G, STO-3G; 16.0 cc-pVXZ, cc-pCVXZ).
+    /// All 48 basis sets of the library in menu order (15.0 with STO-1G, STO-2G, STO-3G; 16.0 cc-pVXZ, cc-pCVXZ;
+    /// 29.0 the sextuple-zeta sets).
     static let all: [String] = families.flatMap(\.names)
 
     /// HeH⁺ in the Slater-type basis of Szabo and Ostlund, expanded in 1, 2 or 3 Gaussians.
@@ -693,6 +694,12 @@ nonisolated enum BasisSets {
     /// The basis sets of a molecule's menu (15.0: the same for every molecule; HeH⁺ in STO-nG is the
     /// Szabo–Ostlund calculation unless that option is switched off).
     static func choices(for molecule: MoleculeChoice) -> [String] { all }
+
+    /// 29.0: the origin of a basis set, as the backend's basis_set_source(): the core-valence 6Z sets are not in the
+    /// Basis Set Exchange.
+    static func source(_ name: String) -> String {
+        name.lowercased().hasSuffix("cc-pcv6z") ? "ccRepo and the EMSL library" : "basissetexchange.org"
+    }
 
     static func isSzaboOstlund(_ name: String) -> Bool {
         name.uppercased().hasPrefix("STO")

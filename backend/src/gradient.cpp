@@ -13,6 +13,7 @@
 #include "psilab/internal_coordinates.h"
 #include "psilab/job.h"
 #include "psilab/method_choice.h"
+#include "psilab/mp2_energy.h"
 #include "psilab/mo_integrals.h"
 #include "psilab/rhf_derivatives.h"
 #include "psilab/scf_derivatives.h"
@@ -144,7 +145,6 @@ void correlated_energy(SinglePoint& sp, const BasisSet& basis, const ElectronicO
     }
     if (uses_so_engine(m, sp.rhf.reference)) {
         report_progress(JobStage::Transformation);
-        const SOSetup setup(sp.rhf, basis, o.threads);
         SOProgress prog;
         if (cb.cc)
             prog = [&](const SOIteration& it) {
@@ -158,8 +158,14 @@ void correlated_energy(SinglePoint& sp, const BasisSet& basis, const ElectronicO
                 cb.cc(c);
             };
         const MethodChoice choice = choose_method_code(m, sp.rhf.reference, sp.rhf.n_alpha, sp.rhf.n_beta, sp.rhf.n_mo,
-                                                       basis.n_functions, static_cast<int>(sp.molecule.atoms.size()), 0, o.fci_memory_mb);
-        sp.so = run_lagrangian_method(choice.code, m, setup.H, sp.rhf.reference, so_options(o), prog);
+                                                       basis.n_functions, static_cast<int>(sp.molecule.atoms.size()), 0, o.fci_memory_mb,
+                                                       largest_shell_pair(basis), resolve_threads(o.threads));
+        if (choice.code == MethodCode::OccupiedIntegrals) {
+            sp.so = run_mp2_energy(basis, sp.rhf, so_options(o), prog);  // 29.0: without all molecular integrals
+        } else {
+            const SOSetup setup(sp.rhf, basis, o.threads);
+            sp.so = run_lagrangian_method(choice.code, m, setup.H, sp.rhf.reference, so_options(o), prog);
+        }
         sp.so->strings.reset();  // the vectors are for derivatives only (run_gradient computes its own)
         sp.energy = sp.so->total_energy;
         sp.converged = sp.so->converged;

@@ -77,6 +77,7 @@ struct CostEstimate {
     struct SOCost {
         std::string method;      // label with the reference, e.g. "UMP4", "QCISD(T)"
         bool strings = false;    // 29.0: the string-based code (method_choice.h), otherwise the spin-orbital engine
+        int passes = 0;          // 29.0: or the MP2 code with little memory (mp2_energy.h): passes over the integrals
         double amplitudes = 0.0; // stored amplitudes (dense spin blocks; string-based code: the unique ones)
         double determinants = 0.0;  // 29.0, string-based code: in the longest vector
         double memory_bytes = 0.0;
@@ -180,6 +181,8 @@ std::string cc_report_section(const CCResult& c, int level);
 // 15.0: the section of a method of the spin-orbital engine (energies by order or component,
 // amplitude norms, T1 diagnostic, convergence).
 std::string so_report_section(const SOResult& r, int level);
+// 29.0: how the MP2 code with little memory works, for the estimates
+std::string low_memory_mp2_text(int passes);
 
 // Report text (also stored in result.report by run_molecular).
 std::string molecular_report(const MolecularResult& result);

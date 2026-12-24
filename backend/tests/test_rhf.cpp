@@ -106,7 +106,7 @@ static double sphere_monomial(int a, int b, int c) {  // integral of x^a y^b z^c
 static void test_solid_harmonics() {
     const double pi = 3.14159265358979323846;
     double worst = 0.0;
-    for (int l = 0; l <= 5; ++l) {
+    for (int l = 0; l <= 6; ++l) {
         const auto& M = solid_harmonic_matrix(l);
         std::vector<std::array<int, 3>> comps;
         for (int x = l; x >= 0; --x)
@@ -124,7 +124,7 @@ static void test_solid_harmonics() {
                 worst = std::max(worst, std::fabs(s - want));
             }
     }
-    std::printf("solid harmonics l <= 5: orthonormality error %.2e\n", worst);
+    std::printf("solid harmonics l <= 6: orthonormality error %.2e\n", worst);
     CHECK(worst < 1e-12);
     // S_10 = z, S_11 = x, S_1-1 = y; S_20 = z^2 - (x^2 + y^2)/2.
     const auto& p = solid_harmonic_matrix(1);
@@ -158,7 +158,7 @@ static void test_basis_files() {
         {"aug-cc-pCVQZ", 8, "[9s8p6d4f2g]", 109}, {"aug-cc-pCV5Z", 1, "", 0},
         {"aug-cc-pCV5Z", 3, "", 0},               {"aug-cc-pCV5Z", 8, "[11s10p8d6f4g2h]", 181},
     };
-    CHECK(supported_basis_sets().size() == 44);  // 14.0: 8 correlation-consistent sets + 25 Pople and def2 sets; 15.0: STO-1G/2G/3G
+    CHECK(supported_basis_sets().size() == 48);  // 14.0: 8 correlation-consistent sets + 25 Pople and def2 sets; 15.0: STO-1G/2G/3G; 29.0: 6Z
     for (const auto& e : table) {
         const std::string path = default_basis_directory() + "/" + basis_file_name(e.basis);
         BasisFile f;
@@ -210,7 +210,7 @@ static void test_basis_files() {
     CHECK(throws_with("O 0\nX 1 1.00\n 1.0 1.0\n****\n", "line 2: unknown shell type"));
     CHECK(throws_with("Xx 0\n****\n", "line 1: unknown or unsupported element"));
     CHECK(throws_with("O 0\nS 2 1.00\n 1.0 1.0\n****\n", "line 4"));
-    CHECK(throws_with("O 0\nI 1 1.00\n 1.0 1.0\n****\n", "beyond the supported maximum"));
+    CHECK(throws_with("O 0\nK 1 1.00\n 1.0 1.0\n****\n", "beyond the supported maximum"));  // 29.0: I (l = 6) is read
     CHECK(throws_with("O 0\nS 1 1.00\n -1.0 1.0\n****\n", "exponents must be positive"));
     CHECK(throws_with("", "no element"));
 
@@ -284,7 +284,7 @@ static void test_integrals() {
         const std::string name = c["name"].get<std::string>();
         Molecule mol;
         BasisSet b;
-        if (name == "test-basis-l5") {
+        if (name.rfind("test-basis-", 0) == 0) {  // l5: s ... h; 29.0: l6: s ... i
             b = custom_basis(c, mol);
         } else {
             mol = make_molecule("H2O", default_bond_length("H2O"), kDefaultWaterAngle);

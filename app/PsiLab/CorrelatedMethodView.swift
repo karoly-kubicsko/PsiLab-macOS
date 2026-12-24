@@ -46,7 +46,7 @@ struct CorrelatedMethodView: View {
 
     private var placeholderText: String {
         if !model.isGeneral {
-            return "HeH⁺ in an STO-nG basis (Szabo–Ostlund) runs Hartree–Fock and Full-CI. Choose a Gaussian basis set (6-31G … aug-cc-pCV5Z) for \(page.resultName)."
+            return "HeH⁺ in an STO-nG basis (Szabo–Ostlund) runs Hartree–Fock and Full-CI. Choose a Gaussian basis set (6-31G … aug-cc-pCV6Z) for \(page.resultName)."
         }
         if page.methods.contains(model.method), let refusal = model.refusal {
             return refusal
@@ -112,6 +112,9 @@ struct CorrelatedResultPage: View {
             }
             if c.page == .quadraticCI || c.page == .coupledCluster, let t1 = c.t1Diagnostic {
                 InfoRow("T₁ diagnostic", String(format: "%.6f", t1))
+            }
+            if let passes = c.integralPasses {
+                InfoRow("Computation", "from the integrals (ia|jb) alone, with little memory (\(passes) \(passes == 1 ? "pass" : "passes") over the integrals)")
             }
         }
         .dataPanel()

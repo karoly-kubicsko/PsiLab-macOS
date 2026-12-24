@@ -730,8 +730,9 @@ void write_estimate(OutputWriter& w, const MolecularResult& p, const JobEstimate
                          e.cc->occupied, e.cc->virtuals, count(e.cc->amplitudes).c_str(), bytes(e.cc->memory_bytes).c_str()));
     if (e.so)
         w.line(strprintf("    %s: %s amplitudes %s, about %s", e.so->method.c_str(), count(e.so->amplitudes).c_str(),
-                         e.so->strings ? ("and vectors of " + count(e.so->determinants) + " determinants (string-based code)").c_str()
-                                       : "in dense spin blocks (spin-orbital engine)",
+                         e.so->passes    ? low_memory_mp2_text(e.so->passes).c_str()
+                         : e.so->strings ? ("and vectors of " + count(e.so->determinants) + " determinants (string-based code)").c_str()
+                                         : "in dense spin blocks (spin-orbital engine)",
                          bytes(e.so->memory_bytes).c_str()));
     for (const auto& n : est.notes) w.line("    " + n);
     if (est.memory_mb > 0) w.line(strprintf("    memory of the derivative steps: about %s", estimate_memory_mb(est.memory_mb).c_str()));

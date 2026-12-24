@@ -7,6 +7,7 @@
 #include "psilab/correlated_gradient.h"
 #include "psilab/gradient.h"
 #include "psilab/hessian.h"
+#include "psilab/mp2_energy.h"
 #include "psilab/string_methods.h"
 
 namespace psilab {
@@ -27,7 +28,7 @@ bool lagrangian_method(const std::string& m, const std::string& reference) {
 }
 
 MethodChoice choose_method_code(const std::string& m, const std::string& reference, int n_alpha, int n_beta, int n_mo,
-                                int n_basis, int n_atoms, int derivative, double limit_mb) {
+                                int n_basis, int n_atoms, int derivative, double limit_mb, int largest_pair, int threads) {
     const bool closed = reference.empty() || reference == "RHF";
     const int occ[2] = {n_alpha, n_beta}, vir[2] = {n_mo - n_alpha, n_mo - n_beta};
     const double none = std::numeric_limits<double>::infinity();
@@ -59,6 +60,14 @@ MethodChoice choose_method_code(const std::string& m, const std::string& referen
     c.code = use_strings ? MethodCode::Strings : MethodCode::SpinOrbital;
     c.memory_mb = (use_strings ? strings : dense) / 1048576.0;
     c.fits = c.memory_mb <= limit_mb;
+    if (m == "MP2" && derivative == 0 && !c.fits && largest_pair > 0) {
+        const double mb = estimate_mp2_energy(occ, vir, closed, n_basis, largest_pair, threads, limit_mb).memory_bytes / 1048576.0;
+        if (mb < c.memory_mb) {
+            c.code = MethodCode::OccupiedIntegrals;
+            c.memory_mb = mb;
+            c.fits = mb <= limit_mb;
+        }
+    }
     return c;
 }
 

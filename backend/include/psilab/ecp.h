@@ -26,7 +26,7 @@
 
 namespace psilab {
 
-// Highest angular momentum of a shell in ECP integrals (second derivatives of h functions: 7).
+// Highest angular momentum of a shell in ECP integrals (second derivatives of i functions: 8).
 constexpr int kEcpMaxShellL = 9;
 
 // Adds <a| U_C |b> of the ECP of `center` (nothing if it has none) for the Cartesian components of

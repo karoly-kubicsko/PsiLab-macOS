@@ -136,7 +136,7 @@ std::string parameter_lines(const Molecule& mol, const std::string& indent) {
 
 std::string basis_block(const BasisSet& b, const std::vector<std::string>& notes) {
     std::string s = "    " + b.name + ": " + basis_function_types(b.name) +
-                    ", Gaussian94 files from basissetexchange.org\n";
+                    ", Gaussian94 files from " + basis_set_source(b.name) + "\n";
     int width = 13;  // 14.0: names up to "6-311++G(3df,3pd)"
     for (const auto& a : b.atoms) width = std::max(width, static_cast<int>(a.basis.size()));
     std::vector<std::string> seen;

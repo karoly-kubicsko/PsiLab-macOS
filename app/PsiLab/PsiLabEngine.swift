@@ -323,9 +323,10 @@ nonisolated struct PsiLabEstimate: Codable, Sendable, Equatable {
 /// high-order coupled cluster)
 nonisolated struct PsiLabCorrelatedEstimate: Codable, Sendable, Equatable {
     var method: String          // with the reference: "UMP4"
-    var engine: String          // "spin-orbital, dense spin blocks" or "string-based"
+    var engine: String          // "spin-orbital, dense spin blocks", "string-based" or "integrals (ia|jb), little memory"
     var amplitudes: Double
     var determinants: Double?   // string-based: in the longest vector
+    var integralPasses: Int?    // MP2 with little memory: passes over the two-electron integrals
     var memoryMB: Double
     var seconds: Double
     var feasible: Bool
@@ -472,6 +473,8 @@ nonisolated struct PsiLabCorrelated: Codable, Sendable, Equatable {
     // 29.0: shown on the pages of the Methods tab (the backend has written them since 15.0)
     var amplitudes: [PsiLabCorrelatedAmplitudes]?
     var history: [PsiLabCorrelatedIteration]?
+    // 29.0: MP2 with little memory (large basis sets): passes over the two-electron integrals; nil for the other codes
+    var integralPasses: Int?
 
     var title: String { label ?? method }
 

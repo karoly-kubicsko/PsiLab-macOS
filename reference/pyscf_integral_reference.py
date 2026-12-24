@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Orientation-independent integral checks for ΨLab's Gaussian integral engine, from PySCF.
 
-For a few molecule/basis combinations, and for a small test basis that contains every
-angular momentum up to h (l = 5) with contracted and uncontracted shells, this script
+For a few molecule/basis combinations, and for two small test bases that contain every
+angular momentum up to h (l = 5) and, since 29.0, up to i (l = 6), with contracted and
+uncontracted shells, this script
 writes quantities that do not depend on the order or sign convention of the spherical
 functions within a shell:
   trace and Frobenius norm of S, T, V;  Frobenius norm of the ERI tensor (pq|rs);
@@ -41,6 +42,21 @@ TEST_SHELLS = [
     (2, 4, [(0.6, 1.0)]),
 ]
 
+# 29.0: l = 0..6, i shells on two atoms. The recurrences for two centres A, B lose digits when a |A - B|^2 is large for high l
+# (single integrals of two i shells: up to 1e-9, README). Small exponents and distances keep the rounding below the tolerances of
+# the finite-difference tests, which check the formulas with a density that is as large for i functions as for s functions.
+TEST_ATOMS_6 = [("O", (0.0, 0.0, 0.0)), ("H", (0.75, 0.1, 0.55)), ("Li", (-0.7, 0.3, 0.5))]
+TEST_SHELLS_6 = [
+    (0, 0, [(6.44, 0.444), (1.3, 0.6)]),
+    (0, 1, [(1.17, 1.0)]),
+    (0, 6, [(0.5, 0.4), (0.25, 0.7)]),
+    (1, 2, [(0.9, 1.0)]),
+    (1, 5, [(0.4, 1.0)]),
+    (2, 3, [(0.7, 1.0)]),
+    (2, 4, [(0.6, 1.0)]),
+    (2, 6, [(0.3, 1.0)]),
+]
+
 
 def invariants(mol):
     S, T, V = mol.intor("int1e_ovlp"), mol.intor("int1e_kin"), mol.intor("int1e_nuc")
@@ -67,10 +83,10 @@ def water(basis):
                  unit="Bohr", cart=False, verbose=0)
 
 
-def test_molecule():
-    atom = [[f"{s}{i}", xyz] for i, (s, xyz) in enumerate(TEST_ATOMS)]
-    basis = {f"{s}{i}": [[l] + [[e, c] for e, c in prims] for a, l, prims in TEST_SHELLS if a == i]
-             for i, (s, _) in enumerate(TEST_ATOMS)}
+def test_molecule(atoms=TEST_ATOMS, shells=TEST_SHELLS):
+    atom = [[f"{s}{i}", xyz] for i, (s, xyz) in enumerate(atoms)]
+    basis = {f"{s}{i}": [[l] + [[e, c] for e, c in prims] for a, l, prims in shells if a == i]
+             for i, (s, _) in enumerate(atoms)}
     return gto.M(atom=atom, basis=basis, unit="Bohr", cart=False, verbose=0, spin=None)
 
 
@@ -79,10 +95,11 @@ def main():
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args()
     cases = []
-    r = invariants(test_molecule())
-    r.update(name="test-basis-l5", atoms=[[s, list(x)] for s, x in TEST_ATOMS],
-             shells=[[a, l, [list(p) for p in prims]] for a, l, prims in TEST_SHELLS])
-    cases.append(r)
+    for name, atoms, shells in (("test-basis-l5", TEST_ATOMS, TEST_SHELLS), ("test-basis-l6", TEST_ATOMS_6, TEST_SHELLS_6)):
+        r = invariants(test_molecule(atoms, shells))
+        r.update(name=name, atoms=[[s, list(x)] for s, x in atoms],
+                 shells=[[a, l, [list(p) for p in prims]] for a, l, prims in shells])
+        cases.append(r)
     for basis in ("aug-cc-pVDZ", "aug-cc-pVTZ"):
         r = invariants(water(basis))
         r.update(name=f"H2O/{basis}")

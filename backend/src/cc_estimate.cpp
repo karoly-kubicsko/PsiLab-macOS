@@ -26,7 +26,7 @@ std::string days(double s) { return estimate_duration(s); }
 }  // namespace
 
 CCSize estimate_cc(CCMethod method, int nocc, int nmo, int nbasis, double unique_eris, double eri_pass_seconds,
-                   int threads_in, double memory_limit_mb, double eri_memory_mb) {
+                   int threads_in, double memory_limit_mb, double eri_memory_mb, int largest_pair) {
     CCSize c;
     c.method = cc_method_name(method);
     const double o = nocc, v = nmo - nocc, n = nmo, N = nbasis;
@@ -34,9 +34,9 @@ CCSize estimate_cc(CCMethod method, int nocc, int nmo, int nbasis, double unique
     c.occupied = nocc;
     c.virtuals = nmo - nocc;
     const int rank = cc_max_rank(method);
-    // AO -> MO work buffers of one thread: (ab|..) for the largest shell pair (h x h = 121
-    // functions) over all AO pairs, and its half transformation.
-    const double transform_buffers = t * 8.0 * 121.0 * (N * N + N * n);
+    // AO -> MO work buffers of one thread: (ab|..) for the largest shell pair (h x h = 121,
+    // i x i = 169 functions) over all AO pairs, and its half transformation.
+    const double transform_buffers = t * 8.0 * std::max(121.0, static_cast<double>(largest_pair)) * (N * N + N * n);
     if (rank == 2) {
         c.engine = "closed-shell, spin-adapted";
         c.amplitudes = o * v + o * o * v * v;

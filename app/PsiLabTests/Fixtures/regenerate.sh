@@ -94,6 +94,14 @@ cat > "$WORK/nh2-uccsdtq56-sto3g.in.json" <<'EOF'
 EOF
 psilab_json nh2-uccsdtq56-sto3g
 
+# 4c. 29.0: a sextuple-zeta set (i functions) and the MP2 code with little memory; two threads, because the memory
+#     estimate depends on them
+cat > "$WORK/ne-mp2-ccpv6z.in.json" <<'EOF'
+{"molecule":"custom","atoms":[{"symbol":"Ne","x":0,"y":0,"z":0}],"charge":0,"multiplicity":1,"basis":"cc-pV6Z","method":"MP2",
+ "basisDirectory":"basis","job":"energy","printLevel":2,"threads":2,"memoryMB":1024,"fciMemoryMB":2048,"scfStability":"off"}
+EOF
+psilab_json ne-mp2-ccpv6z
+
 #     29.0: Full-CI in configuration state functions: NH2 (doublet, UHF natural orbitals), the lowest state of all representations
 cat > "$WORK/nh2-fci-uhf-sto3g.in.json" <<'EOF'
 {"molecule":"custom","atoms":[{"symbol":"N","x":0,"y":0,"z":0},{"symbol":"H","x":0.95,"y":0,"z":0.62},

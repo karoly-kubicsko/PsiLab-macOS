@@ -141,7 +141,7 @@ struct SidebarView: View {
 
         Section("Basis") {
             basisPicker
-            Text("STO-nG: the Slater functions of Szabo and Ostlund, Hartree–Fock and Full-CI. Any other basis set (6-31G … aug-cc-pCV5Z), or STO-nG with the Szabo–Ostlund calculation switched off, gives HeH⁺ every method and job type.")
+            Text("STO-nG: the Slater functions of Szabo and Ostlund, Hartree–Fock and Full-CI. Any other basis set (6-31G … aug-cc-pCV6Z), or STO-nG with the Szabo–Ostlund calculation switched off, gives HeH⁺ every method and job type.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             LabeledContent("ζ (He)") {
@@ -195,15 +195,15 @@ struct SidebarView: View {
     private var basisCaption: String {
         let kind = BasisSets.isCartesianD(model.currentBasis)
             ? "\(model.currentBasis): Cartesian d functions (6D), as Gaussian uses the 6-31G family; the other sets are spherical (5D, 7F)."
-            : "Gaussian functions from basissetexchange.org, spherical (5D, 7F) except the Cartesian d functions (6D) of the 6-31G family."
+            : "Gaussian functions from \(BasisSets.source(model.currentBasis)), spherical (5D, 7F) except the Cartesian d functions (6D) of the 6-31G family."
         switch model.molecule {
         case .heh:
             return kind + " He is not in the 6-311++G sets and has no core-valence sets (they fall back to aug-cc-pVXZ)."
                 + (BasisSets.isSzaboOstlund(model.currentBasis) ? " STO-nG: switch the Szabo–Ostlund calculation on (Molecule) for the original HF and Full-CI program." : "")
         case .preset:
-            return kind + " STO-1G covers H–Ca, STO-2G and STO-3G H–Xe; 6-31G H–Kr; aug-cc-pVXZ H–Ar."
+            return kind + " STO-1G covers H–Ca, STO-2G and STO-3G H–Xe; 6-31G H–Kr; aug-cc-pVXZ H–Ar (6Z not Li, Be, Na, Mg)."
         case .custom:
-            return kind + " Elements: STO-1G H–Ca, STO-2G and STO-3G H–Xe; def2 H–Rn with effective core potentials from Rb on (TZVPPD, QZVPPD without Ce–Lu; mTZVP, mTZVPP also Th–Lr); 6-31G, 6-31G* H–Kr; 6-31+G… H–Ar; 6-311G, 6-311G* H–Ca, Ga–Kr and I (the diffuse ones up to Ca); aug-cc-pVXZ H–Ar and Sc–Kr (Sc–Zn up to QZ), aug-cc-pCVXZ Li–Ar."
+            return kind + " Elements: STO-1G H–Ca, STO-2G and STO-3G H–Xe; def2 H–Rn with effective core potentials from Rb on (TZVPPD, QZVPPD without Ce–Lu; mTZVP, mTZVPP also Th–Lr); 6-31G, 6-31G* H–Kr; 6-31+G… H–Ar; 6-311G, 6-311G* H–Ca, Ga–Kr and I (the diffuse ones up to Ca); aug-cc-pVXZ H–Ar and Sc–Kr, aug-cc-pCVXZ Li–Ar; the 6Z sets H, He, B–Ne and Al–Ar (cc-pV6Z also Be)."
         default:
             return kind + " The core-valence sets (CV) add tight functions for the 1s core."
         }
@@ -1078,7 +1078,11 @@ struct EstimatePanel: View {
                         // 29.0: MPn, CI, QCI, open-shell and high-order coupled cluster (until 28.0 not shown)
                         if let c = e.correlated {
                             // the spin-orbital engine stores dense spin blocks, many more numbers than unique amplitudes
-                            InfoRow("\(c.method) amplitudes" + (c.determinants == nil ? " (stored)" : ""), Fmt.count(c.amplitudes))
+                            InfoRow("\(c.method) amplitudes" + (c.determinants == nil && c.integralPasses == nil ? " (stored)" : ""),
+                                    Fmt.count(c.amplitudes))
+                            if let passes = c.integralPasses {
+                                InfoRow("Passes over the integrals", "\(passes)")
+                            }
                             if let determinants = c.determinants {
                                 InfoRow("Determinants (longest vector)", Fmt.count(determinants))
                             }

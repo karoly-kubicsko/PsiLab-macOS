@@ -83,6 +83,8 @@ double double_factorial(int n) {  // n!! for n >= -1
 // 28.0 (review of 27.0, R-34): the convention is Gaussian's, not the Basis Set Exchange's
 // function-type markings: BSE 0.12 marks, e.g., the d shells of 6-311G* for Na-Ar as Cartesian,
 // which ΨLab, like Gaussian, treats as spherical (27.0 said here that it followed the BSE).
+// 29.0: cc-pCV6Z and aug-cc-pCV6Z are not in the Basis Set Exchange (backend/tools/cv6z.py, basis/README.md)
+constexpr const char* kCoreValence6Z = "ccRepo and EMSL library";
 const BasisSetInfo kBases[] = {
     // 15.0: the minimal sets (STO-2G and STO-3G from the BSE, STO-1G fitted by backend/tools/sto_ng.py)
     {"STO-1G", "sto-1g.gbs", "Pople STO-nG", false},
@@ -109,18 +111,22 @@ const BasisSetInfo kBases[] = {
     {"cc-pVTZ", "cc-pvtz.gbs", "Dunning cc-pVXZ", false},
     {"cc-pVQZ", "cc-pvqz.gbs", "Dunning cc-pVXZ", false},
     {"cc-pV5Z", "cc-pv5z.gbs", "Dunning cc-pVXZ", false},
+    {"cc-pV6Z", "cc-pv6z.gbs", "Dunning cc-pVXZ", false},  // 29.0: the sextuple-zeta sets, with i functions
     {"aug-cc-pVDZ", "aug-cc-pvdz.gbs", "Dunning aug-cc-pVXZ", false},
     {"aug-cc-pVTZ", "aug-cc-pvtz.gbs", "Dunning aug-cc-pVXZ", false},
     {"aug-cc-pVQZ", "aug-cc-pvqz.gbs", "Dunning aug-cc-pVXZ", false},
     {"aug-cc-pV5Z", "aug-cc-pv5z.gbs", "Dunning aug-cc-pVXZ", false},
+    {"aug-cc-pV6Z", "aug-cc-pv6z.gbs", "Dunning aug-cc-pVXZ", false},
     {"cc-pCVDZ", "cc-pcvdz.gbs", "Dunning cc-pCVXZ", false},
     {"cc-pCVTZ", "cc-pcvtz.gbs", "Dunning cc-pCVXZ", false},
     {"cc-pCVQZ", "cc-pcvqz.gbs", "Dunning cc-pCVXZ", false},
     {"cc-pCV5Z", "cc-pcv5z.gbs", "Dunning cc-pCVXZ", false},
+    {"cc-pCV6Z", "cc-pcv6z.gbs", "Dunning cc-pCVXZ", false, kCoreValence6Z},
     {"aug-cc-pCVDZ", "aug-cc-pcvdz.gbs", "Dunning aug-cc-pCVXZ", false},
     {"aug-cc-pCVTZ", "aug-cc-pcvtz.gbs", "Dunning aug-cc-pCVXZ", false},
     {"aug-cc-pCVQZ", "aug-cc-pcvqz.gbs", "Dunning aug-cc-pCVXZ", false},
     {"aug-cc-pCV5Z", "aug-cc-pcv5z.gbs", "Dunning aug-cc-pCVXZ", false},
+    {"aug-cc-pCV6Z", "aug-cc-pcv6z.gbs", "Dunning aug-cc-pCVXZ", false, kCoreValence6Z},
     {"def2-SVP", "def2-svp.gbs", "Karlsruhe def2", false},
     {"def2-mTZVP", "def2-mtzvp.gbs", "Karlsruhe def2", false},
     {"def2-mTZVPP", "def2-mtzvpp.gbs", "Karlsruhe def2", false},
@@ -170,6 +176,29 @@ std::string element_ranges(const BasisFile& f) {
         it = next;
     }
     return out;
+}
+
+// 29.0: why a sextuple-zeta set is not available for an element, and what to use instead.
+std::string no_sextuple_zeta(const std::string& name, const BasisFile& file, const Atom& atom) {
+    const bool augmented = name.rfind("aug", 0) == 0, core = name.find("pCV") != std::string::npos;
+    std::string msg = name + " is not available for " + atom.symbol + ": it is defined for " + (core ? "H, He, " : "") + element_ranges(file) + " only.";
+    const std::string a = augmented ? "aug-" : "";
+    std::string use;
+    if (atom.Z > 36) return msg + " (Elements beyond Kr need effective core potentials: use def2-SVP ... def2-QZVPPD.)";
+    if (core && (atom.Z == 11 || atom.Z == 12)) use = a + "cc-pCV5Z";
+    else if (core && atom.Z <= 4) use = a + "cc-pCVQZ or " + a + "cc-pV5Z";
+    else if (atom.Z == 4) use = "cc-pV6Z or aug-cc-pV5Z";
+    else if (atom.Z == 19) return msg + " (The Basis Set Exchange has no cc-pVXZ sets for K: use a 6-31G or def2 set.)";
+    else if (atom.Z == 20 && augmented) return msg + " (The Basis Set Exchange has no aug-cc-pVXZ sets for Ca: use cc-pV5Z.)";
+    else use = a + "cc-pV5Z";
+    return msg + " (No sextuple-zeta set of this kind is published for " + atom.symbol + ": use " + use + ".)";
+}
+
+// 29.0: the origin of the core functions of B-Ne in the core-valence 6Z sets, which no journal has printed.
+std::string core_function_note(const std::string& name, const Atom& atom) {
+    if (name.find("cc-pCV6Z") == std::string::npos || atom.Z < 5 || atom.Z > 10) return "";
+    return name + ", " + atom.symbol + ": the core functions are those of the EMSL basis-set library (" +
+           (atom.Z == 10 ? "D. Feller" : "A. K. Wilson and T. H. Dunning") + ", cited there as \"to be published\").";
 }
 
 // "ECP28": the potential for reports (its number of core electrons).
@@ -296,7 +325,7 @@ BasisFile parse_gaussian94(const std::string& text) {
             if (l < 0) fail(line, "unknown shell type '" + t[0] + "'");
             if (l > kMaxAngularMomentum - 1)
                 fail(line, std::string("angular momentum ") + angular_letter(l) +
-                               " is beyond the supported maximum (h, l = 5)");
+                               " is beyond the supported maximum (i, l = 6)");
             if (nprim < 1 || nprim > 100) fail(line, "invalid number of primitives " + t[1]);
             if (!(scale > 0.0)) fail(line, "invalid scale factor " + t[2]);
             ShellData a, b;
@@ -370,6 +399,11 @@ std::string basis_function_types(const std::string& name) {
     const BasisSetInfo* b = basis_set_info(name);
     if (b && b->cartesian_d) return "Cartesian d functions (6D), spherical f functions (7F)";
     return "spherical harmonics (5D, 7F)";
+}
+
+std::string basis_set_source(const std::string& name) {
+    const BasisSetInfo* b = basis_set_info(name);
+    return b ? b->source : "basissetexchange.org";
 }
 
 std::string default_basis_directory() {
@@ -465,9 +499,6 @@ BasisSet build_basis(const Molecule& mol, const std::string& basis_name,
                 else if (atom.Z == 19 || atom.Z == 20)
                     msg += name.rfind("aug", 0) == 0 ? " (The Basis Set Exchange has no aug-cc-pVXZ sets for K and Ca.)"
                                                      : " (The Basis Set Exchange has no cc-pVXZ sets for K.)";
-                else if (atom.Z >= 21 && atom.Z <= 30 && (name == "aug-cc-pV5Z" || name == "cc-pV5Z"))
-                    msg += " (" + name + " of Sc–Zn contains i functions, l = 6; ΨLab's integrals go up to h functions. "
-                           "Use the QZ set or a smaller one.)";
                 else if (atom.Z > 36)
                     msg += " (Elements beyond Kr need effective core potentials: ΨLab has the (aug-)cc-pVXZ sets up to "
                            "Kr and, 14.0, the def2 sets with their effective core potentials up to Rn: "
@@ -475,9 +506,11 @@ BasisSet build_basis(const Molecule& mol, const std::string& basis_name,
                 if ((name == "aug-cc-pCV5Z" || name == "cc-pCV5Z") && (atom.Z == 3 || atom.Z == 4))
                     msg += " (The BSE has " + name + " only from B on.) For " + mol.display_name() + " choose " +
                            (name[0] == 'a' ? "aug-cc-pCVQZ or aug-cc-pV5Z." : "cc-pCVQZ or cc-pV5Z.");
+                if (name.size() > 2 && name.compare(name.size() - 2, 2, "6Z") == 0) msg = no_sextuple_zeta(name, main_file->second, atom);
                 throw std::runtime_error(msg);
             }
         }
+        if (info.note.empty()) info.note = core_function_note(name, atom);
         // 14.0: the effective core potential of the atom (from the file of its functions)
         basis.ecps.push_back(eb->ecp);
         if (eb->ecp) {
