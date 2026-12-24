@@ -435,6 +435,7 @@ json molecular_json(const MolecularResult& m) {
                             {"residual", it.residual}, {"stage", it.stage}});
         cj["history"] = hist;
         cj["seconds"] = c.seconds;
+        if (!c.restart_note.empty()) cj["note"] = c.restart_note;  // 29.0
         out["correlated"] = cj;
     } else {
         out["correlated"] = nullptr;

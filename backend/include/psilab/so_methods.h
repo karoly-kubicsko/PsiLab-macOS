@@ -85,6 +85,7 @@ struct SOIteration {
     double delta_e = 0.0;
     double residual = 0.0;    // largest |delta t|
     std::string stage;        // e.g. "amplitudes", "(T) amplitudes", "MP order 3"
+    bool second_attempt = false;  // 29.0: see SOResult::restart_note
 };
 
 using SOProgress = std::function<void(const SOIteration&)>;
@@ -119,6 +120,7 @@ struct SOResult {
     double seconds = 0.0;
     std::shared_ptr<SOMethodState> state;  // for densities and responses
     std::shared_ptr<StringMethodState> strings;  // 29.0: instead of `state` after run_string_method()
+    std::string restart_note;  // 29.0: why and how the equations were solved a second time (empty: they were not)
     bool string_based = false;                   // 29.0: computed by the string-based code (string_methods.h)
 };
 
@@ -132,6 +134,8 @@ struct SOSize {
     double permuted_elements = 0.0;
 };
 SOSize estimate_so_method(const std::string& method, const int nocc[2], const int nvir[2]);
+// 29.0: seconds of one energy (without the transformation of the integrals) on `threads` threads
+double so_method_seconds(const std::string& method, const SOSize& size, int threads);
 
 SOResult run_so_method(const std::string& method, const SpatialHamiltonian& H, const std::string& reference,
                        const SOOptions& options, const SOProgress& progress = SOProgress());

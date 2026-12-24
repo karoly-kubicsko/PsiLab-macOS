@@ -434,7 +434,8 @@ same calculations run in the terminal on Linux and macOS
 - **MP2–MP5, CISD … CISDTQ, QCISD … QCISDTQ and open-shell CCSD, CCSDT and CCSDTQ** use the string-based code where
   the spin-orbital engine does not fit into the memory limit. Until 28.0 such energies were refused (H₂O/6-31G
   CISDTQ: 27 GB; now 0.2 GB and 2 s), and the derivatives were numerical or not possible. Calculations that fit into
-  memory are computed as before.
+  memory are computed as before, except where the spin-orbital engine would need more than ten minutes per energy and the
+  string-based code is at least ten times faster (CH₃/STO-3G CCSDTQ: 0.2 s instead of an estimated quarter of an hour).
 - **The Hessian from energies** works for every molecule. It replaces the analytic one where only energies fit
   into memory; until 28.0 such a job stopped for custom molecules, four atoms and linear H₂O.
 - Corrections: jobs with CCSDT or CCSDTQ for open-shell custom and four-atom molecules (e.g. NH₃⁺) and for H₂O⁺ were
@@ -442,11 +443,15 @@ same calculations run in the terminal on Linux and macOS
   gradients of MPn, CI and QCI also where the memory allowed only numerical ones. A frequency job with CCSDT for
   a single atom stopped with "simple_internals: two, three or four atoms" instead of the usual message.
 - QCISD of the spin-orbital engine failed for H₂/6-31G at 3.5 and at 8 Å ("the calculation gave a non-finite number"): the
-  convergence acceleration stopped at linearly dependent residuals. Equations that do not converge are now solved again
-  without the dependent ones; calculations that converged are not changed.
-- The time announced for MP5, CISDTQ, QCISDTQ and open-shell CCSDTQ with the spin-orbital engine was up to 100 times too short.
-  The estimate of a numerical Hessian counts what is computed (18 gradients for linear H₂O; no electric fields inside
-  optimisations). The *Input* section of the output repeats `hessian = numerical` for every correlated method.
+  convergence acceleration stopped at linearly dependent residuals. Equations that do not converge because of them are now
+  solved again without the dependent ones, and the output says so; calculations that converged are not changed.
+- The time announced for MP5, CISDTQ and QCISDTQ with the spin-orbital engine was up to about 100 times too short, for
+  open-shell CCSDTQ more than 500 times (BeH/STO-3G on one thread: 0.1 s announced, about 50 s needed).
+- The memory announced for a job (*memory of the derivative steps*) left out the analytic Hessian and most of the methods of the
+  spin-orbital engine (H₂O/aug-cc-pVTZ CCSD(T) frequencies: 0.7 GB announced, 3.5 GB for the Hessian). The limits themselves
+  were checked correctly.
+- The estimate of a Hessian describes what is computed: 18 gradients for the numerical one of linear H₂O, the numerical one of HF
+  (announced as analytic), and no electric fields for Hessians inside optimisations and transition-state searches. The *Input* section of the output repeats `hessian = numerical` for every correlated method.
 - The app shows the number of stored amplitudes and the memory of MPn, CI, QCI and open-shell coupled cluster in *Size of the
   calculation*, and *Copy Summary as Text* contains their results; both were missing.
 - **Frequencies** has the pages *Normal modes* and *Thermochemistry*.
@@ -2677,7 +2682,8 @@ Phys. Lett.* 321, 216 (2000); Kállay and Surján, *J. Chem. Phys.* 113, 1359 (2
 - **Which code runs** (`method_choice.cpp`, the same decision in the estimate and in the calculation): MP6 and the
   methods with five- and six-fold excitations always use this code; closed-shell CCSDT and CCSDTQ use it for gradients and
   Hessians; the other methods of the spin-orbital engine use it where that engine needs more than the memory limit
-  (`fci_memory`). The methods with (T) have no string-based version. The output file names the code.
+  (`fci_memory`), or more than ten minutes per energy (estimate for one thread) while this code is at least ten times faster.
+  The methods with (T) have no string-based version. The output file names the code.
 
 H₂O/6-31G (R(O–H) 0.9572 Å, 104.52°, all electrons), deviation from Full-CI (−76.1208374731 E_h, 1,656,369 determinants) in
 10⁻⁶ E_h, and time of the energy with 4 threads (2.1 GHz x86-64):

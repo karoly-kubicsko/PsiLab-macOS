@@ -226,6 +226,7 @@ std::string so_report_section(const SOResult& r, int level) {
     s += strprintf("  %s on the %s reference; %s\n", r.converged ? "converged" : "NOT converged", r.reference.c_str(),
                 r.string_based ? "string-based code (determinants sorted by excitation level)"
                                : "spin-orbital engine (dense spin blocks, verified equations)");
+    if (!r.restart_note.empty()) s += "  " + r.restart_note + "\n";  // 29.0
     s += strprintf("  reference energy (%s)        %20.10f E_h\n", r.reference.c_str(), r.reference_energy);
     double running = r.reference_energy;
     for (const auto& t : r.terms) {
@@ -581,11 +582,7 @@ MolecularResult prepare_molecular(const MolecularInput& input) {
         } else {
             const SOSize sz = estimate_so_method(r.input.method, on, vn);
             c.amplitudes = sz.amplitudes;
-            // dense contractions at about 1.5 GFlop/s per thread (portable GEMM, measured), 20 iterations
-            const double iterations = r.input.method.rfind("MP", 0) == 0 ? 2.0 * (r.input.method[2] - '1') : 20.0;
-            c.seconds = iterations * sz.flops_per_iteration / (1.5e9 * e.threads) + transformation;
-            // 29.0: the antisymmetrisers (one thread); MPn evaluates the equations of every order about twice
-            c.seconds += (r.input.method.rfind("MP", 0) == 0 ? 2.0 : 20.0) * 3.0e-9 * sz.permuted_elements;
+            c.seconds = so_method_seconds(r.input.method, sz, e.threads) + transformation;
         }
         const std::string limit = excitation_note(r.input.method, on, vn);
         if (!limit.empty()) r.notes.push_back(limit);

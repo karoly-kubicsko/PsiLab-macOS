@@ -696,6 +696,23 @@ void test_difficult() {
         // it stops at the usual thresholds where the equations are nearly singular: an error of 3.8e-8 E_h at 3.5 A
         check_near(strprintf("H2 at %.1f A, QCISD, spin-orbital engine = CISDTQ5", R), q.total_energy, ci.total_energy, 1e-7);
     }
+    {
+        // the output says that the equations were solved twice; without dependent residuals they are not
+        const json r = run_json({{"molecule", "H2"}, {"R", 3.5 / kBohrInAngstrom}, {"basis", "6-31G"}, {"method", "QCISD"}, {"job", "freq"}});
+        const std::string text = r["output"].get<std::string>();
+        check("H2 at 3.5 A, QCISD: the second attempt is announced in the iteration table, the result and the JSON",
+              r["error"].is_null() && contains(text, "not converged; second attempt without the linearly dependent residuals of the DIIS:") &&
+                  contains(text, "DIIS met linearly dependent residuals and did not converge in") &&
+                  contains(r["correlated"]["note"], "converged in 13 iterations"));
+        const std::vector<Atom> water = {bohr_atom(8, 0, 0, 0), bohr_atom(1, 3.586, 0, 2.777), bohr_atom(1, -3.586, 0, 2.777)};  // 2.4 A
+        const Molecule mol = make_custom_molecule(water, 0, "H2O");
+        Reference w;
+        build_reference(w, mol, build_basis(mol, "STO-3G", ""), "RHF", 1, nullptr);
+        int calls = 0;
+        const SOResult x = run_so_method("QCISD", w.H, "RHF", SOOptions(), [&](const SOIteration&) { ++calls; });
+        check(strprintf("H2O at 2.4 A, QCISD (no solution found, no dependent residuals): one attempt, %d iterations", calls),
+              !x.converged && calls == SOOptions().max_iter && x.restart_note.empty());
+    }
     const std::vector<Atom> oxygen = {bohr_atom(8, 0, 0, 0)};
     const SOResult a = energy(oxygen, "STO-3G", "RHF", "CISDTQ5", true), b = energy(oxygen, "STO-3G", "RHF", "CCSDTQ5", true);
     check("O atom, singlet: CISDTQ5 and CCSDTQ5 converged", a.converged && b.converged);
@@ -763,6 +780,42 @@ void test_estimates() {
           contains(ts["job"]["estimate"]["steps"][0]["how"], "43 MP6 energies") && !contains(ts["job"]["estimate"]["steps"][0]["how"], "finite-field"));
     const json sp = run_json({{"molecule", "H2O"}, {"basis", "STO-3G"}, {"method", "HF"}, {"job", "opt+freq+sp"}, {"spMethod", "CCSDTQ56"}, {"spBasis", "6-31G"}, {"estimateOnly", true}});
     check("the memory of a CCSDTQ56 single-point step is announced", sp["job"]["estimate"]["memoryMB"].get<double>() > 200.0);
+    // announced: the largest memory of all steps, for every code (until the second review of 29.0 without the Hessians of the
+    // present methods), and no electric fields for the Hessians of a transition-state search
+    for (const json& in : {json{{"molecule", "H2O"}, {"basis", "cc-pVTZ"}, {"method", "CCSD(T)"}, {"job", "freq"}},
+                           json{{"molecule", "H2O"}, {"basis", "6-31G"}, {"method", "MP4"}, {"job", "opt+freq"}},
+                           json{{"molecule", "H2O"}, {"basis", "STO-3G"}, {"method", "HF"}, {"job", "opt+freq+sp"}, {"spMethod", "MP4"}, {"spBasis", "cc-pVDZ"}},
+                           json{{"molecule", "H2"}, {"basis", "cc-pVTZ"}, {"method", "CCSDT"}, {"job", "opt+freq"}}}) {
+        json j = in;
+        j["estimateOnly"] = true;
+        const json e = run_json(j)["job"]["estimate"];
+        double largest = 0.0;
+        for (const json& step : e["steps"]) largest = std::max(largest, step["memoryMB"].get<double>());
+        check(in["method"].get<std::string>() + " " + in["job"].get<std::string>() + ": the job needs the memory of its largest step",
+              largest > 30.0 && std::fabs(e["memoryMB"].get<double>() - largest) < 1e-6);
+    }
+    const json search = run_json({{"molecule", "H2O"}, {"basis", "6-31G"}, {"method", "MP2"}, {"job", "ts"}, {"estimateOnly", true}});
+    check("MP2 transition state: no electric fields announced",
+          contains(search["job"]["estimate"]["steps"][0]["how"], "3 internal directions, CPHF") && !contains(search["job"]["estimate"]["steps"][0]["how"], "electric-field"));
+    const json hf = run_json({{"molecule", "H2O"}, {"basis", "STO-3G"}, {"method", "HF"}, {"job", "freq"}, {"hessian", "numerical"}});
+    check("HF, numerical Hessian: 6 gradients announced and computed",
+          hf["job"]["estimate"]["steps"][0]["evaluations"] == 6 && hf["frequencies"]["gradientEvaluations"] == 6 && hf["job"]["estimate"]["steps"][0]["analytic"] == false);
+    // where the spin-orbital engine would need hours, the string-based code is used, although the engine fits into memory
+    json ch3 = {{"molecule", "custom"}, {"multiplicity", 2}, {"basis", "STO-3G"}, {"method", "CCSDTQ"}, {"estimateOnly", true},
+                {"atoms", {{{"symbol", "C"}, {"x", 0.0}, {"y", 0.0}, {"z", 0.1}}, {{"symbol", "H"}, {"x", 1.08}, {"y", 0.0}, {"z", 0.0}},
+                           {{"symbol", "H"}, {"x", -0.54}, {"y", 0.935}, {"z", 0.0}}, {{"symbol", "H"}, {"x", -0.54}, {"y", -0.935}, {"z", 0.0}}}}};
+    json scan = ch3;
+    scan["job"] = "scan";
+    scan["scan"] = "1 2 S 36 0.02";
+    const json announced = run_json(scan)["job"]["estimate"];
+    check("CH3 UCCSDTQ scan of 37 points: not refused, minutes instead of days", announced["refusal"].is_null() && announced["totalSeconds"].get<double>() < 600.0);
+    ch3["estimateOnly"] = false;
+    const json radical = run_json(ch3);
+    ch3["fciMemoryMB"] = 200;  // the spin-orbital engine does not fit
+    const json same = run_json(ch3);
+    check("CH3 UCCSDTQ: string-based code in both cases, the same energy",
+          radical["error"].is_null() && same["error"].is_null() && radical["correlated"]["stringBased"] == true && same["correlated"]["stringBased"] == true &&
+              std::fabs(radical["correlated"]["totalEnergy"].get<double>() - same["correlated"]["totalEnergy"].get<double>()) < 1e-10);
     const json slow = run_json({{"molecule", "H2O"}, {"charge", 1}, {"multiplicity", 2}, {"basis", "STO-3G"}, {"method", "CCSDTQ"}, {"job", "freq"}, {"estimateOnly", true}});
     check("H2O+ UCCSDTQ frequencies with the spin-orbital engine: minutes, not seconds, are announced",
           slow["error"].is_null() && slow["job"]["estimate"]["totalSeconds"].get<double>() > 300.0);

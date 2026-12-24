@@ -53,6 +53,12 @@ SOOptions so_options(const ElectronicOptions& o) {
     return s;
 }
 
+// 29.0: a line in the iteration table where run_so_method() solves the equations a second time
+void note_second_attempt(const SOIteration& it, const ElectronicCallbacks& cb) {
+    if (it.second_attempt && it.iteration == 1 && cb.note && (it.stage == "amplitudes" || it.stage == "MP order 1 amplitudes"))
+        cb.note("not converged; second attempt without the linearly dependent residuals of the DIIS:");
+}
+
 // The MO Hamiltonian of an SCF reference for the spin-orbital engine (kept together: H points into
 // the integrals).
 struct SOSetup {
@@ -141,6 +147,7 @@ void correlated_energy(SinglePoint& sp, const BasisSet& basis, const ElectronicO
         SOProgress prog;
         if (cb.cc)
             prog = [&](const SOIteration& it) {
+                note_second_attempt(it, cb);
                 CCIteration c;
                 c.iteration = it.iteration;
                 c.energy = it.energy;
@@ -640,6 +647,7 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
                         }
                         return;
                     }
+                    note_second_attempt(it, cb);
                     CCIteration c;
                     c.iteration = it.iteration;
                     c.energy = it.energy;
@@ -721,6 +729,8 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
                 sp.cc = string_coupled_cluster(*sp.so, sopt);
                 g.amplitudes = std::move(sp.so);
                 sp.so.reset();
+                if (!sp.converged)
+                    sp.warnings.push_back(strprintf("The %s iterations did not converge in %d iterations.", sp.cc->method.c_str(), sp.cc->iterations));
             }
             g.description = "analytic (" + labelled(method, ref) +
                             ": Lagrangian of the " +

@@ -378,8 +378,7 @@ JobEstimate estimate_job(const MolecularResult& p, const JobSettings& s, const M
     const double tg = gradient_seconds(p, &analytic, &how, &grad_energies);
     double grad_mb = analytic && m != "RHF" ? analytic_gradient_bytes(m, nocc, nbf, nbf) / (1024.0 * 1024.0) : 0.0;
     if (analytic && lagrangian_method(m, p.reference)) {  // 29.0
-        const MethodChoice choice = method_choice(p, 1);
-        if (choice.code == MethodCode::Strings) grad_mb = choice.memory_mb;
+        grad_mb = method_choice(p, 1).memory_mb;
     }
     // 29.0: seconds of the analytic correlated Hessian: responses along the internal directions (and the fields)
     auto analytic_hessian_seconds = [&](int responses) {
@@ -391,7 +390,7 @@ JobEstimate estimate_job(const MolecularResult& p, const JobSettings& s, const M
     est.memory_mb = grad_mb;
     if (e.fci) est.memory_mb = std::max(est.memory_mb, e.fci->memory_bytes / (1024.0 * 1024.0));
     if (e.cc) est.memory_mb = std::max(est.memory_mb, e.cc->memory_bytes / (1024.0 * 1024.0));
-    if (e.so && e.so->strings) est.memory_mb = std::max(est.memory_mb, e.so->memory_bytes / (1024.0 * 1024.0));  // 29.0
+    if (e.so) est.memory_mb = std::max(est.memory_mb, e.so->memory_bytes / (1024.0 * 1024.0));  // 29.0
     const int typical_steps = 6;
     // 10.0: the analytic Full-CI, CCSD or CCSD(T) Hessian at the first point of a minimisation
     // ("auto" or "analytic", where it fits into memory; no dipole derivatives): extra seconds
@@ -408,7 +407,7 @@ JobEstimate estimate_job(const MolecularResult& p, const JobSettings& s, const M
         st.method = m;
         st.basis = p.input.basis;
         const bool diatomic = p.molecule.atoms.size() == 2;
-        if (m == "RHF") {
+        if (m == "RHF" && (s.hessian != "numerical" || fewer_than_two_atoms(p))) {
             st.analytic = true;
             st.how = p.reference == "RHF" ? "analytic Hessian (second-derivative integrals, CPHF), analytic dipole derivatives"
                                           : "analytic " + p.reference + " Hessian (second-derivative integrals, coupled-perturbed " +
@@ -423,23 +422,23 @@ JobEstimate estimate_job(const MolecularResult& p, const JobSettings& s, const M
             // field components (dipole derivatives)
             st.analytic = true;
             const int dirs = static_cast<int>(vibrational_directions(p.molecule).size());
-            const int responses = dirs + 3;
+            const int responses = dirs + (dipoles ? 3 : 0);
+            const std::string fields = dipoles ? " and the 3 electric-field components (IR intensities)" : "";
             st.evaluations = responses;
             st.evaluation_kind = "responses";
             const bool open = !(p.reference.empty() || p.reference == "RHF");
             if (m == "FCI" && open)
-                st.how = strprintf("analytic Hessian: CI-vector responses along the %d internal direction%s and the 3 "
-                                   "electric-field components (IR intensities); orbital-invariant energy, no CPHF or Z-vector",
-                                   dirs, dirs == 1 ? "" : "s");
+                st.how = strprintf("analytic Hessian: CI-vector responses along the %d internal direction%s%s; "
+                                   "orbital-invariant energy, no CPHF or Z-vector",
+                                   dirs, dirs == 1 ? "" : "s", fields.c_str());
             else
-                st.how = strprintf("analytic Hessian: %s responses along the %d internal direction%s and the 3 electric-field "
-                                   "components (IR intensities), %s orbital response of all %zu coordinates, Z-vector",
-                                   m == "FCI" ? "CI-vector" : "amplitude", dirs, dirs == 1 ? "" : "s",
+                st.how = strprintf("analytic Hessian: %s responses along the %d internal direction%s%s, %s orbital response of "
+                                   "all %zu coordinates, Z-vector",
+                                   m == "FCI" ? "CI-vector" : "amplitude", dirs, dirs == 1 ? "" : "s", fields.c_str(),
                                    open ? ("coupled-perturbed " + p.reference).c_str() : "CPHF", 3 * p.molecule.atoms.size());
             st.seconds = analytic_hessian_seconds(responses);
             st.memory_mb = hessian_mb;
-            if (lagrangian_method(m, p.reference) && method_choice(p, 2).code == MethodCode::Strings)  // 29.0
-                est.memory_mb = std::max(est.memory_mb, hessian_mb);
+            est.memory_mb = std::max(est.memory_mb, hessian_mb);  // 29.0: until 28.0 left out
         } else if (analytic && uses_cartesian_displacements(p.molecule)) {
             // 9.0: custom molecules, Cartesian directions orthogonal to translations and rotations
             st.analytic = false;
@@ -516,6 +515,7 @@ JobEstimate estimate_job(const MolecularResult& p, const JobSettings& s, const M
         } else if (analytic_initial) {
             st.seconds += initial_hessian_seconds;  // 10.0: analytic correlated initial Hessian
             st.how += "; analytic initial Hessian";
+            est.memory_mb = std::max(est.memory_mb, hessian_mb);  // 29.0
         }
         st.memory_mb = grad_mb;
         est.steps.push_back(st);
@@ -548,6 +548,7 @@ JobEstimate estimate_job(const MolecularResult& p, const JobSettings& s, const M
             if (analytic_initial) {
                 st.seconds += initial_hessian_seconds;  // 10.0: at the first point
                 st.how += "; analytic initial Hessian at the first point";
+                est.memory_mb = std::max(est.memory_mb, hessian_mb);  // 29.0
             }
         }
         st.memory_mb = grad_mb;
@@ -565,7 +566,7 @@ JobEstimate estimate_job(const MolecularResult& p, const JobSettings& s, const M
         st.seconds = sp->estimate.total_seconds;
         if (sp->estimate.fci) st.memory_mb = sp->estimate.fci->memory_bytes / (1024.0 * 1024.0);
         if (sp->estimate.cc) st.memory_mb = std::max(st.memory_mb, sp->estimate.cc->memory_bytes / (1024.0 * 1024.0));
-        if (sp->estimate.so && sp->estimate.so->strings) st.memory_mb = sp->estimate.so->memory_bytes / (1024.0 * 1024.0);  // 29.0
+        if (sp->estimate.so) st.memory_mb = sp->estimate.so->memory_bytes / (1024.0 * 1024.0);  // 29.0
         est.memory_mb = std::max(est.memory_mb, st.memory_mb);
         est.steps.push_back(st);
         if (!sp->refusal.empty() && est.refusal.empty())

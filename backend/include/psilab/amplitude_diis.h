@@ -31,6 +31,7 @@ public:
             bool singular = false;
             if (!coefficients(c, singular)) {
                 if (!singular) return x;
+                dependent_ = true;
                 xs_.erase(xs_.begin());
                 es_.erase(es_.begin());
                 if (!reduce_) return x;
@@ -42,6 +43,7 @@ public:
             return out;
         }
     }
+    bool dependent() const { return dependent_; }  // linearly dependent residuals occurred
 
 private:
     // minimises |sum c_i e_i| with sum c_i = 1; false: all residuals vanish, or (`singular`) they are dependent
@@ -92,6 +94,7 @@ private:
 
     int size_;
     bool reduce_;
+    bool dependent_ = false;
     std::vector<std::vector<double>> xs_, es_;
 };
 

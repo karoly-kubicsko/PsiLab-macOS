@@ -149,6 +149,7 @@ public:
     std::map<std::string, BlockTensor> vval;
     bool lambda_done = false;
     bool reduce_diis = false;  // 29.0: see run_so_method
+    bool dependent = false;    // 29.0: the DIIS met linearly dependent residuals
     SODensities dens;
 };
 
@@ -621,6 +622,14 @@ SOSize estimate_so_method(const std::string& method, const int nocc[2], const in
     return s;
 }
 
+double so_method_seconds(const std::string& method, const SOSize& size, int threads) {
+    const bool mp = method.rfind("MP", 0) == 0;
+    // dense contractions at about 1.5 GFlop/s per thread (portable GEMM, measured), 20 iterations; 29.0: the
+    // antisymmetrisers (one thread); MPn evaluates the equations of every order about twice
+    const double iterations = mp ? 2.0 * (method[2] - '1') : 20.0;
+    return iterations * size.flops_per_iteration / (1.5e9 * threads) + (mp ? 2.0 : 20.0) * 3.0e-9 * size.permuted_elements;
+}
+
 static SOResult run_so_equations(const std::string& method, const SpatialHamiltonian& H, const std::string& reference,
                                  const SOOptions& opt, const SOProgress& progress, bool reduce_diis) {
     const auto t0 = Clock::now();
@@ -704,11 +713,13 @@ static SOResult run_so_equations(const std::string& method, const SpatialHamilto
             rec.delta_e = it == 1 ? 0.0 : e - e_prev;
             rec.residual = dmax;
             rec.stage = label;
+            rec.second_attempt = reduce_diis;
             res.history.push_back(rec);
             res.iterations += 1;
             report_progress(JobStage::CoupledCluster, it, e, dmax);
             if (progress) progress(rec);
             e_last = e;
+            if (!(std::fabs(e) < 1.0e10 && dmax < 1.0e10)) break;  // 29.0: diverged (also for non-finite numbers)
             if (dmax < opt.amplitude_tol && (it > 1 || dmax == 0.0) && std::fabs(e - e_prev) < opt.energy_tol) {
                 converged = true;
                 break;
@@ -730,6 +741,7 @@ static SOResult run_so_equations(const std::string& method, const SpatialHamilto
                 unflatten(diis.extrapolate(x, err), curw);
             }
         }
+        s.dependent = s.dependent || diis.dependent();
         if (!converged) all_converged = false;
         for (std::size_t k : vi) s.eng->set_input(s.vars[k].input, s.t[k]);
     }
@@ -759,15 +771,25 @@ static SOResult run_so_equations(const std::string& method, const SpatialHamilto
     return res;
 }
 
-// 29.0: equations that do not converge are solved again with a DIIS that leaves out linearly dependent residuals
-// (amplitude_diis.h). Until 28.0 such a calculation failed (QCISD of H2/6-31G at 3.5 and at 8 angstrom: "the calculation
-// gave a non-finite number"). Calculations that converge are not changed.
+// 29.0: equations that do not converge because of linearly dependent residuals are solved again with a DIIS that leaves
+// these out (amplitude_diis.h). Until 28.0 such a calculation failed (QCISD of H2/6-31G at 3.5 and at 8 angstrom: "the
+// calculation gave a non-finite number"). Calculations that converge are not changed.
 SOResult run_so_method(const std::string& method, const SpatialHamiltonian& H, const std::string& reference,
                        const SOOptions& opt, const SOProgress& progress) {
     SOResult r = run_so_equations(method, H, reference, opt, progress, false);
-    if (r.converged) return r;
+    if (r.converged || !r.state->dependent) return r;
+    r.state.reset();  // the memory of one attempt; nothing uses amplitudes that did not converge
     SOResult again = run_so_equations(method, H, reference, opt, progress, true);
-    return again.converged ? again : r;
+    const std::string note = strprintf("DIIS met linearly dependent residuals and did not converge in %d iterations; second attempt "
+                                       "without the dependent ones: ", r.iterations);
+    again.seconds += r.seconds;
+    if (again.converged) {
+        again.restart_note = note + strprintf("converged in %d iterations", again.iterations);
+        return again;
+    }
+    r.seconds = again.seconds;
+    r.restart_note = note + strprintf("NOT converged in %d iterations (the numbers are those of the first attempt)", again.iterations);
+    return r;
 }
 
 // ---- Lambda equations and densities -------------------------------------------------------------
