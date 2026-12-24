@@ -4,8 +4,10 @@
 //   spin-orbital engine (so_methods.h)     dense spin blocks; MP2 ... MP5, CI, QCI and coupled cluster up to quadruples
 //   string-based code (string_methods.h)   MP2 ... MP6, CI-n, QCI-n and CC-n up to six-fold excitations; no "(T)"
 //
-// The spin-orbital engine keeps every method it had while it fits into the memory limit and needs less than ten minutes
-// per energy (estimate for one thread); otherwise the string-based code takes over. MP6 and the methods with five- and six-fold excitations always use the string-based code.
+// The string-based code computes MP5, MP6 and every method with quadruple or higher excitations. MP5, CISDTQ, QCISDTQ and
+// open-shell CCSDTQ fall back to the spin-orbital engine only where the string-based code (at least about 130 MB) does not
+// fit into the memory limit. The spin-orbital engine computes MP2 to MP4 and the methods with double and triple excitations
+// while it fits and needs less than ten minutes per energy (estimate for one thread); otherwise the string-based code.
 // Closed-shell coupled cluster: energies by cc.h; the gradients and Hessians of CCSDT and CCSDTQ by the string-based
 // code (CCSD and CCSD(T) have their own, cc_gradient.cpp and cc_hessian.cpp).
 #pragma once

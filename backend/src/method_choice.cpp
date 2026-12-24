@@ -12,9 +12,12 @@
 namespace psilab {
 
 namespace {
-// The spin-orbital engine needs hours for quadruple excitations of more than a few functions (CH3/STO-3G CCSDTQ: about a
-// quarter of an hour per energy, the string-based code half a second). Above ten minutes per energy (one thread) the
-// string-based code is used also where the engine fits into memory, if it is at least ten times faster.
+// MP5 and all quadruple excitations: the string-based code, which is always the faster one (CH3/STO-3G CCSDTQ: 0.2 s; the
+// spin-orbital engine about a quarter of an hour). The engine is used only where nothing else fits into memory.
+bool quadruples(const std::string& m) { return m == "MP5" || m == "CISDTQ" || m == "QCISDTQ" || m == "CCSDTQ"; }
+
+// The other methods: above ten minutes per energy (one thread) the string-based code is used also where the spin-orbital
+// engine fits into memory, if it is at least ten times faster.
 constexpr double kSlowDenseSeconds = 600.0;
 }  // namespace
 
@@ -39,10 +42,10 @@ MethodChoice choose_method_code(const std::string& m, const std::string& referen
                                   : lagrangian_hessian_bytes(2.0 * s.memory_bytes, s.amplitudes, closed, n_mo, n_basis, n_atoms);
     }
     const bool dense_fits = dense / 1048576.0 <= limit_mb;
-    bool faster = false;
-    if (string_method(m) && (!dense_fits || dense_seconds > kSlowDenseSeconds)) {
+    bool preferred = quadruples(m);
+    if (string_method(m) && (preferred || !dense_fits || dense_seconds > kSlowDenseSeconds)) {
         const StringSize s = estimate_string_method(m, occ, vir, closed);
-        faster = s.seconds[0] < 0.1 * dense_seconds;
+        preferred = preferred || s.seconds[0] < 0.1 * dense_seconds;
         // the density responses of string_second_order(): three full arrays for each internal direction and field;
         // lagrangian_hessian_bytes() contains them for open shells only
         const double n = n_mo, responses = std::max(1, 3 * n_atoms - 5) + 3.0;
@@ -52,7 +55,7 @@ MethodChoice choose_method_code(const std::string& m, const std::string& referen
                                     : lagrangian_hessian_bytes(s.memory_bytes[2] + full, s.amplitudes, closed, n_mo, n_basis, n_atoms);
     }
     MethodChoice c;
-    const bool use_strings = dense_fits ? faster && strings / 1048576.0 <= limit_mb : strings < dense;
+    const bool use_strings = dense_fits ? preferred && strings / 1048576.0 <= limit_mb : strings < dense;
     c.code = use_strings ? MethodCode::Strings : MethodCode::SpinOrbital;
     c.memory_mb = (use_strings ? strings : dense) / 1048576.0;
     c.fits = c.memory_mb <= limit_mb;

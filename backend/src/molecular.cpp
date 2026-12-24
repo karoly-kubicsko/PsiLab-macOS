@@ -568,7 +568,7 @@ MolecularResult prepare_molecular(const MolecularInput& input) {
         const int on[2] = {ab.first, ab.second}, vn[2] = {nbf - ab.first, nbf - ab.second};
         CostEstimate::SOCost c;
         c.method = method_label(r.input.method, r.reference);
-        // 29.0: the spin-orbital engine, or the string-based code where that does not fit (method_choice.h)
+        // 29.0: the spin-orbital engine or the string-based code (method_choice.h)
         const MethodChoice choice = choose_method_code(r.input.method, r.reference, ab.first, ab.second, nbf, nbf,
                                                        static_cast<int>(r.molecule.atoms.size()), 0, r.input.fci_memory_mb);
         c.memory_bytes = choice.memory_mb * 1048576.0;

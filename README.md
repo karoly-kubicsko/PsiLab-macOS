@@ -431,11 +431,15 @@ same calculations run in the terminal on Linux and macOS
 - **Closed-shell CCSDT and CCSDTQ have analytic gradients and Hessians**, so that every method has them now on every
   reference. Their optimisations and frequencies are no longer refused for custom molecules, molecules of four atoms
   and (CCSDTQ) H₂O. The energies are computed as before.
-- **MP2–MP5, CISD … CISDTQ, QCISD … QCISDTQ and open-shell CCSD, CCSDT and CCSDTQ** use the string-based code where
-  the spin-orbital engine does not fit into the memory limit. Until 28.0 such energies were refused (H₂O/6-31G
-  CISDTQ: 27 GB; now 0.2 GB and 2 s), and the derivatives were numerical or not possible. Calculations that fit into
-  memory are computed as before, except where the spin-orbital engine would need more than ten minutes per energy and the
-  string-based code is at least ten times faster (CH₃/STO-3G CCSDTQ: 0.2 s instead of an estimated quarter of an hour).
+- **MP5, CISDTQ, QCISDTQ and open-shell CCSDTQ** are now computed by the string-based code, too. The energies, wavenumbers
+  and intensities are the same, but a calculation takes seconds instead of minutes to hours (CH₃/STO-3G CCSDTQ: 0.2 s instead
+  of an estimated quarter of an hour) and needs far less memory (H₂O/6-31G CISDTQ, refused until 28.0 with 27 GB: 0.2 GB and
+  2 s). The spin-orbital engine is used only where the string-based code (at least about 130 MB) does not fit into the memory
+  limit.
+- **MP2–MP4, CISD, CISDT, QCISD, QCISDT and open-shell CCSD and CCSDT** use the string-based code where the spin-orbital
+  engine does not fit into the memory limit, or would need more than ten minutes per energy while the string-based code is at
+  least ten times faster. Until 28.0 such energies were refused, and the derivatives were numerical or not possible. All
+  other calculations are computed as before.
 - **The Hessian from energies** works for every molecule. It replaces the analytic one where only energies fit
   into memory; until 28.0 such a job stopped for custom molecules, four atoms and linear H₂O.
 - Corrections: jobs with CCSDT or CCSDTQ for open-shell custom and four-atom molecules (e.g. NH₃⁺) and for H₂O⁺ were
@@ -2680,8 +2684,9 @@ Phys. Lett.* 321, 216 (2000); Kállay and Surján, *J. Chem. Phys.* 113, 1359 (2
   operations gives the multipliers, the one- and two-electron densities, the amplitude responses and the second-order
   terms exactly. The orbital response and the dipole derivatives are those of the [other
   methods](#analytic-derivatives-version-50).
-- **Which code runs** (`method_choice.cpp`, the same decision in the estimate and in the calculation): MP6 and the
-  methods with five- and six-fold excitations always use this code; closed-shell CCSDT and CCSDTQ use it for gradients and
+- **Which code runs** (`method_choice.cpp`, the same decision in the estimate and in the calculation): MP5, MP6 and the
+  methods with quadruple and higher excitations use this code (MP5, CISDTQ, QCISDTQ and open-shell CCSDTQ fall back to the
+  spin-orbital engine if only that fits into memory); closed-shell CCSDT and CCSDTQ use it for gradients and
   Hessians; the other methods of the spin-orbital engine use it where that engine needs more than the memory limit
   (`fci_memory`), or more than ten minutes per energy (estimate for one thread) while this code is at least ten times faster.
   The methods with (T) have no string-based version. The output file names the code.

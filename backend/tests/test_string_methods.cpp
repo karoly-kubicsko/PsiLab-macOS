@@ -582,7 +582,7 @@ void test_choice() {
     auto choice = [](const char* m, const char* ref, int na, int nb, int n, int derivative, double limit) {
         return choose_method_code(m, ref, na, nb, n, n, 3, derivative, limit);
     };
-    // H2O/6-31G, 4 GB: the spin-orbital engine while it fits
+    // doubles and triples: the spin-orbital engine while it fits
     check("H2O/6-31G MP2, CISD, QCISDT: spin-orbital engine",
           choice("MP2", "RHF", 5, 5, 13, 0, 4096).code == MethodCode::SpinOrbital && choice("CISD", "RHF", 5, 5, 13, 2, 4096).code == MethodCode::SpinOrbital &&
               choice("QCISDT", "RHF", 5, 5, 13, 0, 4096).code == MethodCode::SpinOrbital);
@@ -591,6 +591,16 @@ void test_choice() {
             const MethodChoice c = choice(m, "RHF", 5, 5, 13, d, 4096);
             check(strprintf("H2O/6-31G %s, derivative %d: string-based code, %.0f MB", m, d, c.memory_mb), c.code == MethodCode::Strings && c.fits);
         }
+    // MP5 and quadruples: always the string-based code; the spin-orbital engine only where nothing else fits
+    for (const char* m : {"MP5", "CISDTQ", "QCISDTQ", "CCSDTQ"}) {
+        const std::string name = m;
+        const bool open = name == "CCSDTQ";
+        const int nb = open ? 4 : 5;
+        const char* ref = open ? "UHF" : "RHF";
+        const MethodChoice large = choice(m, ref, 5, nb, 7, 0, 1e6), tiny = choice(m, open ? "UHF" : "RHF", open ? 2 : 1, 1, open ? 3 : 4, 0, 60);
+        check(name + ": string-based code with much memory", large.code == MethodCode::Strings && large.fits);
+        check(strprintf("%s, 3 or 4 functions with 60 MB: spin-orbital engine, %.0f MB", m, tiny.memory_mb), tiny.code == MethodCode::SpinOrbital && tiny.fits);
+    }
     check("MP6 and five-fold excitations: string-based code, also with much memory",
           choice("MP6", "RHF", 5, 5, 7, 0, 1e6).code == MethodCode::Strings && choice("CCSDTQ5", "UHF", 5, 4, 7, 2, 1e6).code == MethodCode::Strings);
     check("closed-shell CCSDT and CCSDTQ: derivatives by the string-based code",
@@ -599,14 +609,14 @@ void test_choice() {
     const MethodChoice big = choice("CCSDTQ56", "RHF", 5, 5, 24, 0, 4096);
     check(strprintf("H2O/cc-pVDZ CCSDTQ56 does not fit into 4 GB (%.0f GB)", big.memory_mb / 1024), !big.fits && big.memory_mb > 4096);
 
-    // The same calculation with both codes, chosen by the memory limit (fciMemoryMB). With 280 MB the gradient of
-    // H2O/STO-3G MP5 fits with the spin-orbital engine (about 180 MB), its Hessian (290 MB) only with the string-based code
-    // (220 MB), which then computes the amplitudes again.
-    const json h2o = {{"molecule", "H2O"}, {"basis", "STO-3G"}, {"method", "MP5"}, {"job", "freq"}};
+    // The same calculation with both codes, chosen by the memory limit (fciMemoryMB). With 400 MB the gradient of
+    // H2O/6-31G MP4 fits with the spin-orbital engine (about 320 MB), its Hessian (520 MB) only with the string-based code
+    // (250 MB), which then computes the amplitudes again.
+    const json h2o = {{"molecule", "H2O"}, {"basis", "6-31G"}, {"method", "MP4"}, {"job", "freq"}};
     json small = h2o;
-    small["fciMemoryMB"] = 280;
-    const json a = run_json(h2o, "H2O/STO-3G MP5 frequencies, 4096 MB"), b = run_json(small, "H2O/STO-3G MP5 frequencies, 280 MB");
-    check("MP5 frequencies with 4096 MB and with 280 MB", a["error"].is_null() && b["error"].is_null() && !b["correlated"].contains("stringBased"));
+    small["fciMemoryMB"] = 400;
+    const json a = run_json(h2o, "H2O/6-31G MP4 frequencies, 4096 MB"), b = run_json(small, "H2O/6-31G MP4 frequencies, 400 MB");
+    check("MP4 frequencies with 4096 MB and with 400 MB", a["error"].is_null() && b["error"].is_null() && !b["correlated"].contains("stringBased"));
     if (a["error"].is_null() && b["error"].is_null()) {
         check_near("the same energy", b["correlated"]["totalEnergy"].get<double>(), a["correlated"]["totalEnergy"].get<double>(), 1e-9);
         double w = 0.0, i = 0.0;
@@ -620,6 +630,14 @@ void test_choice() {
         check("both Hessians are analytic, by the two codes", contains(b["output"].get<std::string>(), "string-based code (2n+2 rule)") &&
                                                 contains(a["output"].get<std::string>(), "spin-orbital engine (2n+2 rule)"));
     }
+    // MP5: the string-based code (130 MB); with 120 MB the spin-orbital engine (111 MB)
+    json mp5 = {{"molecule", "H2O"}, {"basis", "STO-3G"}, {"method", "MP5"}};
+    const json s5 = run_json(mp5);
+    mp5["fciMemoryMB"] = 120;
+    const json d5 = run_json(mp5);
+    check("MP5 with 4096 MB and with 120 MB: one energy by each code",
+          s5["error"].is_null() && d5["error"].is_null() && s5["correlated"]["stringBased"] == true && !d5["correlated"].contains("stringBased"));
+    check_near("the same MP5 energy", d5["correlated"]["totalEnergy"].get<double>(), s5["correlated"]["totalEnergy"].get<double>(), 1e-9);
     // too little memory for the analytic derivatives: the estimate says so, and the job runs from energies
     json tiny = {{"molecule", "H2O"}, {"basis", "STO-3G"}, {"method", "MP6"}, {"job", "freq"}, {"fciMemoryMB", 180}, {"estimateOnly", true}};
     const json e = run_json(tiny);
@@ -828,7 +846,7 @@ void test_estimates() {
     const json hf = run_json({{"molecule", "H2O"}, {"basis", "STO-3G"}, {"method", "HF"}, {"job", "freq"}, {"hessian", "numerical"}});
     check("HF, numerical Hessian: 6 gradients announced and computed",
           hf["job"]["estimate"]["steps"][0]["evaluations"] == 6 && hf["frequencies"]["gradientEvaluations"] == 6 && hf["job"]["estimate"]["steps"][0]["analytic"] == false);
-    // where the spin-orbital engine would need hours, the string-based code is used, although the engine fits into memory
+    // quadruples: minutes where the spin-orbital engine would need days
     json ch3 = {{"molecule", "custom"}, {"multiplicity", 2}, {"basis", "STO-3G"}, {"method", "CCSDTQ"}, {"estimateOnly", true},
                 {"atoms", {{{"symbol", "C"}, {"x", 0.0}, {"y", 0.0}, {"z", 0.1}}, {{"symbol", "H"}, {"x", 1.08}, {"y", 0.0}, {"z", 0.0}},
                            {{"symbol", "H"}, {"x", -0.54}, {"y", 0.935}, {"z", 0.0}}, {{"symbol", "H"}, {"x", -0.54}, {"y", -0.935}, {"z", 0.0}}}}};
@@ -844,9 +862,14 @@ void test_estimates() {
     check("CH3 UCCSDTQ: string-based code in both cases, the same energy",
           radical["error"].is_null() && same["error"].is_null() && radical["correlated"]["stringBased"] == true && same["correlated"]["stringBased"] == true &&
               std::fabs(radical["correlated"]["totalEnergy"].get<double>() - same["correlated"]["totalEnergy"].get<double>()) < 1e-10);
-    const json slow = run_json({{"molecule", "H2O"}, {"charge", 1}, {"multiplicity", 2}, {"basis", "STO-3G"}, {"method", "CCSDTQ"}, {"job", "freq"}, {"estimateOnly", true}});
-    check("H2O+ UCCSDTQ frequencies with the spin-orbital engine: minutes, not seconds, are announced",
-          slow["error"].is_null() && slow["job"]["estimate"]["totalSeconds"].get<double>() > 300.0);
+    // the spin-orbital engine needs minutes for one UCCSDTQ energy of H2O+/STO-3G (until 28.0 0.1 s were announced)
+    const int occ[2] = {5, 4}, vir[2] = {2, 3};
+    const double engine = so_method_seconds("CCSDTQ", estimate_so_method("CCSDTQ", occ, vir), 1);
+    check(strprintf("H2O+/STO-3G UCCSDTQ, spin-orbital engine: %.0f s per energy estimated", engine), engine > 100.0 && engine < 600.0);
+    const json quick = run_json({{"molecule", "H2O"}, {"charge", 1}, {"multiplicity", 2}, {"basis", "STO-3G"}, {"method", "CCSDTQ"}, {"job", "freq"}});
+    check("H2O+ UCCSDTQ frequencies: string-based code, less than a minute announced and needed",
+          quick["error"].is_null() && quick["correlated"]["stringBased"] == true && quick["frequencies"]["analytic"] == true &&
+              quick["job"]["estimate"]["totalSeconds"].get<double>() < 60.0 && quick["job"]["seconds"].get<double>() < 60.0);
 }
 
 // Every job type with every new method (and closed-shell CCSDT, CCSDTQ), RHF, UHF and ROHF.
