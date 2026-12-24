@@ -442,7 +442,8 @@ same calculations run in the terminal on Linux and macOS
   refused with "has no analytic gradient", although it existed since 15.0. The estimate of a job announced analytic
   gradients of MPn, CI and QCI also where the memory allowed only numerical ones. A frequency job with CCSDT for
   a single atom stopped with "simple_internals: two, three or four atoms" instead of the usual message.
-- QCISD of the spin-orbital engine failed for H₂/6-31G at 3.5 and at 8 Å ("the calculation gave a non-finite number"): the
+- QCISD of the spin-orbital engine could fail for H₂/6-31G beyond 3.4 Å (e.g. at 3.5 and 8 Å, depending on the rounding of the
+  processor: "the calculation gave a non-finite number"): the
   convergence acceleration stopped at linearly dependent residuals. Equations that do not converge because of them are now
   solved again without the dependent ones, and the output says so; calculations that converged are not changed.
 - The time announced for MP5, CISDTQ and QCISDTQ with the spin-orbital engine was up to about 100 times too short, for

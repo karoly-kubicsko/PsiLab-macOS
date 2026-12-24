@@ -31,6 +31,7 @@
 #include "psilab/method_choice.h"
 #include "psilab/psilab_api.h"
 #include "psilab/string_methods.h"
+#include "psilab/amplitude_diis.h"
 #include "psilab/string_vectors.h"
 #include "so_test_helpers.h"
 
@@ -697,21 +698,48 @@ void test_difficult() {
         check_near(strprintf("H2 at %.1f A, QCISD, spin-orbital engine = CISDTQ5", R), q.total_energy, ci.total_energy, 1e-7);
     }
     {
-        // the output says that the equations were solved twice; without dependent residuals they are not
-        const json r = run_json({{"molecule", "H2"}, {"R", 3.5 / kBohrInAngstrom}, {"basis", "6-31G"}, {"method", "QCISD"}, {"job", "freq"}});
-        const std::string text = r["output"].get<std::string>();
-        check("H2 at 3.5 A, QCISD: the second attempt is announced in the iteration table, the result and the JSON",
-              r["error"].is_null() && contains(text, "not converged; second attempt without the linearly dependent residuals of the DIIS:") &&
-                  contains(text, "DIIS met linearly dependent residuals and did not converge in") &&
-                  contains(r["correlated"]["note"], "converged in 13 iterations"));
-        const std::vector<Atom> water = {bohr_atom(8, 0, 0, 0), bohr_atom(1, 3.586, 0, 2.777), bohr_atom(1, -3.586, 0, 2.777)};  // 2.4 A
+        // The DIIS with linearly dependent residuals: x -> x + e with e = -(x - 1) / 2 for two equal components. The residuals are
+        // multiples of one vector, so three of them are always dependent. Without `reduce` the last vector comes back; with it
+        // two vectors remain, and they give the solution (1, 1).
+        for (const bool reduce : {false, true}) {
+            Diis diis(8, reduce);
+            std::vector<double> x = {0.0, 0.0}, last;
+            for (double start : {3.0, -1.0, 2.0}) {
+                x = {start, start};
+                const std::vector<double> e = {-0.5 * (start - 1.0), -0.5 * (start - 1.0)};
+                last = diis.extrapolate(x, e);
+            }
+            check(strprintf("DIIS with dependent residuals, %s: %.12f", reduce ? "reduced" : "unchanged engine", last[0]),
+                  diis.dependent() && std::fabs(last[0] - (reduce ? 1.0 : 2.0)) < 1e-12 && last[0] == last[1]);
+        }
+        // The output says that the equations were solved twice. Whether the first attempt fails depends on the rounding, and so on
+        // the processor (at 9 angstrom in about half of the cases): the distance is changed in tiny steps until it does. Every
+        // calculation must give the same energy.
+        int runs = 0;
+        bool announced = false, right = true;
+        while (runs < 100 && !announced) {
+            const double R = 9.0 + 1.0e-6 * runs++;
+            const json r = run_json({{"molecule", "H2"}, {"R", R / kBohrInAngstrom}, {"basis", "6-31G"}, {"method", "QCISD"}, {"job", "freq"}});
+            const std::string text = r["error"].is_null() ? r["output"].get<std::string>() : "";
+            announced = r["error"].is_null() && r["correlated"].contains("note");
+            const bool table = contains(text, "not converged; second attempt without the linearly dependent residuals of the DIIS:");
+            const bool result = contains(text, "DIIS met linearly dependent residuals and did not converge in");
+            right = right && r["error"].is_null() && table == announced && result == announced &&
+                    (!announced || contains(r["correlated"]["note"], "without the dependent ones: converged in")) &&
+                    std::fabs(r["correlated"]["totalEnergy"].get<double>() + 0.9964658159) < 1e-7;
+            if (!right) break;
+        }
+        check(strprintf("H2 at 9 A, QCISD: the second attempt is announced in the iteration table, the result and the JSON (run %d)", runs), announced && right);
+        // without dependent residuals the equations are not solved again: water, stopped after five iterations
+        const std::vector<Atom> water = {bohr_atom(8, 0, 0, 0), bohr_atom(1, 1.43, 0, 1.11), bohr_atom(1, -1.43, 0, 1.11)};
         const Molecule mol = make_custom_molecule(water, 0, "H2O");
         Reference w;
         build_reference(w, mol, build_basis(mol, "STO-3G", ""), "RHF", 1, nullptr);
+        SOOptions five;
+        five.max_iter = 5;
         int calls = 0;
-        const SOResult x = run_so_method("QCISD", w.H, "RHF", SOOptions(), [&](const SOIteration&) { ++calls; });
-        check(strprintf("H2O at 2.4 A, QCISD (no solution found, no dependent residuals): one attempt, %d iterations", calls),
-              !x.converged && calls == SOOptions().max_iter && x.restart_note.empty());
+        const SOResult x = run_so_method("QCISD", w.H, "RHF", five, [&](const SOIteration&) { ++calls; });
+        check(strprintf("H2O, QCISD, at most 5 iterations: one attempt, %d iterations", calls), !x.converged && calls == 5 && x.restart_note.empty());
     }
     const std::vector<Atom> oxygen = {bohr_atom(8, 0, 0, 0)};
     const SOResult a = energy(oxygen, "STO-3G", "RHF", "CISDTQ5", true), b = energy(oxygen, "STO-3G", "RHF", "CCSDTQ5", true);
