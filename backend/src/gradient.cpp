@@ -152,6 +152,7 @@ void correlated_energy(SinglePoint& sp, const BasisSet& basis, const ElectronicO
         const MethodChoice choice = choose_method_code(m, sp.rhf.reference, sp.rhf.n_alpha, sp.rhf.n_beta, sp.rhf.n_mo,
                                                        basis.n_functions, static_cast<int>(sp.molecule.atoms.size()), 0, o.fci_memory_mb);
         sp.so = run_lagrangian_method(choice.code, m, setup.H, sp.rhf.reference, so_options(o), prog);
+        sp.so->strings.reset();  // the vectors are for derivatives only (run_gradient computes its own)
         sp.energy = sp.so->total_energy;
         sp.converged = sp.so->converged;
         if (!sp.so->converged)
