@@ -1623,7 +1623,7 @@ shard_4() {
     print_shot "v5-o2-ump2-full-ci-page"
     expect "v5-o2-ump2-full-ci-page" "No Full-CI result" "Choose Full-CI in the sidebar"
     view_tab "v6-o2-ump2-ci-page" "Configuration interaction"
-    expect "v6-o2-ump2-ci-page" "No configuration-interaction result" "Choose CISD, CISDT or CISDTQ in the sidebar and press Run."
+    expect "v6-o2-ump2-ci-page" "No configuration-interaction result" "Choose CISD, CISDT, CISDTQ, CISDTQ5 or CISDTQ56 in the sidebar and press Run."
     view_tab "a1-o2-ump2-optimisation" "Optimisation"
     print_shot "a1-o2-ump2-optimisation"
     expect "a1-o2-ump2-optimisation" "O₂ · MP2/6-31G* · geometry optimisation" "Stationary point found after 4 steps"
@@ -1741,6 +1741,17 @@ shard_4() {
     dump_tab "v9-o2-uccsdt-page" ""
     print_shot "v9-o2-uccsdt-page"
     expect "v9-o2-uccsdt-page" "UCCSD(T) correlation energy"
+    # 29.0: the string-based methods: MP6 and coupled cluster with five-fold excitations
+    relaunch -appearanceChoice light -psilabMolecule H2O -psilabBasis STO-3G -psilabMethod MP6 -psilabJob freq -psilabAutoRun YES -psilabTab mp
+    sleep 8
+    dump_tab "v11-h2o-mp6-page" ""
+    print_shot "v11-h2o-mp6-page"
+    expect "v11-h2o-mp6-page" "MP6 correlation energy" "Perturbation series"
+    relaunch -appearanceChoice dark -psilabMolecule H2O -psilabBasis STO-3G -psilabMethod CCSDTQ5 -psilabAutoRun YES -psilabTab cc
+    sleep 6
+    dump_tab "v12-h2o-ccsdtq5-page-dark" ""
+    print_shot "v12-h2o-ccsdtq5-page-dark"
+    expect "v12-h2o-ccsdtq5-page-dark" "CCSDTQ5 correlation energy" "quintuple"
     # 29.0: the View menu
     osascript -e 'tell application "System Events" to tell process "ΨLab" to click menu bar item "View" of menu bar 1' > /dev/null 2>&1 || true
     sleep 2

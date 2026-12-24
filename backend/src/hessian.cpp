@@ -18,6 +18,7 @@
 #include "psilab/gto_derivatives.h"
 #include "psilab/internal_coordinates.h"
 #include "psilab/job.h"
+#include "psilab/method_choice.h"
 #include "psilab/rhf_derivatives.h"
 
 namespace psilab {
@@ -207,17 +208,158 @@ Molecule align_to(const Molecule& ref, const Molecule& mv) {
     return out;
 }
 
+namespace {
+
+// 29.0: the molecules whose Hessian from energies uses the general scheme of hessian_from_energies(): custom molecules
+// of three or more atoms, four atoms, and linear H2O. Until 28.0 they had none. Diatomic molecules and bent H2O keep
+// their scheme in (symmetry-adapted) internal coordinates.
+bool general_energy_hessian(const Molecule& mol) {
+    if (uses_cartesian_displacements(mol)) return true;
+    const SimpleInternals si = simple_internals(mol);
+    return si.values.size() == 6 || (si.values.size() == 3 && std::fabs(std::sin(si.values[2])) < 1.0e-6);
+}
+
+// 29.0: the Hessian, the gradient and the dipole derivatives from energies, along the m directions d_k orthogonal to the
+// translations and rotations: E(+-k) and E(+k,+l), E(-k,-l),
+//   H_kl = [E(+k,+l) + E(-k,-l) - E(+k) - E(-k) - E(+l) - E(-l) + 2 E(0)] / (2 h^2),
+// and the same formula with an electric field F_c in place of the second displacement for d^2E / dF_c dq_k = -d mu_c / dq_k:
+// m^2 + m + 1 energies and 6 m + 6 with a field. All are converged further than usual, because the differences are divided by
+// h^2; the reference point too. The rows and columns of the translations and rotations follow from invariance (rigid_motions,
+// exact also away from a stationary point).
+void hessian_from_energies(HessianResult& r, const Molecule& mol, const BasisSet& basis, const std::string& method,
+                           const ElectronicOptions& eo, const HessianOptions& ho, const DisplacementProgress& progress,
+                           const Matrix& C0, const Matrix& Cb0) {
+    const std::size_t n3 = 3 * mol.atoms.size();
+    ElectronicOptions tight = eo;
+    tight.scf_energy_tol = std::min(eo.scf_energy_tol, 1.0e-12);
+    tight.scf_gradient_tol = std::min(eo.scf_gradient_tol, 1.0e-10);
+    tight.cc_energy_tol = std::min(eo.cc_energy_tol, 1.0e-12);
+    tight.cc_amplitude_tol = std::min(eo.cc_amplitude_tol, 1.0e-10);
+    tight.fci_residual_tol = std::min(eo.fci_residual_tol, 1.0e-9);
+    bool linear = false;
+    const std::vector<std::vector<double>> dirs = vibrational_directions(mol, &linear);
+    const std::size_t m = dirs.size();
+    const NumericalHessianCost cost = numerical_hessian_cost(mol, false, ho.dipoles);
+    const int total = cost.energies + cost.field_energies;
+    int index = 0;
+    const double h = ho.step, F = ho.field;
+    // energy with the displacement sk h d_k + sl h d_l and the field sf F e_c (k, l, c < 0: none)
+    auto energy = [&](int k, int sk, int l, int sl, int c, int sf) {
+        Molecule at = mol;
+        std::string what = k < 0 ? "reference point" : strprintf("Cartesian direction %d%s", k + 1, sk > 0 ? "+" : "-");
+        for (std::size_t x = 0; x < n3; ++x) {
+            double d = 0.0;
+            if (k >= 0) d += sk * h * dirs[static_cast<std::size_t>(k)][x];
+            if (l >= 0) d += sl * h * dirs[static_cast<std::size_t>(l)][x];
+            at.atoms[x / 3].position[x % 3] += d;
+        }
+        if (l >= 0) what += strprintf(", %d%s", l + 1, sl > 0 ? "+" : "-");
+        ElectronicOptions e = tight;
+        if (c >= 0) {
+            e.field = {0.0, 0.0, 0.0};
+            e.field[static_cast<std::size_t>(c)] = sf * F;
+            what += strprintf(", field %c%s", "xyz"[c], sf > 0 ? "+" : "-");
+        }
+        ++index;
+        if (progress) progress(index, total, what);
+        report_progress(JobStage::NumericalHessian, index, r.reference.point.energy, total);
+        const SinglePoint p = run_single_point(at, basis_at_geometry(basis, at), method, e, &C0, ElectronicCallbacks(), &Cb0);
+        if (!p.converged) throw std::runtime_error("a displaced calculation of the numerical Hessian did not converge");
+        ++r.energy_evaluations;
+        return p.energy;
+    };
+    const double E0 = energy(-1, 0, -1, 0, -1, 0);
+    std::vector<double> plus(m), minus(m);
+    Matrix block(m, m);
+    std::vector<double> gradient(n3, 0.0);
+    for (std::size_t k = 0; k < m; ++k) {
+        plus[k] = energy(static_cast<int>(k), 1, -1, 0, -1, 0);
+        minus[k] = energy(static_cast<int>(k), -1, -1, 0, -1, 0);
+        block(k, k) = (plus[k] - 2.0 * E0 + minus[k]) / (h * h);
+        for (std::size_t x = 0; x < n3; ++x) gradient[x] += (plus[k] - minus[k]) / (2.0 * h) * dirs[k][x];
+    }
+    for (std::size_t k = 0; k < m; ++k)
+        for (std::size_t l = k + 1; l < m; ++l) {
+            const int a = static_cast<int>(k), b = static_cast<int>(l);
+            block(k, l) = block(l, k) = (energy(a, 1, b, 1, -1, 0) + energy(a, -1, b, -1, -1, 0) - plus[k] - minus[k] - plus[l] -
+                                         minus[l] + 2.0 * E0) / (2.0 * h * h);
+        }
+    std::vector<std::array<double, 3>> dmu(m, {0.0, 0.0, 0.0});
+    std::array<double, 3> dipole{0.0, 0.0, 0.0};
+    if (ho.dipoles)
+        for (std::size_t c = 0; c < 3; ++c) {
+            const int cc = static_cast<int>(c);
+            const double fp = energy(-1, 0, -1, 0, cc, 1), fm = energy(-1, 0, -1, 0, cc, -1);
+            dipole[c] = -(fp - fm) / (2.0 * F);
+            for (std::size_t k = 0; k < m; ++k) {
+                const int a = static_cast<int>(k);
+                dmu[k][c] = -(energy(a, 1, -1, 0, cc, 1) + energy(a, -1, -1, 0, cc, -1) - plus[k] - minus[k] - fp - fm + 2.0 * E0) / (2.0 * h * F);
+            }
+        }
+    // H = D h D' + R (K' D) D' + D (D' K) R' + R (R' K) R' with D the directions, R the rigid motions, K = H R
+    const RigidMotion rm = rigid_motions(mol, dipole, &gradient);
+    r.hessian = Matrix(n3, n3);
+    auto outer = [&](double f, const std::vector<double>& u, const std::vector<double>& v) {
+        for (std::size_t x = 0; x < n3; ++x)
+            for (std::size_t y = 0; y < n3; ++y) r.hessian(x, y) += f * u[x] * v[y];
+    };
+    auto dot = [&](const std::vector<double>& u, const std::vector<double>& v) {
+        double s = 0.0;
+        for (std::size_t x = 0; x < n3; ++x) s += u[x] * v[x];
+        return s;
+    };
+    for (std::size_t k = 0; k < m; ++k)
+        for (std::size_t l = 0; l < m; ++l) outer(block(k, l), dirs[k], dirs[l]);
+    for (std::size_t a = 0; a < rm.directions.size(); ++a) {
+        for (std::size_t k = 0; k < m; ++k) {
+            const double v = dot(dirs[k], rm.hessian_times[a]);
+            outer(v, dirs[k], rm.directions[a]);
+            outer(v, rm.directions[a], dirs[k]);
+        }
+        for (std::size_t b = 0; b < rm.directions.size(); ++b)
+            outer(0.5 * (dot(rm.directions[b], rm.hessian_times[a]) + dot(rm.directions[a], rm.hessian_times[b])), rm.directions[a], rm.directions[b]);
+    }
+    r.has_dipole_derivatives = ho.dipoles;
+    if (ho.dipoles) {
+        if (!r.has_dipole) r.dipole = dipole;  // of the energies, where the gradient has none
+        r.has_dipole = true;
+        r.dipole_derivatives.assign(n3, {0.0, 0.0, 0.0});
+        for (std::size_t x = 0; x < n3; ++x)
+            for (std::size_t c = 0; c < 3; ++c) {
+                for (std::size_t k = 0; k < m; ++k) r.dipole_derivatives[x][c] += dirs[k][x] * dmu[k][c];
+                for (std::size_t a = 0; a < rm.directions.size(); ++a)
+                    r.dipole_derivatives[x][c] += rm.directions[a][x] * rm.dipole_derivatives[a][c];
+            }
+        r.dipole_description = strprintf("second differences of energies with electric fields (%.0e a.u.)", F);
+    }
+    r.description = strprintf("numerical (second differences of %s energies along %zu Cartesian directions orthogonal to the "
+                              "translations and rotations%s, %d energies%s, step %.4f bohr)",
+                              method.c_str(), m, linear ? " (linear molecule)" : "", cost.energies,
+                              cost.field_energies ? strprintf(" + %d with electric fields for the dipoles", cost.field_energies).c_str() : "", h);
+}
+
+}  // namespace
+
 NumericalHessianCost numerical_hessian_cost(const Molecule& mol, bool analytic_gradients, bool dipoles) {
     NumericalHessianCost c;
+    if (mol.atoms.size() < 2) return c;  // 29.0: an atom has none; the job is refused with the usual message
+    if (!analytic_gradients && general_energy_hessian(mol)) {
+        // 29.0: hessian_from_energies()
+        const int m = static_cast<int>(vibrational_directions(mol).size());
+        c.energies = m * m + m + 1;
+        if (dipoles) c.field_energies = 6 * m + 6;
+        return c;
+    }
     if (uses_cartesian_displacements(mol)) {
         // 9.0: custom molecules, Cartesian directions orthogonal to the translations and rotations
-        const std::size_t m = vibrational_directions(mol).size();
-        if (analytic_gradients) c.gradients = static_cast<int>(2 * m);
-        else c.energies = static_cast<int>(2 * m * m);  // not available (counted for the refusal message)
-        (void)dipoles;
+        c.gradients = static_cast<int>(2 * vibrational_directions(mol).size());
         return c;
     }
     const SimpleInternals si = simple_internals(mol);
+    if (analytic_gradients && si.values.size() == 3 && std::fabs(std::sin(si.values[2])) < 1.0e-6) {
+        c.gradients = static_cast<int>(6 * mol.atoms.size());  // linear H2O: every Cartesian coordinate, + and -
+        return c;
+    }
     const auto dirs = directions(mol, si);
     for (const auto& d : dirs) c.coordinates.push_back(d.name);
     const std::size_t n = dirs.size();
@@ -232,10 +374,6 @@ NumericalHessianCost numerical_hessian_cost(const Molecule& mol, bool analytic_g
     } else if (is_c2v(dirs)) {
         c.energies = 4 + 4 + 1;  // S1 +-, S2 +-, (S1, S2) mixed 4, S3 + (S3 - by symmetry)
         if (dipoles) c.field_energies = 4 + 4 + 2;
-    } else if (n == 6) {
-        // four atoms: not available from energies (counted for the refusal message)
-        c.energies = 12 + 4 * 15;
-        if (dipoles) c.field_energies = 6 * 2 * 3 * 2;
     } else {
         c.energies = 6 + 12;
         if (dipoles) c.field_energies = 6 * 2 * 2;
@@ -247,22 +385,31 @@ bool analytic_hessian_method(const std::string& m, const std::string& reference)
     if (m == "RHF") return true;
     // 15.0: the spin-orbital engine's methods and Full-CI on UHF and ROHF references (open_shell_correlated.h)
     if (!(reference.empty() || reference == "RHF")) return uses_so_engine(m, reference) || m == "FCI";
-    return m == "FCI" || m == "CCSD" || m == "CCSD(T)" || uses_so_engine(m, "RHF");
+    // 29.0: closed-shell CCSDT and CCSDTQ too (lagrangian_method, by the string-based code)
+    return m == "FCI" || m == "CCSD" || m == "CCSD(T)" || lagrangian_method(m, "RHF");
+}
+
+double lagrangian_hessian_bytes(double method_bytes, double amplitudes, bool closed, int nmo, int nbasis, int natoms) {
+    if (!closed) return open_shell_hessian_bytes(method_bytes, amplitudes, nmo, nbasis, natoms);
+    const double n = nmo, N = nbasis;
+    const double np = n * (n + 1) / 2.0, NP = N * (N + 1) / 2.0;
+    const double packed = np * (np + 1) / 2.0;
+    const double mr = std::max(0, 3 * natoms - 6) + 3.0;
+    // the method's graph and multipliers, the amplitude responses and pair terms, densities
+    return method_bytes + 8.0 * mr * amplitudes * 2.0 + 8.0 * (4.0 * np * np + (mr + 4.0) * packed + NP * (NP + 1) / 2.0) +
+           orbital_response_bytes(static_cast<std::size_t>(nmo), static_cast<std::size_t>(nbasis), natoms);
+}
+
+double analytic_hessian_mb(const std::string& m, const std::string& reference, int n_alpha, int n_beta, int nmo, int nbasis,
+                           int natoms, double limit_mb) {
+    if (lagrangian_method(m, reference))
+        return choose_method_code(m, reference, n_alpha, n_beta, nmo, nbasis, natoms, 2, limit_mb).memory_mb;
+    return analytic_hessian_bytes(m, reference, n_alpha, n_beta, nmo, nbasis, natoms) / 1048576.0;
 }
 
 double analytic_hessian_bytes(const std::string& m, int nocc, int nmo, int nbasis, int natoms) {
     if (m == "RHF" || !analytic_hessian_method(m)) return 0.0;
-    if (uses_so_engine(m, "RHF")) {
-        const double n = nmo, N = nbasis;
-        const double np = n * (n + 1) / 2.0, NP = N * (N + 1) / 2.0;
-        const double packed = np * (np + 1) / 2.0;
-        const double mr = std::max(0, 3 * natoms - 6) + 3.0;
-        const int on[2] = {nocc, nocc}, vn[2] = {nmo - nocc, nmo - nocc};
-        const SOSize so = estimate_so_method(m, on, vn);
-        // the method's graph and multipliers, the amplitude responses and pair terms, densities
-        return 2.0 * so.memory_bytes + 8.0 * mr * so.amplitudes * 2.0 + 8.0 * (4.0 * np * np + (mr + 4.0) * packed + NP * (NP + 1) / 2.0) +
-               orbital_response_bytes(static_cast<std::size_t>(nmo), static_cast<std::size_t>(nbasis), natoms);
-    }
+    if (lagrangian_method(m, "RHF")) return analytic_hessian_mb(m, "RHF", nocc, nocc, nmo, nbasis, natoms, 1.0e300) * 1048576.0;
     const double n = nmo, N = nbasis, o = nocc, v = nmo - nocc;
     const double np = n * (n + 1) / 2.0, NP = N * (N + 1) / 2.0;
     const double packed = np * (np + 1) / 2.0;   // a two-particle density or derivative integral (MO)
@@ -287,11 +434,27 @@ double analytic_hessian_bytes(const std::string& m, int nocc, int nmo, int nbasi
 double analytic_hessian_bytes(const std::string& m, const std::string& reference, int n_alpha, int n_beta, int nmo,
                               int nbasis, int natoms) {
     if (reference.empty() || reference == "RHF") return analytic_hessian_bytes(m, n_alpha, nmo, nbasis, natoms);
-    if (!analytic_hessian_method(m, reference)) return 0.0;
+    if (m == "RHF" || !analytic_hessian_method(m, reference)) return 0.0;  // "RHF": the SCF of this reference
     if (m == "FCI") return open_shell_fci_hessian_bytes(n_alpha, n_beta, nmo, nbasis, natoms);
-    const int nocc[2] = {n_alpha, n_beta};
-    return open_shell_hessian_bytes(m, nocc, nmo, nbasis, natoms);
+    return analytic_hessian_mb(m, reference, n_alpha, n_beta, nmo, nbasis, natoms, 1.0e300) * 1048576.0;
 }
+
+namespace {
+
+// 29.0: the amplitudes of the reference point, in the code that computes the Hessian: the gradient may have used the
+// other one (the Hessian needs more memory).
+SOResult amplitudes_of(const SOResult& point, MethodCode code, const std::string& method, const SpatialHamiltonian& H,
+                       const std::string& reference, const SOOptions& options) {
+    const bool same = code == MethodCode::Strings ? point.strings != nullptr : point.state != nullptr;
+    return same ? point : run_lagrangian_method(code, method, H, reference, options);
+}
+
+std::string code_text(MethodCode code) {
+    return code == MethodCode::Strings ? "exactly differentiated Lagrangian of the string-based code"
+                                       : "automatically differentiated Lagrangian of the spin-orbital engine";
+}
+
+}  // namespace
 
 HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std::string& method,
                           const ElectronicOptions& eo, const HessianOptions& ho, const ElectronicCallbacks& cb,
@@ -328,18 +491,21 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
     }
     // ---- 10.0: analytic Full-CI, CCSD and CCSD(T) Hessians
     std::string correlated_reason;
+    // 29.0: the amplitudes of a method of lagrangian_method()
+    const SOResult* amplitudes = ref.point.so ? &*ref.point.so : ref.amplitudes ? &*ref.amplitudes : nullptr;
     // ---- 15.0: analytic Hessians of the spin-orbital engine's methods (closed shells)
-    if (scf_ref == "RHF" && uses_so_engine(method, "RHF") && !ho.force_numerical && !ho.from_energies) {
+    if (scf_ref == "RHF" && lagrangian_method(method, "RHF") && !ho.force_numerical && !ho.from_energies) {
         const RHFResult& rhf = ref.point.rhf;
-        const double need = analytic_hessian_bytes(method, rhf.n_occupied, rhf.n_mo, basis.n_functions,
-                                                   static_cast<int>(mol.atoms.size())) / 1048576.0;
+        const MethodChoice choice = choose_method_code(method, "RHF", rhf.n_occupied, rhf.n_occupied, rhf.n_mo, basis.n_functions,
+                                                       static_cast<int>(mol.atoms.size()), 2, eo.fci_memory_mb);
+        const double need = choice.memory_mb;
         if (!ref.analytic) correlated_reason = "the gradient at the geometry is numerical (" + ref.numerical_reason + ")";
         else if (rhf.removed_functions > 0) correlated_reason = "near-linear dependencies were removed";
         else if (mol.atoms.size() < 2) correlated_reason = "a single atom";
         else if (need > eo.fci_memory_mb)
             correlated_reason = strprintf("the analytic Hessian would need about %.1f GB (limit %.1f GB)", need / 1024.0,
                                        eo.fci_memory_mb / 1024.0);
-        else if (!ref.point.so || !ref.point.so->state)
+        else if (!amplitudes || !(amplitudes->state || amplitudes->strings))
             correlated_reason = "the amplitudes at the geometry are not available";
         if (correlated_reason.empty()) {
             report_progress(JobStage::Hessian, 1);
@@ -350,7 +516,8 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
             so.amplitude_tol = std::min(eo.cc_amplitude_tol, ho.response_tol);
             so.energy_tol = eo.cc_energy_tol;
             so.memory_mb = eo.fci_memory_mb;
-            SOResult res = *ref.point.so;
+            SOResult res = amplitudes_of(*amplitudes, choice.code, method,
+                                         closed_shell_hamiltonian(mo, rhf.n_occupied, rhf.nuclear_repulsion), "RHF", so);
             const CorrelatedHessianResult ch = so_closed_shell_hessian(mol, basis, rhf, mo, res, so, eo.threads,
                                                                        eo.memory_mb, ho.dipoles);
             if (!(ch.method_converged && ch.cphf_converged && ch.zvector_converged))
@@ -360,10 +527,10 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
                 r.hessian = ch.hessian;
                 r.analytic = true;
                 r.description = strprintf("analytic (%s: amplitude responses along %zu internal direction%s from the "
-                                       "automatically differentiated Lagrangian of the spin-orbital engine (2n+2 rule), "
+                                       "%s (2n+2 rule), "
                                        "CPHF orbital response of all %zu coordinates, Z-vector; translations and "
                                        "rotations by invariance)",
-                                       method.c_str(), m, m == 1 ? "" : "s", n3);
+                                       method.c_str(), m, m == 1 ? "" : "s", code_text(choice.code).c_str(), n3);
                 r.has_dipole_derivatives = ho.dipoles && ch.has_dipole_derivatives;
                 if (r.has_dipole_derivatives) {
                     r.dipole_derivatives = ch.dipole_derivatives;
@@ -381,15 +548,16 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
         const RHFResult& scf = ref.point.rhf;
         const bool uhf = scf_ref == "UHF";
         const std::string label = (uhf ? "U" : "RO") + method;
-        const double need = analytic_hessian_bytes(method, scf_ref, scf.n_alpha, scf.n_beta, scf.n_mo, basis.n_functions,
-                                                   static_cast<int>(mol.atoms.size())) / 1048576.0;
+        const MethodChoice choice = choose_method_code(method, scf_ref, scf.n_alpha, scf.n_beta, scf.n_mo, basis.n_functions,
+                                                       static_cast<int>(mol.atoms.size()), 2, eo.fci_memory_mb);
+        const double need = choice.memory_mb;
         if (!ref.analytic) correlated_reason = "the gradient at the geometry is numerical (" + ref.numerical_reason + ")";
         else if (scf.removed_functions > 0) correlated_reason = "near-linear dependencies were removed";
         else if (mol.atoms.size() < 2) correlated_reason = "a single atom";
         else if (need > eo.fci_memory_mb)
             correlated_reason = strprintf("the analytic Hessian would need about %.1f GB (limit %.1f GB)", need / 1024.0,
                                        eo.fci_memory_mb / 1024.0);
-        else if (!ref.point.so || !ref.point.so->state)
+        else if (!amplitudes || !(amplitudes->state || amplitudes->strings))
             correlated_reason = "the amplitudes at the geometry are not available";
         if (correlated_reason.empty()) {
             report_progress(JobStage::Hessian, 1);
@@ -406,7 +574,18 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
             so.amplitude_tol = std::min(eo.cc_amplitude_tol, ho.response_tol);
             so.energy_tol = eo.cc_energy_tol;
             so.memory_mb = eo.fci_memory_mb;
-            SOResult res = *ref.point.so;
+            SpatialHamiltonian H;
+            H.n[0] = H.n[1] = aa.n;
+            H.nocc[0] = scf.n_alpha;
+            H.nocc[1] = scf.n_beta;
+            H.h[0] = aa.h;
+            H.h[1] = uhf ? bb.h : aa.h;
+            H.aa = &aa;
+            H.bb = uhf ? &bb : &aa;
+            H.ab = uhf ? &ab : &aa;
+            H.nuclear_repulsion = scf.nuclear_repulsion;
+            H.restricted = !uhf;
+            SOResult res = amplitudes_of(*amplitudes, choice.code, method, H, scf_ref, so);
             const CorrelatedHessianResult ch = open_shell_correlated_hessian(
                 mol, basis, scf, aa, uhf ? bb : aa, uhf ? ab : aa, res, so, eo.threads, eo.memory_mb, ho.dipoles);
             if (!(ch.method_converged && ch.cphf_converged && ch.zvector_converged))
@@ -416,10 +595,10 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
                 r.hessian = ch.hessian;
                 r.analytic = true;
                 r.description = strprintf("analytic (%s: amplitude responses along %zu internal direction%s from the "
-                                       "automatically differentiated Lagrangian of the spin-orbital engine (2n+2 rule), "
+                                       "%s (2n+2 rule), "
                                        "coupled-perturbed %s orbital responses, Z-vector; translations and rotations by "
                                        "invariance)",
-                                       label.c_str(), m, m == 1 ? "" : "s", scf_ref.c_str());
+                                       label.c_str(), m, m == 1 ? "" : "s", code_text(choice.code).c_str(), scf_ref.c_str());
                 r.has_dipole_derivatives = ho.dipoles && ch.has_dipole_derivatives;
                 if (r.has_dipole_derivatives) {
                     r.dipole_derivatives = ch.dipole_derivatives;
@@ -597,12 +776,15 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
     const double h = ho.step;
     ElectronicOptions eod = eo;
 
+    // ---- 29.0: from energies, where the scheme in internal coordinates below does not apply
+    if ((!ref.analytic || ho.from_energies) && general_energy_hessian(mol)) {
+        hessian_from_energies(r, mol, basis, method, eo, ho, progress, C0, Cb0);
+        r.seconds = seconds_since(t0);
+        return r;
+    }
+
     // ---- 9.0, custom molecules: Cartesian directions orthogonal to the translations and rotations
     if (uses_cartesian_displacements(mol)) {
-        if (!ref.analytic || ho.from_energies)
-            throw std::runtime_error("a numerical Hessian from " + method + " energies is not available for a custom "
-                                     "molecule of three or more atoms; use a method with analytic gradients (HF, CCSD, "
-                                     "CCSD(T), Full-CI)");
         bool linear = false;
         const std::vector<std::vector<double>> dirs = vibrational_directions(mol, &linear);
         const std::size_t m = dirs.size();
@@ -751,13 +933,7 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
         return r;
     }
 
-    // ---- finite differences of energies (CCSDT, CCSDTQ)
-    if (si.values.size() == 6)
-        throw std::runtime_error("a numerical Hessian from energies is not available for " + mol.name +
-                                 "; use a method with analytic gradients (HF, CCSD, CCSD(T))");
-    if (linear3)
-        throw std::runtime_error("a numerical Hessian from energies at a linear H2O geometry is not available; "
-                                 "optimise first or use a method with analytic gradients");
+    // ---- finite differences of energies: diatomic molecules and bent H2O
     const auto dirs = directions(mol, si);
     const std::size_t ns = dirs.size(), nq = si.values.size();
     for (const auto& d : dirs) r.coordinates.push_back(d.name);

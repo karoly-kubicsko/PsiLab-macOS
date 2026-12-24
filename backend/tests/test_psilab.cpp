@@ -118,7 +118,13 @@ int main() {
     CHECK(rejects("method = RHF\n", "HeH+ always runs Hartree–Fock and Full-CI"));
     CHECK(rejects("molecule = H2O\nbasis = STO-4G\n", "basis must be one of STO-1G, STO-2G, STO-3G, 6-31G, 6-31G*, 6-31+G"));
     CHECK(psilab::parse_input_text("molecule = H2O\nbasis = STO-3G\n").input.basis == "STO-3G");  // 15.0
-    CHECK(rejects("molecule = H2\nmethod = MP6\n", "method must be HF, RHF, UHF, ROHF, MP2, MP3, MP4, MP5, CISD"));
+    CHECK(rejects("molecule = H2\nmethod = MP7\n", "method must be HF, RHF, UHF, ROHF, MP2, MP3, MP4, MP5, MP6, CISD"));
+    for (const char* name : {"MP6", "CISDTQ5", "CISDTQ56", "QCISDTQ5", "QCISDTQ56", "CCSDTQ5", "CCSDTQ56"}) {  // 29.0
+        CHECK(psilab::parse_input_text(std::string("molecule = H2O\nmethod = ") + name + "\n").input.method == name);
+        CHECK(psilab::parse_input_text(std::string("molecule = O2\nmethod = U") + name + "\n").input.method == std::string("U") + name);
+        CHECK(psilab::parse_input_text(std::string("molecule = O2\nmethod = ro") + name + "\n").input.method == std::string("RO") + name);
+        CHECK(psilab::parse_input_text(std::string("molecule = H2O\njob = opt+freq+sp\nsp_method = ") + name + "\n").input.spMethod == name);
+    }
     CHECK(psilab::parse_input_text("molecule = H2\nmethod = MP2\n").input.method == "MP2");  // 15.0
     // 29.0: CISD(T) is not offered any more, in every spelling; its neighbours are
     for (const char* name : {"CISD(T)", "cisd(t)", "UCISD(T)", "ROCISD(T)", "RCISD(T)", "CISD[T]"}) {
@@ -235,8 +241,11 @@ int main() {
     CHECK(rejects("molecule = H2\njob = freq\nhessian = exact\n", "hessian must be analytic or numerical"));
     CHECK(rejects("molecule = H2\njob = energy\nhessian = analytic\n", "applies to job = freq"));
     CHECK(rejects("molecule = H2\njob = ts\ninitial_hessian = analytic\n", "applies to job = opt, opt+freq, opt+freq+sp and scan only"));
-    const std::string refused = psilab::estimate_text(psilab::parse_input_text("molecule = H2O\nmethod = CCSDTQ\njob = freq\nfci_memory = 8 GB\n"));
-    CHECK(refused.rfind("Error: ", 0) == 0 && contains(refused, "CCSDTQ frequencies for H2O is not possible"));
+    // 29.0: the energy does not fit into 4 GB (until 28.0 CCSDTQ frequencies of H2O were refused in every basis set)
+    const std::string refused = psilab::estimate_text(psilab::parse_input_text("molecule = H2O\nmethod = CCSDTQ\njob = freq\n"));
+    CHECK(refused.rfind("Error: ", 0) == 0 && contains(refused, "CCSDTQ is not possible here"));
+    CHECK(contains(psilab::estimate_text(psilab::parse_input_text("molecule = H2O\nbasis = STO-3G\nmethod = CCSDTQ\njob = freq\n")),
+                   "analytic Hessian: amplitude responses along the 3 internal directions"));
     // a short optimisation job with psilab
     const psilab::RunResult opt =
         psilab::run_to_text(psilab::parse_input_text("molecule = LiH\nmethod = HF\njob = opt\nR = 1.5 angstrom\n"));

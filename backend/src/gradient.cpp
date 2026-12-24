@@ -11,10 +11,12 @@
 #include "psilab/gto_integrals.h"
 #include "psilab/internal_coordinates.h"
 #include "psilab/job.h"
+#include "psilab/method_choice.h"
 #include "psilab/mo_integrals.h"
 #include "psilab/rhf_derivatives.h"
 #include "psilab/scf_derivatives.h"
 #include "psilab/so_derivatives.h"
+#include "psilab/string_methods.h"
 #include "psilab/uhf_correlated.h"
 
 namespace psilab {
@@ -49,6 +51,12 @@ SOOptions so_options(const ElectronicOptions& o) {
     s.energy_tol = o.cc_energy_tol;
     s.memory_mb = o.fci_memory_mb;
     return s;
+}
+
+// 29.0: a line in the iteration table where run_so_method() solves the equations a second time
+void note_second_attempt(const SOIteration& it, const ElectronicCallbacks& cb) {
+    if (it.second_attempt && it.iteration == 1 && cb.note && (it.stage == "amplitudes" || it.stage == "MP order 1 amplitudes"))
+        cb.note("not converged; second attempt without the linearly dependent residuals of the DIIS:");
 }
 
 // The MO Hamiltonian of an SCF reference for the spin-orbital engine (kept together: H points into
@@ -139,6 +147,7 @@ void correlated_energy(SinglePoint& sp, const BasisSet& basis, const ElectronicO
         SOProgress prog;
         if (cb.cc)
             prog = [&](const SOIteration& it) {
+                note_second_attempt(it, cb);
                 CCIteration c;
                 c.iteration = it.iteration;
                 c.energy = it.energy;
@@ -147,7 +156,10 @@ void correlated_energy(SinglePoint& sp, const BasisSet& basis, const ElectronicO
                 c.residual = it.residual;
                 cb.cc(c);
             };
-        sp.so = run_so_method(m, setup.H, sp.rhf.reference, so_options(o), prog);
+        const MethodChoice choice = choose_method_code(m, sp.rhf.reference, sp.rhf.n_alpha, sp.rhf.n_beta, sp.rhf.n_mo,
+                                                       basis.n_functions, static_cast<int>(sp.molecule.atoms.size()), 0, o.fci_memory_mb);
+        sp.so = run_lagrangian_method(choice.code, m, setup.H, sp.rhf.reference, so_options(o), prog);
+        sp.so->strings.reset();  // the vectors are for derivatives only (run_gradient computes its own)
         sp.energy = sp.so->total_energy;
         sp.converged = sp.so->converged;
         if (!sp.so->converged)
@@ -212,7 +224,7 @@ void correlated_energy(SinglePoint& sp, const BasisSet& basis, const ElectronicO
 }  // namespace
 
 bool uses_so_engine(const std::string& m, const std::string& reference) {
-    if (!so_engine_method(m)) return false;
+    if (!so_engine_method(m) && !string_method(m)) return false;
     const bool cc = m == "CCSD" || m == "CCSD(T)" || m == "CCSDT" || m == "CCSDTQ";
     if (cc && (reference.empty() || reference == "RHF")) return false;  // closed shell: the CC engines of 4.0
     return true;
@@ -221,7 +233,8 @@ bool uses_so_engine(const std::string& m, const std::string& reference) {
 bool analytic_gradient_method(const std::string& m, const std::string& reference) {
     const bool closed = reference.empty() || reference == "RHF";
     if (m == "RHF") return true;  // the SCF of every reference
-    if (closed) return m == "CCSD" || m == "CCSD(T)" || m == "FCI" || uses_so_engine(m, "RHF");
+    // 29.0: CCSDT and CCSDTQ (lagrangian_method, by the string-based code)
+    if (closed) return m == "CCSD" || m == "CCSD(T)" || m == "FCI" || lagrangian_method(m, "RHF");
     // 15.0: UHF (coupled-perturbed UHF) and ROHF (ROHF orbital Hessian) Z-vectors, open_shell_correlated.h;
     // Full-CI (orbital-invariant: no Z-vector)
     if (reference == "UHF" || reference == "ROHF") return uses_so_engine(m, reference) || m == "FCI";
@@ -539,7 +552,8 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
     check_rhf(sp);
     const int nocc = sp.rhf.n_occupied, nmo = sp.rhf.n_mo, nbf = basis.n_functions;
     const std::string& ref = sp.rhf.reference;
-    const bool so = uses_so_engine(method, ref);
+    const bool so = lagrangian_method(method, ref);
+    MethodChoice choice;  // 29.0: the spin-orbital engine or the string-based code
 
     // ---- analytic or numerical?
     std::string reason;
@@ -556,13 +570,10 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
             reason = strprintf("the analytic gradient would need about %.1f GB (limit %.1f GB)", need / 1024.0,
                             o.fci_memory_mb / 1024.0);
     } else if (method != "RHF" && so) {
-        const int on[2] = {sp.rhf.n_alpha, sp.rhf.n_beta};
-        const int vn[2] = {nmo - sp.rhf.n_alpha, nmo - sp.rhf.n_beta};
-        const double need = (1.6 * estimate_so_method(method, on, vn).memory_bytes +
-                             correlated_gradient_bytes(static_cast<std::size_t>(nmo), static_cast<std::size_t>(nbf)) * (ref == "UHF" ? 3.0 : 1.0)) /
-                            (1024.0 * 1024.0);
-        if (need > o.fci_memory_mb)
-            reason = strprintf("the analytic gradient would need about %.1f GB (limit %.1f GB)", need / 1024.0,
+        choice = choose_method_code(method, ref, sp.rhf.n_alpha, sp.rhf.n_beta, nmo, nbf, static_cast<int>(mol.atoms.size()), 1,
+                                    o.fci_memory_mb);
+        if (!choice.fits)
+            reason = strprintf("the analytic gradient would need about %.1f GB (limit %.1f GB)", choice.memory_mb / 1024.0,
                             o.fci_memory_mb / 1024.0);
     } else if (method != "RHF") {
         const double need = analytic_gradient_bytes(method, nocc, nmo, nbf) / (1024.0 * 1024.0);
@@ -636,6 +647,7 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
                         }
                         return;
                     }
+                    note_second_attempt(it, cb);
                     CCIteration c;
                     c.iteration = it.iteration;
                     c.energy = it.energy;
@@ -644,11 +656,13 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
                     c.residual = it.residual;
                     cb.cc(c);
                 };
-            sp.so = run_so_method(method, setup.H, ref, sopt, prog);
+            sp.so = run_lagrangian_method(choice.code, method, setup.H, ref, sopt, prog);
             sp.energy = sp.so->total_energy;
             sp.converged = sp.so->converged;
             if (sp.converged) {
-                if (cb.note) cb.note(labelled(method, ref) + " Lambda equations and relaxed densities (spin-orbital engine)");
+                const bool strings = choice.code == MethodCode::Strings;
+                if (cb.note) cb.note(labelled(method, ref) + " Lambda equations and relaxed densities (" +
+                                     (strings ? "string-based code)" : "spin-orbital engine)"));
                 if (ref == "UHF") {
                     const SODensities d = so_densities(*sp.so, sopt, prog);
                     g.lambda_converged = d.lambda_converged;
@@ -711,9 +725,18 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
                 g.has_dipole = true;
                 if (!g.correlated->zvector_converged) sp.warnings.push_back("The Z-vector equations did not converge.");
             }
+            if (!uses_so_engine(method, ref)) {  // 29.0: closed-shell CCSDT, CCSDTQ: reported as their energies (cc.h)
+                sp.cc = string_coupled_cluster(*sp.so, sopt);
+                g.amplitudes = std::move(sp.so);
+                sp.so.reset();
+                if (!sp.converged)
+                    sp.warnings.push_back(strprintf("The %s iterations did not converge in %d iterations.", sp.cc->method.c_str(), sp.cc->iterations));
+            }
             g.description = "analytic (" + labelled(method, ref) +
-                            ": Lagrangian of the spin-orbital engine differentiated automatically, relaxed one- and "
-                            "two-particle densities, orbital response by Z-vector" +
+                            ": Lagrangian of the " +
+                            (choice.code == MethodCode::Strings ? "string-based code differentiated exactly"
+                                                                : "spin-orbital engine differentiated automatically") +
+                            ", relaxed one- and two-particle densities, orbital response by Z-vector" +
                             std::string(ref == "UHF" ? " (coupled-perturbed UHF)" : ref == "ROHF" ? " (ROHF orbital Hessian)" : "") + ")";
             g.seconds = seconds_since(t0);
             return g;

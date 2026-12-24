@@ -106,7 +106,7 @@ std::string job_input_error(const Input& in) {
     }
     if (withdrawn_method_name(in.spMethod)) return withdrawn_method_message(in.spMethod);
     if (!in.spMethod.empty() && canonical_method_name(in.spMethod).empty())
-        return "spMethod must be HF (RHF), CCSD, CCSD(T), CCSDT, CCSDTQ or FCI";
+        return "spMethod must be HF (RHF), " + correlated_methods_text();
     if (!in.spBasis.empty() && canonical_basis_name(in.spBasis).empty()) return "unknown basis set '" + in.spBasis + "' for spBasis";
     if (!(std::isfinite(in.temperature) && in.temperature > 0.0 && in.temperature <= 1.0e5))
         return "temperature must be between 0 and 100000 K";
@@ -313,7 +313,9 @@ std::string input_echo(const Input& in) {
     }
     if ((job_has_ts(canonical_job_type(in.job)) || job_has_frequencies(canonical_job_type(in.job))) &&
         (in.method == "FCI" || in.method == "CCSD" || in.method == "CCSD(T)" || in.method == "fci" ||
-         in.method == "ccsd" || in.method == "ccsd(t)"))
+         in.method == "ccsd" || in.method == "ccsd(t)" ||
+         // 29.0: the other correlated methods where the numerical Hessian is asked for (until 28.0 not repeated)
+         (in.hessian == "numerical" && canonical_method_name(in.method) != "RHF")))
         kv("hessian", in.hessian == "numerical" ? "numerical (central differences of analytic gradients)"
                                                 : "analytic (numerical if it does not fit in memory)");
     if (job_has_ts(canonical_job_type(in.job))) {

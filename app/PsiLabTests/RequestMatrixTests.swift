@@ -197,7 +197,11 @@ final class RequestMatrixTests: XCTestCase {
         XCTAssertEqual(json["hessian"] as? String, "numerical")
         m.method = .ccsdt
         json = try requestJSON(m)
-        XCTAssertEqual(json["initialHessian"] as? String, "auto", "CCSDT on RHF has no analytic Hessian")
+        XCTAssertEqual(json["initialHessian"] as? String, "model", "29.0: CCSDT on RHF has an analytic Hessian")
+        m.method = .hf
+        json = try requestJSON(m)
+        XCTAssertEqual(json["initialHessian"] as? String, "auto", "HF has its own setting")
+        m.method = .ccsdt
         m.reference = .uhf
         m.multiplicity = 3
         json = try requestJSON(m)

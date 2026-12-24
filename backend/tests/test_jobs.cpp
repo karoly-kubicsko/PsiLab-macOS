@@ -557,7 +557,8 @@ int main() {
     // ---- correlated methods for H2 and LiH: exact identities
     // H2 (2 electrons): opt+freq with every method; CCSD = CCSDT = CCSDTQ = Full-CI, (T) = 0.
     // LiH (4 electrons): opt+freq with CCSD, CCSD(T) and Full-CI; in the full mode also CCSDT and
-    // CCSDTQ (numerical gradients and Hessians from energies) with CCSDTQ = Full-CI.
+    // CCSDTQ with CCSDTQ = Full-CI. 29.0: the derivatives of CCSDT and CCSDTQ are analytic; for H2 with 100 MB
+    // they do not fit, and the numerical ones run (gradients and Hessians from energies, as in 5.0-28.0).
     std::printf("Correlated methods: H2 (2 electrons) and LiH (4 electrons), aug-cc-pVDZ\n");
     {
         const std::vector<std::string> methods = {"CCSD", "CCSD(T)", "CCSDT", "CCSDTQ", "FCI"};
@@ -567,22 +568,23 @@ int main() {
             // Full-CI first: its geometry is the reference of the frequency-only runs
             for (int k = static_cast<int>(methods.size()) - 1; k >= 0; --k) {
                 const std::string& m = methods[static_cast<std::size_t>(k)];
-                const bool numerical = m == "CCSDT" || m == "CCSDTQ";
-                // LiH CCSDT and CCSDTQ (about 90 s per energy in aug-cc-pVDZ): full mode only
-                if (mol == "LiH" && numerical && !full) {
+                const bool high = m == "CCSDT" || m == "CCSDTQ", numerical = high && mol == "H2";
+                // LiH CCSDT and CCSDTQ: full mode only
+                if (mol == "LiH" && high && !full) {
                     ++full_cases.skipped;
                     continue;
                 }
-                if (mol == "LiH" && numerical) ++full_cases.run;
+                if (mol == "LiH" && high) ++full_cases.run;
                 json in = {{"molecule", mol}, {"basis", "aug-cc-pVDZ"}, {"method", m}, {"job", "opt+freq"},
                            {"optConvergence", "tight"}};
+                if (numerical) in["fciMemoryMB"] = 100;
                 const json r = run_logged(mol + " " + m + "/aug-cc-pVDZ " + in["job"].get<std::string>(), in);
                 CHECK(r["error"].is_null());
                 CHECK(r["frequencies"]["modes"].size() == 1);
-                // 10.0: CCSD, CCSD(T) and Full-CI analytic; CCSDT and CCSDTQ from 2 displaced energies
-                // (LiH also 4 finite-field energies for the dipole)
+                // 10.0: CCSD, CCSD(T) and Full-CI analytic; CCSDT and CCSDTQ with too little memory from 2 displaced
+                // energies
                 CHECK(r["frequencies"]["analytic"].get<bool>() == !numerical);
-                if (numerical) CHECK(r["frequencies"]["energyEvaluations"].get<int>() == (mol == "LiH" ? 6 : 2));
+                if (numerical) CHECK(r["frequencies"]["energyEvaluations"].get<int>() == 2);
                 else CHECK(r["frequencies"]["gradientEvaluations"].get<int>() == 0);
                 if (in["job"] == "opt+freq") {
                     CHECK(r["optimization"]["converged"].get<bool>());
@@ -595,11 +597,24 @@ int main() {
             const double r_fci = fci["optimization"]["finalGeometry"]["R"].get<double>();
             const double w_fci = fci["frequencies"]["modes"][0]["wavenumber"].get<double>();
             const double e_fci = fci["optimization"]["finalEnergy"].get<double>();
+            // 29.0: the analytic derivatives of CCSDT and CCSDTQ; reported as coupled cluster, with the largest amplitudes
+            for (const std::string m : {"CCSDT", "CCSDTQ"}) {
+                if (mol != "H2") break;
+                const json r = run_logged("H2 " + m + "/aug-cc-pVDZ opt+freq, analytic",
+                                          {{"molecule", "H2"}, {"basis", "aug-cc-pVDZ"}, {"method", m}, {"job", "opt+freq"}, {"optConvergence", "tight"}});
+                CHECK(r["error"].is_null() && r["frequencies"]["analytic"].get<bool>() && r["frequencies"]["energyEvaluations"].get<int>() == 0);
+                CHECK(contains(r["optimization"]["gradient"].get<std::string>(), "analytic (" + m));
+                CHECK(r["correlated"].is_null() && r["coupledCluster"]["leadingAmplitudes"].size() == 12);
+                check_max("  H2 " + m + " (analytic) = Full-CI: R_e (angstrom)",
+                          std::fabs(r["optimization"]["finalGeometry"]["R"].get<double>() - r_fci) * kBohr, 1e-6);
+                check_max("  H2 " + m + " (analytic) = Full-CI: wavenumber (cm-1)",
+                          std::fabs(r["frequencies"]["modes"][0]["wavenumber"].get<double>() - w_fci), 0.05);
+            }
             for (std::size_t k = 0; k + 1 < methods.size(); ++k) {
                 if (!ran[k]) continue;
                 const bool exact = mol == "H2" || methods[k] == "CCSDTQ";
                 if (!exact) continue;
-                const bool numerical = methods[k] == "CCSDT" || methods[k] == "CCSDTQ";
+                const bool numerical = mol == "H2" && (methods[k] == "CCSDT" || methods[k] == "CCSDTQ");
                 const json& r = res[k];
                 const double dw = std::fabs(r["frequencies"]["modes"][0]["wavenumber"].get<double>() - w_fci);
                 if (!r["optimization"].is_null()) {
@@ -702,14 +717,22 @@ int main() {
     // ---- refusals and estimates
     std::printf("Refusals and estimates\n");
     {
-        // with 8 GB the CCSDTQ energy of H2O/aug-cc-pVDZ is possible (5.5 GB), its frequencies are not
-        json r = run({{"molecule", "H2O"}, {"method", "CCSDTQ"}, {"job", "freq"}, {"fciMemoryMB", 8192}});
-        CHECK(!r["error"].is_null() && contains(r["error"].get<std::string>(), "CCSDTQ frequencies for H2O is not possible"));
+        // with 4 GB the CCSDTQ energy of H2O/aug-cc-pVDZ (5.5 GB) is not possible
+        json r = run({{"molecule", "H2O"}, {"method", "CCSDTQ"}, {"job", "freq"}});
+        CHECK(!r["error"].is_null() && contains(r["error"].get<std::string>(), "CCSDTQ is not possible here"));
         CHECK(r["job"]["termination"] == "refused");
         CHECK(contains(r["output"].get<std::string>(), "NOT POSSIBLE"));
         CHECK(contains(r["output"].get<std::string>(), "Error termination"));
-        r = run({{"molecule", "H2O"}, {"method", "CCSDTQ"}, {"job", "opt"}, {"estimateOnly", true}, {"fciMemoryMB", 8192}});
-        CHECK(contains(r["job"]["estimate"]["refusal"].get<std::string>(), "CCSDTQ optimisation for H2O is not possible"));
+        // 29.0: with 8 GB the energy is possible, and the derivatives from energies (until 28.0 refused for CCSDTQ of
+        // H2O); whether the job fits into three days depends on the number of threads. In a small basis set
+        // everything is analytic
+        r = run({{"molecule", "H2O"}, {"method", "CCSDTQ"}, {"job", "freq"}, {"estimateOnly", true}, {"fciMemoryMB", 8192}});
+        CHECK(r["job"]["estimate"]["steps"][0]["evaluations"].get<int>() == 19);
+        CHECK(contains(r["job"]["estimate"]["steps"][0]["how"].get<std::string>(), "9 CCSDTQ energies"));
+        CHECK(r["job"]["estimate"]["refusal"].is_null() || contains(r["job"]["estimate"]["refusal"].get<std::string>(), "limit: three days"));
+        r = run({{"molecule", "H2O"}, {"method", "CCSDTQ"}, {"basis", "6-31G"}, {"job", "opt"}, {"estimateOnly", true}});
+        CHECK(r["job"]["estimate"]["refusal"].is_null() && r["job"]["estimate"]["steps"][0]["analytic"] == true);
+        CHECK(contains(r["job"]["estimate"]["steps"][0]["how"].get<std::string>(), "string-based code"));
         r = run({{"molecule", "H2O"}, {"method", "CCSDTQ"}, {"job", "energy"}, {"estimateOnly", true}, {"fciMemoryMB", 8192}});
         CHECK(r["job"]["estimate"]["refusal"].is_null());
         r = run({{"molecule", "H2O"}, {"method", "CCSDTQ"}, {"job", "energy"}, {"estimateOnly", true}});

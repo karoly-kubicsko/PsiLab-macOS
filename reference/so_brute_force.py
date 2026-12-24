@@ -11,7 +11,7 @@ so_methods.cpp; connected parts are obtained from commutators, which hold as ope
 (H T_i)_C|0> = [H, T_i]|0>, (H T_a T_b)_C|0> = [[H, T_a], T_b]|0>, (H T^2/2)_C|0> = [[H, T], T]/2 |0>.
 H-bar = H - <0|H|0> is the normal-ordered Hamiltonian. Definitions:
 
-  MPn      Rayleigh-Schroedinger perturbation theory to fifth order, intermediate normalisation, with
+  MPn      Rayleigh-Schroedinger perturbation theory (29.0: to sixth order), intermediate normalisation, with
            H0 = sum_p eps_p n_p = f_oo + f_vv + const: canonical RHF/UHF orbitals; ROHF: semicanonical
            orbitals (alpha Fock diagonalised in the alpha occupied and virtual blocks, beta Fock in the
            beta blocks; Knowles et al., Chem. Phys. Lett. 186 (1991) 130). V = H - H0 contains f_ov.
@@ -46,9 +46,17 @@ Every case is also checked against PySCF where PySCF has the method: Full-CI (py
 ROMP2 (PySCF's RMP2 of Knowles et al.), CISD/UCISD, CCSD/UCCSD and (T) (UCCSD(T) on semicanonical ROHF
 orbitals for ROHF), and CI-n and CC-n with n = number of electrons against Full-CI.
 
-  python3 reference/so_brute_force.py           # -> backend/tests/data/so_reference.json
+29.0: every definition above holds for any excitation rank n; the size-extensive QCI for every n is given by
+He, He and Cremer, Chem. Phys. Lett. 317 (2000) 535, Eqs. (4)-(7). MP6 and the methods with five- and six-fold
+excitations (CISDTQ5 ... CCSDTQ56) are in a second file, together with the norms of the amplitudes of every rank.
+The cases marked slow (about 4000 to 5000 determinants; 1.5 to 3 minutes each) are the C atom and the stretched molecules H8
+and CH3, where the highest excitations matter: there the QCI energy must change by more than MIN_EFFECT without (H T2 T5)_C
+or (H T2 T6)_C. string_reference.json is written with --slow only.
+
+  python3 reference/so_brute_force.py           # -> backend/tests/data/so_reference.json, string_reference.json
   python3 reference/so_brute_force.py --check   # recompute and compare with the stored values
   python3 reference/so_brute_force.py --only H2O-C1 [--check]
+  python3 reference/so_brute_force.py --slow [--check] [--only H8 ...]   # with the slow molecules
 """
 import argparse
 import itertools
@@ -64,9 +72,11 @@ from pyscf.gto.basis import parse_gaussian
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = ROOT / "backend" / "tests" / "data" / "so_reference.json"
+OUT_HIGH = ROOT / "backend" / "tests" / "data" / "string_reference.json"  # 29.0
 BOHR = 0.529177210903  # CODATA 2018, as in psilab/constants.h (28.0, R-33; 27.0: 0.529177210544)
 CHECK_TOL = 1e-10     # --check: stored and recomputed energies (E_h)
 PYSCF_TOL = 1e-8      # cross-checks against PySCF (its default solver thresholds limit these)
+MIN_EFFECT = 1e-8     # 29.0: 100 times the tolerance of the C++ test
 
 
 def popcount(x):
@@ -199,13 +209,13 @@ def hamiltonian_matrix(space, h, V):
 # ---- the problem: SCF, orbitals, Hamiltonian ------------------------------------------------------------
 
 class Problem:
-    def __init__(self, atoms, basis_file, charge, mult, ref):
+    def __init__(self, atoms, basis_file, charge, mult, ref, conv_tol_grad=1e-10):
         bas = {s: parse_gaussian.load(str(ROOT / "basis" / basis_file), s) for s in {a for a, _ in atoms}}
         mol = gto.M(atom=[[s, tuple(x)] for s, x in atoms], basis=bas, unit="Bohr", charge=charge, spin=mult - 1,
                     cart=False, verbose=0)
         mf = {"RHF": scf.RHF, "UHF": scf.UHF, "ROHF": scf.ROHF}[ref](mol)
         mf.conv_tol = 1e-13
-        mf.conv_tol_grad = 1e-10
+        mf.conv_tol_grad = conv_tol_grad
         mf.max_cycle = 400
         mf.kernel()
         if not mf.converged:
@@ -410,7 +420,8 @@ class Problem:
             return 0.5, 2, 2      # (H T2^2/2)_C, Eq. (81)
         return 1.0, 2, p          # (H T2 T_p)_C, Eqs. (82), (83), (92)
 
-    def qci(self, n):
+    def qci(self, n, without=0):
+        """`without`: the rank p whose quadratic term is left out (0: none), to see whether a test notices it"""
         ranks = list(range(1, n + 1))
         h0 = self.Hbar @ self.ref_vec
 
@@ -422,7 +433,8 @@ class Problem:
                 for i in self.qci_linear_terms(p, n):
                     v += h0 if i == 0 else self.comm_ref(T[i])
                 w, a, b = self.qci_quadratic_term(p)
-                v += w * self.dcomm_ref(T[a], T[b])
+                if p != without:
+                    v += w * self.dcomm_ref(T[a], T[b])
                 R[p] = self.rank(p).project(v)
             E = float(self.ref_vec @ (self.Hbar @ (T[1] @ self.ref_vec + T[2] @ self.ref_vec)))
             return R, E
@@ -506,12 +518,15 @@ def pyscf_checks(p, energies):
 
 ALL = ["MP2", "MP3", "MP4", "MP5", "CISD", "CISD(T)", "CISDT", "CISDTQ", "QCISD", "QCISD(T)", "QCISDT", "QCISDTQ",
        "CCSD", "CCSD(T)", "CCSDT", "CCSDTQ"]
-EXACT = {"CISD": 2, "CISDT": 3, "CISDTQ": 4, "CCSD": 2, "CCSDT": 3, "CCSDTQ": 4}  # method: highest rank
+HIGH = ["CISDTQ5", "CISDTQ56", "QCISDTQ5", "QCISDTQ56", "CCSDTQ5", "CCSDTQ56"]  # 29.0
+NO_TRIPLES = [m for m in ALL if not m.endswith("(T)")]
+LEVELS = {2: "SD", 3: "SDT", 4: "SDTQ", 5: "SDTQ5", 6: "SDTQ56"}
+EXACT = {f + s: n for f in ("CI", "CC") for n, s in LEVELS.items()}  # method: highest rank
 
 
-def run_case(name, atoms, basis_file, charge, mult, ref, methods, purpose):
+def run_case(name, atoms, basis_file, charge, mult, ref, methods, purpose, high=False):
     t0 = time.time()
-    p = Problem(atoms, basis_file, charge, mult, ref)
+    p = Problem(atoms, basis_file, charge, mult, ref, 1e-11 if high else 1e-10)
     nel = p.space.na + p.space.nb
     out = {"name": name, "purpose": purpose, "basis_file": basis_file, "charge": charge, "multiplicity": mult,
            "reference": ref, "atoms": [[s, [float(x) for x in xyz]] for s, xyz in atoms], "scf": p.e_scf,
@@ -519,35 +534,52 @@ def run_case(name, atoms, basis_file, charge, mult, ref, methods, purpose):
     E = out["energies"]
     E["Full-CI"] = p.full_ci()
     if any(m.startswith("MP") for m in methods):
-        totals, orders = p.mpn(5)
+        totals, orders = p.mpn(6 if high else 5)
         E.update({k: v for k, v in totals.items() if k in methods})
         out["mp_orders"] = orders
-    for n, name_ci in ((2, "CISD"), (3, "CISDT"), (4, "CISDTQ")):
+    norms = {}
+
+    def keep_norms(method, amplitudes):
+        norms[method] = [float(np.linalg.norm(amplitudes[r])) for r in sorted(amplitudes)]
+
+    for n, name_ci in ((n, "CI" + s) for n, s in LEVELS.items()):
         if name_ci in methods or (n == 2 and "CISD(T)" in methods):
             e, c = p.ci(n)
             if name_ci in methods:
                 E[name_ci] = e
+                if high:
+                    keep_norms(name_ci, {r: p.rank(r).project(c) for r in range(1, n + 1)})
             if n == 2 and "CISD(T)" in methods:
                 e4, e5 = p.triples(p.rank(1).project(c), p.rank(2).project(c), 2.0)
                 E["CISD(T)"] = e + e4 + e5
-    for n, name_q in ((2, "QCISD"), (3, "QCISDT"), (4, "QCISDTQ")):
+    for n, name_q in ((n, "QCI" + s) for n, s in LEVELS.items()):
         if name_q in methods or (n == 2 and "QCISD(T)" in methods):
             e, t = p.qci(n)
             if name_q in methods:
                 E[name_q] = e
+                if high:
+                    keep_norms(name_q, t)
+                    if n >= 5 and len(t[n]):
+                        out.setdefault("quadratic_term_effects", {})[name_q] = e - p.qci(n, without=n)[0]
             if n == 2 and "QCISD(T)" in methods:
                 e4, e5 = p.triples(t[1], t[2], 2.0)
                 E["QCISD(T)"] = e + e4 + e5
             if n == 2 and ref != "ROHF":
                 out["qcisd_unlinked_minus_connected"] = p.qcisd_unlinked()[0] - e
-    for n, name_c in ((2, "CCSD"), (3, "CCSDT"), (4, "CCSDTQ")):
+    for n, name_c in ((n, "CC" + s) for n, s in LEVELS.items()):
         if name_c in methods or (n == 2 and "CCSD(T)" in methods):
             e, t = p.cc(n)
             if name_c in methods:
                 E[name_c] = e
+                if high:
+                    keep_norms(name_c, t)
             if n == 2 and "CCSD(T)" in methods:
                 e4, e5 = p.triples(t[1], t[2], 1.0)
                 E["CCSD(T)"] = e + e4 + e5
+    if high:
+        out["amplitude_norms"] = norms
+        for k, v in out.get("quadratic_term_effects", {}).items():
+            print(f"  {name:10s} {ref:4s} {k:9s} effect of the quadratic term of the highest rank {v:+.1e}", flush=True)
     out["pyscf_differences"] = pyscf_checks(p, E)
     # exactness of CI-n and CC-n for n >= the number of electrons
     out["exact_minus_full_ci"] = {m: E[m] - E["Full-CI"] for m, n in EXACT.items() if m in E and n >= nel}
@@ -598,18 +630,65 @@ def cases():
     ]
 
 
+def high_cases():
+    """29.0: (case, slow): MP6 and the methods with five- and six-fold excitations"""
+    R = 1.0 / BOHR
+    a = lambda s, x, y, z: [s, (x * R, y * R, z * R)]  # noqa: E731  (angstrom -> bohr)
+    h8 = [a("H", 0, 0, 1.4 * k) for k in range(8)]
+    r = 1.6
+    ch3 = [a("C", 0, 0, 0.12)] + [a("H", r * np.cos(2 * np.pi * k / 3), (1.02 if k else 1.0) * r * np.sin(2 * np.pi * k / 3), 0)
+                                  for k in range(3)]
+    out = [((*c[:6], ["MP2", "MP3", "MP4", "MP5", "MP6"], "MP6, order by order"), False) for c in cases() if c[6] is ALL]
+    for ref in ("UHF", "ROHF"):
+        out.append((("B", [a("B", 0, 0, 0)], "6-31g.gbs", 0, 2, ref, ["CISDTQ5", "CCSDTQ5", "QCISDTQ5", "MP6"],
+                     "5 electrons: CISDTQ5 = CCSDTQ5 = Full-CI"), False))
+        out.append((("C", [a("C", 0, 0, 0)], "6-31g.gbs", 0, 3, ref, HIGH + ["MP6"],
+                     "6 electrons, triplet: CISDTQ56 = CCSDTQ56 = Full-CI"), True))
+    out.append((("BH", [a("B", 0, 0, 0), a("H", 0, 0, 2.4)], "sto-3g.gbs", 0, 1, "RHF", NO_TRIPLES + ["MP6"] + HIGH,
+                 "6 electrons, stretched: CISDTQ56 = CCSDTQ56 = Full-CI"), False))
+    everything = NO_TRIPLES + ["MP6"] + HIGH
+    out.append((("H8", h8, "sto-3g.gbs", 0, 1, "RHF", everything, "8 electrons, stretched chain; all methods, RHF"), True))
+    out.append((("CH3", ch3, "sto-3g.gbs", 0, 2, "UHF", everything, "9 electrons, stretched; all methods, UHF"), True))
+    out.append((("CH3", ch3, "sto-3g.gbs", 0, 2, "ROHF", everything, "9 electrons, stretched; all methods, ROHF"), True))
+    return out
+
+
+def compare(res, stored, name, failures):
+    """largest |recomputed - stored| of the energies of one case"""
+    s = stored.get((res["name"], res["reference"]))
+    if s is None:
+        failures.append(f"{res['name']} {res['reference']}: not in {name}")
+        return 0.0
+    worst = 0.0
+    for k, v in res["energies"].items():
+        d = v - s["energies"].get(k, float("nan"))
+        worst = max(worst, abs(d)) if d == d else float("inf")
+        if not abs(d) <= CHECK_TOL:
+            failures.append(f"{res['name']} {res['reference']} {k}: recomputed - stored {d:+.1e}")
+    return worst
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--check", action="store_true", help="recompute and compare with the stored values")
     ap.add_argument("--only", nargs="*", help="case names (with --check: compare only these)")
+    ap.add_argument("--slow", action="store_true", help="29.0: also the slow molecules of the second file")
+    ap.add_argument("--high", action="store_true", help="29.0: only the second file (MP6, five- and six-fold excitations)")
     args = ap.parse_args()
-    out, failures = [], []
-    for c in cases():
-        if args.only and c[0] not in args.only:
+    out, high, failures = [], [], []
+    todo = [] if args.high else [(c, False, False) for c in cases()]
+    todo += [(c, True, slow) for c, slow in high_cases()]
+    for c, second, slow in todo:
+        if (args.only and c[0] not in args.only) or (slow and not args.slow):
             continue
         print(f"{c[0]} ({c[5]}, {c[2]}): {c[7]}", flush=True)
-        res = run_case(*c)
-        out.append(res)
+        res = run_case(*c, high=second)
+        if second:
+            res["slow"] = slow
+        (high if second else out).append(res)
+        for k, v in res.get("quadratic_term_effects", {}).items():
+            if c[0] in ("H8", "CH3") and abs(v) < MIN_EFFECT:
+                failures.append(f"{c[0]} {c[5]} {k}: the quadratic term of the highest rank changes the energy by only {v:+.1e}")
         bad = {k: v for k, v in res["pyscf_differences"].items() if abs(v) > PYSCF_TOL}
         bad.update({k: v for k, v in res["exact_minus_full_ci"].items() if abs(v) > CHECK_TOL})
         if abs(res.get("qcisd_unlinked_minus_connected", 0.0)) > CHECK_TOL:
@@ -617,22 +696,21 @@ def main():
         for k, v in bad.items():
             failures.append(f"{c[0]} {c[5]} {k}: {v:+.1e}")
     if args.check:
-        stored = {(c["name"], c["reference"]): c for c in json.loads(OUT.read_text())["cases"]}
         worst = 0.0
-        for res in out:
-            s = stored.get((res["name"], res["reference"]))
-            if s is None:
-                failures.append(f"{res['name']} {res['reference']}: not in {OUT.name}")
-                continue
-            for k, v in res["energies"].items():
-                d = v - s["energies"].get(k, float("nan"))
-                worst = max(worst, abs(d)) if d == d else float("inf")
-                if not abs(d) <= CHECK_TOL:
-                    failures.append(f"{res['name']} {res['reference']} {k}: recomputed - stored {d:+.1e}")
+        for results, path in ((out, OUT), (high, OUT_HIGH)):
+            stored = {(c["name"], c["reference"]): c for c in json.loads(path.read_text())["cases"]}
+            for res in results:
+                worst = max(worst, compare(res, stored, path.name, failures))
         print(f"largest |recomputed - stored| {worst:.1e} E_h (tolerance {CHECK_TOL:.0e})")
     elif not args.only:
-        OUT.write_text(json.dumps({"cases": out, "bohr_in_angstrom": BOHR}, indent=1) + "\n")
-        print("wrote", OUT.relative_to(ROOT))
+        if not args.high:
+            OUT.write_text(json.dumps({"cases": out, "bohr_in_angstrom": BOHR}, indent=1) + "\n")
+            print("wrote", OUT.relative_to(ROOT))
+        if args.slow:
+            OUT_HIGH.write_text(json.dumps({"cases": high, "bohr_in_angstrom": BOHR}, indent=1) + "\n")
+            print("wrote", OUT_HIGH.relative_to(ROOT))
+        else:
+            print(f"{OUT_HIGH.name} is written with --slow only")
     for f in failures:
         print("FAIL", f)
     print("all checks passed" if not failures else f"{len(failures)} failures")

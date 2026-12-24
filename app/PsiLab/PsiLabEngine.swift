@@ -34,7 +34,7 @@ nonisolated struct PsiLabInput: Codable, Sendable, Equatable {
     // General molecules
     var basis: String = "aug-cc-pVDZ"
     var angle: Double = 104.52      // degrees: H–O–H (H2O), O–O–H (H2O2), H–N–H (NH3)
-    var method: String = "HF"       // 15.0: "HF" (14.0 "RHF"), "MP2" … "MP5", "CISD" … "QCISDTQ", "CCSD" … "CCSDTQ", "FCI"
+    var method: String = "HF"       // 15.0: "HF" (14.0 "RHF"), "MP2" … "MP6", "CISD" … "QCISDTQ56", "CCSD" … "CCSDTQ56", "FCI"
     var basisDirectory: String = ""
     var threads: Int = 0
     var memoryMB: Double = 1024
@@ -305,6 +305,20 @@ nonisolated struct PsiLabEstimate: Codable, Sendable, Equatable {
     var longCalculation: Bool
     var fci: PsiLabFCIEstimate?
     var coupledCluster: PsiLabCCEstimate?
+    var correlated: PsiLabCorrelatedEstimate?   // 29.0
+}
+
+/// 29.0: size of a method of the spin-orbital engine or of the string-based code (MPn, CI, QCI, open-shell and
+/// high-order coupled cluster)
+nonisolated struct PsiLabCorrelatedEstimate: Codable, Sendable, Equatable {
+    var method: String          // with the reference: "UMP4"
+    var engine: String          // "spin-orbital, dense spin blocks" or "string-based"
+    var amplitudes: Double
+    var determinants: Double?   // string-based: in the longest vector
+    var memoryMB: Double
+    var seconds: Double
+    var feasible: Bool
+    var reason: String?
 }
 
 nonisolated struct PsiLabCCEstimate: Codable, Sendable, Equatable {
@@ -365,7 +379,8 @@ nonisolated struct PsiLabRHF: Codable, Sendable, Equatable {
 }
 
 /// ΨLab 15.0: a method of the spin-orbital engine (MP2–MP5, CISD … CISDTQ, QCISD … QCISDTQ, and
-/// coupled cluster on open-shell references): energies, the energy terms (E(2), E(3), (T), …).
+/// coupled cluster on open-shell references) or, 29.0, of the string-based code (MP6, five- and six-fold
+/// excitations): energies, the energy terms (E(2), E(3), (T), …).
 nonisolated struct PsiLabCorrelatedTerm: Codable, Sendable, Equatable {
     var label: String
     var value: Double
@@ -390,6 +405,11 @@ nonisolated struct PsiLabCorrelatedAmplitudes: Codable, Sendable, Equatable {
     var count: Double
     var norm: Double
 
+    /// 29.0: small norms (five- and six-fold excitations) in the scientific format
+    var normText: String {
+        norm > 0 && norm < 1.0e-4 ? String(format: "%.3e", norm) : String(format: "%.6f", norm)
+    }
+
     /// T_2, T_2^{(1)}, C_3, T_3 (T)
     var latexName: String {
         guard let letter = name.first else { return name }
@@ -407,6 +427,8 @@ nonisolated struct PsiLabCorrelatedAmplitudes: Codable, Sendable, Equatable {
         case 2: return "double"
         case 3: return "triple"
         case 4: return "quadruple"
+        case 5: return "quintuple"   // 29.0
+        case 6: return "sextuple"
         default: return "\(rank)-fold"
         }
     }

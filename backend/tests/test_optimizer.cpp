@@ -80,9 +80,10 @@ static Geo geo_of(const OptimizationResult& r) {
 }
 
 static OptimizationResult optimize(const Molecule& start, const std::string& basis, const std::string& method,
-                                   bool tight, int max_steps = 50) {
+                                   bool tight, int max_steps = 50, double fci_memory_mb = 4096.0) {
     const BasisSet b = build_basis(start, basis, default_basis_directory());
     ElectronicOptions eo;
+    eo.fci_memory_mb = fci_memory_mb;
     OptimizationOptions oo;
     oo.tight = tight;
     oo.max_steps = max_steps;
@@ -179,12 +180,16 @@ static void test_difficult_starts() {
 static void test_numerical_and_limits() {
     std::printf("\n== Numerical-gradient optimisation and step limit\n");
     const Molecule h2 = make_molecule("H2", default_bond_length("H2"), 0.0);
-    const OptimizationResult t = optimize(h2, "aug-cc-pVDZ", "CCSDT", true);
+    // 29.0: with 100 MB the analytic gradient of CCSDT does not fit (until 28.0 there was none)
+    const OptimizationResult t = optimize(h2, "aug-cc-pVDZ", "CCSDT", true, 50, 100.0);
     const OptimizationResult f = optimize(h2, "aug-cc-pVDZ", "FCI", true);
     CHECK(t.converged && f.converged);
     CHECK(!t.final_point.analytic && f.final_point.analytic);
     check_max("H2 CCSDT (numerical gradient) = Full-CI (analytic) optimum, angstrom",
               std::fabs(geo_of(t).r1 - geo_of(f).r1), 2e-5);
+    const OptimizationResult ta = optimize(h2, "aug-cc-pVDZ", "CCSDT", true);
+    CHECK(ta.converged && ta.final_point.analytic);
+    check_max("H2 CCSDT (analytic gradient) = Full-CI (analytic) optimum, angstrom", std::fabs(geo_of(ta).r1 - geo_of(f).r1), 1e-6);
     const OptimizationResult l = optimize(water(1.2, 1.2, 70.0), "aug-cc-pVDZ", "RHF", false, 2);
     CHECK(!l.converged);
     CHECK(l.steps == 2);
