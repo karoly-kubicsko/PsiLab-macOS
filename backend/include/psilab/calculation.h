@@ -98,6 +98,10 @@ struct Input {
     // geometry, scan points, the single point of opt+freq+sp and ts+freq+sp): "check" (default; a warning
     // with the energy lowering, results unchanged), "follow" (continue from the lower solution) or "off"
     std::string scfStability = "check";
+    // 29.0, Full-CI as method or single-point method: fciAlgorithm "csf" (default) or "determinants"; fciIrrep: the irreducible
+    // representation of the state ("A1", "B1u" ...) or "auto" (default), the lowest state of all; "": not given
+    std::string fciAlgorithm;
+    std::string fciIrrep;
     std::string echo;                   // input text for the output file ("": generated from the keys)
 };
 

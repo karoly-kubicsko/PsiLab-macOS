@@ -263,6 +263,14 @@ jobs:
           printf 'molecule = C\nbasis = STO-3G\nmethod = FCI\n' > c.inp
           ./build/psilab c.inp > c.out
           grep -q "spin-adapted" c.out
+          # 29.0: Full-CI in configuration state functions: the representation (chosen, and in the estimate), the determinant code
+          printf 'molecule = H2O\nbasis = STO-3G\nmethod = FCI\nfci_irrep = B1\n' > h2o-b1.inp
+          ./build/psilab h2o-b1.inp > h2o-b1.out
+          grep -q "state: singlet B1 (representation chosen: its lowest state)" h2o-b1.out
+          ./build/psilab --estimate h2o-b1.inp | grep -q "representation B1 of C2v: 88 determinants"
+          printf 'molecule = H2O\nbasis = STO-3G\nmethod = FCI\nfci_algorithm = determinants\n' > h2o-det.inp
+          ./build/psilab h2o-det.inp > h2o-det.out
+          grep -q "projected onto S = 0" h2o-det.out
           printf 'molecule = H2O\nmultiplicity = 2\n' > bad.inp
           if ./build/psilab bad.inp > bad.out; then echo "10 electrons with multiplicity 2 must be refused"; exit 1; fi
 
@@ -360,6 +368,10 @@ jobs:
       - name: Full-CI energies (H2 up to aug-cc-pVQZ, LiH aug-cc-pVDZ)
         run: python3 reference/pyscf_fci_reference.py --check --max-det 300000 --max-orbitals 100
 
+      # 29.0: every irreducible representation (up to 35,000 determinants), and gradients and Hessians of chosen states
+      - name: Full-CI states of every representation, derivatives of higher states
+        run: python3 reference/pyscf_csf_reference.py --check --max-det 35000
+
       - name: Coupled-cluster diagrams (signs against brute-force coupled cluster)
         run: python3 backend/tools/cc_diagrams.py --check
 
@@ -452,7 +464,7 @@ jobs:
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
           # 28.0 (review of 27.0, R-10): psilab_job_tests too; 27.0 ran it in the last step without building it
-          cmake --build build --parallel --target psilab_rhf_tests psilab_fci_tests psilab_gradient_tests psilab_correlated_gradient_tests psilab_job_tests psilab_so_tests
+          cmake --build build --parallel --target psilab_rhf_tests psilab_fci_tests psilab_csf_tests psilab_gradient_tests psilab_correlated_gradient_tests psilab_job_tests psilab_so_tests
 
       - name: All RHF cases against PySCF
         env:
@@ -560,13 +572,13 @@ jobs:
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DPSILAB_SANITIZE=thread
 
       - name: Build
-        run: cmake --build build --parallel --target psilab_concurrent_jobs_tests psilab_rhf_tests psilab_fci_tests psilab_cc_tests psilab_orbital_tests psilab_hydrogen_tests psilab_h2plus_tests psilab_stability_tests psilab_nuclear_motion_tests
+        run: cmake --build build --parallel --target psilab_concurrent_jobs_tests psilab_rhf_tests psilab_fci_tests psilab_csf_tests psilab_cc_tests psilab_orbital_tests psilab_hydrogen_tests psilab_h2plus_tests psilab_stability_tests psilab_nuclear_motion_tests
 
       # halt_on_error: a data race fails its test (TSan's exit code)
       - name: Test (multithreaded tests)
         env:
           TSAN_OPTIONS: halt_on_error=1:second_deadlock_stack=1
-        run: ctest --test-dir build --output-on-failure -R '^psilab_(concurrent_jobs|rhf|fci|cc|orbital|hydrogen|h2plus|stability)_tests$'
+        run: ctest --test-dir build --output-on-failure -R '^psilab_(concurrent_jobs|rhf|fci|csf|cc|orbital|hydrogen|h2plus|stability)_tests$'
 
       # the nuclear-motion tests take 32 min under TSan (local), beyond their usual ctest TIMEOUT of 1800 s
       - name: Test (nuclear motion, multithreaded)

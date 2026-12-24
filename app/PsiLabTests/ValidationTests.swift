@@ -102,7 +102,9 @@ final class ValidationTests: XCTestCase {
         let refusal = try XCTUnwrap(m.refusal)
         XCTAssertTrue(refusal.hasPrefix("Full-CI is not possible here: 10 electrons (5 alpha, 5 beta) in 92 orbitals give 2.42e+15 determinants"),
                       refusal)
-        XCTAssertTrue(refusal.hasSuffix("Full-CI for H2O is impossible in every basis set offered; use RHF."), refusal)
+        // 29.0: until 28.0 "Full-CI for H2O is impossible in every basis set offered; use RHF.", which is wrong for small ones
+        XCTAssertTrue(refusal.hasSuffix("Full-CI is feasible only for few electrons in small basis sets: use a smaller basis set or coupled cluster."),
+                      refusal)
         XCTAssertFalse(refusal.contains(OldResultsFile.oldFullCI), "the backend and the interface write Full-CI")
         XCTAssertEqual(m.energyRefusal, refusal, "the potential curve is refused as well")
         let started = await runStarts(m)

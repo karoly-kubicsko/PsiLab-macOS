@@ -9,6 +9,7 @@
 #include "psilab/basis.h"
 #include "psilab/cc.h"
 #include "psilab/ci.h"
+#include "psilab/full_ci.h"
 #include "psilab/molecule.h"
 #include "psilab/rhf.h"
 #include "psilab/scf_stability.h"
@@ -52,6 +53,12 @@ struct MolecularInput {
     // lowering if a lower solution exists, results unchanged), "follow" (continue from the lowest
     // solution found) or "off"
     std::string scf_stability = "check";
+    // 29.0, Full-CI (full_ci.h): fci_algorithm ("csf", the default, or "determinants"), fci_irrep (a representation, or
+    // "auto", the default: the lowest state of all); "": not given
+    std::string fci_algorithm;
+    std::string fci_irrep;
+    // set by the jobs: the coordinate that a relaxed scan changes ("B 1 2"): a representation must hold at every point
+    std::string scan_coordinate;
 };
 
 // Size and cost of a calculation, known before it runs.
@@ -95,6 +102,10 @@ struct MolecularResult {
     std::vector<std::string> notes;     // e.g. which basis set is used for H
     std::vector<std::string> warnings;  // e.g. long calculation, removed functions
     std::string refusal;                // non-empty: the calculation is not possible (reason)
+    FCISettings full_ci;                // 29.0, Full-CI: code and representation (with the group that a job keeps)
+    std::optional<FCISpace> fci_space;  // 29.0, Full-CI: the group and the representations
+    std::string fci_group;              // 29.0, Full-CI: the group whose representations can be chosen in this job,
+    std::vector<std::string> fci_irreps;  // and those of them that have a state of this spin
     std::optional<RHFResult> rhf;
     std::optional<FCIResultGeneral> fci;
     std::optional<CCResult> cc;

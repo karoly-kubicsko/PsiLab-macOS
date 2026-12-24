@@ -77,7 +77,7 @@ json input_json(const Input& in) {
 
 json input_json_general(const Input& in) {
     {
-        return {{"molecule", in.molecule},
+        json j = {{"molecule", in.molecule},
                 {"basis", in.basis},
                 {"R", in.R},
                 {"angle", in.angle},
@@ -110,6 +110,10 @@ json input_json_general(const Input& in) {
                 {"recalcFC", in.recalcFC},
                 {"optAlgorithm", in.optAlgorithm},
                 {"scfStability", in.scfStability}};
+        // 29.0: repeated only if they are given
+        if (!in.fciIrrep.empty()) j["fciIrrep"] = in.fciIrrep;
+        if (!in.fciAlgorithm.empty()) j["fciAlgorithm"] = in.fciAlgorithm;
+        return j;
     }
 }
 
@@ -236,6 +240,15 @@ json molecular_json(const MolecularResult& m) {
                       {"seconds", f.seconds},
                       {"feasible", f.feasible},
                       {"reason", f.reason.empty() ? json(nullptr) : json(f.reason)}};
+        if (!f.representations.empty()) {  // 29.0: the CSF code
+            est["fci"]["csfs"] = f.csfs;
+            est["fci"]["group"] = f.group;
+            est["fci"]["largestDeterminants"] = f.largest;
+            json list = json::array();
+            for (const auto& p : f.representations)
+                list.push_back({{"name", p.name}, {"determinants", p.determinants}, {"csfs", p.csfs}});
+            est["fci"]["representations"] = list;
+        }
     } else {
         est["fci"] = nullptr;
     }
@@ -314,6 +327,38 @@ json molecular_json(const MolecularResult& m) {
         fc["history"] = hist;
         fc["transformSeconds"] = f.transform_seconds;
         fc["ciSeconds"] = f.ci_seconds;
+        fc["algorithm"] = f.csf_vectors ? "csf" : "determinants";  // 29.0
+        fc["residualTolerance"] = f.residual_tol;
+        fc["energyTolerance"] = f.energy_tol;
+        if (!f.representation.empty()) {
+            fc["representation"] = f.representation;
+            fc["representationChosen"] = f.chosen;
+            fc["group"] = f.group;
+            fc["pointGroup"] = f.point_group;
+            fc["axes"] = f.axes;
+            fc["linearSpecies"] = f.species.empty() ? json(nullptr) : json(f.species);
+            fc["asymmetry"] = f.asymmetry;
+            json list = json::array();
+            for (const auto& p : f.representations)
+                list.push_back({{"name", p.name},
+                                {"determinants", p.determinants},
+                                {"csfs", p.csfs},
+                                {"searched", p.searched},
+                                {"converged", p.converged},
+                                {"excluded", p.excluded},
+                                {"degenerate", p.degenerate},
+                                {"iterations", p.iterations},
+                                {"energy", p.searched ? json(p.energy) : json(nullptr)}});
+            fc["representations"] = list;
+            json orbitals = json::array();
+            for (const auto& o : f.orbitals_used)
+                orbitals.push_back({{"representation", o.irrep},
+                                    {"occupation", o.occupation},
+                                    {"energy", o.energy},
+                                    {"scfOrbital", o.scf_orbital >= 0 ? json(o.scf_orbital + 1) : json(nullptr)}});
+            fc["ciOrbitals"] = orbitals;
+            fc["naturalUHF"] = f.natural_uhf;
+        }
         out["fullCI"] = fc;
     } else {
         out["fullCI"] = nullptr;
@@ -548,7 +593,7 @@ json estimate_json(const JobEstimate& e) {
                          {"evaluationKind", s.evaluation_kind},
                          {"seconds", s.seconds},
                          {"memoryMB", s.memory_mb}});
-    return {{"steps", steps},
+    json out = {{"steps", steps},
             {"totalSeconds", e.total_seconds},
             {"stabilitySeconds", e.stability_seconds},  // 28.0 (R-16), included in totalSeconds
             {"memoryMB", e.memory_mb},
@@ -556,6 +601,11 @@ json estimate_json(const JobEstimate& e) {
             {"refusal", e.refusal.empty() ? json(nullptr) : json(e.refusal)},
             {"warnings", e.warnings},
             {"notes", e.notes}};
+    if (!e.fci_irreps.empty()) {  // 29.0, Full-CI only
+        out["fciGroup"] = e.fci_group;
+        out["fciRepresentations"] = e.fci_irreps;
+    }
+    return out;
 }
 
 json point_json(const SinglePoint& p) {
@@ -1116,6 +1166,12 @@ Input parse_input_json(const std::string& text) {
         const std::string given = get_string(j, "scfStability", in.scfStability);
         const std::string mode = canonical_stability_mode(given);
         in.scfStability = mode.empty() ? given : mode;
+    }
+    in.fciIrrep = get_string(j, "fciIrrep", in.fciIrrep);  // 29.0
+    if (!in.fciIrrep.empty()) in.fciIrrep = canonical_fci_irrep(in.fciIrrep);
+    if (const std::string given = get_string(j, "fciAlgorithm", in.fciAlgorithm); !given.empty()) {
+        const std::string algorithm = canonical_fci_algorithm(given);
+        in.fciAlgorithm = algorithm.empty() ? given : algorithm;
     }
     if (j.contains("recalcFC") && j["recalcFC"].is_number_integer()) in.recalcFC = j["recalcFC"].get<int>();
     for (char& c : in.hessian) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));

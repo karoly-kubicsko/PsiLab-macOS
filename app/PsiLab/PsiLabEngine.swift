@@ -70,6 +70,10 @@ nonisolated struct PsiLabInput: Codable, Sendable, Equatable {
     var optHessian: String = "auto"
     var recalcFC: Int = 0
     var optAlgorithm: String = "rfo"
+    // ΨLab 29.0, Full-CI: the irreducible representation of the state (nil: the lowest state of all) and the code
+    // ("determinants"; nil: configuration state functions)
+    var fciIrrep: String? = nil
+    var fciAlgorithm: String? = nil
 
     init() {}
 
@@ -80,6 +84,7 @@ nonisolated struct PsiLabInput: Codable, Sendable, Equatable {
         case ROO, dihedral, scan, scanStart, tsHessian, eigenTest, hessian, initialHessian
         case atoms, charge, multiplicity, title
         case reference, szaboOstlund, optHessian, recalcFC, optAlgorithm
+        case fciIrrep, fciAlgorithm
     }
 
     init(from decoder: Decoder) throws {
@@ -128,6 +133,8 @@ nonisolated struct PsiLabInput: Codable, Sendable, Equatable {
         optHessian = try c.decodeIfPresent(String.self, forKey: .optHessian) ?? d.optHessian
         recalcFC = try c.decodeIfPresent(Int.self, forKey: .recalcFC) ?? d.recalcFC
         optAlgorithm = try c.decodeIfPresent(String.self, forKey: .optAlgorithm) ?? d.optAlgorithm
+        fciIrrep = try c.decodeIfPresent(String.self, forKey: .fciIrrep)
+        fciAlgorithm = try c.decodeIfPresent(String.self, forKey: .fciAlgorithm)
         // The echo of the Szabo–Ostlund calculation has no "molecule" and no "basis".
         if !c.contains(.molecule) {
             basis = "STO-\(nGaussians)G"
@@ -292,6 +299,10 @@ nonisolated struct PsiLabFCIEstimate: Codable, Sendable, Equatable {
     var seconds: Double
     var feasible: Bool
     var reason: String?
+    // ΨLab 29.0: configuration state functions of the spin, and the determinants of the largest (or the chosen) representation
+    var csfs: Double?
+    var group: String?
+    var largestDeterminants: Double?
 }
 
 nonisolated struct PsiLabEstimate: Codable, Sendable, Equatable {
@@ -541,6 +552,53 @@ nonisolated struct PsiLabFullCI: Codable, Sendable, Equatable {
     // ΨLab 15.0: spin adaptation (configuration state functions of the requested spin)
     var csfs: Double?
     var spin: Double?
+    // ΨLab 29.0 (nil in older results): "csf" or "determinants"; the state, its Abelian point group, the search in every
+    // representation, and the orbitals of the CI
+    var algorithm: String?
+    var representation: String?
+    var representationChosen: Bool?
+    var group: String?
+    var pointGroup: String?
+    var axes: String?
+    var linearSpecies: String?
+    var representations: [PsiLabRepresentation]?
+    var ciOrbitals: [PsiLabCIOrbital]?
+    var naturalUHF: Bool?
+
+    /// 29.0: "³B1g of D2h" (nil: a result without representations).
+    var stateLabel: String? {
+        guard let r = representation, let g = group else { return nil }
+        let superscripts = Array("⁰¹²³⁴⁵⁶⁷⁸⁹")
+        let multiplicity = String(alphaElectrons - betaElectrons + 1).compactMap(\.wholeNumberValue).map { String(superscripts[$0]) }.joined()
+        return multiplicity + r + " of " + g
+    }
+
+    /// 29.0: the representations with states of the same energy as the state reported.
+    var degeneratePartners: [String] { (representations ?? []).filter(\.degenerate).map(\.name) }
+}
+
+/// 29.0: the search for the lowest state in one irreducible representation.
+nonisolated struct PsiLabRepresentation: Codable, Sendable, Equatable, Identifiable {
+    var name: String
+    var determinants: Double
+    var csfs: Double
+    var searched: Bool
+    var converged: Bool
+    var excluded: Bool          // the search ended because the state reported is certainly lower
+    var degenerate: Bool
+    var iterations: Int
+    var energy: Double?
+
+    var id: String { name }
+}
+
+/// 29.0: an orbital of the CI: its representation, its occupation in the SCF density, its energy, and the number of the SCF
+/// orbital that it equals.
+nonisolated struct PsiLabCIOrbital: Codable, Sendable, Equatable {
+    var representation: String
+    var occupation: Double
+    var energy: Double
+    var scfOrbital: Int?
 }
 
 nonisolated struct PsiLabCCAmplitude: Codable, Sendable, Equatable {
@@ -631,6 +689,9 @@ nonisolated struct PsiLabJobEstimate: Codable, Sendable, Equatable {
     var refusal: String?
     var warnings: [String]
     var notes: [String]
+    // ΨLab 29.0, Full-CI (method or single point): the point group that the job keeps, and the representations to choose from
+    var fciGroup: String?
+    var fciRepresentations: [String]?
 }
 
 nonisolated struct PsiLabJobInfo: Codable, Sendable, Equatable {
@@ -1007,8 +1068,13 @@ nonisolated struct PsiLabOutput: Codable, Sendable, Equatable {
 
     /// 29.0: the names a Full-CI page uses for the reference (28.0: "RHF" for UHF and ROHF too). The Full-CI of a UHF
     /// reference uses the alpha orbitals for both spins, so its determinant C₀ is not the UHF determinant.
+    /// 29.0, with configuration state functions: the weight is that of the real UHF determinant, in the UHF natural orbitals.
     var fullCILabels: (determinant: String, lowest: String, orbitals: String, summary: String) {
         let r = referenceLabel
+        if r == "UHF", fullCI?.ciOrbitals != nil {
+            let natural = fullCI?.naturalUHF == true
+            return (determinant: "UHF determinant", lowest: natural ? "0" : r, orbitals: natural ? "UHF natural" : r, summary: "UHF determinant")
+        }
         if r == "UHF" {
             return (determinant: "determinant of the UHF α orbitals", lowest: "0", orbitals: "UHF α",
                     summary: "UHF alpha orbitals")

@@ -543,9 +543,10 @@ OptimizationResult optimize_geometry(const Molecule& start, const BasisSet& basi
             Matrix Hcorr;
             if (!carried && kind == "analytic" && method != "RHF") {
                 const RHFResult& rr = g.point.rhf;
-                const double need = analytic_hessian_mb(method, rr.reference, rr.n_alpha, rr.n_beta,
-                                                        static_cast<int>(rr.C.cols()), static_cast<int>(rr.C.rows()),
-                                                        static_cast<int>(x.atoms.size()), eo.fci_memory_mb);
+                const int nmo = static_cast<int>(rr.C.cols()), nbf = static_cast<int>(rr.C.rows()), nat = static_cast<int>(x.atoms.size());
+                const double need =
+                    method == "FCI" ? full_ci_hessian_bytes(fci_space(x, bx, eo.full_ci), rr.reference, rr.n_alpha, rr.n_beta, nmo, nbf, nat) / 1048576.0
+                                    : analytic_hessian_mb(method, rr.reference, rr.n_alpha, rr.n_beta, nmo, nbf, nat, eo.fci_memory_mb);
                 if (!g.analytic) model_reason = "the gradient is numerical";
                 else if (need > eo.fci_memory_mb)
                     model_reason = strprintf("the analytic %s Hessian would need about %.1f GB (limit %.1f GB)", method.c_str(),
@@ -914,7 +915,7 @@ OptimizationResult optimize_geometry(const Molecule& start, const BasisSet& basi
                 }
             }
         }
-        if (step == 1 && !negative_direction.empty()) {
+        if (step == 1 && !negative_direction.empty() && !eo.full_ci.group) {  // 29.0: a fixed group is not left
             std::vector<double> nd(nq, 0.0);
             for (std::size_t i = 0; i < nq; ++i)
                 for (std::size_t j = 0; j < nq; ++j) nd[i] += Pt(i, j) * negative_direction[j];
@@ -1046,7 +1047,7 @@ OptimizationResult optimize_geometry(const Molecule& start, const BasisSet& basi
             res.message = strprintf("The optimisation did not converge within %d steps.", oo.max_steps);
             break;
         }
-        x = bt.molecule;
+        x = method == "FCI" ? symmetric_step(x, bt.molecule, eo.full_ci) : bt.molecule;
     }
     res.final_parameters = geometric_parameters(res.final_geometry);
     res.initial_energy = res.history.empty() ? 0.0 : res.history.front().energy;

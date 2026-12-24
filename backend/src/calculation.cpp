@@ -13,6 +13,16 @@ bool is_heh_input(const Input& in) { return canonical_molecule_name(in.molecule)
 
 namespace {
 
+// Atoms of a general molecule (the atom numbers of a scan line refer to them).
+int atom_count(const Input& in) {
+    const std::string m = canonical_molecule_name(in.molecule);
+    if (m == "custom") return static_cast<int>(in.atoms.size());
+    if (m.empty())
+        if (const MoleculePreset* p = find_molecule_preset(in.molecule))
+            return in.atoms.empty() ? static_cast<int>(p->atoms.size()) : static_cast<int>(in.atoms.size());
+    return (m == "H2O2" || m == "NH3") ? 4 : (m == "H2O" ? 3 : 2);
+}
+
 MolecularInput molecular_input(const Input& in) {
     MolecularInput m;
     m.molecule = in.molecule;
@@ -38,17 +48,13 @@ MolecularInput molecular_input(const Input& in) {
     m.gradient_tol = in.gradientConvergence;
     m.print_level = in.printLevel;
     m.scf_stability = in.scfStability;
+    m.fci_algorithm = in.fciAlgorithm;
+    m.fci_irrep = in.fciIrrep;
+    if (job_has_scan(canonical_job_type(in.job))) {  // 29.0: the symmetry that all points of the scan have
+        JobSettings s;
+        if (parse_scan_line(in.scan, atom_count(in), &s).empty()) m.scan_coordinate = s.scan_coordinate;
+    }
     return m;
-}
-
-// Atoms of a general molecule (the atom numbers of a scan line refer to them).
-int atom_count(const Input& in) {
-    const std::string m = canonical_molecule_name(in.molecule);
-    if (m == "custom") return static_cast<int>(in.atoms.size());
-    if (m.empty())
-        if (const MoleculePreset* p = find_molecule_preset(in.molecule))
-            return in.atoms.empty() ? static_cast<int>(p->atoms.size()) : static_cast<int>(in.atoms.size());
-    return (m == "H2O2" || m == "NH3") ? 4 : (m == "H2O" ? 3 : 2);
 }
 
 JobSettings job_settings(const Input& in) {
@@ -115,6 +121,7 @@ std::string job_input_error(const Input& in) {
     if (in.maxSteps < 1 || in.maxSteps > 1000) return "maxSteps must be between 1 and 1000";
     if (in.scfStability != "check" && in.scfStability != "follow" && in.scfStability != "off")
         return "scfStability must be check, follow or off";
+    if (canonical_fci_algorithm(in.fciAlgorithm).empty()) return "fciAlgorithm must be csf or determinants";
     return "";
 }
 
@@ -160,6 +167,8 @@ void set_energy_result(Output& out, JobResult jr) {
         out.error = "SCF produced non-finite energies";
     else if (m.fci && !m.fci->converged)
         out.error = "Full-CI did not converge in " + std::to_string(m.fci->iterations) + " iterations";
+    else if (m.input.method != "RHF" && !m.fci && !m.cc && !m.so)  // 29.0: until 28.0 without an error message
+        out.error = out.job->message.empty() ? "no result of " + m.input.method : out.job->message;
 }
 
 Output run_molecular_calculation(const Input& in0, const OutputSink& sink) {
@@ -342,6 +351,10 @@ std::string input_echo(const Input& in) {
         kv("opt_convergence", in.optConvergence);
         kv("max_steps", std::to_string(in.maxSteps));
     }
+    if (!in.fciIrrep.empty())
+        kv("fci_irrep", in.fciIrrep == "auto" ? "auto (the lowest state of all representations)" : in.fciIrrep);
+    if (!in.fciAlgorithm.empty())
+        kv("fci_algorithm", in.fciAlgorithm == "determinants" ? "determinants" : "csf (configuration state functions)");
     kv("scf_stability", in.scfStability == "follow" ? "follow (continue from a lower SCF solution if one exists)"
                         : in.scfStability == "off"  ? "off (no stability analysis)"
                                                      : "check (warn if a lower SCF solution exists)");

@@ -43,6 +43,7 @@ ElectronicOptions electronic_options(const MolecularResult& p) {
     o.scf_max_iter = in.max_iter;
     o.scf_energy_tol = std::min(in.energy_tol, 1.0e-10);
     o.scf_gradient_tol = std::min(in.gradient_tol, 1.0e-9);
+    o.full_ci = p.full_ci;
     return o;
 }
 
@@ -68,6 +69,34 @@ StringSize string_size(const MolecularResult& p) {
     return estimate_string_method(p.input.method, on, vn, p.reference.empty() || p.reference == "RHF");
 }
 
+// Memory (MB) of the analytic gradient. 29.0: Full-CI by the spaces of the representations, and for open shells by the
+// formula of open shells, as run_gradient(); until 28.0 the estimate used that of closed shells.
+double gradient_memory_mb(const MolecularResult& p) {
+    const int nbf = p.basis.n_functions;
+    if (p.input.method == "FCI" && p.fci_space) {
+        const auto ab = spin_electrons(p);
+        return full_ci_gradient_bytes(*p.fci_space, p.reference, ab.first, ab.second, nbf, nbf) / 1048576.0;
+    }
+    return analytic_gradient_bytes(p.input.method, p.molecule.electrons() / 2, nbf, nbf) / 1048576.0;
+}
+
+// 29.0: Full-CI at the displaced geometries of numerical derivatives, which have less symmetry than the molecule: the size of the
+// largest space, and how much longer an energy takes there.
+struct DisplacedFCI {
+    std::optional<FCISize> size;  // empty: another method, or no polyatomic molecule
+    double ratio = 1.0;
+};
+DisplacedFCI displaced_fci(const MolecularResult& p) {
+    DisplacedFCI d;
+    if (p.input.method != "FCI" || !p.fci_space || p.molecule.atoms.size() < 3 || !p.estimate.fci || !p.estimate.fci->feasible) return d;
+    const auto ab = spin_electrons(p);
+    const int nbf = p.basis.n_functions;
+    d.size = estimate_full_ci(displaced_fci_space(p.molecule, p.basis, p.full_ci, ab.first, ab.second), nbf, ab.first, ab.second, p.estimate.threads,
+                              p.input.fci_memory_mb, estimate_rhf_seconds(p.basis, false, p.estimate.threads, 1));
+    if (p.estimate.fci->seconds > 0.0) d.ratio = std::max(1.0, d.size->seconds / p.estimate.fci->seconds);
+    return d;
+}
+
 // Cost of one gradient (seconds); sets *how. Calibrated against measured times (4 threads,
 // x86-64): an RHF gradient costs about 4 RHF energies (3.2-4.0 measured for H2O aug-cc-pVDZ to
 // aug-cc-pVQZ); correlated analytic gradients 1.1-2 times the sum of their parts, so that sum
@@ -76,7 +105,7 @@ StringSize string_size(const MolecularResult& p) {
 double gradient_seconds(const MolecularResult& p, bool* analytic, std::string* how, int* energies) {
     const std::string& m = p.input.method;
     const CostEstimate& e = p.estimate;
-    const int nbf = p.basis.n_functions, nocc = p.molecule.electrons() / 2;
+    const int nbf = p.basis.n_functions;
     const bool c2v_or_diatomic = true;  // the sidebar geometries are C2v (H2O2: C2)
     const std::size_t nat = p.molecule.atoms.size();
     const int numerical_energies =
@@ -106,7 +135,7 @@ double gradient_seconds(const MolecularResult& p, bool* analytic, std::string* h
         *how = strprintf("numerical gradient (%d %s energies; the analytic gradient would need %s)",
                          numerical_energies, m.c_str(), estimate_memory_mb(choice.memory_mb).c_str());
     } else if (analytic_gradient_method(m, p.reference)) {
-        const double need = analytic_gradient_bytes(m, nocc, nbf, nbf) / (1024.0 * 1024.0);
+        const double need = gradient_memory_mb(p);
         if (need <= p.input.fci_memory_mb) {
             *analytic = true;
             if (m == "RHF") {
@@ -135,7 +164,7 @@ double gradient_seconds(const MolecularResult& p, bool* analytic, std::string* h
     *analytic = false;
     *energies = numerical_energies;
     const double setup = (m == "CCSDT" || m == "CCSDTQ") ? 0.25 : 0.05;
-    return (numerical_energies + 1) * (e.total_seconds + setup);
+    return (numerical_energies * displaced_fci(p).ratio + 1) * (e.total_seconds + setup);
 }
 
 }  // namespace
@@ -360,11 +389,18 @@ JobEstimate estimate_job(const MolecularResult& p, const JobSettings& s, const M
     const std::string& t = s.type;
     const CostEstimate& e = p.estimate;
     if (!p.refusal.empty()) est.refusal = p.refusal;
-    const int nbf = p.basis.n_functions, nocc = p.molecule.electrons() / 2;
+    for (const MolecularResult* r : {&p, sp})
+        if (r && r->input.method == "FCI") {  // 29.0
+            est.fci_group = r->fci_group;
+            est.fci_irreps = r->fci_irreps;
+        }
+    const int nbf = p.basis.n_functions;
     // 15.0: alpha and beta electrons (open-shell Hessians)
     const int n_alpha = spin_electrons(p).first, n_beta = spin_electrons(p).second;
-    const double hessian_mb = analytic_hessian_mb(m, p.reference, n_alpha, n_beta, nbf, nbf,
-                                                  static_cast<int>(p.molecule.atoms.size()), p.input.fci_memory_mb);
+    const int natoms = static_cast<int>(p.molecule.atoms.size());
+    const double hessian_mb = m == "FCI" && p.fci_space
+                                  ? full_ci_hessian_bytes(*p.fci_space, p.reference, n_alpha, n_beta, nbf, nbf, natoms) / 1048576.0
+                                  : analytic_hessian_mb(m, p.reference, n_alpha, n_beta, nbf, nbf, natoms, p.input.fci_memory_mb);
     if (t == "energy") {
         JobStepEstimate st{"Energy", m, p.input.basis, "single point", true, 1, "energies", e.total_seconds, 0.0};
         est.steps.push_back(st);
@@ -376,10 +412,20 @@ JobEstimate estimate_job(const MolecularResult& p, const JobSettings& s, const M
     std::string how;
     int grad_energies = 0;
     const double tg = gradient_seconds(p, &analytic, &how, &grad_energies);
-    double grad_mb = analytic && m != "RHF" ? analytic_gradient_bytes(m, nocc, nbf, nbf) / (1024.0 * 1024.0) : 0.0;
+    double grad_mb = analytic && m != "RHF" ? gradient_memory_mb(p) : 0.0;
     if (analytic && lagrangian_method(m, p.reference)) {  // 29.0
         grad_mb = method_choice(p, 1).memory_mb;
     }
+    // 29.0: the displaced geometries of numerical derivatives (only where the job needs them)
+    DisplacedFCI displaced;
+    auto use_displaced = [&] {
+        if (!displaced.size) displaced = displaced_fci(p);
+        if (!displaced.size) return displaced.ratio;
+        est.memory_mb = std::max(est.memory_mb, displaced.size->memory_bytes / 1048576.0);
+        if (!displaced.size->feasible && est.refusal.empty())
+            est.refusal = "The numerical derivatives are not possible: at the displaced geometries, which have less symmetry: " + displaced.size->reason;
+        return displaced.ratio;
+    };
     // 29.0: seconds of the analytic correlated Hessian: responses along the internal directions (and the fields)
     auto analytic_hessian_seconds = [&](int responses) {
         if (lagrangian_method(m, p.reference) && method_choice(p, 2).code == MethodCode::Strings)
@@ -391,6 +437,7 @@ JobEstimate estimate_job(const MolecularResult& p, const JobSettings& s, const M
     if (e.fci) est.memory_mb = std::max(est.memory_mb, e.fci->memory_bytes / (1024.0 * 1024.0));
     if (e.cc) est.memory_mb = std::max(est.memory_mb, e.cc->memory_bytes / (1024.0 * 1024.0));
     if (e.so) est.memory_mb = std::max(est.memory_mb, e.so->memory_bytes / (1024.0 * 1024.0));  // 29.0
+    if (m == "FCI" && !analytic) use_displaced();
     const int typical_steps = 6;
     // 10.0: the analytic Full-CI, CCSD or CCSD(T) Hessian at the first point of a minimisation
     // ("auto" or "analytic", where it fits into memory; no dipole derivatives): extra seconds
@@ -448,7 +495,7 @@ JobEstimate estimate_job(const MolecularResult& p, const JobSettings& s, const M
                                "directions orthogonal to the translations and rotations; IR intensities from the "
                                "relaxed dipole moments",
                                st.evaluations, st.evaluations / 2);
-            st.seconds = (st.evaluations + 1) * tg;
+            st.seconds = (st.evaluations * use_displaced() + 1) * tg;
         } else if (analytic) {
             st.analytic = false;
             const bool four = p.molecule.atoms.size() == 4;
@@ -463,7 +510,7 @@ JobEstimate estimate_job(const MolecularResult& p, const JobSettings& s, const M
                                         : (four ? (p.molecule.name == "H2O2" ? "the symmetry-adapted coordinates S1 ... S6"
                                                                               : "the six internal coordinates")
                                                 : "the symmetry-adapted coordinates S1, S2, S3"));
-            st.seconds = (st.evaluations + 1) * tg;
+            st.seconds = (st.evaluations * use_displaced() + 1) * tg;
         } else {
             st.analytic = false;
             const NumericalHessianCost c = numerical_hessian_cost(p.molecule, false, dipoles);
@@ -475,7 +522,7 @@ JobEstimate estimate_job(const MolecularResult& p, const JobSettings& s, const M
                                      c.energies, m.c_str(), c.field_energies)
                          : strprintf("numerical Hessian: %d %s energies (second differences)%s", c.energies, m.c_str(),
                                      dipoles ? "; no IR intensities needed (no dipole moment change by symmetry)" : "");
-            st.seconds = (st.evaluations + 1) * (e.total_seconds + ((m == "CCSDT" || m == "CCSDTQ") ? 0.25 : 0.05));
+            st.seconds = (st.evaluations * use_displaced() + 1) * (e.total_seconds + ((m == "CCSDT" || m == "CCSDTQ") ? 0.25 : 0.05));
         }
         return st;
     };
@@ -668,8 +715,16 @@ void write_estimate(OutputWriter& w, const MolecularResult& p, const JobEstimate
     };
     auto bytes = [](double b) { return estimate_memory_mb(b / 1048576.0); };
     if (e.fci)
+    {
         w.line(strprintf("    Full-CI: %s determinants (%d electrons in %d orbitals), about %s", count(e.fci->determinants).c_str(),
                          e.fci->alpha + e.fci->beta, e.fci->orbitals, bytes(e.fci->memory_bytes).c_str()));
+        if (!e.fci->representations.empty()) {  // 29.0: the CSF code
+            w.line(strprintf("             %s configuration state functions; %s of %s: %s determinants", count(e.fci->csfs).c_str(),
+                             p.full_ci.chosen() ? ("representation " + p.full_ci.irrep).c_str() : "largest representation", e.fci->group.c_str(),
+                             count(e.fci->largest).c_str()));
+        }
+    }
+    if (est.fci_irreps.size() > 1) w.line("    " + std::string(e.fci ? "         " : "Full-CI: ") + fci_choices_text(est.fci_group, est.fci_irreps));
     if (e.cc)
         w.line(strprintf("    %s: %d occupied, %d virtual orbitals, %s amplitudes, about %s", e.cc->method.c_str(),
                          e.cc->occupied, e.cc->virtuals, count(e.cc->amplitudes).c_str(), bytes(e.cc->memory_bytes).c_str()));
@@ -724,6 +779,7 @@ struct Streams {
     std::string method;
     std::string reference = "RHF";
     bool scf_started = false, cc_started = false, fci_started = false, lambda_started = false, cphf_started = false;
+    std::string representation;  // 29.0: of the last Full-CI iteration
     double scf_energy = 0.0;
     int scf_iterations = 0;
     void reset() { scf_started = cc_started = fci_started = lambda_started = cphf_started = false; }
@@ -766,10 +822,14 @@ ElectronicCallbacks stream_callbacks(Streams& s) {
             s.w->line();
             s.w->write(fci_header());
             s.fci_started = true;
+            s.representation.clear();
         }
+        if (it.representation != s.representation) s.w->line("    representation " + it.representation);
+        s.representation = it.representation;
         s.w->write(fci_iteration_line(it));
-        report_progress_text(s.context + strprintf("Davidson iteration %d · E = %.10f E_h · residual %.1e", it.iteration,
-                                                   it.energy, it.residual));
+        report_progress_text(s.context + strprintf("Davidson iteration %d%s · E = %.10f E_h · residual %.1e", it.iteration,
+                                                   it.representation.empty() ? "" : (" (" + it.representation + ")").c_str(), it.energy,
+                                                   it.residual));
     };
     cb.lambda = [&s](const LambdaIteration& it) {
         if (!s.lambda_started) {
@@ -1129,7 +1189,8 @@ static void run_scan(OutputWriter& w, Streams& st, ElectronicCallbacks& cb, cons
         con.coordinate = pl.coordinate.coordinate;
         con.target = pl.targets[static_cast<std::size_t>(k)];
         double residual = 0.0;
-        geom = apply_constraints(geom, {con}, &residual);
+        const Molecule moved = apply_constraints(geom, {con}, &residual);
+        geom = method == "FCI" ? symmetric_step(geom, moved, eo.full_ci) : moved;  // 29.0
         if (residual > 1.0e-6)
             pt.warnings.push_back(strprintf("The coordinate could be set to its value only within %.1e.", residual));
         const std::string ctx = strprintf("Scan point %d of %d · ", k + 1, npts);
@@ -1548,8 +1609,13 @@ JobResult run_job(const MolecularInput& input, const JobSettings& s, const Outpu
             w.section(std::string("Single-point energy at the ") +
                       (job_has_ts(s.type) ? "transition state: " : "optimised geometry: ") + job_label(m2, psp->reference) + "/" + b2);
             w.write(geometry_table(x));
-            const BasisSet bs = build_basis(x, b2, p.input.basis_directory);
-            const Molecule xs = attach_ecps(x, bs);  // 14.0: the ECPs of the single point's basis set
+            double shift = 0.0;
+            const Molecule xsym = m2 == "FCI" ? symmetric_geometry(x, psp->full_ci, &shift) : x;  // 29.0
+            if (shift > kExactSymmetry)
+                w.line(strprintf("    the atoms were moved by up to %.1e bohr to the exact symmetry %s of the representation %s", shift,
+                                 psp->full_ci.group->name.c_str(), psp->full_ci.irrep.c_str()));
+            const BasisSet bs = build_basis(xsym, b2, p.input.basis_directory);
+            const Molecule xs = attach_ecps(xsym, bs);  // 14.0: the ECPs of the single point's basis set
             w.write(basis_block(bs, psp->notes));
             st.reset();
             st.method = m2;
@@ -1559,6 +1625,7 @@ JobResult run_job(const MolecularInput& input, const JobSettings& s, const Outpu
             ElectronicOptions eo2 = eo;
             eo2.reference = psp->reference;
             eo2.scf_stability = stability;  // 28.0 (R-16): checked, or followed
+            eo2.full_ci = psp->full_ci;     // 29.0
             const bool restart = b2 == p.input.basis && eo2.reference == eo.reference;
             const SinglePoint sp = run_single_point(xs, bs, m2, eo2, restart ? guess : nullptr, cb2, restart ? guess_b : nullptr);
             add_job_warnings(sp, "Single point: ");

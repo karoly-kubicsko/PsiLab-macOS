@@ -449,6 +449,17 @@ SOResult amplitudes_of(const SOResult& point, MethodCode code, const std::string
     return same ? point : run_lagrangian_method(code, method, H, reference, options);
 }
 
+// Full-CI for the Hessian
+FCIOptions vector_options(const ElectronicOptions& eo) {
+    FCIOptions fo;
+    fo.threads = eo.threads;
+    fo.memory_limit_mb = eo.fci_memory_mb;
+    fo.residual_tol = std::min(eo.fci_residual_tol, 1.0e-9);
+    fo.energy_tol = 1.0e-12;
+    fo.max_iter = 200;
+    return fo;
+}
+
 std::string code_text(MethodCode code) {
     return code == MethodCode::Strings ? "exactly differentiated Lagrangian of the string-based code"
                                        : "automatically differentiated Lagrangian of the spin-orbital engine";
@@ -616,8 +627,8 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
     // responses in the space of the requested spin, no CPHF or Z-vector)
     if (scf_ref != "RHF" && method == "FCI" && !ho.force_numerical && !ho.from_energies) {
         const RHFResult& scf = ref.point.rhf;
-        const double need = analytic_hessian_bytes(method, scf_ref, scf.n_alpha, scf.n_beta, scf.n_mo, basis.n_functions,
-                                                   static_cast<int>(mol.atoms.size())) / 1048576.0;
+        const double need = full_ci_hessian_bytes(fci_space(mol, basis, eo.full_ci), scf_ref, scf.n_alpha, scf.n_beta, scf.n_mo,
+                                                  basis.n_functions, static_cast<int>(mol.atoms.size())) / 1048576.0;
         if (!ref.analytic) correlated_reason = "the gradient at the geometry is numerical (" + ref.numerical_reason + ")";
         else if (scf.removed_functions > 0) correlated_reason = "near-linear dependencies were removed";
         else if (mol.atoms.size() < 2) correlated_reason = "a single atom";
@@ -626,23 +637,15 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
                                        eo.fci_memory_mb / 1024.0);
         if (correlated_reason.empty()) {
             report_progress(JobStage::Hessian, 1);
-            report_progress(JobStage::Transformation);
-            const MOIntegrals mo = transform_to_mo(basis, scf.H, scf.C, eo.threads);
-            FCIOptions fo;
-            fo.threads = eo.threads;
-            fo.memory_limit_mb = eo.fci_memory_mb;
-            fo.residual_tol = std::min(eo.fci_residual_tol, 1.0e-9);
-            fo.energy_tol = 1.0e-12;
-            fo.max_iter = 200;
-            fo.keep_vector = true;
-            const FCIResultGeneral f =
-                run_fci_determinants(mo, scf.n_alpha, scf.n_beta, scf.nuclear_repulsion, scf.total_energy, fo, cb.fci);
+            FullCI ci = run_full_ci(mol, basis, scf, eo.full_ci, vector_options(eo), {}, true, cb.fci);
+            const FCIResultGeneral& f = ci.result;
             CorrelatedHessianResult ch;
             if (!f.converged) correlated_reason = "the Full-CI vector at the geometry did not converge";
             else {
-                ch = open_shell_fci_hessian(mol, basis, scf, mo, f.vector, f.electronic_energy, eo.threads, eo.memory_mb,
-                                            eo.fci_memory_mb, ho.dipoles);
-                if (!(ch.method_converged && ch.zvector_converged))
+                ch = full_ci_hessian(mol, basis, ci, eo.threads, eo.memory_mb, eo.fci_memory_mb, ho.dipoles);
+                if (ch.degenerate && !ho.analytic_only) throw std::runtime_error("Hessian: " + degenerate_state_text(f, ch.higher) + (ch.higher ? "." : ", so there are no harmonic wavenumbers."));
+                if (ch.degenerate) correlated_reason = degenerate_state_text(f, ch.higher);
+                else if (!(ch.method_converged && ch.zvector_converged))
                     correlated_reason = "the response equations of the analytic Hessian did not converge";
             }
             if (correlated_reason.empty()) {
@@ -670,7 +673,9 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
         !ho.from_energies) {
         const RHFResult& rhf = ref.point.rhf;
         const int nocc = rhf.n_occupied, nmo = static_cast<int>(rhf.C.cols()), nbf = static_cast<int>(rhf.C.rows());
-        const double need = analytic_hessian_bytes(method, nocc, nmo, nbf, static_cast<int>(mol.atoms.size())) / 1048576.0;
+        const int nat = static_cast<int>(mol.atoms.size());
+        const double need = (method == "FCI" ? full_ci_hessian_bytes(fci_space(mol, basis, eo.full_ci), "RHF", nocc, nocc, nmo, nbf, nat)
+                                             : analytic_hessian_bytes(method, nocc, nmo, nbf, nat)) / 1048576.0;
         if (!ref.analytic)
             correlated_reason = "the gradient at the geometry is numerical (" + ref.numerical_reason + ")";
         else if (rhf.removed_functions > 0)
@@ -684,24 +689,18 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
                                        eo.fci_memory_mb / 1024.0);
         if (correlated_reason.empty()) {
             report_progress(JobStage::Hessian, 1);
-            report_progress(JobStage::Transformation);
-            const MOIntegrals mo = transform_to_mo(basis, rhf.H, rhf.C, eo.threads);
             CorrelatedHessianResult ch;
             std::string what;
             if (method == "FCI") {
-                FCIOptions fo;
-                fo.threads = eo.threads;
-                fo.memory_limit_mb = eo.fci_memory_mb;
-                fo.residual_tol = std::min(eo.fci_residual_tol, 1.0e-9);
-                fo.energy_tol = 1.0e-12;
-                fo.max_iter = 200;
-                fo.keep_vector = true;
-                const FCIResultGeneral f = run_fci_determinants(mo, nocc, nocc, rhf.nuclear_repulsion, rhf.total_energy, fo, cb.fci);
-                if (!f.converged) correlated_reason = "the Full-CI vector at the geometry did not converge";
-                else ch = fci_hessian(mol, basis, rhf, mo, f.vector, f.electronic_energy, eo.threads, eo.memory_mb,
-                                      eo.fci_memory_mb, ho.dipoles);
+                FullCI ci = run_full_ci(mol, basis, rhf, eo.full_ci, vector_options(eo), {}, true, cb.fci);
+                if (!ci.result.converged) correlated_reason = "the Full-CI vector at the geometry did not converge";
+                else ch = full_ci_hessian(mol, basis, ci, eo.threads, eo.memory_mb, eo.fci_memory_mb, ho.dipoles);
+                if (ch.degenerate && !ho.analytic_only) throw std::runtime_error("Hessian: " + degenerate_state_text(ci.result, ch.higher) + (ch.higher ? "." : ", so there are no harmonic wavenumbers."));
+                if (ch.degenerate) correlated_reason = degenerate_state_text(ci.result, ch.higher);
                 what = "Full-CI vector";
             } else {
+                report_progress(JobStage::Transformation);
+                const MOIntegrals mo = transform_to_mo(basis, rhf.H, rhf.C, eo.threads);
                 const bool triples = method == "CCSD(T)";
                 std::vector<double> t1, t2, l1 = ref.l1, l2 = ref.l2;
                 if (ref.point.cc && !ref.point.cc->t1.empty()) {
@@ -775,10 +774,17 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
 
     const double h = ho.step;
     ElectronicOptions eod = eo;
+    if (method == "FCI")  // 29.0: a representation does not hold at displaced geometries (and in electric fields)
+        eod.full_ci = settings_for_displacements(mol, basis, ref.point.rhf, eo.full_ci, vector_options(eo), ref.point.energy,
+                                                 mol.atoms.size() == 2 && !((!ref.analytic || ho.from_energies) && general_energy_hessian(mol)));
+    if (method == "FCI" && ref.point.fci && mol.atoms.size() > 2 && !abelian_group(mol).linear &&
+        std::any_of(ref.point.fci->representations.begin(), ref.point.fci->representations.end(), [](const auto& p) { return p.degenerate; }))
+        r.reference.point.warnings.push_back("The Full-CI state is degenerate. If a displacement splits the level (Jahn–Teller effect), the "
+                                             "numerical Hessian has no meaning.");
 
     // ---- 29.0: from energies, where the scheme in internal coordinates below does not apply
     if ((!ref.analytic || ho.from_energies) && general_energy_hessian(mol)) {
-        hessian_from_energies(r, mol, basis, method, eo, ho, progress, C0, Cb0);
+        hessian_from_energies(r, mol, basis, method, eod, ho, progress, C0, Cb0);
         r.seconds = seconds_since(t0);
         return r;
     }

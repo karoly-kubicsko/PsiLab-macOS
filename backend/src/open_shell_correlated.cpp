@@ -15,6 +15,7 @@
 #include "psilab/open_shell_correlated.h"
 
 #include "psilab/ci.h"
+#include "psilab/csf_ci.h"
 
 #include <algorithm>
 #include <chrono>
@@ -1087,10 +1088,16 @@ CorrelatedHessianResult open_shell_correlated_hessian(const Molecule& mol, const
 OpenShellGradient open_shell_fci_gradient(const Molecule& mol, const BasisSet& basis, const RHFResult& scf,
                                           const MOIntegrals& mo, const std::vector<double>& c, int threads,
                                           double memory_mb) {
+    const int nt = resolve_threads(threads);
+    return open_shell_fci_gradient(mol, basis, scf, mo, determinant_derivatives(mo, scf.n_alpha, scf.n_beta, c, 0.0, nt, 0.0), nt, memory_mb);
+}
+
+OpenShellGradient open_shell_fci_gradient(const Molecule& mol, const BasisSet& basis, const RHFResult& scf,
+                                          const MOIntegrals& mo, const FCIDerivatives& ci, int threads, double memory_mb) {
     const auto t0 = Clock::now();
     const int nt = resolve_threads(threads);
     report_progress(JobStage::Gradient, 0);
-    const SODensities d = fci_spin_densities(mo.n, scf.n_alpha, scf.n_beta, c, c, nt);
+    const SODensities d = ci.spin_density();
     const Prepared P = prepare(mol, basis, scf, mo, mo, mo, d, nt, memory_mb, CPHFCallback(), true);
     OpenShellGradient g = gradient_of(mol, basis, P, nt);
     g.seconds = seconds_since(t0);
@@ -1102,8 +1109,17 @@ CorrelatedHessianResult open_shell_fci_hessian(const Molecule& mol, const BasisS
                                                double electronic_energy, int threads, double memory_mb,
                                                double fci_memory_mb, bool dipoles) {
     const int nt = resolve_threads(threads);
-    const int na = scf.n_alpha, nb = scf.n_beta;
-    const SODensities d = fci_spin_densities(mo.n, na, nb, c, c, nt);
+    return open_shell_fci_hessian(mol, basis, scf, mo,
+                                  determinant_derivatives(mo, scf.n_alpha, scf.n_beta, c, electronic_energy, nt, fci_memory_mb), nt,
+                                  memory_mb, dipoles);
+}
+
+CorrelatedHessianResult open_shell_fci_hessian(const Molecule& mol, const BasisSet& basis, const RHFResult& scf,
+                                               const MOIntegrals& mo, const FCIDerivatives& ci, int threads, double memory_mb,
+                                               bool dipoles) {
+    const int nt = resolve_threads(threads);
+    const SODensities d = ci.spin_density();
+    bool degenerate = false, higher = false;
     const SecondOrder second = [&](const std::vector<PairHam>& Hk, Matrix& A, Matrix& pairs, CorrelatedHessianResult& out) {
         const std::size_t np = Hk.size();
         // the first-order Hamiltonians in the one orbital set as MO integrals
@@ -1116,19 +1132,25 @@ CorrelatedHessianResult open_shell_fci_hessian(const Molecule& mol, const BasisS
             m.eri.assign(Hk[k].blk[0], Hk[k].blk[0] + m.npair * m.npair);
             return m;
         };
-        const FCIResponse fr = fci_vector_responses(mo, na, nb, c, electronic_energy, np, ints, nt, fci_memory_mb, 1.0e-9, 300);
+        const FCIDerivatives::Solution fr = ci.solve(np, ints, 1.0e-9, 300);
         out.method_converged = fr.converged;
         out.method_iterations = fr.iterations;
         out.method_residual = fr.residual;
+        degenerate = fr.degenerate;
+        higher = fr.higher;
         // variational: E^pq = ... + 2 <c^q|H^[p]|c>, A(p, q) = <c^q|H^[p]|c> (symmetrised), no pair term
-        for (std::size_t q = 0; q < np; ++q) {
+        for (std::size_t q = 0; q < np && !degenerate; ++q) {
             report_progress(JobStage::Hessian, 6, 0.0, static_cast<double>(q + 1));
-            const SODensities dq = fci_spin_densities(mo.n, na, nb, c, fr.vectors[q], nt);
+            const SODensities dq = ci.spin_density_response(q);
             for (std::size_t p = 0; p < np; ++p) A(p, q) = contract(dq, Hk[p]);
         }
         pairs = Matrix(np, np);
     };
-    return hessian_core(mol, basis, scf, mo, mo, mo, d, second, nt, memory_mb, dipoles, true);
+    CorrelatedHessianResult r = hessian_core(mol, basis, scf, mo, mo, mo, d, second, nt, memory_mb, dipoles, true);
+    r.degenerate = degenerate;
+    r.higher = higher;
+    if (degenerate) r.hessian = Matrix();
+    return r;
 }
 
 double open_shell_fci_gradient_bytes(int n_alpha, int n_beta, int n_mo, int n_basis) {

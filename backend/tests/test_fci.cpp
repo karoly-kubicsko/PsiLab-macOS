@@ -318,7 +318,8 @@ static json run_json(const std::string& text) {
 }
 
 static void test_limits_and_api() {
-    // Sizes: H2O is impossible in every basis set, LiH from aug-cc-pVQZ on.
+    // Sizes of the determinant code: H2O/aug-cc-pVDZ is not possible, LiH not from aug-cc-pVQZ on. (29.0: the limits of the CSF
+    // code, one representation, are in test_csf.cpp.)
     const FCISize h2o = estimate_fci(41, 41, 5, 5, 4, 4096, 1.0);
     CHECK(!h2o.feasible && h2o.determinants > 5.6e11 && h2o.reason.find("not possible") != std::string::npos);
     CHECK(!estimate_fci(126, 126, 2, 2, 4, 4096, 1.0).feasible);  // LiH aug-cc-pVQZ
@@ -371,7 +372,10 @@ static void test_limits_and_api() {
 
     const json water = run_json(R"({"molecule":"H2O","method":"FCI"})");
     CHECK(water["error"].is_string() && water["refusal"].is_string());
-    CHECK(water["error"].get<std::string>().find("impossible") != std::string::npos);
+    // 29.0: until 28.0 "impossible in every basis set offered", which is wrong for small ones
+    CHECK(water["error"].get<std::string>().find("Full-CI is not possible here: 10 electrons (5 alpha, 5 beta) in 41 orbitals give 5.62e+11 "
+                                                 "determinants") == 0);
+    CHECK(water["error"].get<std::string>().find("feasible only for few electrons in small basis sets") != std::string::npos);
     CHECK(water["rhf"].is_null() && water["fullCI"].is_null());
 
     const json est = run_json(R"({"molecule":"LiH","basis":"aug-cc-pV5Z","method":"FCI","estimateOnly":true})");
@@ -817,6 +821,7 @@ static void test_lowest_state_derivatives(const json& ref, bool larger) {
 static void test_lowest_states_api(const json& ref) {
     for (const char* name : {"H2O2+", "NH2+", "H4, square"}) {
         const json& c = find_case(ref, name);
+        const std::string irrep = name == std::string("H4, square") ? "B3g" : "A1", group = irrep == "A1" ? "C2v" : "D2h";
         json atoms = json::array();
         for (const auto& a : c["atoms_angstrom"])
             atoms.push_back({{"symbol", a[0]}, {"Z", atomic_number(a[0].get<std::string>())}, {"x", a[1]}, {"y", a[2]}, {"z", a[3]}});
@@ -829,17 +834,30 @@ static void test_lowest_states_api(const json& ref) {
             CHECK(out["fullCI"]["converged"].get<bool>());
             check_near(std::string("api ") + name + " " + reference + " E_FCI", out["fullCI"]["totalEnergy"].get<double>(),
                        c["fci_energy"].get<double>(), 1e-9);
-            CHECK(out["report"].get<std::string>().find("note: this state has another spatial symmetry") != std::string::npos);
+            // 29.0: the CSF code names the representation; the determinant code says that the symmetry is another one
+            CHECK(out["fullCI"]["representation"] == irrep && out["fullCI"]["group"] == group);
+            CHECK(out["report"].get<std::string>().find("    state: singlet " + irrep +
+                                                        " (the lowest state of all representations)\n") != std::string::npos);
+            json determinants = input;
+            determinants["fciAlgorithm"] = "determinants";
+            const json old = run_json(determinants.dump());
+            check_near(std::string("api ") + name + " " + reference + " E_FCI, determinants", old["fullCI"]["totalEnergy"].get<double>(),
+                       c["fci_energy"].get<double>(), 1e-9);
+            CHECK(old["report"].get<std::string>().find("note: this state has another spatial symmetry") != std::string::npos);
+            CHECK(!old["fullCI"].contains("representation"));
         }
     }
 }
 
 // The report names the reference (28.0: "RHF" for UHF and ROHF too, "ROHF orbitals" for UHF) and says when the state has
-// another symmetry than the start determinant. The lines of an RHF reference are unchanged.
+// another symmetry than the start determinant. The lines of an RHF reference are unchanged. 29.0: the report of the CSF code
+// (default) names the UHF natural orbitals and the representation instead.
 static void test_report_of_the_reference(const json& ref) {
-    auto report = [&](const char* name, const std::string& reference) {
+    auto report = [&](const char* name, const std::string& reference, const char* algorithm = "determinants") {
         const LowestCase l = lowest_case(find_case(ref, name));
-        const SinglePoint sp = run_single_point(l.mol, l.basis, "FCI", l.options(reference));
+        ElectronicOptions options = l.options(reference);
+        options.full_ci.algorithm = algorithm;
+        const SinglePoint sp = run_single_point(l.mol, l.basis, "FCI", options);
         return fci_report_section(*sp.fci, sp.rhf.total_energy, sp.rhf.reference, 2);
     };
     auto has = [](const std::string& text, const std::string& part) { return text.find(part) != std::string::npos; };
@@ -854,6 +872,17 @@ static void test_report_of_the_reference(const json& ref) {
     CHECK(!has(rohf, " RHF") && !has(rohf, note));
     CHECK(has(rhf, "    integral transformation to the RHF orbitals: ") && has(rhf, "\n    RHF energy                "));
     CHECK(has(rhf, "    weight of the RHF determinant |C_0|^2  ") && has(rhf, "excitation level relative to RHF)\n") && has(rhf, note));
+    const std::string uhf_csf = report("LiH2, linear", "UHF", "csf"), rohf_csf = report("LiH2, linear", "ROHF", "csf");
+    CHECK(has(uhf_csf, "    integral transformation to the UHF natural orbitals: ") && has(uhf_csf, "\n    UHF energy                "));
+    CHECK(has(uhf_csf, "    weight of the UHF determinant |C_0|^2  "));
+    CHECK(has(uhf_csf, "excitation level relative to the first orbitals of the CI)\n") && !has(uhf_csf, note));
+    CHECK(has(uhf_csf, "Orbitals of the CI (natural orbitals of the UHF density, for both spins; the first "));
+    CHECK(has(uhf_csf, "    Abelian point group D2h (subgroup of D∞h); axes in the input frame:\n"));
+    CHECK(has(uhf_csf, "    state: doublet B1u, in the linear molecule Σu⁺ or Δu (the lowest state of all representations)\n"));
+    CHECK(has(uhf_csf, "      B1u  ") && has(uhf_csf, "  state reported\n") && has(uhf_csf, "  higher (search ended)\n"));
+    CHECK(has(rohf_csf, "    integral transformation to the ROHF orbitals: ") && has(rohf_csf, "\n    ROHF energy               "));
+    CHECK(has(rohf_csf, "    weight of the ROHF determinant |C_0|^2  ") && has(rohf_csf, "excitation level relative to ROHF)\n"));
+    CHECK(has(rohf_csf, "Orbitals of the CI (ROHF orbitals, symmetry-adapted; the first "));
 }
 
 int main(int argc, char** argv) {

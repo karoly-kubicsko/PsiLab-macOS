@@ -132,7 +132,9 @@ same calculations run in the terminal on Linux and macOS
 - **Method** (a menu by family): HF; MP2 … MP6; CISD, CISDT, CISDTQ, CISDTQ5, CISDTQ56; QCISD, QCISD(T),
   QCISDT, QCISDTQ, QCISDTQ5, QCISDTQ56; CCSD, CCSD(T), CCSDT, CCSDTQ, CCSDTQ5, CCSDTQ56; Full-CI (29.0: MP6,
   and 5 and 6 for all five-fold and all six-fold excitations). **Reference** (15.0): *Automatic* (RHF for closed-shell
-  singlets, UHF for open shells, ROHF for open-shell Full-CI), RHF, UHF or ROHF.
+  singlets, UHF for open shells, ROHF for open-shell Full-CI), RHF, UHF or ROHF. For **Full-CI** (29.0) also the *State*: the lowest
+  of all irreducible representations, or the lowest one of a chosen representation (the menu lists those of the molecule), and the
+  *Vectors* (CSFs, or the determinants of earlier versions).
 - **Basis set** (a menu by family, 44 sets): STO-nG, 6-31G, 6-311G, the Dunning sets cc-pVXZ, aug-cc-pVXZ,
   cc-pCVXZ and aug-cc-pCVXZ, and the def2 sets.
 - **Settings of the job**:
@@ -152,7 +154,7 @@ same calculations run in the terminal on Linux and macOS
     (29.0; 10.0: CCSD, CCSD(T) and Full-CI) the choice between the analytic and the numerical Hessian.
 - **Size of the calculation**, updated as you type: basis functions per atom, two-electron
   integrals (kept in memory or integral-direct), amplitudes and memory, Full-CI
-  determinants and memory, and for jobs each step — how it is computed (analytic, or numerical
+  determinants, CSFs, the largest representation (29.0) and memory, and for jobs each step — how it is computed (analytic, or numerical
   with the number of energies or gradients, in orange) and its time — and the estimated time of
   the whole job. Notes (e.g. H takes aug-cc-pVXZ in the core-valence sets) in grey, warnings in orange,
   and a red explanation when the calculation is not possible (then **Run** is disabled); the run bar and,
@@ -199,7 +201,8 @@ same calculations run in the terminal on Linux and macOS
     amplitude counts and norms and the iterations;
   - *Coupled cluster* (energies, (T) correction, T₁ diagnostic, amplitude counts and norms, convergence;
     for closed-shell CCSD, CCSD(T), CCSDT and CCSDTQ also the largest amplitudes);
-  - *Full-CI* (energies, ⟨S²⟩, leading determinants, natural-orbital occupations, Davidson iterations; for
+  - *Full-CI* (energies, ⟨S²⟩, 29.0: the state with its point group and the search in every representation, leading
+    determinants, the orbitals of the CI, natural-orbital occupations, Davidson iterations; for
     the Szabo–Ostlund calculation the CI vector, singlet weights and all states);
   - *Orbitals* (8.0): the canonical RHF orbitals (all occupied ones and up to ten virtual ones; 28.0:
     for open shells the UHF alpha and beta orbitals, occupied by one electron, or the ROHF orbitals,
@@ -344,7 +347,7 @@ same calculations run in the terminal on Linux and macOS
 ## Versions
 
 ### 29.0
-**The equations of the one-electron systems typeset as LaTeX does, the functions of a shell of the hydrogen atom arranged by l and m, pages for Møller–Plesset, CI and QCI, a new View menu, and a correction of Full-CI, which could return an excited state.**
+**The equations of the one-electron systems typeset as LaTeX does, the functions of a shell of the hydrogen atom arranged by l and m, pages for Møller–Plesset, CI and QCI, a new View menu, a correction of Full-CI, which could return an excited state, and Full-CI in configuration state functions for every irreducible representation.**
 
 - **Full-CI finds the lowest state of the requested spin**, whatever the reference. Until 28.0 the Davidson iteration
   started from the determinant of lowest energy and found the lowest state with the spatial symmetry of *this
@@ -377,8 +380,40 @@ same calculations run in the terminal on Linux and macOS
     converged very slowly: from the 30th iteration on, the restarts now keep more vectors. And corrections
     shorter than 1e-8 were not projected onto the requested spin.
   - The output file and the app name the reference of the calculation. Until 28.0 they wrote "RHF energy" and "RHF
-    determinant" for UHF and ROHF too, and "ROHF orbitals" for UHF. The Full-CI of a UHF reference uses the alpha
-    orbitals for both spins, so C₀ is the determinant of the lowest alpha orbitals there.
+    determinant" for UHF and ROHF too, and "ROHF orbitals" for UHF.
+- **Full-CI in configuration state functions (CSFs), separately for every irreducible representation** of the largest
+  Abelian point group (D₂ₕ and its subgroups), described in
+  [Full-CI in configuration state functions](#full-ci-in-configuration-state-functions-version-290). The energies are the
+  same (within 10⁻⁹ E_h), with much less time and memory (4 threads, 2.1 GHz x86-64):
+
+  | Full-CI energy | Determinants | CSFs of the state | 28.0: time, memory | 29.0: time, memory |
+  |---|---|---|---|---|
+  | H₂O/6-31G | 1,656,369 | 109,857 | 19 s, 729 MB | 3.7 s, 103 MB |
+  | LiH/aug-cc-pVTZ | 5,503,716 | 484,608 | 61 s, 1.5 GB | 11 s, 274 MB |
+  | LiH/aug-cc-pCVTZ | 11,029,041 | 968,545 | 165 s, 2.8 GB | 30 s, 515 MB |
+  | LiH/aug-cc-pVQZ | 62,015,625 | 5,309,145 | refused | 5.1 min, 2.5 GB |
+
+  - The result is the lowest state of the requested spin over all representations, or, with `fci_irrep = B1`, the lowest state of a
+    chosen one; energies, gradients, Hessians, IR intensities, natural orbitals and every job type work for both. Output file and
+    app name the point group with its axes, the representation (for a linear molecule also what it can be, e.g. Σg⁻ or Δg),
+    degenerate partners, a table of all representations and the orbitals of the CI.
+  - The limit of 2·10⁷ determinants counts one representation, so some calculations are possible now that were refused, e.g.
+    LiH/aug-cc-pVQZ. `psilab --estimate` and the app show the representations before the calculation.
+  - With a UHF reference the CI uses the UHF natural orbitals (Pulay and Hamilton 1988) instead of the alpha orbitals. The
+    weight |C₀|² is that of the real SCF determinant now, for UHF too.
+  - `fci_algorithm = determinants` runs the former code, which remains as an independent check. It can be restricted to a
+    representation, too, but has Hessians of the lowest state only.
+  - The normal modes and the Full-CI states use one rule for the axes. The labels B₁ and B₂ of modes can be exchanged where the
+    rules of Mulliken (1955) leave a choice, e.g. for CH₂F₂.
+- **Corrections of Full-CI**:
+  - A Hessian of a state that a displacement splits (Jahn–Teller effect, e.g. H₃ as an equilateral triangle) was a set of
+    meaningless numbers (a mode of 6.8·10¹⁰ i cm⁻¹). Such a job now stops with an explanation; an optimisation starts
+    with the model Hessian.
+  - The output always wrote "converged when |H c − E c| < 1.0e-06", also where 10⁻⁸ or less was used, and an
+    integral transformation of 0.00 s for UHF, ROHF and all jobs with derivatives. Both are the real values now.
+  - The estimate of open-shell gradients used the formula of closed shells.
+  - Messages, app and README called Full-CI impossible for H₂O, H₂O₂ and NH₃ "in every basis set", which is wrong for small
+    ones, and possible for LiH "up to aug-cc-pCVTZ".
 - **Equations** (Summary and Methods ▸ Analytic of H, the hydrogen-like ions and H₂⁺). `MathLayout.swift` sets
   them by the rules of TeX (*The TeXbook*, Appendix G) with the metrics of the font's own MATH table (Latin
   Modern Math), and `MathView.swift` draws the outlines of the glyphs; until 28.0 the views were stacked with a
@@ -1911,7 +1946,7 @@ builds) and make the generalized Fock matrix Y of Γ_tot symmetric. Gradient: dE
 ⟨dΓ[tʸ], H^[x]⟩ + tˣ L_tt tʸ + V_nnˣʸ, with H^[x] = H̃ˣ + H(Uˣ); the internal directions are
 computed, translations and rotations follow from invariance, and three electric-field perturbations
 give the dipole derivatives (IR intensities). **Full-CI** on an open-shell reference uses the
-orbitals of one set (ROHF, or the α orbitals of UHF; its energy is invariant to every orbital
+orbitals of one set (ROHF, or the α orbitals of UHF, 29.0: its natural orbitals; the energy is invariant to every orbital
 rotation): spin-resolved densities of the CI vector, no Z-vector and no CPHF (the orbitals follow
 the geometry by symmetric orthonormalisation), CI vector responses cˣ = −(H − E)⁻¹ Q H^[x] c kept
 in the space of the requested spin by Löwdin's projector, and Eˣʸ = ⟨Γ, H^[xy]⟩ + 2⟨cˣ|H^[y]|c⟩.
@@ -1962,9 +1997,10 @@ the vectorised α/β-string algorithm (Knowles–Handy, Olsen) is the fastest wa
 projects every Davidson vector onto the requested total spin with Löwdin's projector built from
 Ŝ² = Ŝ₋Ŝ₊ + M(M + 1). The solution therefore lies in the space of the **configuration state
 functions** of that spin (their number, from the Weyl–Paldus formula, is printed), is spin-pure
-for open shells, and cannot fall onto a lower state of another spin. Checked against PySCF: C ³P
-−37.7162644, C ¹D −37.6586414 (6-31G), O₂ ³Σg⁻ −147.7440416 Eₕ (STO-3G). A CSF-based σ (GUGA)
-would shorten the vectors by a factor of about 2–4 for low spin but makes each σ more expensive; the
+for open shells, and cannot fall onto a lower state of another spin. (29.0: the vectors themselves hold CSFs, see
+[Full-CI in configuration state functions](#full-ci-in-configuration-state-functions-version-290); this code is
+`fci_algorithm = determinants`.) Checked against PySCF: C ³P
+−37.7162644, C ¹D −37.6586414 (6-31G), O₂ ³Σg⁻ −147.7440416 Eₕ (STO-3G). The
 truncated CI methods (CISD … CISDTQ) work with spin-orbital amplitudes, which are spin-adapted for
 RHF references (the excitation spaces are closed under Ŝ²) and, like all UHF-based methods, not for
 UHF references.
@@ -2326,6 +2362,8 @@ charge   = 0                 # every molecule (default: the molecule's own)
 multiplicity = 3             # 2S+1 (default: the ground state, e.g. 3 for O2, 4 for N)
 reference = UHF              # RHF | UHF | ROHF, with every method (RHF: singlets). Default: RHF for singlets, UHF for
                              # open shells, ROHF for Full-CI of open shells
+fci_irrep = auto             # 29.0, Full-CI: auto (lowest state of all representations) or one: A1, B1u, A' ... (--estimate lists them)
+fci_algorithm = csf          # 29.0, Full-CI: csf (configuration state functions) | determinants (the former code)
 method   = QCISD             # HF, MP2 ... MP6, CISD ... CISDTQ56, QCISD ... QCISDTQ56, CCSD ... CCSDTQ56, FCI; UMP2, ROMP2, ...
 basis    = 6-31G*            # 15.0 also STO-1G, STO-2G, STO-3G for every molecule
 job      = opt+freq
@@ -2351,8 +2389,8 @@ G, H and ZPE, the final energy) when the job ends.
 `psilab --estimate input.inp` prints the size of the calculation (basis functions, two-electron
 integrals, memory) and a rough time estimate without computing; a calculation estimated to take
 longer than 30 s prints a warning first. Calculations that cannot be done are refused with an
-explanation (for example LiH in aug-cc-pCV5Z, which is not defined for Li, or Full-CI for H₂O,
-which would need 5.6·10¹¹ determinants already in aug-cc-pVDZ). The basis-set files are
+explanation (for example LiH in aug-cc-pCV5Z, which is not defined for Li, or Full-CI for H₂O in
+aug-cc-pVDZ, which would need 5.6·10¹¹ determinants). The basis-set files are
 found in `basis_dir` (input key), `$PSILAB_BASIS_DIR`, the installed copy
 (`<prefix>/share/psilab/basis`, put there by `cmake --install`) or the source tree.
 The output file contains the same text as the app's *File ▸ Export Results as Text*: for the
@@ -2473,7 +2511,8 @@ ROHF, `scf_open.cpp`; 28.0: the stability analysis of the SCF solution, `scf_sta
   before the calculation (warning above 30 s), the text report (geometry, basis per atom, SCF
   iterations, energy components, virial ratio, orbital energies).
 
-- **Full-CI** (`mo_integrals.cpp`, `ci.cpp`): all electrons correlated, determinants with
+- **Full-CI with determinants** (`mo_integrals.cpp`, `ci.cpp`; since 29.0 only with `fci_algorithm = determinants`, the
+  default is described [below](#full-ci-in-configuration-state-functions-version-290)): all electrons correlated, determinants with
   M_S = 0, lowest singlet state (15.0: the lowest state of any multiplicity 2S + 1, M_S = S; 29.0: over all spatial
   symmetries). The two-electron integrals are transformed to the RHF orbitals (15.0: ROHF, or the alpha orbitals of UHF)
   integral-direct (shell quartets → (μν|rs) → (pq|rs), matrix products). The CI vector is a matrix
@@ -2505,19 +2544,21 @@ ROHF, `scf_open.cpp`; 28.0: the stability analysis of the SCF solution, `scf_sta
     states found. Two states of almost the same energy are finally optimised together.
   - *Nearly symmetric molecules* (rounded coordinates): the tiny integrals that connect the blocks are left out during
     the search. If they matter for the residual, the final iterations use all integrals.
-- **Limits**: Full-CI is refused, with an explanation, above 2·10⁷ determinants (160 MB per CI
-  vector) or above the memory limit (`fciMemoryMB`, default 4 GB). Determinants per case:
+- **Limits**: Full-CI is refused, with an explanation, above 2·10⁷ determinants in one irreducible representation (29.0; with
+  `fci_algorithm = determinants`, and until 28.0, in all together) or above the memory limit (`fciMemoryMB`, default 4 GB).
+  Determinants per case, in brackets those of the largest representation:
 
   | Basis set | H₂ | LiH | H₂O |
   |---|---|---|---|
-  | aug-cc-pVDZ | 324 | 246,016 | 5.6e11 — refused |
-  | aug-cc-pVTZ | 2,116 | 5,503,716 | 2.4e15 — refused |
-  | aug-cc-pVQZ | 8,464 | 62,015,625 — refused | 1.4e18 — refused |
-  | aug-cc-pV5Z | 25,600 | 454,585,041 — refused | 2.5e20 — refused |
-  | aug-cc-pCVDZ | 324 | 396,900 | 1.5e12 — refused |
-  | aug-cc-pCVTZ | 2,116 | 11,029,041 | 9.3e15 — refused |
-  | aug-cc-pCVQZ | 8,464 | 142,444,225 — refused | 6.8e18 — refused |
-  | aug-cc-pCV5Z | 25,600 | – (basis not defined for Li) | 1.4e21 — refused |
+  | 6-31G | 16 (8) | 3,025 (937) | 1,656,369 (414,441) |
+  | aug-cc-pVDZ | 324 (66) | 246,016 (64,882) | 5.6e11 (1.4e11) — refused |
+  | aug-cc-pVTZ | 2,116 (350) | 5,503,716 (1,402,500) | 2.4e15 (6.0e14) — refused |
+  | aug-cc-pVQZ | 8,464 (1,256) | 62,015,625 (15,637,025) | 1.4e18 (3.5e17) — refused |
+  | aug-cc-pV5Z | 25,600 (3,608) | 454,585,041 (114,148,821) — refused | 2.5e20 (6.1e19) — refused |
+  | aug-cc-pCVDZ | 324 (66) | 396,900 (105,300) | 1.5e12 (3.7e11) — refused |
+  | aug-cc-pCVTZ | 2,116 (350) | 11,029,041 (2,818,993) | 9.3e15 (2.3e15) — refused |
+  | aug-cc-pCVQZ | 8,464 (1,256) | 142,444,225 (35,970,463) — refused | 6.8e18 (1.7e18) — refused |
+  | aug-cc-pCV5Z | 25,600 (3,608) | – (basis not defined for Li) | 1.4e21 (3.5e20) — refused |
 
   Before a calculation ΨLab estimates its memory and time and warns above 30 s.
 
@@ -2567,15 +2608,14 @@ Full-CI energies at the default geometries (E_h):
 |---|---|---|
 | aug-cc-pVDZ | −1.1646244795 | −8.0212084789 |
 | aug-cc-pVTZ | −1.1726340136 | −8.0386964311 |
-| aug-cc-pVQZ | −1.1738672462 | refused |
+| aug-cc-pVQZ | −1.1738672462 | −8.0449340192 (29.0) |
 | aug-cc-pV5Z | −1.1742521870 | refused |
 | aug-cc-pCVDZ | (= aug-cc-pVDZ) | −8.0518951298 |
 | aug-cc-pCVTZ | (= aug-cc-pVTZ) | −8.0652388024 |
 
-Timings with 4 threads (2.1 GHz x86-64; RHF, integral transformation and Davidson): H₂/aug-cc-pV5Z
-21 s (1.6 GB), LiH/aug-cc-pVTZ 57 s (1.5 GB), LiH/aug-cc-pCVTZ 2.7 min (2.8 GB); all other Full-CI
-cases take a few seconds. The built-in estimates are 20–40 % above these times and within 5 % of
-the memory.
+Timings with 4 threads (2.1 GHz x86-64; SCF, integral transformation and Davidson), 29.0 and in brackets the determinant code:
+H₂/aug-cc-pV5Z 16 s, 1.5 GB (21 s, 1.6 GB), LiH/aug-cc-pVTZ 11 s, 274 MB (61 s, 1.5 GB), LiH/aug-cc-pCVTZ 30 s, 515 MB (165 s, 2.8 GB),
+LiH/aug-cc-pVQZ 5.1 min, 2.5 GB (not possible). All other Full-CI cases of the table take a few seconds.
 
 RHF energies at the default geometries (E_h; identical to PySCF in every printed digit, with the same
 threshold 1e-7 for removing near-linear dependencies — PySCF's own default, 1e-6, would remove one
@@ -2594,6 +2634,198 @@ function combination in LiH/aug-cc-pCVQZ, whose smallest overlap eigenvalue is 8
 
 (number of basis functions in parentheses; for H₂ the aug-cc-pCVXZ rows equal aug-cc-pVXZ, because
 H takes the aug-cc-pVXZ functions)
+
+### Full-CI in configuration state functions (version 29.0)
+
+`full_ci.cpp` (driver of all job types), `csf_ci.cpp` (CSFs, σ = H C, the search), `csf_densities.cpp` (densities and responses),
+`abelian_symmetry.cpp` (point groups and orbitals), `ci_davidson.h` (the iterative solver, shared with the determinant code).
+
+- **CSFs.** A CSF is an orbital configuration (doubly occupied and open shells) with a spin function built by genealogical coupling
+  (Helgaker, Jørgensen and Olsen 2000, section 2.6): one small matrix for every number of open shells. The vectors hold the CSFs
+  of one spin and one irreducible representation, so spin and symmetry are exact. The numbers of all representations sum to the
+  Weyl–Paldus formula (Paldus 1974).
+- **σ = H C with determinants** (Olsen 2014; Fales and Martínez 2020). The vector is expanded in the determinants of its
+  representation, multiplied by H there, and transformed back. The product is that of the determinant code, but strings and
+  orbital pairs are sorted by representation, so that the matrix products split into blocks: in a group of h operations they cost
+  about 1/h² (H₂O/6-31G: 1/13). The opposite-spin part sums over states with one electron less per spin, or with one more
+  where these are fewer (more than half-filled spaces, e.g. H₂O₂/STO-3G). The alternative, the graphical unitary group approach (Shavitt 1978), would need the matrix
+  elements between CSFs one by one (1.4·10⁸ for H₂O/6-31G and up to 9·10⁹ for LiH/aug-cc-pCVTZ in every iteration).
+- **Point group** (`abelian_symmetry.cpp`): the largest Abelian subgroup, D₂ₕ, D₂, C₂ᵥ, C₂ₕ, C₂, Cₛ, Cᵢ or C₁ (atoms and D∞ₕ: D₂ₕ, C∞ᵥ: C₂ᵥ,
+  T_d: D₂). Axes and names follow Mulliken (1955): planar C₂ᵥ molecules have x perpendicular to the plane; in D₂ₕ z passes through
+  the most atoms, then the most bonds. The output prints the axes. An electric field keeps the operations that leave it unchanged.
+- **Orbitals.** The Full-CI energy does not depend on the orbitals, but the iterations need symmetric ones, and SCF orbitals can be turned
+  within degenerate shells or have broken symmetry. RHF and ROHF orbitals that are symmetric keep their form and number, the others
+  are replaced by the eigenvectors of the projected orbital energies. UHF: the natural orbitals of the total density (Pulay and
+  Hamilton 1988). The densities are turned back where the derivative code needs the SCF orbitals.
+- **The lowest state of all representations.** One Davidson iteration per representation, in the order of their energies in small
+  model spaces. A representation is left as soon as its energy and residual exclude a lower state (typically after 3–6 iterations).
+  Symmetry that the group does not contain (Σ⁺ and Δ, distant atoms) is treated within each representation as in the determinant
+  code. Of degenerate states (²Π, ³P, ¹Δg) the one in the representation of the SCF determinant is reported, or else the first
+  of the table, and the partners are named.
+- **A chosen representation** (`fci_irrep`). The geometry is made exactly symmetric first, if no atom moves by more than 10⁻³ bohr
+  (the shift is printed): even 10⁻⁴ bohr of asymmetry would mix a higher state with lower ones. Optimisations and
+  transition-state searches keep the group of the start geometry: only the totally symmetric part of each step is used. In a relaxed
+  scan the group is that of all points, i.e. of a geometry in which the scanned coordinate has another value (one O–H bond of H₂O:
+  Cₛ; the dihedral angle of H₂O₂: C₂). Numerical derivatives of a polyatomic molecule are possible only if the state is the lowest
+  of all, because displaced geometries have less symmetry; for the same reason the estimate counts their determinants.
+- **Nearly symmetric geometries** (rounded coordinates), lowest state: the search uses the group that holds within 10⁻³ bohr. An energy
+  ends there if the small integrals between the representations change it by less than 10⁻¹⁰ E_h (second-order estimate, printed).
+  Otherwise, and for gradients and Hessians, the last iterations use all integrals in the group that holds exactly.
+- **Derivatives.** The one- and two-particle densities and transition densities come from the same intermediates as σ. A displacement
+  or an electric field changes the representation; each part of the response (H − E) cˣ = −(Hˣ − Eˣ) c is solved in its own
+  representation (only the linearly independent equations, as many as there are symmetry-adapted displacements), for the lowest
+  state by conjugate gradients, for a chosen higher state by MINRES (Paige and Saunders 1975).
+  A state that a displacement splits (Jahn–Teller effect) has no second derivatives: the job stops with an explanation. The test:
+  a partner of nearly the same energy (below 10⁻⁵ E_h) that contributes more than 20 E_h/bohr² to a second derivative; Jahn–Teller states gave 40
+  and more. The two components of a Π state in a linear molecule with rounded coordinates (Renner–Teller effect) contribute up to 5
+  and keep their Hessian. If their energies differ by less than about 10⁻¹⁰ E_h, it is that of the exactly linear molecule.
+
+**Verification** (`backend/tests/test_csf.cpp`; `psilab_csf_tests`, and `psilab_csf_long_tests` with the label `long`):
+
+- the energies of every representation against PySCF (`reference/pyscf_csf_reference.py` → `csf_reference.json`, orbitals
+  symmetrised there without PySCF's own symmetry module) within 10⁻⁹ E_h: 16 atoms and molecules of all eight groups, of T_d, D₃ₕ and C₃ᵥ, linear ones, singlets
+  to sextets, with RHF, UHF and ROHF references, in two orientations; the restricted determinant code gives the same values;
+- spin functions (S², orthonormality), random vectors (H C, S², diagonal elements, transition densities) against the determinant code,
+  and the numbers of CSFs against the Weyl–Paldus formula for every number of orbitals (up to 12), electrons and spin;
+- gradients, second derivatives and dipole moments of chosen higher states against differences of PySCF energies;
+- nearly symmetric and almost linear geometries, any orientation, electric fields, degenerate states, optimisations and scans with a
+  chosen representation, limits and error messages.
+
+References (every DOI checked at Crossref):
+
+```bibtex
+@article{Olsen_2014,
+	doi       = {10.1063/1.4884786},
+	title     = {A direct method to transform between expansions in the configuration state function and Slater determinant bases},
+	author    = {Olsen, Jeppe},
+	publisher = {AIP Publishing},
+	journal   = {The Journal of Chemical Physics},
+	year      = {2014},
+	volume    = {141},
+	issue     = {3},
+	pages     = {034112},
+	url       = {https://doi.org/10.1063/1.4884786}
+}
+
+@article{Fales_2020,
+	doi       = {10.1063/5.0005155},
+	title     = {Fast transformations between configuration state function and Slater determinant bases for direct configuration interaction},
+	author    = {Fales, B. Scott and Mart{\'\i}nez, Todd J.},
+	publisher = {AIP Publishing},
+	journal   = {The Journal of Chemical Physics},
+	year      = {2020},
+	volume    = {152},
+	issue     = {16},
+	pages     = {164111},
+	url       = {https://doi.org/10.1063/5.0005155}
+}
+
+@article{Olsen_1988,
+	doi       = {10.1063/1.455063},
+	title     = {Determinant based configuration interaction algorithms for complete and restricted configuration interaction spaces},
+	author    = {Olsen, Jeppe and Roos, Bj{\"o}rn O. and J{\o}rgensen, Poul and Jensen, Hans J{\o}rgen Aa.},
+	publisher = {AIP Publishing},
+	journal   = {The Journal of Chemical Physics},
+	year      = {1988},
+	volume    = {89},
+	issue     = {4},
+	pages     = {2185--2192},
+	url       = {https://doi.org/10.1063/1.455063}
+}
+
+@article{Paldus_1974,
+	doi       = {10.1063/1.1681883},
+	title     = {Group theoretical approach to the configuration interaction and perturbation theory calculations for atomic and molecular systems},
+	author    = {Paldus, Josef},
+	publisher = {AIP Publishing},
+	journal   = {The Journal of Chemical Physics},
+	year      = {1974},
+	volume    = {61},
+	issue     = {12},
+	pages     = {5321--5330},
+	url       = {https://doi.org/10.1063/1.1681883}
+}
+
+@article{Shavitt_1978,
+	doi       = {10.1002/qua.560140803},
+	title     = {Matrix element evaluation in the unitary group approach to the electron correlation problem},
+	author    = {Shavitt, Isaiah},
+	publisher = {Wiley},
+	journal   = {International Journal of Quantum Chemistry},
+	year      = {1978},
+	volume    = {14},
+	issue     = {S12},
+	pages     = {5--32},
+	url       = {https://doi.org/10.1002/qua.560140803}
+}
+
+@article{Pulay_1988,
+	doi       = {10.1063/1.454704},
+	title     = {{UHF} natural orbitals for defining and starting {MC-SCF} calculations},
+	author    = {Pulay, Peter and Hamilton, Tracy P.},
+	publisher = {AIP Publishing},
+	journal   = {The Journal of Chemical Physics},
+	year      = {1988},
+	volume    = {88},
+	issue     = {8},
+	pages     = {4926--4933},
+	url       = {https://doi.org/10.1063/1.454704}
+}
+
+@article{Mulliken_1955,
+	doi       = {10.1063/1.1740655},
+	title     = {Report on Notation for the Spectra of Polyatomic Molecules},
+	author    = {Mulliken, Robert S.},
+	publisher = {AIP Publishing},
+	journal   = {The Journal of Chemical Physics},
+	year      = {1955},
+	volume    = {23},
+	issue     = {11},
+	pages     = {1997--2011},
+	url       = {https://doi.org/10.1063/1.1740655}
+}
+
+@article{Davidson_1975,
+	doi       = {10.1016/0021-9991(75)90065-0},
+	title     = {The iterative calculation of a few of the lowest eigenvalues and corresponding eigenvectors of large real-symmetric matrices},
+	author    = {Davidson, Ernest R.},
+	publisher = {Elsevier},
+	journal   = {Journal of Computational Physics},
+	year      = {1975},
+	volume    = {17},
+	issue     = {1},
+	pages     = {87--94},
+	url       = {https://doi.org/10.1016/0021-9991(75)90065-0}
+}
+
+@article{Paige_1975,
+	doi       = {10.1137/0712047},
+	title     = {Solution of Sparse Indefinite Systems of Linear Equations},
+	author    = {Paige, C. C. and Saunders, M. A.},
+	publisher = {Society for Industrial and Applied Mathematics},
+	journal   = {SIAM Journal on Numerical Analysis},
+	year      = {1975},
+	volume    = {12},
+	issue     = {4},
+	pages     = {617--629},
+	url       = {https://doi.org/10.1137/0712047}
+}
+
+@book{Helgaker_2000,
+	doi       = {10.1002/9781119019572},
+	author    = {Helgaker, Trygve and J{\o}rgensen, Poul and Olsen, Jeppe},
+	title     = {Molecular Electronic-Structure Theory},
+	publisher = {Wiley},
+	address   = {Chichester},
+	isbn      = {9780471967552},
+	series    = {},
+	edition   = {1},
+	year      = {2000},
+	volume    = {},
+	pages     = {908},
+	biburl    = {https://doi.org/10.1002/9781119019572}
+}
+```
 
 ### Coupled cluster (version 4.0)
 
@@ -3245,8 +3477,10 @@ backend/src/             HeH+ in STO-nG: linalg, integrals, scf, fci, report
                          integrals: gto_integrals, gto_derivatives, mo_integrals
                          Hartree-Fock: rhf, rhf_derivatives; 15.0: scf_open (UHF, ROHF),
                            scf_open_derivatives, scf_open_hessian; 28.0: scf_stability
-                         Full-CI: ci; coupled cluster (closed shells): cc_closed_shell (CCSD, (T)),
-                           cc_general (CCSDT, CCSDTQ), cc_estimate, cc_gradient, cc_hessian
+                         Full-CI: ci (determinants); 29.0: full_ci (driver), csf_ci, csf_densities (configuration
+                           state functions), abelian_symmetry (point groups, orbitals), ci_davidson.h (solver)
+                         coupled cluster (closed shells): cc_closed_shell (CCSD, (T)), cc_general (CCSDT, CCSDTQ),
+                           cc_estimate, cc_gradient, cc_hessian
                          spin-orbital engine (15.0; MPn, CI, QCI, open-shell CC): so_engine, so_methods,
                            so_derivatives, uhf_correlated, open_shell_correlated
                          string-based methods (29.0; MP2-MP6, CI, QCI, CC up to six-fold excitations):
@@ -3438,7 +3672,9 @@ molecule and default to its own; `reference` (15.0) is `"RHF"`, `"UHF"` or `"ROH
 closed-shell singlets, UHF otherwise, ROHF for open-shell Full-CI). `hessian` (`"analytic"` or `"numerical"`)
 and `initialHessian` (`"auto"`, `"analytic"` or `"model"`) are those of 10.0. `optHessian` (15.0) is
 `"auto"`, `"calcfc"`, `"calcall"` or `"recalcfc"`, `recalcFC` the N of `"recalcfc"`, also for `tsHessian`;
-`optAlgorithm` `"rfo"` or `"gediis"`. `scfStability` (28.0) is `"check"`, `"follow"` or `"off"`.
+`optAlgorithm` `"rfo"` or `"gediis"`. `scfStability` (28.0) is `"check"`, `"follow"` or `"off"`. For Full-CI (29.0) `fciIrrep` is
+`"auto"` (default) or a representation (`"A1"`, `"B1u"`, `"A'"` …) and `fciAlgorithm` `"csf"` (default) or `"determinants"`; the
+result repeats them only if they are given.
 
 #### Output JSON
 
@@ -3481,7 +3717,9 @@ For general molecules the output is
   "estimate": {"basisFunctions","uniqueIntegrals","integralMemoryMB","integralsStored",
                "threads","rhfSeconds","totalSeconds","longCalculation",
                "fci": {"orbitals","alphaElectrons","betaElectrons","alphaStrings","betaStrings",
-                       "determinants","memoryMB","seconds","feasible","reason"} | null,
+                       "determinants","memoryMB","seconds","feasible","reason",
+                       "csfs","group","largestDeterminants",                     // 29.0, not for "determinants"
+                       "representations":[{"name","determinants","csfs"}]} | null,
                "coupledCluster": {"method","engine","occupied","virtuals","amplitudes","memoryMB",
                        "ladderIntegralsStored","iterations","iterationSeconds","triplesSeconds",
                        "seconds","feasible","reason"} | null},
@@ -3498,7 +3736,13 @@ For general molecules the output is
              "hfWeight","orbitals","alphaElectrons","betaElectrons","alphaStrings","betaStrings",
              "determinants","naturalOccupations","transformSeconds","ciSeconds",
              "leadingDeterminants":[{"coefficient","alpha":[MOs],"beta":[MOs],"excitation"}],
-             "history":[{"iteration","totalEnergy","residual","subspace"}]} | null,
+             "history":[{"iteration","totalEnergy","residual","subspace"}],
+             "algorithm","residualTolerance","energyTolerance",                  // 29.0
+             // 29.0, not for "determinants" without "fciIrrep" ("representations" is empty for "determinants"):
+             "representation","representationChosen","group","pointGroup","axes","linearSpecies" | null,"asymmetry",
+             "representations":[{"name","determinants","csfs","searched","converged","excluded","degenerate",
+                                 "iterations","energy" | null}],
+             "ciOrbitals":[{"representation","occupation","energy","scfOrbital" | null}],"naturalUHF"} | null,
   "coupledCluster": {"method","engine","converged","iterations","occupied","virtuals",
              "referenceEnergy","correlationEnergy","ccEnergy","triplesCorrection" | null,
              "totalEnergy","t1Diagnostic","amplitudeCounts":[by rank],"amplitudeNorms":[by rank],
@@ -3523,7 +3767,8 @@ Version 5.0 adds (`null` where the job has no such step):
           "estimate": {"steps":[{"name","method","basis","how","analytic","evaluations",
                                  "evaluationKind":"steps"|"gradients"|"energies"|"Hessians",
                                  "seconds","memoryMB"}],
-                       "totalSeconds","memoryMB","longCalculation","refusal","warnings","notes"},
+                       "totalSeconds","memoryMB","longCalculation","refusal","warnings","notes",
+                       "fciGroup","fciRepresentations"},   // 29.0, Full-CI only: what "fciIrrep" can choose in this job
           "initialGeometry","finalGeometry",           // {"atoms","R","R1","R2","angle"}, bohr, deg
           "finalEnergy","finalEnergyLabel",            // e.g. -76.33, "CCSD(T)/aug-cc-pVTZ"
           "singlePointMethod","singlePointBasis"},
@@ -3911,7 +4156,7 @@ XcodeGen project spec in `xcode/project.yml`; the unit tests are in `app/PsiLabT
   `-psilabOrbital`, `-psilabOrbitalSet`, `-psilabOrbitalView`, `-psilabIsovalue`,
   `-psilabAutoRun`, `-psilabPlaySteps`, `-psilabStructure`, `-psilabStructureName` and
   `-psilabSaveOptimized`, `-psilabHessian` and `-psilabInitialHessian`, `-psilabCharge`,
-  `-psilabMultiplicity`, `-psilabReference`, `-psilabOptHessian`, `-psilabRecalcFC` and `-psilabGEDIIS`,
+  `-psilabMultiplicity`, `-psilabReference`, `-psilabFCIIrrep`, `-psilabFCIAlgorithm`, `-psilabOptHessian`, `-psilabRecalcFC` and `-psilabGEDIIS`,
   `-psilabCalculation nuclear` with `-psilabNuclearNs1`, `-psilabNuclearNp`, `-psilabNuclearJmax`,
   `-psilabNuclearLevels`, `-psilabNuclearSolver` and others of this prefix, `-psilabExact`,
   `-psilabShell` and `-psilabPhi`, (13.0) `-psilabOpenOutput` (opens an output file at launch,

@@ -20,6 +20,7 @@
 #include "psilab/cc_gradient.h"
 #include "psilab/ci.h"
 #include "psilab/correlated_gradient.h"
+#include "psilab/full_ci.h"
 #include "psilab/molecule.h"
 #include "psilab/rhf.h"
 #include "psilab/scf_stability.h"
@@ -49,6 +50,7 @@ struct ElectronicOptions {
     // displaced geometries of numerical derivatives and the steps of optimisations), "check" or
     // "follow"; the jobs set it for the calculations whose energies they report.
     std::string scf_stability = "off";
+    FCISettings full_ci;  // 29.0: code and representation of Full-CI (full_ci.h)
 };
 
 // Callbacks for progress and for the text output (each may be empty).

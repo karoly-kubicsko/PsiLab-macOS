@@ -40,6 +40,7 @@
 
 #include "psilab/basis.h"
 #include "psilab/correlated_hessian.h"
+#include "psilab/csf_ci.h"
 #include "psilab/linalg.h"
 #include "psilab/mo_integrals.h"
 #include "psilab/molecule.h"
@@ -101,6 +102,13 @@ CorrelatedHessianResult open_shell_fci_hessian(const Molecule& mol, const BasisS
                                                const MOIntegrals& mo, const std::vector<double>& c,
                                                double electronic_energy, int threads = 0, double memory_mb = 1024.0,
                                                double fci_memory_mb = 4096.0, bool dipoles = true);
+// 29.0: the same with the vector of either Full-CI code (csf_ci.h); Jahn-Teller states: as fci_hessian (correlated_hessian.h).
+// scf.C may be any set of orthonormal orbitals (e.g. UHF natural orbitals); only P, H, n_alpha and n_beta of `scf` are used besides.
+OpenShellGradient open_shell_fci_gradient(const Molecule& mol, const BasisSet& basis, const RHFResult& scf,
+                                          const MOIntegrals& mo, const FCIDerivatives& ci, int threads, double memory_mb);
+CorrelatedHessianResult open_shell_fci_hessian(const Molecule& mol, const BasisSet& basis, const RHFResult& scf,
+                                               const MOIntegrals& mo, const FCIDerivatives& ci, int threads, double memory_mb,
+                                               bool dipoles);
 double open_shell_fci_gradient_bytes(int n_alpha, int n_beta, int n_mo, int n_basis);
 double open_shell_fci_hessian_bytes(int n_alpha, int n_beta, int n_mo, int n_basis, int n_atoms);
 

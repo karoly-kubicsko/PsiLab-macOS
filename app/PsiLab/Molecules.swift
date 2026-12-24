@@ -151,9 +151,9 @@ nonisolated enum MoleculeChoice: String, CaseIterable, Identifiable, Sendable {
         case .heh: return "2 electrons, X ^1Σ^+, closed shell, R = 0.7743 Å (1.4632 bohr); STO-nG (Szabo–Ostlund, HF and Full-CI) or a Gaussian basis set (all methods and jobs; 15.0 also STO-nG)"
         case .h2: return "2 electrons, X ^1Σ_g^+, closed shell, R = 0.7414 Å (1.40 bohr)"
         case .lih: return "4 electrons, X ^1Σ^+, closed shell, R = 1.5949 Å (3.01 bohr)"
-        case .h2o: return "10 electrons, X ^1A_1, closed shell, C_{2v}, R(O–H) = 0.9572 Å (1.81 bohr), ∠HOH = 104.52° (Full-CI impossible)"
-        case .h2o2: return "18 electrons, X ^1A, closed shell, C_2, R(O–O) = 1.4556 Å (2.75 bohr), R(O–H) = 0.9670 Å (1.83 bohr), ∠OOH = 102.32°, D(HOOH) = 113.70° (Full-CI impossible)"
-        case .nh3: return "10 electrons, X ^1A_1, closed shell, C_{3v}, R(N–H) = 1.012 Å (1.91 bohr), ∠HNH = 106.7° (Full-CI impossible)"
+        case .h2o: return "10 electrons, X ^1A_1, closed shell, C_{2v}, R(O–H) = 0.9572 Å (1.81 bohr), ∠HOH = 104.52°"
+        case .h2o2: return "18 electrons, X ^1A, closed shell, C_2, R(O–O) = 1.4556 Å (2.75 bohr), R(O–H) = 0.9670 Å (1.83 bohr), ∠OOH = 102.32°, D(HOOH) = 113.70°"
+        case .nh3: return "10 electrons, X ^1A_1, closed shell, C_{3v}, R(N–H) = 1.012 Å (1.91 bohr), ∠HNH = 106.7°"
         case .custom: return "A molecule from a structure file: .xyz (Å; the comment line is its name, LaTeX allowed) or Gaussian input (.gjf, .com)"
         case .preset: return "An atom or a molecule with a fixed geometry"
         }

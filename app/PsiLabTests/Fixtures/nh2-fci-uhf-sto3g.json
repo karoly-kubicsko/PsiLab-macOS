@@ -1,0 +1,1361 @@
+{
+  "basis": {
+    "atoms": [
+      {
+        "basis": "STO-3G",
+        "contraction": "[2s1p]",
+        "ecp": null,
+        "ecpElectrons": 0,
+        "functions": 5,
+        "primitives": "(6s3p)",
+        "symbol": "N"
+      },
+      {
+        "basis": "STO-3G",
+        "contraction": "[1s]",
+        "ecp": null,
+        "ecpElectrons": 0,
+        "functions": 1,
+        "primitives": "(3s)",
+        "symbol": "H"
+      },
+      {
+        "basis": "STO-3G",
+        "contraction": "[1s]",
+        "ecp": null,
+        "ecpElectrons": 0,
+        "functions": 1,
+        "primitives": "(3s)",
+        "symbol": "H"
+      }
+    ],
+    "cartesianD": false,
+    "functionTypes": "spherical harmonics (5D, 7F)",
+    "functions": 7,
+    "maxL": 1,
+    "name": "STO-3G",
+    "shells": 5
+  },
+  "correlated": null,
+  "coupledCluster": null,
+  "error": null,
+  "estimate": {
+    "basisFunctions": 7,
+    "correlated": null,
+    "coupledCluster": null,
+    "fci": {
+      "alphaElectrons": 5,
+      "alphaStrings": 21.0,
+      "betaElectrons": 4,
+      "betaStrings": 35.0,
+      "csfs": 490.0,
+      "determinants": 735.0,
+      "feasible": true,
+      "group": "C2v",
+      "largestDeterminants": 196.0,
+      "memoryMB": 0.127105712890625,
+      "orbitals": 7,
+      "reason": null,
+      "representations": [
+        {
+          "csfs": 144.0,
+          "determinants": 196.0,
+          "name": "A1"
+        },
+        {
+          "csfs": 104.0,
+          "determinants": 176.0,
+          "name": "A2"
+        },
+        {
+          "csfs": 106.0,
+          "determinants": 169.0,
+          "name": "B1"
+        },
+        {
+          "csfs": 136.0,
+          "determinants": 194.0,
+          "name": "B2"
+        }
+      ],
+      "seconds": 0.00204707542
+    },
+    "integralMemoryMB": 0.0030975341796875,
+    "integralsStored": true,
+    "longCalculation": false,
+    "rhfSeconds": 0.00041303721,
+    "stabilitySeconds": 4.262999999999999e-05,
+    "threads": 1,
+    "totalSeconds": 0.0024601126299999996,
+    "uniqueIntegrals": 406
+  },
+  "fci": null,
+  "frequencies": null,
+  "fullCI": {
+    "S2": 0.75,
+    "algorithm": "csf",
+    "alphaElectrons": 5,
+    "alphaStrings": 21,
+    "asymmetry": 0.0,
+    "axes": "x = (0, -1, 0), y = (1, 0, 0), z = (0, 0, 1)",
+    "betaElectrons": 4,
+    "betaStrings": 35,
+    "ciOrbitals": [
+      {
+        "energy": -15.317412202862045,
+        "occupation": 2.0000000000000053,
+        "representation": "A1",
+        "scfOrbital": 1
+      },
+      {
+        "energy": -0.495683385869227,
+        "occupation": 2.0000000000000027,
+        "representation": "A1",
+        "scfOrbital": null
+      },
+      {
+        "energy": -0.5399118816941099,
+        "occupation": 1.9972098612310472,
+        "representation": "B2",
+        "scfOrbital": 3
+      },
+      {
+        "energy": -0.868167231345745,
+        "occupation": 1.9958139368546577,
+        "representation": "A1",
+        "scfOrbital": null
+      },
+      {
+        "energy": -0.052382068595615366,
+        "occupation": 1.0000000000000009,
+        "representation": "B1",
+        "scfOrbital": 4
+      },
+      {
+        "energy": 0.5002930624402314,
+        "occupation": 0.004186063145341276,
+        "representation": "A1",
+        "scfOrbital": 6
+      },
+      {
+        "energy": 0.6246943933362138,
+        "occupation": 0.0027901387689505605,
+        "representation": "B2",
+        "scfOrbital": 7
+      }
+    ],
+    "ciSeconds": 0.085401935,
+    "converged": true,
+    "correlationEnergy": -0.057250235313858866,
+    "csfs": 490.0,
+    "determinants": 735,
+    "electronicEnergy": -61.68777841301628,
+    "energyTolerance": 1e-12,
+    "group": "C2v",
+    "hfWeight": 0.9579548913299338,
+    "history": [
+      {
+        "iteration": 1,
+        "residual": 0.30235772500702945,
+        "subspace": 1,
+        "totalEnergy": -54.81839318595753
+      },
+      {
+        "iteration": 2,
+        "residual": 0.09381730281846204,
+        "subspace": 2,
+        "totalEnergy": -54.87336929160405
+      },
+      {
+        "iteration": 3,
+        "residual": 0.028770672167926392,
+        "subspace": 3,
+        "totalEnergy": -54.878079216926494
+      },
+      {
+        "iteration": 4,
+        "residual": 0.008629415459146902,
+        "subspace": 4,
+        "totalEnergy": -54.878551198195325
+      },
+      {
+        "iteration": 5,
+        "residual": 0.0028224913086392542,
+        "subspace": 5,
+        "totalEnergy": -54.87860515334434
+      },
+      {
+        "iteration": 6,
+        "residual": 0.0006763484536822775,
+        "subspace": 6,
+        "totalEnergy": -54.8786084347517
+      },
+      {
+        "iteration": 7,
+        "residual": 0.0002013298337014644,
+        "subspace": 7,
+        "totalEnergy": -54.87860865845224
+      },
+      {
+        "iteration": 8,
+        "residual": 7.424570583998929e-05,
+        "subspace": 8,
+        "totalEnergy": -54.878608687683084
+      },
+      {
+        "iteration": 9,
+        "residual": 2.162233296841084e-05,
+        "subspace": 9,
+        "totalEnergy": -54.87860869059351
+      },
+      {
+        "iteration": 10,
+        "residual": 5.2918508080963495e-06,
+        "subspace": 10,
+        "totalEnergy": -54.87860869079685
+      },
+      {
+        "iteration": 11,
+        "residual": 1.275943219494027e-06,
+        "subspace": 2,
+        "totalEnergy": -54.87860869080704
+      },
+      {
+        "iteration": 12,
+        "residual": 3.8535916079819745e-07,
+        "subspace": 3,
+        "totalEnergy": -54.87860869080791
+      },
+      {
+        "iteration": 13,
+        "residual": 9.423316125669967e-08,
+        "subspace": 4,
+        "totalEnergy": -54.878608690807965
+      },
+      {
+        "iteration": 14,
+        "residual": 3.667934675069753e-08,
+        "subspace": 5,
+        "totalEnergy": -54.878608690807965
+      },
+      {
+        "iteration": 15,
+        "residual": 1.333582216986686e-08,
+        "subspace": 6,
+        "totalEnergy": -54.878608690807965
+      },
+      {
+        "iteration": 16,
+        "residual": 4.619509467240502e-09,
+        "subspace": 7,
+        "totalEnergy": -54.878608690807965
+      }
+    ],
+    "iterations": 16,
+    "leadingDeterminants": [
+      {
+        "alpha": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "beta": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "coefficient": 0.9776260274847212,
+        "excitation": 0
+      },
+      {
+        "alpha": [
+          1,
+          2,
+          4,
+          5,
+          7
+        ],
+        "beta": [
+          1,
+          2,
+          4,
+          7
+        ],
+        "coefficient": 0.08332517136710446,
+        "excitation": 2
+      },
+      {
+        "alpha": [
+          1,
+          2,
+          3,
+          5,
+          6
+        ],
+        "beta": [
+          1,
+          2,
+          3,
+          6
+        ],
+        "coefficient": 0.07721461569404044,
+        "excitation": 2
+      },
+      {
+        "alpha": [
+          1,
+          2,
+          4,
+          5,
+          6
+        ],
+        "beta": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "coefficient": 0.06031219018057172,
+        "excitation": 2
+      },
+      {
+        "alpha": [
+          1,
+          2,
+          4,
+          5,
+          7
+        ],
+        "beta": [
+          1,
+          2,
+          3,
+          6
+        ],
+        "coefficient": -0.05828788791581301,
+        "excitation": 2
+      },
+      {
+        "alpha": [
+          1,
+          2,
+          3,
+          5,
+          6
+        ],
+        "beta": [
+          1,
+          2,
+          4,
+          7
+        ],
+        "coefficient": -0.05638993134138403,
+        "excitation": 2
+      },
+      {
+        "alpha": [
+          1,
+          2,
+          3,
+          4,
+          6
+        ],
+        "beta": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "coefficient": -0.05512324373312831,
+        "excitation": 2
+      },
+      {
+        "alpha": [
+          1,
+          2,
+          4,
+          5,
+          6
+        ],
+        "beta": [
+          1,
+          2,
+          3,
+          7
+        ],
+        "coefficient": -0.04632180213946082,
+        "excitation": 2
+      },
+      {
+        "alpha": [
+          1,
+          3,
+          4,
+          5,
+          7
+        ],
+        "beta": [
+          1,
+          3,
+          4,
+          7
+        ],
+        "coefficient": 0.04576693838832609,
+        "excitation": 2
+      },
+      {
+        "alpha": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "beta": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "coefficient": -0.04550770908643893,
+        "excitation": 2
+      }
+    ],
+    "linearSpecies": null,
+    "naturalOccupations": [
+      1.9999970156304718,
+      1.9950935589912537,
+      1.9631044798140773,
+      1.9608007123922588,
+      0.9999999999999992,
+      0.04338689307688348,
+      0.03761734009505324
+    ],
+    "naturalUHF": true,
+    "orbitals": 7,
+    "pointGroup": "C2v",
+    "representation": "B1",
+    "representationChosen": false,
+    "representations": [
+      {
+        "converged": false,
+        "csfs": 144.0,
+        "degenerate": false,
+        "determinants": 196.0,
+        "energy": -54.781397151043734,
+        "excluded": true,
+        "iterations": 7,
+        "name": "A1",
+        "searched": true
+      },
+      {
+        "converged": false,
+        "csfs": 104.0,
+        "degenerate": false,
+        "determinants": 176.0,
+        "energy": -54.38336996910931,
+        "excluded": true,
+        "iterations": 5,
+        "name": "A2",
+        "searched": true
+      },
+      {
+        "converged": true,
+        "csfs": 106.0,
+        "degenerate": false,
+        "determinants": 169.0,
+        "energy": -54.878608690807965,
+        "excluded": false,
+        "iterations": 16,
+        "name": "B1",
+        "searched": true
+      },
+      {
+        "converged": false,
+        "csfs": 136.0,
+        "degenerate": false,
+        "determinants": 194.0,
+        "energy": -54.549024282796054,
+        "excluded": true,
+        "iterations": 3,
+        "name": "B2",
+        "searched": true
+      }
+    ],
+    "residualTolerance": 1e-08,
+    "spin": 0.5,
+    "totalEnergy": -54.878608690807965,
+    "transformSeconds": 0.00238337
+  },
+  "hf": null,
+  "input": {
+    "R": 2.14373583370229,
+    "ROO": null,
+    "angle": 104.52,
+    "atoms": [
+      {
+        "Z": 7,
+        "symbol": "N",
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      {
+        "Z": 1,
+        "symbol": "H",
+        "x": 0.95,
+        "y": 0.0,
+        "z": 0.62
+      },
+      {
+        "Z": 1,
+        "symbol": "H",
+        "x": -0.95,
+        "y": 0.0,
+        "z": 0.62
+      }
+    ],
+    "basis": "STO-3G",
+    "basisDirectory": "basis",
+    "charge": 0,
+    "dihedral": null,
+    "eigenTest": true,
+    "energyConvergence": 1e-10,
+    "estimateOnly": false,
+    "fciMemoryMB": 4096.0,
+    "gradientConvergence": 1e-07,
+    "hessian": "analytic",
+    "initialHessian": "auto",
+    "job": "energy",
+    "maxSteps": 50,
+    "memoryMB": 1024.0,
+    "method": "FCI",
+    "molecule": "custom",
+    "multiplicity": 2,
+    "optAlgorithm": "rfo",
+    "optConvergence": "normal",
+    "optHessian": "auto",
+    "pressure": 101325.0,
+    "printLevel": 2,
+    "recalcFC": 0,
+    "reference": "UHF",
+    "scan": null,
+    "scanStart": null,
+    "scfMaxIter": 100,
+    "scfStability": "check",
+    "spBasis": "",
+    "spMethod": "",
+    "temperature": 298.15,
+    "threads": 1,
+    "title": "",
+    "tsHessian": "calcfc"
+  },
+  "job": {
+    "completed": true,
+    "estimate": {
+      "fciGroup": "C2v",
+      "fciRepresentations": [
+        "A1",
+        "A2",
+        "B1",
+        "B2"
+      ],
+      "longCalculation": false,
+      "memoryMB": 0.0,
+      "notes": [
+        "SCF stability check (scf_stability = check; off skips it): lowest orbital-Hessian eigenvalues after the reported SCF — less than a second"
+      ],
+      "refusal": null,
+      "stabilitySeconds": 4.262999999999999e-05,
+      "steps": [
+        {
+          "analytic": true,
+          "basis": "STO-3G",
+          "evaluationKind": "energies",
+          "evaluations": 1,
+          "how": "single point",
+          "memoryMB": 0.0,
+          "method": "FCI",
+          "name": "Energy",
+          "seconds": 0.0024601126299999996
+        }
+      ],
+      "totalSeconds": 0.0025027426299999997,
+      "warnings": []
+    },
+    "finalEnergy": -54.878608690807965,
+    "finalEnergyLabel": "Full-CI/STO-3G",
+    "finalGeometry": {
+      "R": null,
+      "angle": null,
+      "atoms": [
+        {
+          "Z": 7,
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "symbol": "N"
+        },
+        {
+          "Z": 1,
+          "position": [
+            1.7952398183944815,
+            0.0,
+            1.1716301972679775
+          ],
+          "symbol": "H"
+        },
+        {
+          "Z": 1,
+          "position": [
+            -1.7952398183944815,
+            0.0,
+            1.1716301972679775
+          ],
+          "symbol": "H"
+        }
+      ]
+    },
+    "initialGeometry": {
+      "R": null,
+      "angle": null,
+      "atoms": [
+        {
+          "Z": 7,
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "symbol": "N"
+        },
+        {
+          "Z": 1,
+          "position": [
+            1.7952398183944815,
+            0.0,
+            1.1716301972679775
+          ],
+          "symbol": "H"
+        },
+        {
+          "Z": 1,
+          "position": [
+            -1.7952398183944815,
+            0.0,
+            1.1716301972679775
+          ],
+          "symbol": "H"
+        }
+      ]
+    },
+    "message": null,
+    "seconds": 0.091903663,
+    "singlePointBasis": null,
+    "singlePointMethod": null,
+    "termination": "normal",
+    "title": "Energy",
+    "type": "energy",
+    "warnings": []
+  },
+  "molecule": {
+    "R": 2.14373583370229,
+    "ROO": null,
+    "angle": null,
+    "atoms": [
+      {
+        "Z": 7,
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "symbol": "N"
+      },
+      {
+        "Z": 1,
+        "position": [
+          1.7952398183944815,
+          0.0,
+          1.1716301972679775
+        ],
+        "symbol": "H"
+      },
+      {
+        "Z": 1,
+        "position": [
+          -1.7952398183944815,
+          0.0,
+          1.1716301972679775
+        ],
+        "symbol": "H"
+      }
+    ],
+    "charge": 0,
+    "coreElectrons": 0,
+    "custom": true,
+    "dihedral": null,
+    "electrons": 9,
+    "formula": "H2N",
+    "multiplicity": 2,
+    "name": "custom",
+    "nuclearRepulsion": 6.809169722208313,
+    "preset": null,
+    "reference": "UHF",
+    "title": ""
+  },
+  "notes": [],
+  "optimization": null,
+  "orbitals": {
+    "atoms": [
+      {
+        "Z": 7,
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "symbol": "N"
+      },
+      {
+        "Z": 1,
+        "position": [
+          1.7952398183944815,
+          0.0,
+          1.1716301972679775
+        ],
+        "symbol": "H"
+      },
+      {
+        "Z": 1,
+        "position": [
+          -1.7952398183944815,
+          0.0,
+          1.1716301972679775
+        ],
+        "symbol": "H"
+      }
+    ],
+    "basis": "STO-3G",
+    "functions": 7,
+    "sets": [
+      {
+        "coefficients": [
+          [
+            -0.99376572181123,
+            -0.027631995694735234,
+            1.1100936704028213e-16,
+            -0.0042177187249579084,
+            -4.522606690215664e-16,
+            0.005985875306730545,
+            0.005985875306730337
+          ],
+          [
+            0.2358025004626765,
+            -0.8608523644297477,
+            1.4854040362388128e-16,
+            -0.11970792985876708,
+            2.0965595632430708e-16,
+            -0.15274764643663793,
+            -0.1527476464366392
+          ],
+          [
+            3.45058653367961e-16,
+            -1.3804599875993663e-15,
+            1.4403641545966332e-15,
+            2.5797524435918873e-15,
+            0.6059379587077534,
+            0.4168279676255154,
+            -0.41682796762551216
+          ],
+          [
+            1.127413347058055e-15,
+            -5.639600954087833e-15,
+            0.9999999999999998,
+            9.974704062466614e-15,
+            -1.088132452522318e-15,
+            2.6387166052665003e-15,
+            3.7351911376695815e-15
+          ],
+          [
+            -0.09450887855598783,
+            0.4781932200286708,
+            1.1829918907757266e-14,
+            -0.8014803193816604,
+            2.2495648574897532e-15,
+            -0.2713200911969023,
+            -0.27132009119690526
+          ],
+          [
+            0.1280081358709522,
+            -0.8007740879697312,
+            4.978802287430363e-17,
+            -0.6922606474018871,
+            -1.8009028209699905e-15,
+            0.7955091558722103,
+            0.7955091558722083
+          ],
+          [
+            -5.942160775412976e-17,
+            -9.032690818034115e-17,
+            9.60080298502688e-17,
+            -2.783776826022373e-16,
+            0.9868536936715392,
+            -0.7785132400626765,
+            0.7785132400626766
+          ]
+        ],
+        "kind": "canonical",
+        "orbitals": [
+          {
+            "energy": -15.333658413405246,
+            "label": "HOMO-4",
+            "number": 1,
+            "occupation": 1.0
+          },
+          {
+            "energy": -1.0669438615253002,
+            "label": "HOMO-3",
+            "number": 2,
+            "occupation": 1.0
+          },
+          {
+            "energy": -0.5511807632208289,
+            "label": "HOMO-2",
+            "number": 3,
+            "occupation": 1.0
+          },
+          {
+            "energy": -0.43969327880297426,
+            "label": "HOMO-1",
+            "number": 4,
+            "occupation": 1.0
+          },
+          {
+            "energy": -0.3962681619125409,
+            "label": "HOMO",
+            "number": 5,
+            "occupation": 1.0
+          },
+          {
+            "energy": 0.4832192810960111,
+            "label": "LUMO",
+            "number": 6,
+            "occupation": 0.0
+          },
+          {
+            "energy": 0.6120349458819746,
+            "label": "LUMO+1",
+            "number": 7,
+            "occupation": 0.0
+          }
+        ],
+        "spin": "alpha",
+        "title": "UHF canonical alpha orbitals"
+      },
+      {
+        "coefficients": [
+          [
+            -0.9944760890696255,
+            -0.024608079384920628,
+            1.032188752231212e-16,
+            -0.003844250219671247,
+            -3.3294810391753504e-16,
+            0.0053573004841986765,
+            0.00535730048419833
+          ],
+          [
+            0.21580340926466912,
+            -0.7592590874893685,
+            -4.6608770281509785e-17,
+            -0.11244808264477546,
+            8.147783392627536e-16,
+            -0.23524294282036856,
+            -0.23524294282037062
+          ],
+          [
+            -3.9953853004184305e-16,
+            2.205970651533564e-15,
+            -1.5947582637111376e-16,
+            -3.439631548210428e-15,
+            -0.5305795379548307,
+            -0.47378029590754683,
+            0.47378029590754156
+          ],
+          [
+            -0.11398281819618364,
+            0.5648301742979752,
+            -1.1639297674640853e-16,
+            -0.7647582153014371,
+            2.844982256093863e-15,
+            -0.2905734943273237,
+            -0.2905734943273279
+          ],
+          [
+            3.223783646404954e-17,
+            -8.436955460919262e-17,
+            0.9999999999999996,
+            2.787801289678652e-17,
+            -1.0519141282044454e-16,
+            -5.034602818607888e-17,
+            7.931589125509944e-17
+          ],
+          [
+            0.14122766733574293,
+            -0.8459463167789197,
+            2.4514689415068627e-17,
+            -0.7337770822930115,
+            -3.1939063259834024e-15,
+            0.768125110081604,
+            0.7681251100816003
+          ],
+          [
+            -1.804860756778582e-16,
+            1.2218874607051938e-15,
+            1.3912201396286486e-16,
+            1.0738863409849767e-15,
+            -1.0293329764559767,
+            0.7452252349172448,
+            -0.745225234917247
+          ]
+        ],
+        "kind": "canonical",
+        "orbitals": [
+          {
+            "energy": -15.304985327276917,
+            "label": "HOMO-3",
+            "number": 1,
+            "occupation": 1.0
+          },
+          {
+            "energy": -0.9229489615735417,
+            "label": "HOMO-2",
+            "number": 2,
+            "occupation": 1.0
+          },
+          {
+            "energy": -0.531901504944265,
+            "label": "HOMO-1",
+            "number": 3,
+            "occupation": 1.0
+          },
+          {
+            "energy": -0.34347345622792214,
+            "label": "HOMO",
+            "number": 4,
+            "occupation": 1.0
+          },
+          {
+            "energy": 0.33492914161174364,
+            "label": "LUMO",
+            "number": 5,
+            "occupation": 0.0
+          },
+          {
+            "energy": 0.5231193855519133,
+            "label": "LUMO+1",
+            "number": 6,
+            "occupation": 0.0
+          },
+          {
+            "energy": 0.6406123455673256,
+            "label": "LUMO+2",
+            "number": 7,
+            "occupation": 0.0
+          }
+        ],
+        "spin": "beta",
+        "title": "UHF canonical beta orbitals"
+      },
+      {
+        "coefficients": [
+          [
+            0.9998458481587557,
+            0.0024396121183820913,
+            -1.0812837353607453e-15,
+            0.011900374376286677,
+            7.08800967533058e-16,
+            -0.005583084647584475,
+            -0.005583084647584647
+          ],
+          [
+            -0.21890672386933727,
+            0.9684921452727311,
+            -3.123765519104246e-16,
+            -0.39224240554952894,
+            4.574943124197937e-16,
+            -0.03401211787690949,
+            -0.034012117876908665
+          ],
+          [
+            -0.056734763421363965,
+            0.09311339857947767,
+            9.636075409251525e-16,
+            0.675596138003807,
+            9.419070416462755e-17,
+            0.34967097122355273,
+            0.3496709712235527
+          ],
+          [
+            7.40213437630163e-16,
+            -2.1449124384932842e-16,
+            -2.7016008819413234e-16,
+            -4.459476661875607e-17,
+            0.5677193414258633,
+            0.44632223285841,
+            -0.44632223285840955
+          ],
+          [
+            6.093596886827863e-16,
+            -5.101526344338298e-16,
+            0.9999999999999998,
+            8.117703353184218e-16,
+            -2.0202810358726874e-16,
+            -1.155146007775898e-16,
+            5.218134151206894e-17
+          ],
+          [
+            -0.13289256123097903,
+            0.8155275127291647,
+            2.6969815179346576e-16,
+            0.7249258021428712,
+            1.9079044320223665e-15,
+            -0.7786907602159259,
+            -0.7786907602159228
+          ],
+          [
+            4.3252712776196e-18,
+            1.7475424803752871e-15,
+            -4.820352661901526e-17,
+            1.1696443705216122e-15,
+            1.0093244135990476,
+            -0.7619874565922913,
+            0.7619874565922884
+          ]
+        ],
+        "kind": "natural",
+        "orbitals": [
+          {
+            "energy": null,
+            "label": "",
+            "number": 1,
+            "occupation": 1.9999970156304718
+          },
+          {
+            "energy": null,
+            "label": "",
+            "number": 2,
+            "occupation": 1.9950935589912537
+          },
+          {
+            "energy": null,
+            "label": "",
+            "number": 3,
+            "occupation": 1.9631044798140773
+          },
+          {
+            "energy": null,
+            "label": "",
+            "number": 4,
+            "occupation": 1.9608007123922588
+          },
+          {
+            "energy": null,
+            "label": "",
+            "number": 5,
+            "occupation": 0.9999999999999992
+          },
+          {
+            "energy": null,
+            "label": "",
+            "number": 6,
+            "occupation": 0.04338689307688348
+          },
+          {
+            "energy": null,
+            "label": "",
+            "number": 7,
+            "occupation": 0.03761734009505324
+          }
+        ],
+        "title": "Full-CI natural orbitals"
+      }
+    ],
+    "shells": [
+      {
+        "atom": 0,
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "coefficients": [
+          3.45488072552734,
+          3.3414102255928912,
+          1.0413716180330983
+        ],
+        "exponents": [
+          99.10616896,
+          18.05231239,
+          4.885660238
+        ],
+        "first": 0,
+        "l": 0,
+        "pure": true
+      },
+      {
+        "atom": 0,
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "coefficients": [
+          -0.19316386094714746,
+          0.25837226904664534,
+          0.19499740571503218
+        ],
+        "exponents": [
+          3.780455879,
+          0.8784966449,
+          0.2857143744
+        ],
+        "first": 1,
+        "l": 0,
+        "pure": true
+      },
+      {
+        "atom": 0,
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "coefficients": [
+          1.1715525015782533,
+          0.7367036516360906,
+          0.11670623573784111
+        ],
+        "exponents": [
+          3.780455879,
+          0.8784966449,
+          0.2857143744
+        ],
+        "first": 2,
+        "l": 1,
+        "pure": true
+      },
+      {
+        "atom": 1,
+        "center": [
+          1.7952398183944815,
+          0.0,
+          1.1716301972679775
+        ],
+        "coefficients": [
+          0.2769343550790519,
+          0.26783885160947885,
+          0.08347367112984119
+        ],
+        "exponents": [
+          3.425250914,
+          0.6239137298,
+          0.168855404
+        ],
+        "first": 5,
+        "l": 0,
+        "pure": true
+      },
+      {
+        "atom": 2,
+        "center": [
+          -1.7952398183944815,
+          0.0,
+          1.1716301972679775
+        ],
+        "coefficients": [
+          0.2769343550790519,
+          0.26783885160947885,
+          0.08347367112984119
+        ],
+        "exponents": [
+          3.425250914,
+          0.6239137298,
+          0.168855404
+        ],
+        "first": 6,
+        "l": 0,
+        "pure": true
+      }
+    ]
+  },
+  "output": "========================================================================================\n                                       ΨLab 29.0\n  Hartree–Fock (RHF, UHF, ROHF), Møller–Plesset, CI, QCI, coupled cluster and Full-CI\n========================================================================================\n  Program      ΨLab 29.0 (C++17 backend; integrals, SCF, CC, CI, derivatives)\n  Started      2026-12-24 14:29:04\n  Job          Energy (energy)\n  Threads      1\n  Matrices     portable blocked GEMM\n\n---- Input ----------------------------------------------------------------------------\n    molecule         = custom\n    job              = energy\n    method           = FCI\n    basis            = STO-3G\n    title            = (none)\n    charge           = 0\n    multiplicity     = 2\n                       3 atoms, Cartesian coordinates (angstrom):\n                       N      0.0000000000     0.0000000000     0.0000000000\n                       H      0.9500000000     0.0000000000     0.6200000000\n                       H     -0.9500000000     0.0000000000     0.6200000000\n    reference        = UHF\n    scf_stability    = check (warn if a lower SCF solution exists)\n    threads          = 1\n    memory           = 1024 MB (two-electron integrals in memory up to this size)\n    fci_memory       = 4096 MB (limit of Full-CI, coupled cluster and correlated gradients)\n\n---- Molecule -------------------------------------------------------------------------\n    H2N, 9 electrons, charge 0, doublet, reference UHF\n    custom molecule (3 atoms, Cartesian coordinates)\n    Geometry\n    Atom   Z          x (Å)          y (Å)          z (Å)      x (bohr)      y (bohr)      z (bohr)\n    N1     7     0.00000000     0.00000000     0.00000000    0.00000000    0.00000000    0.00000000\n    H2     1     0.95000000     0.00000000     0.62000000    1.79523982    0.00000000    1.17163020\n    H3     1    -0.95000000     0.00000000     0.62000000   -1.79523982    0.00000000    1.17163020\n    R(N1–H2)       =   1.13441615 Å   (2.14373583 bohr)\n    R(N1–H3)       =   1.13441615 Å   (2.14373583 bohr)\n    A(H2–N1–H3)    =   113.740529 deg\n    Nuclear repulsion energy         6.8091697222 E_h\n\n---- Basis set ------------------------------------------------------------------------\n    STO-3G: spherical harmonics (5D, 7F), Gaussian94 files from basissetexchange.org\n    N   STO-3G        (6s3p)           -> [2s1p]              5 functions\n    H   STO-3G        (3s)             -> [1s]                1 functions\n    7 basis functions, 5 shells, highest angular momentum p (l = 1)\n    two-electron integrals: 406 unique, kept in memory (0.0 MB)\n\n---- Size, memory and time (estimates) ------------------------------------------------\n    Full-CI: 735 determinants (9 electrons in 7 orbitals), about 1 MB\n             490 configuration state functions; largest representation of C2v: 196 determinants\n             representations of C2v to choose from (fci_irrep): A1, A2, B1, B2\n    SCF stability check (scf_stability = check; off skips it): lowest orbital-Hessian eigenvalues after the reported SCF — less than a second\n    total: less than a second on 1 threads\n\n---- Energy: Full-CI/STO-3G -----------------------------------------------------------\n\n    SCF (unrestricted Hartree–Fock, DIIS)\n    iter        total energy (E_h)        dE (E_h)   orbital gradient\n       1          -54.200579512012       0.000e+00     3.964e-01\n       2          -54.811727063444      -6.111e-01     6.744e-02\n       3          -54.819592385339      -7.865e-03     2.226e-02\n       4          -54.820545928624      -9.535e-04     1.131e-02\n       5          -54.820882056708      -3.361e-04     7.271e-03  DIIS\n       6          -54.821313433741      -4.314e-04     1.357e-03  DIIS\n       7          -54.821356234414      -4.280e-05     4.947e-04  DIIS\n       8          -54.821358448113      -2.214e-06     4.696e-05  DIIS\n       9          -54.821358455436      -7.322e-09     3.852e-06  DIIS\n      10          -54.821358455491      -5.490e-11     7.761e-07  DIIS\n      11          -54.821358455494      -3.268e-12     1.319e-07  DIIS\n      12          -54.821358455494      -9.948e-14     1.481e-09\n    SCF converged: E(UHF) = -54.8213584555 E_h after 12 iterations\n\n    Davidson iterations\n    iter        total energy (E_h)        residual   subspace\n    representation B1\n       1          -54.818393185958     3.024e-01       1\n       2          -54.873369291604     9.382e-02       2\n       3          -54.878079216926     2.877e-02       3\n       4          -54.878551198195     8.629e-03       4\n       5          -54.878605153344     2.822e-03       5\n       6          -54.878608434752     6.763e-04       6\n       7          -54.878608658452     2.013e-04       7\n       8          -54.878608687683     7.425e-05       8\n       9          -54.878608690594     2.162e-05       9\n      10          -54.878608690797     5.292e-06      10\n      11          -54.878608690807     1.276e-06       2\n      12          -54.878608690808     3.854e-07       3\n      13          -54.878608690808     9.423e-08       4\n      14          -54.878608690808     3.668e-08       5\n      15          -54.878608690808     1.334e-08       6\n      16          -54.878608690808     4.620e-09       7\n    representation A1\n       1          -54.629488029870     3.817e-01       1\n       2          -54.768235850161     1.520e-01       2\n       3          -54.780438426863     4.074e-02       3\n       4          -54.781287824866     1.328e-02       4\n       5          -54.781382393244     4.729e-03       5\n       6          -54.781395046809     1.841e-03       6\n       7          -54.781397151044     6.751e-04       7\n    representation B2\n       1          -54.470475212751     2.847e-01       1\n       2          -54.539963034193     1.131e-01       2\n       3          -54.549024282796     4.992e-02       3\n    representation A2\n       1          -54.223253816381     2.407e-01       1\n       2          -54.285104359808     1.852e-01       2\n       3          -54.327529658373     1.142e-01       3\n       4          -54.364560541038     1.458e-01       4\n       5          -54.383369969109     6.075e-02       5\n\n  Results\n\n    SCF (UHF) converged in 12 iterations (integrals 0.00 s, SCF 0.00 s, 1 threads)\n    overlap matrix: smallest eigenvalue 3.743e-01; no functions removed\n    5 alpha and 4 beta electrons, multiplicity 2: <S^2> = 0.763927 (S(S+1) = 0.750000, spin contamination 0.013927)\n\n    Energy components (E_h)\n      total energy (UHF)              -54.8213584555\n      electronic energy               -61.6305281777\n      nuclear repulsion                 6.8091697222\n      kinetic energy                   54.4876305539\n      nuclear attraction             -142.8576331804\n      electron repulsion               26.7394744488\n      virial ratio -V/T                 2.0061248378\n\n    Alpha orbital energies (E_h), 5 occupied (*)\n      1*   -15.33365841      2*    -1.06694386      3*    -0.55118076      4*    -0.43969328\n      5*    -0.39626816      6      0.48321928      7      0.61203495\n    HOMO -0.39626816 E_h, LUMO 0.48321928 E_h, gap 0.87948744 E_h (23.9321 eV)\n\n    Beta orbital energies (E_h), 4 occupied (*)\n      1*   -15.30498533      2*    -0.92294896      3*    -0.53190150      4*    -0.34347346\n      5      0.33492914      6      0.52311939      7      0.64061235\n    HOMO -0.34347346 E_h, LUMO 0.33492914 E_h, gap 0.67840260 E_h (18.4603 eV)\n\n    Atomic charges (SCF density)      Mulliken        Löwdin   Mulliken spin\n      N1                              -0.222947     -0.148402      1.199843\n      H2                               0.111473      0.074201     -0.099922\n      H3                               0.111473      0.074201     -0.099922\n      sum                             -0.000000     -0.000000      1.000000\n\n    Dipole moment (SCF density, origin at 0)\n      x  -0.00000000   y   0.00000000   z   0.64813654   |mu|   0.64813654 e bohr   (1.647399 D)\n\n    SCF stability analysis (check): lowest eigenvalues of the orbital Hessian, E_h (negative: a lower solution exists)\n      UHF -> UHF          0.189122   stable\n      The SCF solution is stable: no lower solution of these kinds.\n      Time 0.00 s (17 Hessian-vector products, 0 SCF iterations)\n\nFull-CI         all electrons correlated, M_S = 0.5 determinants, lowest doublet state\n    9 electrons (5 alpha, 4 beta) in 7 orbitals: 21 alpha x 35 beta strings = 735 determinants\n    spin-adapted: 490 configuration state functions with S = 0.5 (Weyl–Paldus); the Davidson vectors\n    hold the CSFs of one representation (genealogical coupling), sigma = H c in its determinants\n    Abelian point group C2v; axes in the input frame:\n      x = (0, -1, 0), y = (1, 0, 0), z = (0, 0, 1)\n    state: doublet B1 (the lowest state of all representations)\n      repr.      determinants              CSFs   iterations    energy (E_h)\n      A1                  196               144            7      -54.781397  higher (search ended)\n      A2                  176               104            5      -54.383370  higher (search ended)\n      B1                  169               106           16      -54.878609  state reported\n      B2                  194               136            3      -54.549024  higher (search ended)\n    integral transformation to the UHF natural orbitals: 0.00 s\n    Davidson method: diagonal preconditioner,\n    converged when |H c - E c| < 1.0e-08 and |dE| < 1.0e-12 E_h\n    Davidson converged in 16 iterations (0.09 s)\n    31 products H c in all representations\n\nFull-CI energies (E_h)\n    UHF energy                      -54.8213584555\n    Full-CI energy                  -54.8786086908\n    correlation energy               -0.0572502353\n    <S^2>                             0.7500000000\n    weight of the UHF determinant |C_0|^2  0.95795489\n\nOrbitals of the CI (natural orbitals of the UHF density, for both spins; the first 7 of 7)\n      no.  repr.  occupation   orbital energy (E_h)   UHF alpha orbital\n        1  A1       2.000000             -15.317412   1\n        2  A1       2.000000              -0.495683   -\n        3  B2       1.997210              -0.539912   3\n        4  A1       1.995814              -0.868167   -\n        5  B1       1.000000              -0.052382   4\n        6  A1       0.004186               0.500293   6\n        7  B2       0.002790               0.624694   7\n    (occupation in the UHF density; energy: expectation value of the averaged alpha and beta Fock operators)\n\nLeading determinants (occupied MOs, alpha | beta; excitation level relative to the first orbitals of the CI)\n     +0.97762603   1 2 3 4 5      | 1 2 3 4         0\n     +0.08332517   1 2 4 5 7      | 1 2 4 7         2\n     +0.07721462   1 2 3 5 6      | 1 2 3 6         2\n     +0.06031219   1 2 4 5 6      | 1 2 4 6         2\n     -0.05828789   1 2 4 5 7      | 1 2 3 6         2\n     -0.05638993   1 2 3 5 6      | 1 2 4 7         2\n     -0.05512324   1 2 3 4 6      | 1 2 3 5         2\n     -0.04632180   1 2 4 5 6      | 1 2 3 7         2\n     +0.04576694   1 3 4 5 7      | 1 3 4 7         2\n     -0.04550771   1 2 3 5 7      | 1 2 4 6         2\n\nNatural orbital occupation numbers (largest 7; they sum to 9)\n    1.99999702    1.99509356    1.96310448    1.96080071    1.00000000\n    0.04338689    0.03761734\n\n---- Summary --------------------------------------------------------------------------\n    Hartree–Fock (UHF) total energy:  -54.8213584555 E_h (12 iterations)\n    <S^2> = 0.763927 (S(S+1) = 0.750000)\n    Full-CI total energy:  -54.8786086908 E_h\n    Job: Energy\n    Final geometry:\n      R(N1–H2)       =   1.13441615 Å   (2.14373583 bohr)\n      R(N1–H3)       =   1.13441615 Å   (2.14373583 bohr)\n      A(H2–N1–H3)    =   113.740529 deg\n    Final energy (Full-CI/STO-3G): -54.8786086908 E_h\n\n---- Basis set in full ----------------------------------------------------------------\n    STO-3G: 7 spherical basis functions in 5 shells (real solid harmonics, m = -l ... l)\n    exponents in bohr^-2; contraction coefficients of normalised primitives, every contracted\n    function normalised; the functions are numbered as in the molecular orbitals below\n\n    N1    functions 1-5\n      shell  functions          exponent        coefficient\n      1s     1              99.1061689600       0.1543289673\n                            18.0523123900       0.5353281423\n                             4.8856602380       0.4446345422\n      2s     2               3.7804558790      -0.0999672292\n                             0.8784966449       0.3995128261\n                             0.2857143744       0.7001154689\n      2p     3-5             3.7804558790       0.1559162750\n                             0.8784966449       0.6076837186\n                             0.2857143744       0.3919573931\n\n    H2    functions 6-6\n      shell  functions          exponent        coefficient\n      1s     6               3.4252509140       0.1543289673\n                             0.6239137298       0.5353281423\n                             0.1688554040       0.4446345422\n\n    H3    functions 7-7: the same as H2\n\n---- Molecular orbitals (the orbitals of the Orbitals tab) ----------------------------\n    AO coefficients of the basis functions of the basis set above\n\n  UHF canonical alpha orbitals (7 orbitals)\n\n                                1           2           3           4           5\n                           HOMO-4      HOMO-3      HOMO-2      HOMO-1        HOMO\n    Energy (E_h)       -15.333658   -1.066944   -0.551181   -0.439693   -0.396268\n    Occupation           1.000000    1.000000    1.000000    1.000000    1.000000\n       1  N1    1s        -0.993766    0.235803    0.000000    0.000000   -0.094509\n       2  N1    2s        -0.027632   -0.860852   -0.000000   -0.000000    0.478193\n       3  N1    2p-1       0.000000    0.000000    0.000000    1.000000    0.000000\n       4  N1    2p0       -0.004218   -0.119708    0.000000    0.000000   -0.801480\n       5  N1    2p+1      -0.000000    0.000000    0.605938   -0.000000    0.000000\n       6  H2    1s         0.005986   -0.152748    0.416828    0.000000   -0.271320\n       7  H3    1s         0.005986   -0.152748   -0.416828    0.000000   -0.271320\n\n                                6           7\n                             LUMO      LUMO+1\n    Energy (E_h)         0.483219    0.612035\n    Occupation           0.000000    0.000000\n       1  N1    1s         0.128008   -0.000000\n       2  N1    2s        -0.800774   -0.000000\n       3  N1    2p-1       0.000000    0.000000\n       4  N1    2p0       -0.692261   -0.000000\n       5  N1    2p+1      -0.000000    0.986854\n       6  H2    1s         0.795509   -0.778513\n       7  H3    1s         0.795509    0.778513\n\n  UHF canonical beta orbitals (7 orbitals)\n\n                                1           2           3           4           5\n                           HOMO-3      HOMO-2      HOMO-1        HOMO        LUMO\n    Energy (E_h)       -15.304985   -0.922949   -0.531902   -0.343473    0.334929\n    Occupation           1.000000    1.000000    1.000000    1.000000    0.000000\n       1  N1    1s        -0.994476    0.215803   -0.000000   -0.113983    0.000000\n       2  N1    2s        -0.024608   -0.759259    0.000000    0.564830   -0.000000\n       3  N1    2p-1       0.000000   -0.000000   -0.000000   -0.000000    1.000000\n       4  N1    2p0       -0.003844   -0.112448   -0.000000   -0.764758    0.000000\n       5  N1    2p+1      -0.000000    0.000000   -0.530580    0.000000   -0.000000\n       6  H2    1s         0.005357   -0.235243   -0.473780   -0.290573   -0.000000\n       7  H3    1s         0.005357   -0.235243    0.473780   -0.290573    0.000000\n\n                                6           7\n                           LUMO+1      LUMO+2\n    Energy (E_h)         0.523119    0.640612\n    Occupation           0.000000    0.000000\n       1  N1    1s         0.141228   -0.000000\n       2  N1    2s        -0.845946    0.000000\n       3  N1    2p-1       0.000000    0.000000\n       4  N1    2p0       -0.733777    0.000000\n       5  N1    2p+1      -0.000000   -1.029333\n       6  H2    1s         0.768125    0.745225\n       7  H3    1s         0.768125   -0.745225\n\n  Full-CI natural orbitals (7 orbitals)\n\n                                1           2           3           4           5\n    Occupation           1.999997    1.995094    1.963104    1.960801    1.000000\n       1  N1    1s         0.999846   -0.218907   -0.056735    0.000000    0.000000\n       2  N1    2s         0.002440    0.968492    0.093113   -0.000000   -0.000000\n       3  N1    2p-1      -0.000000   -0.000000    0.000000   -0.000000    1.000000\n       4  N1    2p0        0.011900   -0.392242    0.675596   -0.000000    0.000000\n       5  N1    2p+1       0.000000    0.000000    0.000000    0.567719   -0.000000\n       6  H2    1s        -0.005583   -0.034012    0.349671    0.446322   -0.000000\n       7  H3    1s        -0.005583   -0.034012    0.349671   -0.446322    0.000000\n\n                                6           7\n    Occupation           0.043387    0.037617\n       1  N1    1s        -0.132893    0.000000\n       2  N1    2s         0.815528    0.000000\n       3  N1    2p-1       0.000000   -0.000000\n       4  N1    2p0        0.724926    0.000000\n       5  N1    2p+1       0.000000    1.009324\n       6  H2    1s        -0.778691   -0.761987\n       7  H3    1s        -0.778691    0.761987\n\n---- ΨLab archive: the complete results, read by File > Open Output File… of the app --\n    JSON (format 1); the lines between the markers are joined without line breaks\n@@PSILAB-ARCHIVE-BEGIN 1\n{\"archive\":{\"format\":1,\"program\":\"\\u03a8Lab 29.0\",\"written\":\"2026-12-24 14:29:04\"},\"basis\":{\"atoms\":\n[{\"basis\":\"STO-3G\",\"contraction\":\"[2s1p]\",\"ecp\":null,\"ecpElectrons\":0,\"functions\":5,\"primitives\":\"(6\ns3p)\",\"symbol\":\"N\"},{\"basis\":\"STO-3G\",\"contraction\":\"[1s]\",\"ecp\":null,\"ecpElectrons\":0,\"functions\":1\n,\"primitives\":\"(3s)\",\"symbol\":\"H\"},{\"basis\":\"STO-3G\",\"contraction\":\"[1s]\",\"ecp\":null,\"ecpElectrons\":\n0,\"functions\":1,\"primitives\":\"(3s)\",\"symbol\":\"H\"}],\"cartesianD\":false,\"functionTypes\":\"spherical har\nmonics (5D, 7F)\",\"functions\":7,\"maxL\":1,\"name\":\"STO-3G\",\"shells\":5},\"correlated\":null,\"coupledCluste\nr\":null,\"error\":null,\"estimate\":{\"basisFunctions\":7,\"correlated\":null,\"coupledCluster\":null,\"fci\":{\"\nalphaElectrons\":5,\"alphaStrings\":21.0,\"betaElectrons\":4,\"betaStrings\":35.0,\"csfs\":490.0,\"determinant\ns\":735.0,\"feasible\":true,\"group\":\"C2v\",\"largestDeterminants\":196.0,\"memoryMB\":0.127105712890625,\"orb\nitals\":7,\"reason\":null,\"representations\":[{\"csfs\":144.0,\"determinants\":196.0,\"name\":\"A1\"},{\"csfs\":10\n4.0,\"determinants\":176.0,\"name\":\"A2\"},{\"csfs\":106.0,\"determinants\":169.0,\"name\":\"B1\"},{\"csfs\":136.0,\n\"determinants\":194.0,\"name\":\"B2\"}],\"seconds\":0.00204707542},\"integralMemoryMB\":0.0030975341796875,\"i\nntegralsStored\":true,\"longCalculation\":false,\"rhfSeconds\":0.00041303721,\"stabilitySeconds\":4.2629999\n99999999e-05,\"threads\":1,\"totalSeconds\":0.0024601126299999996,\"uniqueIntegrals\":406},\"fci\":null,\"fre\nquencies\":null,\"fullCI\":{\"S2\":0.75,\"algorithm\":\"csf\",\"alphaElectrons\":5,\"alphaStrings\":21,\"asymmetry\n\":0.0,\"axes\":\"x = (0, -1, 0), y = (1, 0, 0), z = (0, 0, 1)\",\"betaElectrons\":4,\"betaStrings\":35,\"ciOr\nbitals\":[{\"energy\":-15.317412202862045,\"occupation\":2.0000000000000053,\"representation\":\"A1\",\"scfOrb\nital\":1},{\"energy\":-0.495683385869227,\"occupation\":2.0000000000000027,\"representation\":\"A1\",\"scfOrbi\ntal\":null},{\"energy\":-0.5399118816941099,\"occupation\":1.9972098612310472,\"representation\":\"B2\",\"scfO\nrbital\":3},{\"energy\":-0.868167231345745,\"occupation\":1.9958139368546577,\"representation\":\"A1\",\"scfOr\nbital\":null},{\"energy\":-0.052382068595615366,\"occupation\":1.0000000000000009,\"representation\":\"B1\",\"\nscfOrbital\":4},{\"energy\":0.5002930624402314,\"occupation\":0.004186063145341276,\"representation\":\"A1\",\n\"scfOrbital\":6},{\"energy\":0.6246943933362138,\"occupation\":0.0027901387689505605,\"representation\":\"B2\n\",\"scfOrbital\":7}],\"ciSeconds\":0.085401935,\"converged\":true,\"correlationEnergy\":-0.05725023531385886\n6,\"csfs\":490.0,\"determinants\":735,\"electronicEnergy\":-61.68777841301628,\"energyTolerance\":1e-12,\"gro\nup\":\"C2v\",\"hfWeight\":0.9579548913299338,\"history\":[{\"iteration\":1,\"residual\":0.30235772500702945,\"su\nbspace\":1,\"totalEnergy\":-54.81839318595753},{\"iteration\":2,\"residual\":0.09381730281846204,\"subspace\"\n:2,\"totalEnergy\":-54.87336929160405},{\"iteration\":3,\"residual\":0.028770672167926392,\"subspace\":3,\"to\ntalEnergy\":-54.878079216926494},{\"iteration\":4,\"residual\":0.008629415459146902,\"subspace\":4,\"totalEn\nergy\":-54.878551198195325},{\"iteration\":5,\"residual\":0.0028224913086392542,\"subspace\":5,\"totalEnergy\n\":-54.87860515334434},{\"iteration\":6,\"residual\":0.0006763484536822775,\"subspace\":6,\"totalEnergy\":-54\n.8786084347517},{\"iteration\":7,\"residual\":0.0002013298337014644,\"subspace\":7,\"totalEnergy\":-54.87860\n865845224},{\"iteration\":8,\"residual\":7.424570583998929e-05,\"subspace\":8,\"totalEnergy\":-54.8786086876\n83084},{\"iteration\":9,\"residual\":2.162233296841084e-05,\"subspace\":9,\"totalEnergy\":-54.87860869059351\n},{\"iteration\":10,\"residual\":5.2918508080963495e-06,\"subspace\":10,\"totalEnergy\":-54.87860869079685},\n{\"iteration\":11,\"residual\":1.275943219494027e-06,\"subspace\":2,\"totalEnergy\":-54.87860869080704},{\"it\neration\":12,\"residual\":3.8535916079819745e-07,\"subspace\":3,\"totalEnergy\":-54.87860869080791},{\"itera\ntion\":13,\"residual\":9.423316125669967e-08,\"subspace\":4,\"totalEnergy\":-54.878608690807965},{\"iteratio\nn\":14,\"residual\":3.667934675069753e-08,\"subspace\":5,\"totalEnergy\":-54.878608690807965},{\"iteration\":\n15,\"residual\":1.333582216986686e-08,\"subspace\":6,\"totalEnergy\":-54.878608690807965},{\"iteration\":16,\n\"residual\":4.619509467240502e-09,\"subspace\":7,\"totalEnergy\":-54.878608690807965}],\"iterations\":16,\"l\neadingDeterminants\":[{\"alpha\":[1,2,3,4,5],\"beta\":[1,2,3,4],\"coefficient\":0.9776260274847212,\"excitat\nion\":0},{\"alpha\":[1,2,4,5,7],\"beta\":[1,2,4,7],\"coefficient\":0.08332517136710446,\"excitation\":2},{\"al\npha\":[1,2,3,5,6],\"beta\":[1,2,3,6],\"coefficient\":0.07721461569404044,\"excitation\":2},{\"alpha\":[1,2,4,\n5,6],\"beta\":[1,2,4,6],\"coefficient\":0.06031219018057172,\"excitation\":2},{\"alpha\":[1,2,4,5,7],\"beta\":\n[1,2,3,6],\"coefficient\":-0.05828788791581301,\"excitation\":2},{\"alpha\":[1,2,3,5,6],\"beta\":[1,2,4,7],\"\ncoefficient\":-0.05638993134138403,\"excitation\":2},{\"alpha\":[1,2,3,4,6],\"beta\":[1,2,3,5],\"coefficient\n\":-0.05512324373312831,\"excitation\":2},{\"alpha\":[1,2,4,5,6],\"beta\":[1,2,3,7],\"coefficient\":-0.046321\n80213946082,\"excitation\":2},{\"alpha\":[1,3,4,5,7],\"beta\":[1,3,4,7],\"coefficient\":0.04576693838832609,\n\"excitation\":2},{\"alpha\":[1,2,3,5,7],\"beta\":[1,2,4,6],\"coefficient\":-0.04550770908643893,\"excitation\n\":2}],\"linearSpecies\":null,\"naturalOccupations\":[1.9999970156304718,1.9950935589912537,1.96310447981\n40773,1.9608007123922588,0.9999999999999992,0.04338689307688348,0.03761734009505324],\"naturalUHF\":tr\nue,\"orbitals\":7,\"pointGroup\":\"C2v\",\"representation\":\"B1\",\"representationChosen\":false,\"representatio\nns\":[{\"converged\":false,\"csfs\":144.0,\"degenerate\":false,\"determinants\":196.0,\"energy\":-54.7813971510\n43734,\"excluded\":true,\"iterations\":7,\"name\":\"A1\",\"searched\":true},{\"converged\":false,\"csfs\":104.0,\"d\negenerate\":false,\"determinants\":176.0,\"energy\":-54.38336996910931,\"excluded\":true,\"iterations\":5,\"na\nme\":\"A2\",\"searched\":true},{\"converged\":true,\"csfs\":106.0,\"degenerate\":false,\"determinants\":169.0,\"en\nergy\":-54.878608690807965,\"excluded\":false,\"iterations\":16,\"name\":\"B1\",\"searched\":true},{\"converged\"\n:false,\"csfs\":136.0,\"degenerate\":false,\"determinants\":194.0,\"energy\":-54.549024282796054,\"excluded\":\ntrue,\"iterations\":3,\"name\":\"B2\",\"searched\":true}],\"residualTolerance\":1e-08,\"spin\":0.5,\"totalEnergy\"\n:-54.878608690807965,\"transformSeconds\":0.00238337},\"hf\":null,\"input\":{\"R\":2.14373583370229,\"ROO\":nu\nll,\"angle\":104.52,\"atoms\":[{\"Z\":7,\"symbol\":\"N\",\"x\":0.0,\"y\":0.0,\"z\":0.0},{\"Z\":1,\"symbol\":\"H\",\"x\":0.95\n,\"y\":0.0,\"z\":0.62},{\"Z\":1,\"symbol\":\"H\",\"x\":-0.95,\"y\":0.0,\"z\":0.62}],\"basis\":\"STO-3G\",\"basisDirectory\n\":\"basis\",\"charge\":0,\"dihedral\":null,\"eigenTest\":true,\"energyConvergence\":1e-10,\"estimateOnly\":false\n,\"fciMemoryMB\":4096.0,\"gradientConvergence\":1e-07,\"hessian\":\"analytic\",\"initialHessian\":\"auto\",\"job\"\n:\"energy\",\"maxSteps\":50,\"memoryMB\":1024.0,\"method\":\"FCI\",\"molecule\":\"custom\",\"multiplicity\":2,\"optAl\ngorithm\":\"rfo\",\"optConvergence\":\"normal\",\"optHessian\":\"auto\",\"pressure\":101325.0,\"printLevel\":2,\"rec\nalcFC\":0,\"reference\":\"UHF\",\"scan\":null,\"scanStart\":null,\"scfMaxIter\":100,\"scfStability\":\"check\",\"spB\nasis\":\"\",\"spMethod\":\"\",\"temperature\":298.15,\"threads\":1,\"title\":\"\",\"tsHessian\":\"calcfc\"},\"job\":{\"com\npleted\":true,\"estimate\":{\"fciGroup\":\"C2v\",\"fciRepresentations\":[\"A1\",\"A2\",\"B1\",\"B2\"],\"longCalculatio\nn\":false,\"memoryMB\":0.0,\"notes\":[\"SCF stability check (scf_stability = check; off skips it): lowest \norbital-Hessian eigenvalues after the reported SCF \\u2014 less than a second\"],\"refusal\":null,\"stabi\nlitySeconds\":4.262999999999999e-05,\"steps\":[{\"analytic\":true,\"basis\":\"STO-3G\",\"evaluationKind\":\"ener\ngies\",\"evaluations\":1,\"how\":\"single point\",\"memoryMB\":0.0,\"method\":\"FCI\",\"name\":\"Energy\",\"seconds\":0\n.0024601126299999996}],\"totalSeconds\":0.0025027426299999997,\"warnings\":[]},\"finalEnergy\":-54.8786086\n90807965,\"finalEnergyLabel\":\"Full-CI/STO-3G\",\"finalGeometry\":{\"R\":null,\"angle\":null,\"atoms\":[{\"Z\":7,\n\"position\":[0.0,0.0,0.0],\"symbol\":\"N\"},{\"Z\":1,\"position\":[1.7952398183944815,0.0,1.1716301972679775]\n,\"symbol\":\"H\"},{\"Z\":1,\"position\":[-1.7952398183944815,0.0,1.1716301972679775],\"symbol\":\"H\"}]},\"initi\nalGeometry\":{\"R\":null,\"angle\":null,\"atoms\":[{\"Z\":7,\"position\":[0.0,0.0,0.0],\"symbol\":\"N\"},{\"Z\":1,\"po\nsition\":[1.7952398183944815,0.0,1.1716301972679775],\"symbol\":\"H\"},{\"Z\":1,\"position\":[-1.795239818394\n4815,0.0,1.1716301972679775],\"symbol\":\"H\"}]},\"message\":null,\"seconds\":0.091903663,\"singlePointBasis\"\n:null,\"singlePointMethod\":null,\"termination\":\"normal\",\"title\":\"Energy\",\"type\":\"energy\",\"warnings\":[]\n},\"molecule\":{\"R\":2.14373583370229,\"ROO\":null,\"angle\":null,\"atoms\":[{\"Z\":7,\"position\":[0.0,0.0,0.0],\n\"symbol\":\"N\"},{\"Z\":1,\"position\":[1.7952398183944815,0.0,1.1716301972679775],\"symbol\":\"H\"},{\"Z\":1,\"po\nsition\":[-1.7952398183944815,0.0,1.1716301972679775],\"symbol\":\"H\"}],\"charge\":0,\"coreElectrons\":0,\"cu\nstom\":true,\"dihedral\":null,\"electrons\":9,\"formula\":\"H2N\",\"multiplicity\":2,\"name\":\"custom\",\"nuclearRe\npulsion\":6.809169722208313,\"preset\":null,\"reference\":\"UHF\",\"title\":\"\"},\"notes\":[],\"optimization\":nul\nl,\"orbitals\":{\"atoms\":[{\"Z\":7,\"position\":[0.0,0.0,0.0],\"symbol\":\"N\"},{\"Z\":1,\"position\":[1.7952398183\n944815,0.0,1.1716301972679775],\"symbol\":\"H\"},{\"Z\":1,\"position\":[-1.7952398183944815,0.0,1.1716301972\n679775],\"symbol\":\"H\"}],\"basis\":\"STO-3G\",\"functions\":7,\"sets\":[{\"coefficients\":[[-0.99376572181123,-0\n.027631995694735234,1.1100936704028213e-16,-0.0042177187249579084,-4.522606690215664e-16,0.005985875\n306730545,0.005985875306730337],[0.2358025004626765,-0.8608523644297477,1.4854040362388128e-16,-0.11\n970792985876708,2.0965595632430708e-16,-0.15274764643663793,-0.1527476464366392],[3.45058653367961e-\n16,-1.3804599875993663e-15,1.4403641545966332e-15,2.5797524435918873e-15,0.6059379587077534,0.416827\n9676255154,-0.41682796762551216],[1.127413347058055e-15,-5.639600954087833e-15,0.9999999999999998,9.\n974704062466614e-15,-1.088132452522318e-15,2.6387166052665003e-15,3.7351911376695815e-15],[-0.094508\n87855598783,0.4781932200286708,1.1829918907757266e-14,-0.8014803193816604,2.2495648574897532e-15,-0.\n2713200911969023,-0.27132009119690526],[0.1280081358709522,-0.8007740879697312,4.978802287430363e-17\n,-0.6922606474018871,-1.8009028209699905e-15,0.7955091558722103,0.7955091558722083],[-5.942160775412\n976e-17,-9.032690818034115e-17,9.60080298502688e-17,-2.783776826022373e-16,0.9868536936715392,-0.778\n5132400626765,0.7785132400626766]],\"kind\":\"canonical\",\"orbitals\":[{\"energy\":-15.333658413405246,\"lab\nel\":\"HOMO-4\",\"number\":1,\"occupation\":1.0},{\"energy\":-1.0669438615253002,\"label\":\"HOMO-3\",\"number\":2,\n\"occupation\":1.0},{\"energy\":-0.5511807632208289,\"label\":\"HOMO-2\",\"number\":3,\"occupation\":1.0},{\"ener\ngy\":-0.43969327880297426,\"label\":\"HOMO-1\",\"number\":4,\"occupation\":1.0},{\"energy\":-0.3962681619125409\n,\"label\":\"HOMO\",\"number\":5,\"occupation\":1.0},{\"energy\":0.4832192810960111,\"label\":\"LUMO\",\"number\":6,\n\"occupation\":0.0},{\"energy\":0.6120349458819746,\"label\":\"LUMO+1\",\"number\":7,\"occupation\":0.0}],\"spin\"\n:\"alpha\",\"title\":\"UHF canonical alpha orbitals\"},{\"coefficients\":[[-0.9944760890696255,-0.0246080793\n84920628,1.032188752231212e-16,-0.003844250219671247,-3.3294810391753504e-16,0.0053573004841986765,0\n.00535730048419833],[0.21580340926466912,-0.7592590874893685,-4.6608770281509785e-17,-0.112448082644\n77546,8.147783392627536e-16,-0.23524294282036856,-0.23524294282037062],[-3.9953853004184305e-16,2.20\n5970651533564e-15,-1.5947582637111376e-16,-3.439631548210428e-15,-0.5305795379548307,-0.473780295907\n54683,0.47378029590754156],[-0.11398281819618364,0.5648301742979752,-1.1639297674640853e-16,-0.76475\n82153014371,2.844982256093863e-15,-0.2905734943273237,-0.2905734943273279],[3.223783646404954e-17,-8\n.436955460919262e-17,0.9999999999999996,2.787801289678652e-17,-1.0519141282044454e-16,-5.03460281860\n7888e-17,7.931589125509944e-17],[0.14122766733574293,-0.8459463167789197,2.4514689415068627e-17,-0.7\n337770822930115,-3.1939063259834024e-15,0.768125110081604,0.7681251100816003],[-1.804860756778582e-1\n6,1.2218874607051938e-15,1.3912201396286486e-16,1.0738863409849767e-15,-1.0293329764559767,0.7452252\n349172448,-0.745225234917247]],\"kind\":\"canonical\",\"orbitals\":[{\"energy\":-15.304985327276917,\"label\":\n\"HOMO-3\",\"number\":1,\"occupation\":1.0},{\"energy\":-0.9229489615735417,\"label\":\"HOMO-2\",\"number\":2,\"occ\nupation\":1.0},{\"energy\":-0.531901504944265,\"label\":\"HOMO-1\",\"number\":3,\"occupation\":1.0},{\"energy\":-\n0.34347345622792214,\"label\":\"HOMO\",\"number\":4,\"occupation\":1.0},{\"energy\":0.33492914161174364,\"label\n\":\"LUMO\",\"number\":5,\"occupation\":0.0},{\"energy\":0.5231193855519133,\"label\":\"LUMO+1\",\"number\":6,\"occu\npation\":0.0},{\"energy\":0.6406123455673256,\"label\":\"LUMO+2\",\"number\":7,\"occupation\":0.0}],\"spin\":\"bet\na\",\"title\":\"UHF canonical beta orbitals\"},{\"coefficients\":[[0.9998458481587557,0.0024396121183820913\n,-1.0812837353607453e-15,0.011900374376286677,7.08800967533058e-16,-0.005583084647584475,-0.00558308\n4647584647],[-0.21890672386933727,0.9684921452727311,-3.123765519104246e-16,-0.39224240554952894,4.5\n74943124197937e-16,-0.03401211787690949,-0.034012117876908665],[-0.056734763421363965,0.093113398579\n47767,9.636075409251525e-16,0.675596138003807,9.419070416462755e-17,0.34967097122355273,0.3496709712\n235527],[7.40213437630163e-16,-2.1449124384932842e-16,-2.7016008819413234e-16,-4.459476661875607e-17\n,0.5677193414258633,0.44632223285841,-0.44632223285840955],[6.093596886827863e-16,-5.101526344338298\ne-16,0.9999999999999998,8.117703353184218e-16,-2.0202810358726874e-16,-1.155146007775898e-16,5.21813\n4151206894e-17],[-0.13289256123097903,0.8155275127291647,2.6969815179346576e-16,0.7249258021428712,1\n.9079044320223665e-15,-0.7786907602159259,-0.7786907602159228],[4.3252712776196e-18,1.74754248037528\n71e-15,-4.820352661901526e-17,1.1696443705216122e-15,1.0093244135990476,-0.7619874565922913,0.761987\n4565922884]],\"kind\":\"natural\",\"orbitals\":[{\"energy\":null,\"label\":\"\",\"number\":1,\"occupation\":1.999997\n0156304718},{\"energy\":null,\"label\":\"\",\"number\":2,\"occupation\":1.9950935589912537},{\"energy\":null,\"la\nbel\":\"\",\"number\":3,\"occupation\":1.9631044798140773},{\"energy\":null,\"label\":\"\",\"number\":4,\"occupation\n\":1.9608007123922588},{\"energy\":null,\"label\":\"\",\"number\":5,\"occupation\":0.9999999999999992},{\"energy\n\":null,\"label\":\"\",\"number\":6,\"occupation\":0.04338689307688348},{\"energy\":null,\"label\":\"\",\"number\":7,\n\"occupation\":0.03761734009505324}],\"title\":\"Full-CI natural orbitals\"}],\"shells\":[{\"atom\":0,\"center\"\n:[0.0,0.0,0.0],\"coefficients\":[3.45488072552734,3.3414102255928912,1.0413716180330983],\"exponents\":[\n99.10616896,18.05231239,4.885660238],\"first\":0,\"l\":0,\"pure\":true},{\"atom\":0,\"center\":[0.0,0.0,0.0],\"\ncoefficients\":[-0.19316386094714746,0.25837226904664534,0.19499740571503218],\"exponents\":[3.78045587\n9,0.8784966449,0.2857143744],\"first\":1,\"l\":0,\"pure\":true},{\"atom\":0,\"center\":[0.0,0.0,0.0],\"coeffici\nents\":[1.1715525015782533,0.7367036516360906,0.11670623573784111],\"exponents\":[3.780455879,0.8784966\n449,0.2857143744],\"first\":2,\"l\":1,\"pure\":true},{\"atom\":1,\"center\":[1.7952398183944815,0.0,1.17163019\n72679775],\"coefficients\":[0.2769343550790519,0.26783885160947885,0.08347367112984119],\"exponents\":[3\n.425250914,0.6239137298,0.168855404],\"first\":5,\"l\":0,\"pure\":true},{\"atom\":2,\"center\":[-1.79523981839\n44815,0.0,1.1716301972679775],\"coefficients\":[0.2769343550790519,0.26783885160947885,0.0834736711298\n4119],\"exponents\":[3.425250914,0.6239137298,0.168855404],\"first\":6,\"l\":0,\"pure\":true}]},\"reference\":\n\"UHF\",\"refusal\":null,\"report\":\"\\u03a8Lab \\u2013 unrestricted Hartree\\u2013Fock and Full-CI\\n========\n======================================================================\\nMolecule        H2N, 9 elect\nrons, open shell (charge 0, multiplicity 2)\\nTitle           (none)\\nGeometry        3 atoms from Ca\nrtesian coordinates\\nCartesian coordinates (bohr)\\n    N       0.0000000000      0.0000000000      0\n.0000000000\\n    H       1.7952398184      0.0000000000      1.1716301973\\n    H      -1.7952398184 \n     0.0000000000      1.1716301973\\nNuclear repulsion energy          6.8091697222 E_h\\n\\nBasis set\n       STO-3G (spherical harmonics (5D, 7F); basissetexchange.org, Gaussian94 format)\\n    N   STO-3\nG        (6s3p)           -> [2s1p]              5 functions\\n    H   STO-3G        (3s)            \n -> [1s]                1 functions\\n    7 basis functions, 5 shells, highest angular momentum p (l \n= 1)\\n    two-electron integrals: 406 unique, kept in memory (0.0 MB)\\n    Full-CI: 9 electrons (5 a\nlpha, 4 beta) in 7 orbitals, 21 x 35 = 735 determinants,\\n             about 1 MB of memory, estimat\ned time less than a second\\n             490 configuration state functions; largest representation o\nf C2v: 196 determinants\\n             representations of C2v to choose from (fci_irrep): A1, A2, B1,\n B2\\n    overlap matrix: smallest eigenvalue 3.743e-01; no functions removed\\n\\nSCF             supe\nrposition of atomic densities (SAD), DIIS (up to 8 Fock matrices)\\n    converged when |dE| < 1.0e-10\n E_h and max |X'(FPS - SPF)X| < 1.0e-07\\n    iter        total energy (E_h)        dE (E_h)      gra\ndient\\n       1          -54.200579512012       0.000e+00     3.964e-01\\n       2          -54.81172\n7063444      -6.111e-01     6.744e-02\\n       3          -54.819592385339      -7.865e-03     2.226e\n-02\\n       4          -54.820545928624      -9.535e-04     1.131e-02\\n       5          -54.8208820\n56708      -3.361e-04     7.271e-03  DIIS\\n       6          -54.821313433741      -4.314e-04     1.\n357e-03  DIIS\\n       7          -54.821356234414      -4.280e-05     4.947e-04  DIIS\\n       8     \n     -54.821358448113      -2.214e-06     4.696e-05  DIIS\\n       9          -54.821358455436      -\n7.322e-09     3.852e-06  DIIS\\n      10          -54.821358455491      -5.490e-11     7.761e-07  DII\nS\\n      11          -54.821358455494      -3.268e-12     1.319e-07  DIIS\\n      12          -54.821\n358455494      -9.948e-14     1.481e-09\\n    SCF converged in 12 iterations\\n    time: integrals 0.0\n0 s, SCF 0.00 s, 1 threads\\n\\nSpin            5 alpha, 4 beta electrons; <S^2> = 0.763927 (S(S+1) = \n0.750000)\\n\\nEnergies (E_h)\\n    total energy (UHF)              -54.8213584555\\n    electronic ener\ngy               -61.6305281777\\n    nuclear repulsion                 6.8091697222\\n    kinetic ene\nrgy                   54.4876305539\\n    nuclear attraction             -142.8576331804\\n    electro\nn repulsion               26.7394744488\\n    virial ratio -V/T                 2.0061248378\\n\\n    S\nCF stability analysis (check): lowest eigenvalues of the orbital Hessian, E_h (negative: a lower sol\nution exists)\\n      UHF -> UHF          0.189122   stable\\n      The SCF solution is stable: no low\ner solution of these kinds.\\n      Time 0.00 s (17 Hessian-vector products, 0 SCF iterations)\\n\\nAlp\nha orbital energies (E_h), 5 occupied (*)\\n     1*    -15.33365841     2*     -1.06694386     3*    \n -0.55118076     4*     -0.43969328\\n     5*     -0.39626816     6       0.48321928     7       0.61\n203495\\n    HOMO -0.39626816 E_h, LUMO 0.48321928 E_h, gap 0.87948744 E_h\\nBeta orbital energies (E_\nh), 4 occupied (*)\\n     1*    -15.30498533     2*     -0.92294896     3*     -0.53190150     4*    \n -0.34347346\\n     5       0.33492914     6       0.52311939     7       0.64061235\\n    HOMO -0.343\n47346 E_h, LUMO 0.33492914 E_h, gap 0.67840260 E_h\\n\\nFull-CI         all electrons correlated, M_S \n= 0.5 determinants, lowest doublet state\\n    9 electrons (5 alpha, 4 beta) in 7 orbitals: 21 alpha \nx 35 beta strings = 735 determinants\\n    spin-adapted: 490 configuration state functions with S = 0\n.5 (Weyl\\u2013Paldus); the Davidson vectors\\n    hold the CSFs of one representation (genealogical c\noupling), sigma = H c in its determinants\\n    Abelian point group C2v; axes in the input frame:\\n  \n    x = (0, -1, 0), y = (1, 0, 0), z = (0, 0, 1)\\n    state: doublet B1 (the lowest state of all rep\nresentations)\\n      repr.      determinants              CSFs   iterations    energy (E_h)\\n      A\n1                  196               144            7      -54.781397  higher (search ended)\\n      \nA2                  176               104            5      -54.383370  higher (search ended)\\n     \n B1                  169               106           16      -54.878609  state reported\\n      B2   \n               194               136            3      -54.549024  higher (search ended)\\n    integr\nal transformation to the UHF natural orbitals: 0.00 s\\n    Davidson method: diagonal preconditioner,\n\\n    converged when |H c - E c| < 1.0e-08 and |dE| < 1.0e-12 E_h\\n    iter        total energy (E_h\n)        residual   subspace\\n       1          -54.818393185958     3.024e-01       1\\n       2    \n      -54.873369291604     9.382e-02       2\\n       3          -54.878079216926     2.877e-02      \n 3\\n       4          -54.878551198195     8.629e-03       4\\n       5          -54.878605153344    \n 2.822e-03       5\\n       6          -54.878608434752     6.763e-04       6\\n       7          -54.\n878608658452     2.013e-04       7\\n       8          -54.878608687683     7.425e-05       8\\n      \n 9          -54.878608690594     2.162e-05       9\\n      10          -54.878608690797     5.292e-06\n      10\\n      11          -54.878608690807     1.276e-06       2\\n      12          -54.8786086908\n08     3.854e-07       3\\n      13          -54.878608690808     9.423e-08       4\\n      14        \n  -54.878608690808     3.668e-08       5\\n      15          -54.878608690808     1.334e-08       6\\n\n      16          -54.878608690808     4.620e-09       7\\n    Davidson converged in 16 iterations (0\n.09 s)\\n    31 products H c in all representations\\n\\nFull-CI energies (E_h)\\n    UHF energy        \n              -54.8213584555\\n    Full-CI energy                  -54.8786086908\\n    correlation en\nergy               -0.0572502353\\n    <S^2>                             0.7500000000\\n    weight of \nthe UHF determinant |C_0|^2  0.95795489\\n\\nOrbitals of the CI (natural orbitals of the UHF density, \nfor both spins; the first 7 of 7)\\n      no.  repr.  occupation   orbital energy (E_h)   UHF alpha o\nrbital\\n        1  A1       2.000000             -15.317412   1\\n        2  A1       2.000000       \n       -0.495683   -\\n        3  B2       1.997210              -0.539912   3\\n        4  A1       1\n.995814              -0.868167   -\\n        5  B1       1.000000              -0.052382   4\\n       \n 6  A1       0.004186               0.500293   6\\n        7  B2       0.002790               0.62469\n4   7\\n    (occupation in the UHF density; energy: expectation value of the averaged alpha and beta \nFock operators)\\n\\nLeading determinants (occupied MOs, alpha | beta; excitation level relative to th\ne first orbitals of the CI)\\n     +0.97762603   1 2 3 4 5      | 1 2 3 4         0\\n     +0.08332517\n   1 2 4 5 7      | 1 2 4 7         2\\n     +0.07721462   1 2 3 5 6      | 1 2 3 6         2\\n     +\n0.06031219   1 2 4 5 6      | 1 2 4 6         2\\n     -0.05828789   1 2 4 5 7      | 1 2 3 6        \n 2\\n     -0.05638993   1 2 3 5 6      | 1 2 4 7         2\\n     -0.05512324   1 2 3 4 6      | 1 2 3\n 5         2\\n     -0.04632180   1 2 4 5 6      | 1 2 3 7         2\\n     +0.04576694   1 3 4 5 7   \n   | 1 3 4 7         2\\n     -0.04550771   1 2 3 5 7      | 1 2 4 6         2\\n\\nNatural orbital occ\nupation numbers (largest 7; they sum to 9)\\n    1.99999702    1.99509356    1.96310448    1.96080071\n    1.00000000\\n    0.04338689    0.03761734\\n\",\"rhf\":{\"S2\":0.7639270959102644,\"S2Exact\":0.75,\"alpha\nElectrons\":5,\"betaElectrons\":4,\"converged\":true,\"electronRepulsionEnergy\":26.739474448812896,\"electr\nonicEnergy\":-61.63052817770242,\"homo\":-0.3962681619125409,\"homoBeta\":-0.34347345622792214,\"integralS\neconds\":0.001758866,\"integralsStored\":true,\"iterations\":12,\"kineticEnergy\":54.48763055388943,\"lumo\":\n0.4832192810960111,\"lumoBeta\":0.33492914161174364,\"multiplicity\":2,\"nuclearAttractionEnergy\":-142.85\n763318040478,\"nuclearRepulsion\":6.809169722208313,\"occupiedOrbitals\":5,\"orbitalEnergies\":[-15.333658\n413405246,-1.0669438615253002,-0.5511807632208289,-0.43969327880297426,-0.3962681619125409,0.4832192\n810960111,0.6120349458819746],\"orbitalEnergiesBeta\":[-15.304985327276917,-0.9229489615735417,-0.5319\n01504944265,-0.34347345622792214,0.33492914161174364,0.5231193855519133,0.6406123455673256],\"referen\nce\":\"UHF\",\"removedFunctions\":0,\"scfHistory\":[{\"deltaE\":0.0,\"diis\":false,\"gradient\":0.396419590403953\n8,\"iteration\":1,\"totalEnergy\":-54.200579512011586},{\"deltaE\":-0.6111475514321256,\"diis\":false,\"gradi\nent\":0.06743615359595223,\"iteration\":2,\"totalEnergy\":-54.81172706344371},{\"deltaE\":-0.00786532189536\n615,\"diis\":false,\"gradient\":0.022257870685714956,\"iteration\":3,\"totalEnergy\":-54.81959238533908},{\"d\neltaE\":-0.0009535432847229686,\"diis\":false,\"gradient\":0.01131490059114478,\"iteration\":4,\"totalEnergy\n\":-54.8205459286238},{\"deltaE\":-0.00033612808373106873,\"diis\":true,\"gradient\":0.007270953410184387,\"\niteration\":5,\"totalEnergy\":-54.82088205670753},{\"deltaE\":-0.0004313770336636935,\"diis\":true,\"gradien\nt\":0.0013567371456434246,\"iteration\":6,\"totalEnergy\":-54.821313433741196},{\"deltaE\":-4.2800672360954\n195e-05,\"diis\":true,\"gradient\":0.0004946663208685283,\"iteration\":7,\"totalEnergy\":-54.82135623441356}\n,{\"deltaE\":-2.2136998580890577e-06,\"diis\":true,\"gradient\":4.695708195915478e-05,\"iteration\":8,\"total\nEnergy\":-54.821358448113415},{\"deltaE\":-7.3224271091021365e-09,\"diis\":true,\"gradient\":3.852175748826\n7455e-06,\"iteration\":9,\"totalEnergy\":-54.82135845543584},{\"deltaE\":-5.489653176482534e-11,\"diis\":tru\ne,\"gradient\":7.761479687307245e-07,\"iteration\":10,\"totalEnergy\":-54.82135845549074},{\"deltaE\":-3.268\n496584496461e-12,\"diis\":true,\"gradient\":1.3189517521852034e-07,\"iteration\":11,\"totalEnergy\":-54.8213\n5845549401},{\"deltaE\":-9.947598300641403e-14,\"diis\":false,\"gradient\":1.48100618438319e-09,\"iteration\n\":12,\"totalEnergy\":-54.82135845549411}],\"scfSeconds\":0.000876984,\"smallestOverlapEigenvalue\":0.37432\n01603777861,\"threads\":1,\"totalEnergy\":-54.82135845549411,\"uniqueIntegrals\":406,\"virialRatio\":2.00612\n4837843235},\"scan\":null,\"scfStability\":{\"eigenvalues\":[{\"converged\":true,\"eigenvalue\":0.189122228542\n95138,\"kind\":\"UHF -> UHF\",\"parameters\":22,\"unstable\":false}],\"energy\":-54.82135845549411,\"energyLowe\nring\":0.0,\"followed\":false,\"lowerSolutionFound\":false,\"lowestEnergy\":-54.82135845549411,\"lowestRefer\nence\":\"UHF\",\"lowestSolutionStable\":true,\"mode\":\"check\",\"reference\":\"UHF\",\"seconds\":0.000502335,\"stab\nle\":true,\"steps\":[]},\"singlePoint\":null,\"thermochemistry\":null,\"warnings\":[]}\n@@PSILAB-ARCHIVE-END\n\n========================================================================================\n  Normal termination of ΨLab 29.0 at 2026-12-24 14:29:04; total time 0.1 s.\n========================================================================================\n",
+  "reference": "UHF",
+  "refusal": null,
+  "report": "ΨLab – unrestricted Hartree–Fock and Full-CI\n==============================================================================\nMolecule        H2N, 9 electrons, open shell (charge 0, multiplicity 2)\nTitle           (none)\nGeometry        3 atoms from Cartesian coordinates\nCartesian coordinates (bohr)\n    N       0.0000000000      0.0000000000      0.0000000000\n    H       1.7952398184      0.0000000000      1.1716301973\n    H      -1.7952398184      0.0000000000      1.1716301973\nNuclear repulsion energy          6.8091697222 E_h\n\nBasis set       STO-3G (spherical harmonics (5D, 7F); basissetexchange.org, Gaussian94 format)\n    N   STO-3G        (6s3p)           -> [2s1p]              5 functions\n    H   STO-3G        (3s)             -> [1s]                1 functions\n    7 basis functions, 5 shells, highest angular momentum p (l = 1)\n    two-electron integrals: 406 unique, kept in memory (0.0 MB)\n    Full-CI: 9 electrons (5 alpha, 4 beta) in 7 orbitals, 21 x 35 = 735 determinants,\n             about 1 MB of memory, estimated time less than a second\n             490 configuration state functions; largest representation of C2v: 196 determinants\n             representations of C2v to choose from (fci_irrep): A1, A2, B1, B2\n    overlap matrix: smallest eigenvalue 3.743e-01; no functions removed\n\nSCF             superposition of atomic densities (SAD), DIIS (up to 8 Fock matrices)\n    converged when |dE| < 1.0e-10 E_h and max |X'(FPS - SPF)X| < 1.0e-07\n    iter        total energy (E_h)        dE (E_h)      gradient\n       1          -54.200579512012       0.000e+00     3.964e-01\n       2          -54.811727063444      -6.111e-01     6.744e-02\n       3          -54.819592385339      -7.865e-03     2.226e-02\n       4          -54.820545928624      -9.535e-04     1.131e-02\n       5          -54.820882056708      -3.361e-04     7.271e-03  DIIS\n       6          -54.821313433741      -4.314e-04     1.357e-03  DIIS\n       7          -54.821356234414      -4.280e-05     4.947e-04  DIIS\n       8          -54.821358448113      -2.214e-06     4.696e-05  DIIS\n       9          -54.821358455436      -7.322e-09     3.852e-06  DIIS\n      10          -54.821358455491      -5.490e-11     7.761e-07  DIIS\n      11          -54.821358455494      -3.268e-12     1.319e-07  DIIS\n      12          -54.821358455494      -9.948e-14     1.481e-09\n    SCF converged in 12 iterations\n    time: integrals 0.00 s, SCF 0.00 s, 1 threads\n\nSpin            5 alpha, 4 beta electrons; <S^2> = 0.763927 (S(S+1) = 0.750000)\n\nEnergies (E_h)\n    total energy (UHF)              -54.8213584555\n    electronic energy               -61.6305281777\n    nuclear repulsion                 6.8091697222\n    kinetic energy                   54.4876305539\n    nuclear attraction             -142.8576331804\n    electron repulsion               26.7394744488\n    virial ratio -V/T                 2.0061248378\n\n    SCF stability analysis (check): lowest eigenvalues of the orbital Hessian, E_h (negative: a lower solution exists)\n      UHF -> UHF          0.189122   stable\n      The SCF solution is stable: no lower solution of these kinds.\n      Time 0.00 s (17 Hessian-vector products, 0 SCF iterations)\n\nAlpha orbital energies (E_h), 5 occupied (*)\n     1*    -15.33365841     2*     -1.06694386     3*     -0.55118076     4*     -0.43969328\n     5*     -0.39626816     6       0.48321928     7       0.61203495\n    HOMO -0.39626816 E_h, LUMO 0.48321928 E_h, gap 0.87948744 E_h\nBeta orbital energies (E_h), 4 occupied (*)\n     1*    -15.30498533     2*     -0.92294896     3*     -0.53190150     4*     -0.34347346\n     5       0.33492914     6       0.52311939     7       0.64061235\n    HOMO -0.34347346 E_h, LUMO 0.33492914 E_h, gap 0.67840260 E_h\n\nFull-CI         all electrons correlated, M_S = 0.5 determinants, lowest doublet state\n    9 electrons (5 alpha, 4 beta) in 7 orbitals: 21 alpha x 35 beta strings = 735 determinants\n    spin-adapted: 490 configuration state functions with S = 0.5 (Weyl–Paldus); the Davidson vectors\n    hold the CSFs of one representation (genealogical coupling), sigma = H c in its determinants\n    Abelian point group C2v; axes in the input frame:\n      x = (0, -1, 0), y = (1, 0, 0), z = (0, 0, 1)\n    state: doublet B1 (the lowest state of all representations)\n      repr.      determinants              CSFs   iterations    energy (E_h)\n      A1                  196               144            7      -54.781397  higher (search ended)\n      A2                  176               104            5      -54.383370  higher (search ended)\n      B1                  169               106           16      -54.878609  state reported\n      B2                  194               136            3      -54.549024  higher (search ended)\n    integral transformation to the UHF natural orbitals: 0.00 s\n    Davidson method: diagonal preconditioner,\n    converged when |H c - E c| < 1.0e-08 and |dE| < 1.0e-12 E_h\n    iter        total energy (E_h)        residual   subspace\n       1          -54.818393185958     3.024e-01       1\n       2          -54.873369291604     9.382e-02       2\n       3          -54.878079216926     2.877e-02       3\n       4          -54.878551198195     8.629e-03       4\n       5          -54.878605153344     2.822e-03       5\n       6          -54.878608434752     6.763e-04       6\n       7          -54.878608658452     2.013e-04       7\n       8          -54.878608687683     7.425e-05       8\n       9          -54.878608690594     2.162e-05       9\n      10          -54.878608690797     5.292e-06      10\n      11          -54.878608690807     1.276e-06       2\n      12          -54.878608690808     3.854e-07       3\n      13          -54.878608690808     9.423e-08       4\n      14          -54.878608690808     3.668e-08       5\n      15          -54.878608690808     1.334e-08       6\n      16          -54.878608690808     4.620e-09       7\n    Davidson converged in 16 iterations (0.09 s)\n    31 products H c in all representations\n\nFull-CI energies (E_h)\n    UHF energy                      -54.8213584555\n    Full-CI energy                  -54.8786086908\n    correlation energy               -0.0572502353\n    <S^2>                             0.7500000000\n    weight of the UHF determinant |C_0|^2  0.95795489\n\nOrbitals of the CI (natural orbitals of the UHF density, for both spins; the first 7 of 7)\n      no.  repr.  occupation   orbital energy (E_h)   UHF alpha orbital\n        1  A1       2.000000             -15.317412   1\n        2  A1       2.000000              -0.495683   -\n        3  B2       1.997210              -0.539912   3\n        4  A1       1.995814              -0.868167   -\n        5  B1       1.000000              -0.052382   4\n        6  A1       0.004186               0.500293   6\n        7  B2       0.002790               0.624694   7\n    (occupation in the UHF density; energy: expectation value of the averaged alpha and beta Fock operators)\n\nLeading determinants (occupied MOs, alpha | beta; excitation level relative to the first orbitals of the CI)\n     +0.97762603   1 2 3 4 5      | 1 2 3 4         0\n     +0.08332517   1 2 4 5 7      | 1 2 4 7         2\n     +0.07721462   1 2 3 5 6      | 1 2 3 6         2\n     +0.06031219   1 2 4 5 6      | 1 2 4 6         2\n     -0.05828789   1 2 4 5 7      | 1 2 3 6         2\n     -0.05638993   1 2 3 5 6      | 1 2 4 7         2\n     -0.05512324   1 2 3 4 6      | 1 2 3 5         2\n     -0.04632180   1 2 4 5 6      | 1 2 3 7         2\n     +0.04576694   1 3 4 5 7      | 1 3 4 7         2\n     -0.04550771   1 2 3 5 7      | 1 2 4 6         2\n\nNatural orbital occupation numbers (largest 7; they sum to 9)\n    1.99999702    1.99509356    1.96310448    1.96080071    1.00000000\n    0.04338689    0.03761734\n",
+  "rhf": {
+    "S2": 0.7639270959102644,
+    "S2Exact": 0.75,
+    "alphaElectrons": 5,
+    "betaElectrons": 4,
+    "converged": true,
+    "electronRepulsionEnergy": 26.739474448812896,
+    "electronicEnergy": -61.63052817770242,
+    "homo": -0.3962681619125409,
+    "homoBeta": -0.34347345622792214,
+    "integralSeconds": 0.001758866,
+    "integralsStored": true,
+    "iterations": 12,
+    "kineticEnergy": 54.48763055388943,
+    "lumo": 0.4832192810960111,
+    "lumoBeta": 0.33492914161174364,
+    "multiplicity": 2,
+    "nuclearAttractionEnergy": -142.85763318040478,
+    "nuclearRepulsion": 6.809169722208313,
+    "occupiedOrbitals": 5,
+    "orbitalEnergies": [
+      -15.333658413405246,
+      -1.0669438615253002,
+      -0.5511807632208289,
+      -0.43969327880297426,
+      -0.3962681619125409,
+      0.4832192810960111,
+      0.6120349458819746
+    ],
+    "orbitalEnergiesBeta": [
+      -15.304985327276917,
+      -0.9229489615735417,
+      -0.531901504944265,
+      -0.34347345622792214,
+      0.33492914161174364,
+      0.5231193855519133,
+      0.6406123455673256
+    ],
+    "reference": "UHF",
+    "removedFunctions": 0,
+    "scfHistory": [
+      {
+        "deltaE": 0.0,
+        "diis": false,
+        "gradient": 0.3964195904039538,
+        "iteration": 1,
+        "totalEnergy": -54.200579512011586
+      },
+      {
+        "deltaE": -0.6111475514321256,
+        "diis": false,
+        "gradient": 0.06743615359595223,
+        "iteration": 2,
+        "totalEnergy": -54.81172706344371
+      },
+      {
+        "deltaE": -0.00786532189536615,
+        "diis": false,
+        "gradient": 0.022257870685714956,
+        "iteration": 3,
+        "totalEnergy": -54.81959238533908
+      },
+      {
+        "deltaE": -0.0009535432847229686,
+        "diis": false,
+        "gradient": 0.01131490059114478,
+        "iteration": 4,
+        "totalEnergy": -54.8205459286238
+      },
+      {
+        "deltaE": -0.00033612808373106873,
+        "diis": true,
+        "gradient": 0.007270953410184387,
+        "iteration": 5,
+        "totalEnergy": -54.82088205670753
+      },
+      {
+        "deltaE": -0.0004313770336636935,
+        "diis": true,
+        "gradient": 0.0013567371456434246,
+        "iteration": 6,
+        "totalEnergy": -54.821313433741196
+      },
+      {
+        "deltaE": -4.2800672360954195e-05,
+        "diis": true,
+        "gradient": 0.0004946663208685283,
+        "iteration": 7,
+        "totalEnergy": -54.82135623441356
+      },
+      {
+        "deltaE": -2.2136998580890577e-06,
+        "diis": true,
+        "gradient": 4.695708195915478e-05,
+        "iteration": 8,
+        "totalEnergy": -54.821358448113415
+      },
+      {
+        "deltaE": -7.3224271091021365e-09,
+        "diis": true,
+        "gradient": 3.8521757488267455e-06,
+        "iteration": 9,
+        "totalEnergy": -54.82135845543584
+      },
+      {
+        "deltaE": -5.489653176482534e-11,
+        "diis": true,
+        "gradient": 7.761479687307245e-07,
+        "iteration": 10,
+        "totalEnergy": -54.82135845549074
+      },
+      {
+        "deltaE": -3.268496584496461e-12,
+        "diis": true,
+        "gradient": 1.3189517521852034e-07,
+        "iteration": 11,
+        "totalEnergy": -54.82135845549401
+      },
+      {
+        "deltaE": -9.947598300641403e-14,
+        "diis": false,
+        "gradient": 1.48100618438319e-09,
+        "iteration": 12,
+        "totalEnergy": -54.82135845549411
+      }
+    ],
+    "scfSeconds": 0.000876984,
+    "smallestOverlapEigenvalue": 0.3743201603777861,
+    "threads": 1,
+    "totalEnergy": -54.82135845549411,
+    "uniqueIntegrals": 406,
+    "virialRatio": 2.006124837843235
+  },
+  "scan": null,
+  "scfStability": {
+    "eigenvalues": [
+      {
+        "converged": true,
+        "eigenvalue": 0.18912222854295138,
+        "kind": "UHF -> UHF",
+        "parameters": 22,
+        "unstable": false
+      }
+    ],
+    "energy": -54.82135845549411,
+    "energyLowering": 0.0,
+    "followed": false,
+    "lowerSolutionFound": false,
+    "lowestEnergy": -54.82135845549411,
+    "lowestReference": "UHF",
+    "lowestSolutionStable": true,
+    "mode": "check",
+    "reference": "UHF",
+    "seconds": 0.000502335,
+    "stable": true,
+    "steps": []
+  },
+  "singlePoint": null,
+  "thermochemistry": null,
+  "warnings": []
+}

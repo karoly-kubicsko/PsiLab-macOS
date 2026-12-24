@@ -125,6 +125,8 @@ struct CorrelatedHessianResult {
     bool method_converged = true;     // e.g. the Full-CI vector responses
     int method_iterations = 0;
     double method_residual = 0.0;
+    bool degenerate = false;          // 29.0, Full-CI: no second derivatives (fci_hessian)
+    bool higher = false;              // 29.0: not degenerate, but not the lowest state either (determinant code)
     double orbital_seconds = 0.0, method_seconds = 0.0;
 };
 
@@ -144,6 +146,11 @@ CorrelatedHessianResult fci_hessian(const Molecule& mol, const BasisSet& basis, 
                                     const MOIntegrals& mo, const std::vector<double>& c, double fci_electronic_energy,
                                     int threads = 0, double memory_mb = 1024.0, double fci_memory_mb = 4096.0,
                                     bool dipoles = true);
+// 29.0: the same with the vector of either Full-CI code (csf_ci.h). For a state whose energy a displacement splits
+// (`degenerate`, Jahn-Teller) there is no Hessian: the result is empty.
+struct FCIDerivatives;
+CorrelatedHessianResult fci_hessian(const Molecule& mol, const BasisSet& basis, const RHFResult& rhf, const MOIntegrals& mo,
+                                    const FCIDerivatives& ci, int threads, double memory_mb, bool dipoles);
 
 // CCSD (stage 10.3): the Hessian of the closed-shell CCSD energy with the converged amplitudes
 // t1 [i][a], t2 [i][j][a][b] and Lambda multipliers l1, l2 (cc_gradient.h). Only the amplitude

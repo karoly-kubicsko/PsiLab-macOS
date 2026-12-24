@@ -185,6 +185,19 @@ final class AppModel {
     var optHessianMode: HessianMode = .automatic
     var recalcFC: Int = 3
     var gediis = false                                // hybrid GEDIIS/RFO instead of RFO
+    // 29.0, Full-CI: the representation of the state (nil: the lowest state of all), and the code
+    var fciIrrep: String?
+    var fciDeterminants = false                       // false: configuration state functions
+
+    /// 29.0: the job or its single point is a Full-CI.
+    var usesFullCI: Bool { method == .fci || (job.hasSinglePoint && spMethod == .fci) }
+
+    /// 29.0: the representations that the estimate offers (with the chosen one while a new estimate is computed).
+    var fciRepresentations: [String] {
+        let offered = estimate?.job?.estimate.fciRepresentations ?? []
+        guard let chosen = fciIrrep, !offered.contains(chosen) else { return offered }
+        return offered + [chosen]
+    }
 
     /// 7.0–14.0: the Hessian of the transition-state search at every step.
     var tsCalcAll: Bool {
@@ -388,7 +401,8 @@ final class AppModel {
         return "\(molecule.rawValue)|\(custom)|\(currentBasis)|\(method.rawValue)|\(bondLength)|\(angle)|\(ooBondLength)|\(dihedral)|"
             + "\(job.rawValue)|\(spMethod?.rawValue ?? "")|\(spBasis ?? "")|\(temperature)|\(pressure)|"
             + "\(tightConvergence)|\(maxSteps)|\(s.line)|\(s.fromInput)|\(s.start)|\(tsHessianMode.rawValue)|\(eigenTest)|\(analyticHessian)|\(analyticInitialHessian)|"
-            + "\(presetKey)|\(presetValues[presetKey] ?? [])|\(charge)|\(multiplicity)|\(reference.rawValue)|\(hehSzaboOstlund)|\(optHessianMode.rawValue)|\(recalcFC)|\(gediis)"
+            + "\(presetKey)|\(presetValues[presetKey] ?? [])|\(charge)|\(multiplicity)|\(reference.rawValue)|\(hehSzaboOstlund)|\(optHessianMode.rawValue)|\(recalcFC)|\(gediis)|"
+            + "\(usesFullCI ? "\(fciIrrep ?? "")|\(fciDeterminants)" : "")"
     }
 
     /// The backend refuses the calculation (reason), or the inputs are invalid.
@@ -674,6 +688,9 @@ final class AppModel {
         if let h = defaults.string(forKey: "psilabInitialHessian") {
             analyticInitialHessian = h.lowercased() != "model"
         }
+        // 29.0: -psilabFCIIrrep B1, -psilabFCIAlgorithm determinants
+        if let r = defaults.string(forKey: "psilabFCIIrrep"), r.lowercased() != "auto" { fciIrrep = r }
+        if let a = defaults.string(forKey: "psilabFCIAlgorithm") { fciDeterminants = a.lowercased() == "determinants" }
         if let t = defaults.string(forKey: "psilabTab") {
             switch t.lowercased() {
             case "methods": selectedTab = .methods
@@ -836,6 +853,10 @@ final class AppModel {
             let recalc = job.hasTransitionState ? tsHessianMode == .recalcFC : optHessianMode == .recalcFC
             input.recalcFC = recalc ? recalcFC : 0
             input.optAlgorithm = gediis && !job.hasTransitionState ? "gediis" : "rfo"
+            if usesFullCI {   // 29.0: sent only if they are not the defaults
+                input.fciIrrep = fciIrrep
+                input.fciAlgorithm = fciDeterminants ? "determinants" : nil
+            }
             input.eigenTest = eigenTest
             input.hessian = analyticHessian ? "analytic" : "numerical"
             // "auto": the analytic Hessian where possible, else Lindh's model
@@ -962,6 +983,11 @@ final class AppModel {
         do {
             let output = try await PsiLabEngine.run(input)
             if key == estimateKey {   // inputs unchanged meanwhile
+                // 29.0: another molecule, geometry or scan does not have the representation chosen before
+                if fciIrrep != nil, output.error?.hasPrefix("fci_irrep = ") == true {
+                    fciIrrep = nil
+                    return            // the inputs have changed: a new estimate follows
+                }
                 estimate = output
                 estimatedKey = key
             }
@@ -1370,6 +1396,9 @@ final class AppModel {
             lines.append("Full-CI")
             lines.append(String(format: "  determinants:         %@ (%ld orbitals, %ld electrons)",
                                 Fmt.count(f.determinants), f.orbitals, f.alphaElectrons + f.betaElectrons))
+            if let state = f.stateLabel {   // 29.0
+                lines.append("  state:                " + state + (f.representationChosen == true ? " (representation chosen)" : ""))
+            }
             lines.append("  converged:            \(f.converged ? "yes" : "no") (\(f.iterations) Davidson iterations)")
             lines.append("  total energy:         " + Fmt.energy10(f.totalEnergy) + " E_h")
             lines.append("  correlation energy:   " + Fmt.energy10(f.correlationEnergy) + " E_h")

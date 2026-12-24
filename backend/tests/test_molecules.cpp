@@ -460,8 +460,11 @@ int main() {
             const json j = run(in);
             return j["error"].is_null() ? std::string() : j["error"].get<std::string>();
         };
-        CHECK(contains(err({{"molecule", "NH3"}, {"method", "FCI"}}), "Full-CI for NH3 is impossible"));
-        CHECK(contains(err({{"molecule", "H2O2"}, {"method", "FCI"}}), "Full-CI for H2O2 is impossible"));
+        // 29.0: until 28.0 "impossible in every basis set offered", which is wrong for small ones
+        for (const char* name : {"NH3", "H2O2"}) {
+            const std::string why = err({{"molecule", name}, {"method", "FCI"}});
+            CHECK(contains(why, "Full-CI is not possible here: ") && contains(why, "feasible only for few electrons in small basis sets"));
+        }
         // 29.0: CCSDT frequencies of four atoms are possible (until 28.0 refused): 6 directions and 3 fields
         {
             const json r = run({{"molecule", "NH3"}, {"method", "CCSDT"}, {"basis", "STO-3G"}, {"job", "freq"}});
