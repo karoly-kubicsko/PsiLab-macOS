@@ -24,6 +24,7 @@
 #include <string>
 #include <vector>
 
+#include "psilab/cc.h"
 #include "psilab/so_methods.h"
 
 namespace psilab {
@@ -45,6 +46,9 @@ StringSize estimate_string_method(const std::string& method, const int nocc[2], 
 // With an RHF reference the vectors are symmetric in alpha and beta; that halves the work.
 SOResult run_string_method(const std::string& method, const SpatialHamiltonian& H, const std::string& reference,
                            const SOOptions& options, const SOProgress& progress = SOProgress());
+// The result of closed-shell CCSDT or CCSDTQ in the form of the coupled-cluster engines (cc.h), with the largest
+// amplitudes: jobs with derivatives report it as the energies of run_cc_spin_orbital().
+CCResult string_coupled_cluster(const SOResult& result, const SOOptions& options);
 SODensities string_densities(SOResult& result, const SOOptions& options, const SOProgress& progress = SOProgress());
 SOSecondOrder string_second_order(SOResult& result, const std::vector<HamiltonianDerivative>& perturbations,
                                   const SOOptions& options, const SOProgress& progress = SOProgress());

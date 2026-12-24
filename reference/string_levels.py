@@ -24,7 +24,7 @@ import math
 import pathlib
 import sys
 import time
-from multiprocessing import Pool
+from multiprocessing import get_context
 
 import numpy as np
 from pyscf import ao2mo, fci, gto, scf
@@ -301,7 +301,7 @@ def main():
     jobs = args.only or (sorted({"MP" if m == "MP6" else m for m in LITERATURE}) if args.literature else JOBS)
     tol = 1e-7 if args.literature else 1e-9
 
-    global run  # for the worker processes (fork)
+    global run  # for the worker processes
 
     def run(name):
         t0 = time.time()
@@ -314,7 +314,7 @@ def main():
         return {name: mf.e_tot + E}, it, time.time() - t0
 
     energies = {"SCF": float(mf.e_tot), "Full-CI": full}
-    with Pool(min(args.processes, len(jobs))) as pool:
+    with get_context("fork").Pool(min(args.processes, len(jobs))) as pool:  # fork: the workers inherit `run` and the model
         for E, it, seconds in pool.imap_unordered(run_job, jobs):
             for k, v in E.items():
                 energies[k] = float(v)

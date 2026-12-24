@@ -127,6 +127,9 @@ struct SOSize {
     double amplitudes = 0.0;
     double memory_bytes = 0.0;
     double flops_per_iteration = 0.0;
+    // 29.0: elements copied by the antisymmetrisers in one evaluation of all equations; for quadruple excitations they
+    // take much longer than the products (one thread, about 3e-9 s each)
+    double permuted_elements = 0.0;
 };
 SOSize estimate_so_method(const std::string& method, const int nocc[2], const int nvir[2]);
 

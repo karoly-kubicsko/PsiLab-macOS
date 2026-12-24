@@ -3,10 +3,10 @@
 //
 // Analytic gradients: RHF (derivative integrals, energy-weighted density, exact term for
 // removed near-linear dependencies); CCSD and CCSD(T) (Lambda equations, relaxed densities,
-// Z-vector); Full-CI (relaxed densities). CCSDT and CCSDTQ, and the correlated methods when
-// near-linear dependencies were removed or the analytic gradient does not fit into memory,
-// use central differences of energies along (symmetry-adapted) internal coordinates; the
-// result says which was used and why.
+// Z-vector); Full-CI (relaxed densities); 15.0: MPn, CI, QCI and open-shell references; 29.0: every
+// method. The correlated methods use central differences of energies along (symmetry-adapted)
+// internal coordinates when near-linear dependencies were removed or the analytic gradient does
+// not fit into memory; the result says which was used and why.
 #pragma once
 
 #include <array>
@@ -89,6 +89,7 @@ struct GradientResult {
     bool has_dipole = false;
     std::optional<RHFGradientResult> rhf_gradient;
     std::optional<CorrelatedGradientResult> correlated;
+    std::optional<SOResult> amplitudes;  // 29.0: closed-shell CCSDT and CCSDTQ, for the Hessian; the result is point.cc
     bool lambda_converged = false;
     int lambda_iterations = 0;
     double lambda_residual = 0.0;

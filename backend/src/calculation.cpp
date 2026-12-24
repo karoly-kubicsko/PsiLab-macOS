@@ -312,8 +312,7 @@ std::string input_echo(const Input& in) {
             kv("scan_start", "(the value at the input geometry)");
     }
     if ((job_has_ts(canonical_job_type(in.job)) || job_has_frequencies(canonical_job_type(in.job))) &&
-        (in.method == "FCI" || in.method == "CCSD" || in.method == "CCSD(T)" || in.method == "fci" ||
-         in.method == "ccsd" || in.method == "ccsd(t)"))
+        canonical_method_name(in.method) != "RHF")  // 29.0: every correlated method (until 28.0 FCI, CCSD, CCSD(T))
         kv("hessian", in.hessian == "numerical" ? "numerical (central differences of analytic gradients)"
                                                 : "analytic (numerical if it does not fit in memory)");
     if (job_has_ts(canonical_job_type(in.job))) {

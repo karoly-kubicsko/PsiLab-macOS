@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <utility>
@@ -609,9 +610,10 @@ void build_denominators(State& s, const StringIntegrals& H) {
     }
 }
 
-// step = -r / (D - shift); returns the largest element
+// step = -r / (D - shift); returns the largest element, infinity if one is not finite
 double jacobi_step(const State& s, const StringVector& r, StringVector& step) {
     double largest = 0.0;
+    bool finite = true;
     for (int a = 0; a <= s.sp->a.levels(); ++a)
         for (int b = 0; b <= s.sp->b.levels(); ++b) {
             if (!step.has(a, b)) continue;
@@ -627,9 +629,10 @@ double jacobi_step(const State& s, const StringVector& r, StringVector& step) {
                     const double v = -x[i * n + j] / d;
                     y[i * n + j] = v;
                     largest = std::max(largest, std::fabs(v));
+                    finite = finite && std::isfinite(v);
                 }
         }
-    return largest;
+    return finite ? largest : std::numeric_limits<double>::infinity();
 }
 
 int diis_vectors(const SOOptions& opt, std::size_t length) {
@@ -707,8 +710,8 @@ StringSize estimate_string_method(const std::string& method, const int nocc[2], 
         const int one[2] = {s.nocc[k], 0}, none[2] = {s.nvir[k], 0};
         // the strings with one electron less: as many as strings of level c - 1 with c holes instead of c - 1
         for (int c = 1; c <= std::min(s.nocc[k], A + 1); ++c) {
-            const double level = strings::vector_length(one, none, c - 1, c - 1);
-            tables += 40.0 * level * (s.nocc[k] - c + 1) / c * (s.nvir[k] + 1);
+            const double states = strings::vector_length(one, none, c - 1, c - 1) * (s.nocc[k] - c + 1) / c;
+            tables += 32.0 * states * (c <= A ? s.nvir[k] + 1 : c);  // vectors of links, up to twice their size
         }
         tables += 2.0e5 * n;
     }
@@ -718,10 +721,14 @@ StringSize estimate_string_method(const std::string& method, const int nocc[2], 
         const double a = s.nocc[0] + s.nvir[0], b = s.nocc[1] + s.nvir[1];
         full = 8.0 * (a * a * a * a + b * b * b * b + a * a * b * b);
     }
-    const double solver = 8.0 * (17.0 * w.longest_input + (closed ? w.longest_applied : 0.0)) + 1.3e8;  // DIIS, step, buffers
-    z.memory_bytes[0] = 8.0 * w.all + solver + tables + integrals;
-    z.memory_bytes[1] = 8.0 * (2.0 * w.all + 2.0 * w.inputs + w.quotients) + solver + 1.0e8 + tables + 2.0 * integrals + 2.0 * full;
-    z.memory_bytes[2] = 8.0 * (4.0 * w.all + w.applied + 2.0 * w.quotients + 2.0 * w.inputs) + solver + 1.0e8 + tables + 3.0 * integrals + 2.0 * full;
+    // DIIS vectors, step and buffers; H x works with a copy of the result (closed shells), or with transposed copies of x
+    // and of the result (open shells); in the derivatives H acts from the shorter to the longer vector as well
+    const double solver = 8.0 * 17.0 * w.longest_input + 1.3e8;
+    const double copies = 8.0 * (closed ? w.longest_applied : w.longest + w.longest_applied);
+    const double copies_back = 8.0 * (closed ? w.longest : w.longest + w.longest_applied);
+    z.memory_bytes[0] = 8.0 * w.all + solver + copies + tables + integrals;
+    z.memory_bytes[1] = 8.0 * (2.0 * w.all + 2.0 * w.inputs + w.quotients) + solver + copies_back + 1.0e8 + tables + 2.0 * integrals + 2.0 * full;
+    z.memory_bytes[2] = 8.0 * (4.0 * w.all + w.applied + 2.0 * w.quotients + 2.0 * w.inputs) + solver + copies_back + 1.0e8 + tables + 3.0 * integrals + 2.0 * full;
     // Work on one thread, from measured times (portable matrix products, x86-64): seconds of one pass over the graph
     const double pass = w.flops / kFlopsPerSecond + w.operations / kProductsPerSecond + 8.0 * w.all / 4.0e9;
     const double density = w.flops / kFlopsPerSecond;
@@ -776,7 +783,7 @@ SOResult run_string_method(const std::string& method, const SpatialHamiltonian& 
             if (s.energy_stage[k] == stage && (s.family.kind != Family::MP)) outs.push_back(s.energy[k]);
         const std::size_t length = s.g->value(st.input).size();
         const int size = diis_vectors(opt, length);
-        Diis diis(size);
+        Diis diis(size, true);
         StringVector step(*s.sp, 1, st.top);
         double before = 0.0;
         bool converged = false;
@@ -804,7 +811,7 @@ SOResult run_string_method(const std::string& method, const SpatialHamiltonian& 
             res.iterations += 1;
             report_progress(JobStage::CoupledCluster, it, rec.energy, largest);
             if (progress) progress(rec);
-            if (converged) break;
+            if (converged || !std::isfinite(largest)) break;
             before = e;
             update(s.g->input_value(st.input), step, diis, size);
         }
@@ -828,6 +835,91 @@ SOResult run_string_method(const std::string& method, const SpatialHamiltonian& 
     res.strings = state;
     res.string_based = true;
     return res;
+}
+
+CCResult string_coupled_cluster(const SOResult& r, const SOOptions& opt) {
+    if (!r.strings || r.strings->family.kind != Family::CC || !r.strings->sp->symmetric)
+        throw std::logic_error("string_coupled_cluster: not a closed-shell coupled-cluster result");
+    const State& s = *r.strings;
+    const strings::SpinStrings& S = s.sp->a;
+    const int o = s.nocc[0];
+    CCResult c;
+    c.method = r.method;
+    c.engine = "spin-orbital, string-based";
+    c.converged = r.converged;
+    c.iterations = r.iterations;
+    c.occupied = o;
+    c.virtuals = s.nvir[0];
+    c.reference_energy = r.reference_energy;
+    c.correlation_energy = r.correlation_energy;
+    c.cc_energy = c.total_energy = r.total_energy;
+    c.amplitude_counts.push_back(0.0);
+    c.rank_norms.push_back(0.0);
+    for (const SOAmplitudeInfo& a : r.amplitudes) {
+        c.amplitude_counts.push_back(a.count);
+        c.rank_norms.push_back(a.norm);
+    }
+    c.t1_diagnostic = c.rank_norms.size() > 1 ? c.rank_norms[1] / std::sqrt(4.0 * o) : 0.0;  // spatial amplitudes, as in cc.h
+    for (const SOIteration& it : r.history) c.history.push_back({it.iteration, it.energy, it.energy - r.reference_energy, it.delta_e, it.residual});
+    c.amplitude_tol = opt.amplitude_tol;
+    c.energy_tol = opt.energy_tol;
+    c.cc_seconds = r.seconds;
+    // The twelve largest amplitudes, one of each set that differs in the spins only (as run_cc_spin_orbital()): at most 36
+    // spin arrangements share the spatial orbitals of a quadruple excitation.
+    struct Candidate {
+        double value;
+        int a, b;
+        std::size_t I, J;
+    };
+    const auto larger = [](const Candidate& x, const Candidate& y) { return std::fabs(x.value) > std::fabs(y.value); };
+    std::vector<Candidate> top;
+    const std::size_t keep = 1000;
+    const StringVector& t = s.g->value(s.stages[0].input);
+    for (int a = 0; a <= S.levels(); ++a)
+        for (int b = 0; b <= a; ++b) {
+            if (!t.has(a, b)) continue;
+            const double* x = t.block(a, b);
+            const std::size_t m = S.size(a), n = S.size(b);
+            for (std::size_t I = 0; I < m; ++I)
+                for (std::size_t J = 0; J < n; ++J) {
+                    const double v = x[I * n + J];
+                    if (std::fabs(v) <= 1e-6 || (top.size() == keep && std::fabs(v) <= std::fabs(top.front().value))) continue;
+                    if (top.size() == keep) {
+                        std::pop_heap(top.begin(), top.end(), larger);
+                        top.pop_back();
+                    }
+                    top.push_back({v, a, b, I, J});
+                    std::push_heap(top.begin(), top.end(), larger);
+                }
+        }
+    std::stable_sort(top.begin(), top.end(), larger);
+    std::vector<std::string> seen;
+    for (const Candidate& x : top) {
+        if (c.leading.size() >= 12) break;
+        CCAmplitude amplitude;
+        amplitude.value = x.value;
+        amplitude.rank = x.a + x.b;
+        for (int spin = 0; spin < 2; ++spin) {
+            const int level = spin ? x.b : x.a;
+            const std::size_t string = spin ? x.J : x.I, np = S.parts.count(level);
+            for (int k = 0; k < level; ++k) {
+                amplitude.occupied.push_back(S.holes.elements(level, string / np)[k] + 1);
+                amplitude.virtuals.push_back(o + S.parts.elements(level, string % np)[k] + 1);
+                amplitude.spins.push_back(spin ? 'b' : 'a');
+            }
+        }
+        std::vector<int> pattern = amplitude.occupied, particles = amplitude.virtuals;
+        std::sort(pattern.begin(), pattern.end());
+        std::sort(particles.begin(), particles.end());
+        std::string key = std::to_string(amplitude.rank) + ":";
+        for (int k : pattern) key += std::to_string(k) + ",";
+        for (int k : particles) key += std::to_string(k) + ",";
+        key += strprintf("%.8f", std::fabs(x.value));
+        if (std::find(seen.begin(), seen.end(), key) != seen.end()) continue;
+        seen.push_back(key);
+        c.leading.push_back(amplitude);
+    }
+    return c;
 }
 
 // ---- multipliers and densities -----------------------------------------------------------------------------------------
@@ -870,7 +962,7 @@ SODensities string_densities(SOResult& result, const SOOptions& opt, const SOPro
         g.reverse(lagrangian(s, one, true, stage + 1, s.stages.size()), {st.input}, false);
         const StringVector base = g.adjoint(st.input).allocated() ? g.adjoint(st.input) : StringVector(*s.sp, 1, st.top);
         const int size = diis_vectors(opt, st.lambda.size());
-        Diis diis(size);
+        Diis diis(size, true);
         StringVector step(*s.sp, 1, st.top);
         bool converged = false;
         double worst = 0.0;
@@ -891,6 +983,7 @@ SODensities string_densities(SOResult& result, const SOOptions& opt, const SOPro
                 converged = true;
                 break;
             }
+            if (!std::isfinite(worst)) break;
             update(st.lambda, step, diis, size);
         }
         d.lambda_residual = std::max(d.lambda_residual, worst);
@@ -925,7 +1018,7 @@ SOSecondOrder string_second_order(SOResult& result, const std::vector<Hamiltonia
             const State::Stage& st = s.stages[stage];
             StringVector t(*s.sp, 1, st.top), step(*s.sp, 1, st.top);
             const int size = diis_vectors(opt, t.size());
-            Diis diis(size);
+            Diis diis(size, true);
             bool converged = false;
             double worst = 0.0;
             for (int it = 1; it <= opt.max_iter; ++it) {
@@ -943,6 +1036,7 @@ SOSecondOrder string_second_order(SOResult& result, const std::vector<Hamiltonia
                     converged = true;
                     break;
                 }
+                if (!std::isfinite(worst)) break;
                 update(t, step, diis, size);
                 g.set_tangent(st.input, t);
             }

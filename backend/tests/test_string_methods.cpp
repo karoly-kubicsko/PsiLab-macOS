@@ -10,11 +10,16 @@
 //  - size consistency at 100 Å;
 //  - analytic gradients and Hessians of the new methods against finite differences;
 //  - the Hessian from energies against the analytic one;
-//  - the choice of the code, the estimates, the notes and refusals; cancellation; every job type.
+//  - equations that converge slowly (stretched H2, singlet atoms), where linearly dependent residuals stopped the DIIS;
+//  - the choice of the code, the notes and refusals; cancellation; every job type;
+//  - the estimates of memory and time against the memory (all allocations of this program are counted) and the time used.
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
+#include <cstdlib>
 #include <map>
+#include <new>
 #include <random>
 #include <set>
 
@@ -28,6 +33,31 @@
 #include "psilab/string_methods.h"
 #include "psilab/string_vectors.h"
 #include "so_test_helpers.h"
+
+#include <thread>
+
+// ---- memory in use, counted by the global operator new of this program (portable, unlike the resident memory) --------
+
+static std::atomic<std::size_t> g_bytes{0}, g_peak{0};
+static constexpr std::size_t kHeader = 16;  // keeps the alignment of malloc
+
+void* operator new(std::size_t n) {
+    char* p = static_cast<char*>(std::malloc(n + kHeader));
+    if (!p) throw std::bad_alloc();
+    *reinterpret_cast<std::size_t*>(p) = n;
+    const std::size_t now = g_bytes.fetch_add(n) + n;
+    std::size_t peak = g_peak.load();
+    while (now > peak && !g_peak.compare_exchange_weak(peak, now)) {
+    }
+    return p + kHeader;
+}
+void operator delete(void* q) noexcept {
+    if (!q) return;
+    char* p = static_cast<char*>(q) - kHeader;
+    g_bytes.fetch_sub(*reinterpret_cast<std::size_t*>(p));
+    std::free(p);
+}
+void operator delete(void* q, std::size_t) noexcept { operator delete(q); }
 
 namespace {
 
@@ -435,7 +465,8 @@ void check_derivatives(const std::string& molecule, const std::string& ref, cons
     for (std::size_t x = 0; x < n3; ++x) d[x] = std::cos(1.0 + 2.3 * static_cast<double>(x));
     const GradientResult g = run_gradient(mol, b, method, o);
     check(label + ": analytic gradient by the string-based code",
-          g.analytic && g.point.so && g.point.so->string_based && contains(g.description, "string-based code") && g.point.warnings.empty());
+          g.analytic && contains(g.description, "string-based code") && g.point.warnings.empty() &&
+              (method == "CCSDT" || method == "CCSDTQ" ? g.point.cc && !g.point.so && g.amplitudes : g.point.so && g.point.so->string_based));
     HessianOptions ho;
     ho.reference = &g;
     ho.response_tol = 1e-10;
@@ -625,6 +656,100 @@ void test_choice() {
     }
 }
 
+// Equations that converge slowly. The residuals become linearly dependent, and until the review of 29.0 the DIIS stopped
+// for good then: QCISDTQ5 of H2 at 4 angstrom diverged, the singlet atoms stopped after 150 iterations.
+void test_difficult() {
+    std::printf("-- slowly converging equations\n");
+    auto energy = [](const std::vector<Atom>& atoms, const char* basis, const char* ref, const std::string& m, bool strings) {
+        const Molecule mol = make_custom_molecule(atoms, 0, "x");
+        Reference r;
+        build_reference(r, mol, build_basis(mol, basis, ""), ref, 1, nullptr);
+        SOOptions o;  // the thresholds of the program
+        return strings ? run_string_method(m, r.H, ref, o) : run_so_method(m, r.H, ref, o);
+    };
+    for (double R : {3.5, 4.0, 6.0, 8.0}) {  // two electrons: every method is exact
+        const std::vector<Atom> h2 = {angstrom_atom(1, 0, 0, 0), angstrom_atom(1, 0, 0, R)};
+        const SOResult ci = energy(h2, "6-31G", "RHF", "CISDTQ5", true);
+        for (const char* m : {"QCISDTQ5", "CCSDTQ56", "QCISD"}) {
+            const SOResult x = energy(h2, "6-31G", "RHF", m, true);
+            check(strprintf("H2 at %.1f A, %s: converged in %d iterations", R, m, x.iterations), x.converged && ci.converged && x.iterations < 30);
+            check_near(strprintf("H2 at %.1f A, %s = CISDTQ5", R, m), x.total_energy, ci.total_energy, 1e-9);
+        }
+        // the spin-orbital engine (until 28.0 "the calculation gave a non-finite number" at 3.5 and 8 A)
+        const SOResult q = energy(h2, "6-31G", "RHF", "QCISD", false);
+        check(strprintf("H2 at %.1f A, QCISD, spin-orbital engine: converged", R), q.converged);
+        // it stops at the usual thresholds where the equations are nearly singular: an error of 3.8e-8 E_h at 3.5 A
+        check_near(strprintf("H2 at %.1f A, QCISD, spin-orbital engine = CISDTQ5", R), q.total_energy, ci.total_energy, 1e-7);
+    }
+    const std::vector<Atom> oxygen = {bohr_atom(8, 0, 0, 0)};
+    const SOResult a = energy(oxygen, "STO-3G", "RHF", "CISDTQ5", true), b = energy(oxygen, "STO-3G", "RHF", "CCSDTQ5", true);
+    check("O atom, singlet: CISDTQ5 and CCSDTQ5 converged", a.converged && b.converged);
+    check_near("O atom, singlet: CCSDTQ5 = CISDTQ5 (all excitations)", b.total_energy, a.total_energy, 1e-9);
+}
+
+// The estimates before a calculation against what it uses. The memory is counted from the start of the method (after the SCF
+// and the transformation of the integrals); two iterations are enough, because the DIIS vectors are counted separately.
+void test_estimates() {
+    std::printf("-- estimates of memory and time against the calculation\n");
+    struct Case {
+        const char *name, *basis, *ref, *method;
+        std::vector<Atom> atoms;
+        int mult;
+    };
+    const std::vector<Atom> n2 = {angstrom_atom(7, 0, 0, 0), angstrom_atom(7, 0, 0, 1.1)}, c = {bohr_atom(6, 0, 0, 0)};
+    const std::vector<Atom> water = {bohr_atom(8, 0, 0, 0), bohr_atom(1, 1.43, 0, 1.11), bohr_atom(1, -1.43, 0, 1.11)};
+    for (const Case& k : {Case{"N2", "cc-pVTZ", "RHF", "MP2", n2, 1}, Case{"C", "cc-pVTZ", "UHF", "CCSDT", c, 3}, Case{"H2O", "6-31G", "RHF", "CCSDTQ", water, 1},
+                          Case{"H2O", "cc-pVDZ", "RHF", "CISDT", water, 1}}) {
+        const Molecule mol = make_custom_molecule(k.atoms, 0, k.name);
+        const BasisSet b = build_basis(mol, k.basis, "");
+        Reference r;
+        build_reference(r, mol, b, k.ref, k.mult, nullptr);
+        const int occ[2] = {r.H.nocc[0], r.H.nocc[1]}, vir[2] = {r.H.n[0] - r.H.nocc[0], r.H.n[1] - r.H.nocc[1]};
+        const StringSize z = estimate_string_method(k.method, occ, vir, std::string(k.ref) == "RHF");
+        SOOptions o;
+        o.max_iter = 2;
+        const std::size_t before = g_bytes.load();
+        g_peak.store(before);
+        const auto t0 = Clock::now();
+        const SOResult x = run_string_method(k.method, r.H, k.ref, o);
+        const double seconds = seconds_of(t0) / x.iterations * (std::string(k.method) == "MP2" ? 2.0 : 17.0);
+        const int length_vectors = std::string(k.method) == "MP2" ? 0 : 2 * (o.diis_size - 2);  // DIIS vectors not yet stored
+        double used = static_cast<double>(g_peak.load() - before);
+        for (const auto& a : x.amplitudes) used += 8.0 * length_vectors * a.count;
+        const std::string label = strprintf("%s/%s %s %s", k.name, k.basis, k.ref, k.method);
+        check(strprintf("%s: memory %.0f MB, estimated %.0f MB", label.c_str(), used / 1048576, z.memory_bytes[0] / 1048576),
+              used < 1.05 * z.memory_bytes[0] && z.memory_bytes[0] < 2.5 * used + 2.5e8);
+        const double estimated = z.seconds[0] / std::max(1u, std::thread::hardware_concurrency());
+        std::printf("info %s: about %.2f s, estimated %.2f s\n", label.c_str(), seconds, estimated);
+        if (seconds > 1.0) check(label + ": time within a factor of 15", estimated > seconds / 15 && estimated < 15 * seconds);
+    }
+    // the analytic Hessian: the density responses need the most
+    {
+        const std::vector<Atom> h2 = {bohr_atom(1, 0, 0, 0), bohr_atom(1, 0, 0, 1.4)};
+        const Molecule mol = make_custom_molecule(h2, 0, "H2");
+        const BasisSet b = build_basis(mol, "cc-pVTZ", "");
+        ElectronicOptions o;
+        const std::size_t before = g_bytes.load();
+        g_peak.store(before);
+        HessianResult H = run_hessian(mol, b, "CCSDT", o);
+        const double used = static_cast<double>(g_peak.load() - before) / 1048576;
+        const double estimated = analytic_hessian_mb("CCSDT", "RHF", 1, 1, b.n_functions, b.n_functions, 2, o.fci_memory_mb);
+        check(strprintf("H2/cc-pVTZ CCSDT Hessian: memory %.0f MB, estimated %.0f MB", used, estimated), H.analytic && used < 1.05 * estimated && estimated < 2.5 * used + 250);
+    }
+    // the job estimates: every number that the output announces
+    const json linear = run_json({{"molecule", "H2O"}, {"basis", "STO-3G"}, {"method", "MP6"}, {"angle", 180.0}, {"job", "freq"}, {"hessian", "numerical"}});
+    check("linear H2O, numerical Hessian: 18 gradients announced and computed",
+          linear["error"].is_null() && linear["frequencies"]["gradientEvaluations"] == 18 && linear["job"]["estimate"]["steps"][0]["evaluations"] == 18);
+    const json ts = run_json({{"molecule", "NH3"}, {"basis", "STO-3G"}, {"method", "MP6"}, {"job", "ts"}, {"fciMemoryMB", 180}, {"estimateOnly", true}});
+    check("NH3 MP6 transition state with 180 MB: a Hessian from 43 energies, without electric fields",
+          contains(ts["job"]["estimate"]["steps"][0]["how"], "43 MP6 energies") && !contains(ts["job"]["estimate"]["steps"][0]["how"], "finite-field"));
+    const json sp = run_json({{"molecule", "H2O"}, {"basis", "STO-3G"}, {"method", "HF"}, {"job", "opt+freq+sp"}, {"spMethod", "CCSDTQ56"}, {"spBasis", "6-31G"}, {"estimateOnly", true}});
+    check("the memory of a CCSDTQ56 single-point step is announced", sp["job"]["estimate"]["memoryMB"].get<double>() > 200.0);
+    const json slow = run_json({{"molecule", "H2O"}, {"charge", 1}, {"multiplicity", 2}, {"basis", "STO-3G"}, {"method", "CCSDTQ"}, {"job", "freq"}, {"estimateOnly", true}});
+    check("H2O+ UCCSDTQ frequencies with the spin-orbital engine: minutes, not seconds, are announced",
+          slow["error"].is_null() && slow["job"]["estimate"]["totalSeconds"].get<double>() > 300.0);
+}
+
 // Every job type with every new method (and closed-shell CCSDT, CCSDTQ), RHF, UHF and ROHF.
 void test_jobs() {
     std::printf("-- job types\n");
@@ -728,7 +853,9 @@ void run_string_tests(const std::function<bool(const char*)>& run) {
     if (all || run("strings-size")) test_size(false);
     if (all || run("strings-derivatives")) test_derivatives();
     if (all || run("strings-hessian")) test_energy_hessian();
+    if (all || run("strings-difficult")) test_difficult();
     if (all || run("strings-choice")) test_choice();
+    if (all || run("strings-estimates")) test_estimates();
     if (all || run("strings-jobs")) test_jobs();
     if (run("strings-long")) {
         test_levels();

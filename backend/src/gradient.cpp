@@ -717,6 +717,11 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
                 g.has_dipole = true;
                 if (!g.correlated->zvector_converged) sp.warnings.push_back("The Z-vector equations did not converge.");
             }
+            if (!uses_so_engine(method, ref)) {  // 29.0: closed-shell CCSDT, CCSDTQ: reported as their energies (cc.h)
+                sp.cc = string_coupled_cluster(*sp.so, sopt);
+                g.amplitudes = std::move(sp.so);
+                sp.so.reset();
+            }
             g.description = "analytic (" + labelled(method, ref) +
                             ": Lagrangian of the " +
                             (choice.code == MethodCode::Strings ? "string-based code differentiated exactly"

@@ -325,6 +325,20 @@ int main() {
         CHECK(contains(error_of({{"molecule", "LiH"}, {"job", "scan"}, {"scan", "2 1 3 S 2 10"}}), "does not exist"));
         // 29.0: refused because of the memory (aug-cc-pVTZ); until 28.0 CCSDTQ scans of H2O in every basis set
         CHECK(contains(error_of(with({{"method", "CCSDTQ"}, {"basis", "aug-cc-pVTZ"}, {"scan", "1 2 S 2 0.05"}})), "not possible"));
+        {
+            // CCSDTQ is Full-CI for H2O/STO-3G (at most quadruple excitations)
+            const json base_q = {{"molecule", "H2O"}, {"basis", "STO-3G"}, {"job", "scan"}, {"scan", "2 1 3 S 2 5.0"}};
+            json q = base_q, f = base_q;
+            q["method"] = "CCSDTQ";
+            f["method"] = "FCI";
+            q = run(q);
+            f = run(f);
+            CHECK(q["error"].is_null() && f["error"].is_null() && q["scan"]["points"].size() == 3);
+            double w = 0.0;
+            for (std::size_t k = 0; k < q["scan"]["points"].size(); ++k)
+                w = std::max(w, std::fabs(q["scan"]["points"][k]["energy"].get<double>() - f["scan"]["points"][k]["energy"].get<double>()));
+            check_max("H2O/STO-3G CCSDTQ relaxed scan = Full-CI (E_h)", w, 1e-7);
+        }
         const json e = run(with({{"scan", "2 1 3 S 8 5.0"}, {"estimateOnly", true}}));
         CHECK(e["error"].is_null());
         const json& st = e["job"]["estimate"]["steps"][0];

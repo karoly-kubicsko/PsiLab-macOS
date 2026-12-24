@@ -2,16 +2,18 @@
 //
 //  - RHF: analytic (second-derivative integrals and CPHF, rhf_derivatives.h), with the analytic
 //    dipole derivatives; when near-linear dependencies were removed, numerical (below).
-//  - CCSD, CCSD(T), Full-CI (and RHF with removed functions): central differences of analytic
+//  - correlated methods: analytic (10.0: CCSD, CCSD(T), Full-CI; 15.0: MPn, CI, QCI, open shells; 29.0: all).
+//  - On request (hessian = numerical), or RHF with removed functions: central differences of analytic
 //    gradients along internal coordinates; for H2O with C2v symmetry the symmetry-adapted
 //    coordinates S1 (symmetric stretch), S2 (bend) and S3 (antisymmetric stretch), otherwise
 //    R(O-H1), R(O-H2) and the angle; for diatomics R. Two gradients per coordinate. The
 //    Cartesian Hessian is B' H_q B + sum_i g_q,i d2q_i/dx2 (exact also away from a stationary
 //    point). The displaced geometries are aligned with the reference (Eckart frame, mass-weighted
 //    superposition), so the relaxed dipole moments of the gradients give the dipole derivatives.
-//  - CCSDT, CCSDTQ: central differences of energies along the same coordinates (second
-//    derivatives, mixed terms only where symmetry allows them); dipole moments by finite fields
-//    (mu = -dE/dF) at the displaced geometries.
+//  - Where the analytic gradient does not fit into memory either (until 28.0 always for closed-shell CCSDT and CCSDTQ):
+//    central differences of energies: diatomics and bent H2O along the same coordinates (second derivatives, mixed terms
+//    only where symmetry allows them; dipole moments by finite fields, mu = -dE/dF, at the displaced geometries), other
+//    molecules by hessian_from_energies() (29.0).
 #pragma once
 
 #include <array>

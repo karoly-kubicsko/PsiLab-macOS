@@ -148,8 +148,8 @@ same calculations run in the terminal on Linux and macOS
     of steps; for minimisations (15.0) also the Hessian (*Initial*, *CalcFC*, *CalcAll*, *RecalcFC*) and the
     step (*RFO* or the hybrid *GEDIIS*);
   - jobs 5 and 9: the method and basis set of the single point; frequency jobs: temperature (K)
-    and pressure (Pa; buttons for 1 atm and 1 bar); with CCSD, CCSD(T) and Full-CI (10.0) the choice between
-    the analytic and the numerical Hessian.
+    and pressure (Pa; buttons for 1 atm and 1 bar); with every correlated method
+    (29.0; 10.0: CCSD, CCSD(T) and Full-CI) the choice between the analytic and the numerical Hessian.
 - **Size of the calculation**, updated as you type: basis functions per atom, two-electron
   integrals (kept in memory or integral-direct), amplitudes and memory, Full-CI
   determinants and memory, and for jobs each step — how it is computed (analytic, or numerical
@@ -198,7 +198,7 @@ same calculations run in the terminal on Linux and macOS
     *Quadratic configuration interaction* (energies, (T) correction, T₁ diagnostic), each with the
     amplitude counts and norms and the iterations;
   - *Coupled cluster* (energies, (T) correction, T₁ diagnostic, amplitude counts and norms, convergence;
-    for closed shells also the largest amplitudes);
+    for closed-shell CCSD, CCSD(T), CCSDT and CCSDTQ also the largest amplitudes);
   - *Full-CI* (energies, ⟨S²⟩, leading determinants, natural-orbital occupations, Davidson iterations; for
     the Szabo–Ostlund calculation the CI vector, singlet weights and all states);
   - *Orbitals* (8.0): the canonical RHF orbitals (all occupied ones and up to ten virtual ones; 28.0:
@@ -426,7 +426,7 @@ same calculations run in the terminal on Linux and macOS
 - **MP6, and CI, QCI and CC with all five- and six-fold excitations**: MP6, CISDTQ5, CISDTQ56, QCISDTQ5, QCISDTQ56,
   CCSDTQ5 and CCSDTQ56, for RHF, UHF and ROHF references, in every job type, with analytic gradients, Hessians and
   IR intensities. A new [string-based code](#string-based-methods-version-290) computes them; H₂O/6-31G (1.66 × 10⁶
-  determinants) takes 1 s with MP6 and 18 s with CCSDTQ56 on 4 threads. "5" and "6" stand for five-fold and six-fold
+  determinants) takes less than 1 s with MP6 and 18 s with CCSDTQ56 on 4 threads. "5" and "6" stand for five-fold and six-fold
   excitations.
 - **Closed-shell CCSDT and CCSDTQ have analytic gradients and Hessians**, so that every method has them now on every
   reference. Their optimisations and frequencies are no longer refused for custom molecules, molecules of four atoms
@@ -441,7 +441,13 @@ same calculations run in the terminal on Linux and macOS
   refused with "has no analytic gradient", although it existed since 15.0. The estimate of a job announced analytic
   gradients of MPn, CI and QCI also where the memory allowed only numerical ones. A frequency job with CCSDT for
   a single atom stopped with "simple_internals: two, three or four atoms" instead of the usual message.
-- The app shows the number of amplitudes and the memory of MPn, CI, QCI and open-shell coupled cluster in *Size of the
+- QCISD of the spin-orbital engine failed for H₂/6-31G at 3.5 and at 8 Å ("the calculation gave a non-finite number"): the
+  convergence acceleration stopped at linearly dependent residuals. Equations that do not converge are now solved again
+  without the dependent ones; calculations that converged are not changed.
+- The time announced for MP5, CISDTQ, QCISDTQ and open-shell CCSDTQ with the spin-orbital engine was up to 100 times too short.
+  The estimate of a numerical Hessian counts what is computed (18 gradients for linear H₂O; no electric fields inside
+  optimisations). The *Input* section of the output repeats `hessian` for every correlated method.
+- The app shows the number of stored amplitudes and the memory of MPn, CI, QCI and open-shell coupled cluster in *Size of the
   calculation*, and *Copy Summary as Text* contains their results; both were missing.
 - **Frequencies** has the pages *Normal modes* and *Thermochemistry*.
 - The empty *Full-CI* page keeps its grid of circles after a calculation with another method.
@@ -2298,8 +2304,8 @@ scan     = D 3 1 2 4 S 18 10 # Gaussian ModRedundant: [B|A|D] N1 N2 [N3 [N4]] S 
 scan_start = 0               # first value (Å, bohr or degrees); default: the value of the input geometry
 ts_hessian = calcfc          # ts jobs: calcfc (Hessian at the first step), calcall (every step), recalcfc=N (15.0)
 eigen_test = yes             # ts jobs: stop unless the Hessian has exactly one negative eigenvalue
-hessian  = analytic          # 10.0, freq and ts jobs with FCI, CCSD, CCSD(T): analytic or numerical
-initial_hessian = auto       # 10.0, minimisations: auto/analytic (HF, FCI, CCSD, CCSD(T) where possible), model (Lindh)
+hessian  = analytic          # freq and ts jobs with every correlated method: analytic or numerical
+initial_hessian = auto       # minimisations: auto/analytic (every method, where possible), model (Lindh)
 ```
 
 Version 15.0 adds open shells, the atoms H–Ar, more molecules and methods, and optimiser options:
@@ -2679,31 +2685,38 @@ H₂O/6-31G (R(O–H) 0.9572 Å, 104.52°, all electrons), deviation from Full-C
 | Excitations up to | CI | QCI | CC | | Perturbation theory | |
 |---|---|---|---|---|---|---|
 | doubles | +6779.28 (0.1 s) | +1374.94 (0.1 s) | +1517.75 (0.2 s) | | MP2 | +8044.47 (< 0.1 s) |
-| triples | +5795.62 (0.3 s) | +209.20 (0.6 s) | +441.43 (0.9 s) | | MP3 | +6463.31 (< 0.1 s) |
+| triples | +5795.62 (0.3 s) | +209.19 (0.6 s) | +441.44 (0.9 s) | | MP3 | +6463.31 (< 0.1 s) |
 | quadruples | +171.08 (1.5 s) | +351.02 (2.4 s) | +11.38 (3.2 s) | | MP4 | +1253.07 (< 0.1 s) |
 | five-fold | +101.12 (4.8 s) | +355.74 (6.5 s) | +3.12 (7.9 s) | | MP5 | +565.96 (0.1 s) |
 | six-fold | +1.38 (10 s) | +355.59 (12 s) | +0.05 (18 s) | | MP6 | +167.59 (0.3 s) |
 
-QCI does not improve beyond triple excitations here: its equations contain only one quadratic term per rank. MP4 and CI, QCI
-and CC with quadruples are the first levels that contain the simultaneous correlation of two electron pairs.
+QCI does not improve beyond triple excitations here: its equations contain only one quadratic term per rank. CI contains the
+simultaneous correlation of two electron pairs only from quadruple excitations on, and perturbation theory from MP4 on; QCI and
+CC contain it already with doubles, through the terms in ½T₂².
 
-Verified (`psilab_string_tests`):
+Verified (`psilab_string_tests`; H₂O/6-31G, CH₃⋯H₂ and the derivatives with quadruples against the spin-orbital engine in
+`psilab_string_long_tests`, label `long`):
 
 - every method and every order of MP6 against `reference/so_brute_force.py` (all determinants, equations from the
   definitions; a second file, `string_reference.json`) within 1 × 10⁻¹⁰ E_h, and the norms of the amplitudes of every rank:
   a stretched H₈ chain (RHF), stretched CH₃ (UHF, ROHF), the B and C atoms, BH and the molecules of 28.0;
 - CI-n = CC-n = Full-CI for five (B) and six electrons (C, BH); QCI is not exact, its deviation is printed;
-- all levels of the table against `reference/string_levels.py`, an independent model with PySCF's H C, and, with the DZ
-  basis, against the published values of He, He and Cremer: H₂O, deviations from Full-CI in mE_h (published): CCSD 1.790
-  (1.790), CCSDT 0.435 (0.434), QCISD 1.482 (1.482), QCISDT 0.072 (0.072), MP6 0.087 (0.087), QCISDTQ 0.293 (0.297). The
-  difference of 0.004 mE_h for QCISDTQ is larger than the rounding and has no explanation yet; the equations are the same;
+- all levels of the table against `reference/string_levels.py`, an independent model with PySCF's H C, within 1 × 10⁻⁹ E_h;
+- published values (computed once, outside the test programs, with Dunning's DZ basis, which is not in ΨLab's library): H₂O,
+  4,008,004 determinants, deviations from Full-CI in mE_h, ΨLab (He, He and Cremer 2000): CCSD 1.790 (1.790), CCSDT 0.435
+  (0.434), QCISD 1.482 (1.482), QCISDT 0.072 (0.072), MP6 0.087 (0.087), QCISDTQ 0.293 (0.297). The difference of 0.004 mE_h
+  for QCISDTQ is larger than the rounding and has no explanation yet; the equations are the same;
 - energies, densities and responses against the spin-orbital engine (which can compute MP6 of very small molecules, too);
+- slowly converging equations: stretched H₂ (two electrons, every method exact), singlet atoms;
+- the estimates of memory and time against what a calculation uses;
 - size consistency at 100 Å within 5 × 10⁻¹⁰ E_h (MP6, QCI, CC; BH⋯H₂, BeH⋯H₂, CH₃⋯H₂);
 - analytic gradients, Hessians and dipole derivatives against finite differences for every new method and closed-shell CCSDT
   and CCSDTQ, with RHF, UHF and ROHF references; Hessians from energies against analytic ones.
 
 Limits: CC-n and QCI-n need determinants up to rank n + 2, so the memory grows quickly with the basis set (H₂O/cc-pVDZ:
-CISDTQ and CCSDT fit into 4 GB, CCSDTQ5 does not). No frozen core.
+CISDTQ and CCSDT fit into 4 GB, CCSDTQ5 does not). No frozen core. For diatomic molecules with many electrons the analytic
+CCSDT and CCSDTQ Hessians take longer than the few energies of earlier versions, with the same result (Cl₂/STO-3G CCSDT
+frequencies on one thread: 29 s instead of 6 s); for larger molecules and small basis sets they are faster.
 
 ### Analytic derivatives (version 5.0)
 
@@ -2813,7 +2826,8 @@ Verification (`backend/tests/test_correlated_gradients.cpp`; PySCF values from
   gradient agrees with the CCSD one within 3e-10.
 - The densities reproduce the energies within 3e-12 Eₕ; the blocked (T) terms agree with the
   full-array formulation within 2e-18; numerical gradients agree with the analytic ones within
-  1e-5 Eₕ/bohr; the numerical CCSDT gradient of H₂ equals the analytic Full-CI one within 8e-6.
+  1e-5 Eₕ/bohr; the numerical CCSDT gradient of H₂ equals the analytic Full-CI one within 8e-6, the analytic one
+  (29.0) within 1e-7.
 
 Timings with 4 threads: H₂O CCSD(T) gradient in aug-cc-pVDZ 1.5 s, aug-cc-pVTZ 24 s; LiH Full-CI
 gradient in aug-cc-pVTZ 89 s.
@@ -2938,8 +2952,8 @@ Verification (`backend/tests/test_optimizer.cpp`; references from
 - Difficult starts reach the same RHF minimum: an asymmetric start (1.05 Å, 0.90 Å, 120°) ends
   C₂ᵥ; 179°; exactly 180° (a saddle point, left along the bend, C₂ᵥ kept); 0.8 Å and 70°.
 - Wilson B matrices (also linear bends) against finite differences to 1e-10; back-transformation
-  residual below 1e-15; a CCSDT optimisation of H₂ with numerical gradients reaches the analytic
-  Full-CI optimum within 7e-6 Å; the step limit stops with a message.
+  residual below 1e-15; a CCSDT optimisation of H₂ with numerical gradients (29.0: forced by a small
+  memory limit) reaches the analytic Full-CI optimum within 7e-6 Å; the step limit stops with a message.
 
 ### Harmonic frequencies and thermochemistry (version 5.0)
 
@@ -3107,10 +3121,9 @@ Verification (`backend/tests/test_jobs.cpp`, `backend/tests/test_psilab.cpp`):
   U, H, G, A equal the single-point energy plus the thermal corrections (1e-10 Eₕ);
 - correlated methods (aug-cc-pVDZ): `opt+freq` with CCSD, CCSD(T), CCSDT, CCSDTQ and Full-CI for
   H₂, where CCSD = CCSDT = CCSDTQ = Full-CI exactly (two electrons): R_e, the wavenumber and the
-  energy agree (analytic CCSD against analytic Full-CI within 1e-6 Å and 0.05 cm⁻¹; numerical
-  CCSDT and CCSDTQ within 5e-5 Å and 0.5 cm⁻¹); LiH `opt+freq` with CCSD, CCSD(T) and Full-CI (in the
-  *full* CI job also CCSDT and CCSDTQ, about 90 s per energy, with CCSDTQ = Full-CI for four
-  electrons); LiH CCSD(T) and Full-CI and H₂O
+  energy agree (analytic CCSD and, 29.0, CCSDT and CCSDTQ against analytic Full-CI within 1e-6 Å and 0.05 cm⁻¹;
+  CCSDT and CCSDTQ with too little memory for analytic derivatives within 5e-5 Å and 0.5 cm⁻¹); LiH `opt+freq` with CCSD, CCSD(T) and Full-CI (in the
+  *full* CI job also CCSDT and CCSDTQ, with CCSDTQ = Full-CI for four electrons); LiH CCSD(T) and Full-CI and H₂O
   CCSD and CCSD(T) geometries against PySCF + geomeTRIC;
 - refusals (CCSDTQ of H₂O above the memory limit, Full-CI of H₂O, an impossible single
   point in job 5), the counts of the numerical Hessians in the estimates (H₂O CCSDTQ: 9 energies +
@@ -3564,9 +3577,10 @@ Versions 15.0 and 28.0 add the open shells and the methods of the spin-orbital e
   "rhf": {..., "reference","multiplicity","alphaElectrons","betaElectrons","S2","S2Exact",   // the SCF of
           "orbitalEnergiesBeta","homoBeta","lumoBeta"},                                    // any reference
   "estimate": {..., "stabilitySeconds",
-          "correlated": {"method","engine","amplitudes","memoryMB","seconds","feasible","reason"} | null},
-  "correlated": {"method","label","reference","referenceEnergy","converged","iterations",   // MPn, CI, QCI,
-          "terms":[{"label","value"}],                                                     // open-shell CC
+          "correlated": {"method","engine","amplitudes","determinants","memoryMB","seconds","feasible","reason"} | null},
+  "correlated": {"method","label","reference","referenceEnergy","converged","iterations",   // MPn, CI, QCI, open-shell
+          "stringBased",                                                                   // CC, CCSDTQ5, CCSDTQ56
+          "terms":[{"label","value"}],
           "correlationEnergy","totalEnergy","t1Diagnostic",
           "amplitudes":[{"name","rank","count","norm"}],
           "history":[{"iteration","stage","totalEnergy","deltaE","residual"}],"seconds"} | null,

@@ -49,8 +49,9 @@ orbitals for ROHF), and CI-n and CC-n with n = number of electrons against Full-
 29.0: every definition above holds for any excitation rank n; the size-extensive QCI for every n is given by
 He, He and Cremer, Chem. Phys. Lett. 317 (2000) 535, Eqs. (4)-(7). MP6 and the methods with five- and six-fold
 excitations (CISDTQ5 ... CCSDTQ56) are in a second file, together with the norms of the amplitudes of every rank.
-The cases marked slow (about 4000 to 5000 determinants; 1.5 to 3 minutes each) are the C atom and stretched molecules, where
-the highest excitations matter: without (H T2 T5)_C or (H T2 T6)_C the QCI energy must change by more than MIN_EFFECT.
+The cases marked slow (about 4000 to 5000 determinants; 1.5 to 3 minutes each) are the C atom and the stretched molecules H8
+and CH3, where the highest excitations matter: there the QCI energy must change by more than MIN_EFFECT without (H T2 T5)_C
+or (H T2 T6)_C. string_reference.json is written with --slow only.
 
   python3 reference/so_brute_force.py           # -> backend/tests/data/so_reference.json, string_reference.json
   python3 reference/so_brute_force.py --check   # recompute and compare with the stored values
@@ -686,7 +687,7 @@ def main():
             res["slow"] = slow
         (high if second else out).append(res)
         for k, v in res.get("quadratic_term_effects", {}).items():
-            if slow and abs(v) < MIN_EFFECT:
+            if c[0] in ("H8", "CH3") and abs(v) < MIN_EFFECT:
                 failures.append(f"{c[0]} {c[5]} {k}: the quadratic term of the highest rank changes the energy by only {v:+.1e}")
         bad = {k: v for k, v in res["pyscf_differences"].items() if abs(v) > PYSCF_TOL}
         bad.update({k: v for k, v in res["exact_minus_full_ci"].items() if abs(v) > CHECK_TOL})

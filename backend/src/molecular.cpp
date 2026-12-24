@@ -584,6 +584,8 @@ MolecularResult prepare_molecular(const MolecularInput& input) {
             // dense contractions at about 1.5 GFlop/s per thread (portable GEMM, measured), 20 iterations
             const double iterations = r.input.method.rfind("MP", 0) == 0 ? 2.0 * (r.input.method[2] - '1') : 20.0;
             c.seconds = iterations * sz.flops_per_iteration / (1.5e9 * e.threads) + transformation;
+            // 29.0: the antisymmetrisers (one thread); MPn evaluates the equations of every order about twice
+            c.seconds += (r.input.method.rfind("MP", 0) == 0 ? 2.0 : 20.0) * 3.0e-9 * sz.permuted_elements;
         }
         const std::string limit = excitation_note(r.input.method, on, vn);
         if (!limit.empty()) r.notes.push_back(limit);

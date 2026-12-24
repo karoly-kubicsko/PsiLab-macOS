@@ -25,13 +25,16 @@ double choose(double n, int k) {
 }
 
 // f(task) for 0 ... tasks - 1, taken one after the other by the threads; every task writes its own part of the
-// result, so that the result does not depend on the number of threads.
+// result, so that the result does not depend on the number of threads. Stops soon after a cancellation of the job.
 template <class F>
 void parallel_tasks(int threads, std::size_t tasks, F f) {
     const int t = static_cast<int>(std::min<std::size_t>(static_cast<std::size_t>(std::max(1, threads)), tasks));
     std::atomic<std::size_t> next{0};
     auto work = [&](int) {
-        for (std::size_t k = next.fetch_add(1); k < tasks; k = next.fetch_add(1)) f(k);
+        for (std::size_t k = next.fetch_add(1); k < tasks; k = next.fetch_add(1)) {
+            check_cancelled();
+            f(k);
+        }
     };
     if (t <= 1) work(0);
     else run_parallel(t, work);
@@ -699,7 +702,9 @@ void same_spin(const Blocks& y, const Blocks& x, const Matrix* h, const std::vec
                 double s;
             };
             std::vector<In> in;
-            for (int c = 1; c <= S.classes1(); ++c)
+            for (int c = 1; c <= S.classes1(); ++c) {
+                // the states of a class connect the levels c - 1 and c only
+                if (!(x.at(c - 1, T.b) || x.at(c, T.b)) || !(y.at(c - 1, T.b) || y.at(c, T.b))) continue;
                 for (std::size_t K = 0; K < S.states1(c); ++K) {
                     in.clear();
                     annihilated1(S, c, K, [&](bool v, std::size_t o, int a, std::size_t I, double s) {
@@ -718,6 +723,7 @@ void same_spin(const Blocks& y, const Blocks& x, const Matrix* h, const std::vec
                         }
                     });
                 }
+            }
         }
         if (!g) return;
         for (int e = 2; e <= S.classes2(); ++e) {

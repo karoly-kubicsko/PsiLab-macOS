@@ -384,12 +384,14 @@ JobEstimate estimate_job(const MolecularResult& p, const JobSettings& s, const M
     // 29.0: seconds of the analytic correlated Hessian: responses along the internal directions (and the fields)
     auto analytic_hessian_seconds = [&](int responses) {
         if (lagrangian_method(m, p.reference) && method_choice(p, 2).code == MethodCode::Strings)
-            return 3.0 * tg + responses * (string_size(p).seconds[2] / std::max(1, e.threads) + 0.05);
+            // each response also handles full arrays of n^4 integrals and densities, mostly on one thread (measured)
+            return 3.0 * tg + responses * (string_size(p).seconds[2] / std::max(1, e.threads) + 2.0e-7 * std::pow(nbf, 4) + 0.05);
         return ((m == "FCI" ? 0.6 : 1.5) * responses + 3.0) * tg;
     };
     est.memory_mb = grad_mb;
     if (e.fci) est.memory_mb = std::max(est.memory_mb, e.fci->memory_bytes / (1024.0 * 1024.0));
     if (e.cc) est.memory_mb = std::max(est.memory_mb, e.cc->memory_bytes / (1024.0 * 1024.0));
+    if (e.so && e.so->strings) est.memory_mb = std::max(est.memory_mb, e.so->memory_bytes / (1024.0 * 1024.0));  // 29.0
     const int typical_steps = 6;
     // 10.0: the analytic Full-CI, CCSD or CCSD(T) Hessian at the first point of a minimisation
     // ("auto" or "analytic", where it fits into memory; no dipole derivatives): extra seconds
@@ -399,7 +401,8 @@ JobEstimate estimate_job(const MolecularResult& p, const JobSettings& s, const M
     const bool analytic_initial = correlated_hessian_fits && s.initial_hessian != "lindh";
     const double initial_hessian_seconds =
         analytic_initial ? analytic_hessian_seconds(static_cast<int>(vibrational_directions(p.molecule).size())) : 0.0;
-    auto hessian_estimate = [&]() {
+    // `dipoles`: with the dipole derivatives (frequencies); not for the Hessians inside an optimisation
+    auto hessian_estimate = [&](bool dipoles) {
         JobStepEstimate st;
         st.name = "Hessian";
         st.method = m;
@@ -435,6 +438,8 @@ JobEstimate estimate_job(const MolecularResult& p, const JobSettings& s, const M
                                    open ? ("coupled-perturbed " + p.reference).c_str() : "CPHF", 3 * p.molecule.atoms.size());
             st.seconds = analytic_hessian_seconds(responses);
             st.memory_mb = hessian_mb;
+            if (lagrangian_method(m, p.reference) && method_choice(p, 2).code == MethodCode::Strings)  // 29.0
+                est.memory_mb = std::max(est.memory_mb, hessian_mb);
         } else if (analytic && uses_cartesian_displacements(p.molecule)) {
             // 9.0: custom molecules, Cartesian directions orthogonal to translations and rotations
             st.analytic = false;
@@ -448,28 +453,29 @@ JobEstimate estimate_job(const MolecularResult& p, const JobSettings& s, const M
         } else if (analytic) {
             st.analytic = false;
             const bool four = p.molecule.atoms.size() == 4;
-            st.evaluations = diatomic ? 2 : (four ? 12 : 6);
+            st.evaluations = numerical_hessian_cost(p.molecule, true, dipoles).gradients;
+            const bool linear = st.evaluations == 18;  // 29.0: linear H2O (until 28.0 announced with 6 gradients)
             st.evaluation_kind = "gradients";
             st.how = strprintf("numerical Hessian: central differences of %d analytic gradients along %s; IR intensities "
                                "from the relaxed dipole moments",
                                st.evaluations,
                                diatomic ? "the bond"
+                               : linear ? "the 9 Cartesian coordinates (linear molecule)"
                                         : (four ? (p.molecule.name == "H2O2" ? "the symmetry-adapted coordinates S1 ... S6"
                                                                               : "the six internal coordinates")
                                                 : "the symmetry-adapted coordinates S1, S2, S3"));
             st.seconds = (st.evaluations + 1) * tg;
         } else {
             st.analytic = false;
-            const NumericalHessianCost c = numerical_hessian_cost(p.molecule, false, true);
+            const NumericalHessianCost c = numerical_hessian_cost(p.molecule, false, dipoles);
             st.evaluations = c.energies + c.field_energies;
             st.evaluation_kind = "energies";
             st.how = c.field_energies > 0
                          ? strprintf("numerical Hessian: %d %s energies (second differences) + %d finite-field energies for "
                                      "the dipole derivatives",
                                      c.energies, m.c_str(), c.field_energies)
-                         : strprintf("numerical Hessian: %d %s energies (second differences); no IR intensities needed "
-                                     "(no dipole moment change by symmetry)",
-                                     c.energies, m.c_str());
+                         : strprintf("numerical Hessian: %d %s energies (second differences)%s", c.energies, m.c_str(),
+                                     dipoles ? "; no IR intensities needed (no dipole moment change by symmetry)" : "");
             st.seconds = (st.evaluations + 1) * (e.total_seconds + ((m == "CCSDT" || m == "CCSDTQ") ? 0.25 : 0.05));
         }
         return st;
@@ -488,7 +494,7 @@ JobEstimate estimate_job(const MolecularResult& p, const JobSettings& s, const M
         if (!hmode.empty()) {
             // the Hessian computed at the first point (CalcFC), at every point (CalcAll) or at the
             // first and every N-th point (15.0: RecalcFC=N)
-            const JobStepEstimate h = hessian_estimate();
+            const JobStepEstimate h = hessian_estimate(false);
             const bool all = hmode == "calcall";
             const int computed = all ? typical_steps
                                      : hmode == "recalcfc" ? 1 + (typical_steps - 1) / std::max(1, s.recalc_fc) : 1;
@@ -547,7 +553,7 @@ JobEstimate estimate_job(const MolecularResult& p, const JobSettings& s, const M
         st.memory_mb = grad_mb;
         est.steps.push_back(st);
     }
-    if (job_has_frequencies(t)) est.steps.push_back(hessian_estimate());
+    if (job_has_frequencies(t)) est.steps.push_back(hessian_estimate(true));
     if (job_has_single_point(t) && sp) {
         JobStepEstimate st;
         st.name = "Single-point energy";
@@ -559,6 +565,7 @@ JobEstimate estimate_job(const MolecularResult& p, const JobSettings& s, const M
         st.seconds = sp->estimate.total_seconds;
         if (sp->estimate.fci) st.memory_mb = sp->estimate.fci->memory_bytes / (1024.0 * 1024.0);
         if (sp->estimate.cc) st.memory_mb = std::max(st.memory_mb, sp->estimate.cc->memory_bytes / (1024.0 * 1024.0));
+        if (sp->estimate.so && sp->estimate.so->strings) st.memory_mb = sp->estimate.so->memory_bytes / (1024.0 * 1024.0);  // 29.0
         est.memory_mb = std::max(est.memory_mb, st.memory_mb);
         est.steps.push_back(st);
         if (!sp->refusal.empty() && est.refusal.empty())

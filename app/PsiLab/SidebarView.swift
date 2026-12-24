@@ -1032,11 +1032,16 @@ struct EstimatePanel: View {
                         }
                         // 29.0: MPn, CI, QCI, open-shell and high-order coupled cluster (until 28.0 not shown)
                         if let c = e.correlated {
-                            InfoRow("\(c.method) amplitudes", Fmt.count(c.amplitudes))
+                            // the spin-orbital engine stores dense spin blocks, many more numbers than unique amplitudes
+                            InfoRow("\(c.method) amplitudes" + (c.determinants == nil ? " (stored)" : ""), Fmt.count(c.amplitudes))
                             if let determinants = c.determinants {
                                 InfoRow("Determinants (longest vector)", Fmt.count(determinants))
                             }
                             InfoRow("\(c.method) memory", Fmt.memory(c.memoryMB))
+                        }
+                        // 29.0: gradients and Hessians need more memory than the energy
+                        if let j = out.job, j.type != "energy", j.estimate.memoryMB > 0 {
+                            InfoRow("Memory of the job", Fmt.memory(j.estimate.memoryMB))
                         }
                         // 16.0: the estimated times also of impossible jobs (marked as such)
                         let impossible = model.refusal != nil

@@ -32,9 +32,13 @@ MethodChoice choose_method_code(const std::string& m, const std::string& referen
     }
     if (string_method(m) && dense / 1048576.0 > limit_mb) {
         const StringSize s = estimate_string_method(m, occ, vir, closed);
+        // the density responses of string_second_order(): three full arrays for each internal direction and field;
+        // lagrangian_hessian_bytes() contains them for open shells only
+        const double n = n_mo, responses = std::max(1, 3 * n_atoms - 5) + 3.0;
+        const double full = closed ? 24.0 * responses * n * n * n * n : 0.0;
         strings = derivative == 0 ? s.memory_bytes[0]
                   : derivative == 1 ? s.memory_bytes[1] + densities
-                                    : lagrangian_hessian_bytes(s.memory_bytes[2], s.amplitudes, closed, n_mo, n_basis, n_atoms);
+                                    : lagrangian_hessian_bytes(s.memory_bytes[2] + full, s.amplitudes, closed, n_mo, n_basis, n_atoms);
     }
     MethodChoice c;
     c.code = strings < dense ? MethodCode::Strings : MethodCode::SpinOrbital;

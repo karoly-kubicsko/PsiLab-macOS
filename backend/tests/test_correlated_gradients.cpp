@@ -252,11 +252,11 @@ static void test_numerical() {
         for (std::size_t x = 0; x < ga.gradient.size(); ++x) w = std::max(w, std::fabs(ga.gradient[x] - gn.gradient[x]));
         check_max("NH2 doublet UHF/6-31G*: numerical vs analytic gradient", w, 3e-5);
     }
-    // Exactness: for two electrons CCSDT (numerical) equals Full-CI (analytic).
+    // Exactness: for two electrons CCSDT equals Full-CI (analytic); CCSDT numerical (requested) and, since 29.0, analytic.
     {
         const Molecule mol = geometry("H2-1.30");
         const BasisSet b = build_basis(mol, "aug-cc-pVDZ", default_basis_directory());
-        const GradientResult t = run_gradient(mol, b, "CCSDT", o);
+        const GradientResult t = run_gradient(mol, b, "CCSDT", o, nullptr, ElectronicCallbacks(), true);
         const GradientResult f = run_gradient(mol, b, "FCI", o);
         CHECK(!t.analytic && f.analytic);
         CHECK(!t.numerical_reason.empty());
@@ -264,6 +264,11 @@ static void test_numerical() {
         double w = 0.0;
         for (std::size_t x = 0; x < t.gradient.size(); ++x) w = std::max(w, std::fabs(t.gradient[x] - f.gradient[x]));
         check_max("H2 CCSDT (numerical) = Full-CI (analytic) gradient", w, 3e-5);
+        const GradientResult ta = run_gradient(mol, b, "CCSDT", o);
+        CHECK(ta.analytic && ta.point.cc && !ta.point.so);
+        w = 0.0;
+        for (std::size_t x = 0; x < ta.gradient.size(); ++x) w = std::max(w, std::fabs(ta.gradient[x] - f.gradient[x]));
+        check_max("H2 CCSDT (analytic) = Full-CI (analytic) gradient", w, 1e-7);
         std::printf("     CCSDT: %s\n     reason: %s\n", t.description.c_str(), t.numerical_reason.c_str());
     }
     // Removed near-linear dependencies: the correlated gradient falls back to numerical.

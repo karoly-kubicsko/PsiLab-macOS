@@ -2,10 +2,12 @@
 #include "psilab/so_methods.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <map>
+#include <mutex>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -146,6 +148,7 @@ public:
     BlockTensor hval[4];
     std::map<std::string, BlockTensor> vval;
     bool lambda_done = false;
+    bool reduce_diis = false;  // 29.0: see run_so_method
     SODensities dens;
 };
 
@@ -544,6 +547,30 @@ double sorted_norm(const BlockTensor& t, int m) {
 
 // ------------------------------------------------------------------------------------------------
 
+namespace {
+
+// 29.0: number of permutations in the antisymmetrisers of a method's equations, by the rank of the target amplitudes
+std::array<double, 5> permutation_counts(const std::string& method, const MethodInfo& mi) {
+    static std::mutex mutex;
+    static std::map<std::string, std::array<double, 5>> known;
+    const std::lock_guard<std::mutex> lock(mutex);
+    const auto it = known.find(method);
+    if (it != known.end()) return it->second;
+    SOMethodState s;
+    s.info = mi;
+    build_hamiltonian_nodes(s);
+    if (mi.family == "MP") build_mp(s);
+    else build_cluster_method(s);
+    std::array<double, 5> n{};
+    for (std::size_t k = 0; k < s.g.size(); ++k) {
+        const so::Node& node = s.g.node(static_cast<int>(k));
+        if (node.op == so::Op::Permsum) n[std::min<std::size_t>(4, node.modes.size() / 2)] += static_cast<double>(node.coefs.size());
+    }
+    return known[method] = n;
+}
+
+}  // namespace
+
 SOSize estimate_so_method(const std::string& method, const int nocc[2], const int nvir[2]) {
     SOSize s;
     MethodInfo mi;
@@ -589,17 +616,20 @@ SOSize estimate_so_method(const std::string& method, const int nocc[2], const in
     s.memory_bytes = 8.0 * (vvvv + other + 14.0 * amps + 6.0 * largest);
     const int top = ranks.empty() ? 2 : *std::max_element(ranks.begin(), ranks.end());
     s.flops_per_iteration = std::pow(o, top) * std::pow(v, top + 2) * 0.1;
+    const std::array<double, 5> permutations = permutation_counts(method, mi);
+    for (int r = 1; r <= 4; ++r) s.permuted_elements += permutations[static_cast<std::size_t>(r)] * amp_size(r);
     return s;
 }
 
-SOResult run_so_method(const std::string& method, const SpatialHamiltonian& H, const std::string& reference,
-                       const SOOptions& opt, const SOProgress& progress) {
+static SOResult run_so_equations(const std::string& method, const SpatialHamiltonian& H, const std::string& reference,
+                                 const SOOptions& opt, const SOProgress& progress, bool reduce_diis) {
     const auto t0 = Clock::now();
     auto st = std::make_shared<SOMethodState>();
     SOMethodState& s = *st;
     if (!method_info(method, s.info)) throw std::invalid_argument("the spin-orbital engine has no method " + method);
     s.method = method;
     s.reference = reference;
+    s.reduce_diis = reduce_diis;
     for (int k = 0; k < 2; ++k) {
         s.n[k] = H.n[k];
         s.nocc[k] = H.nocc[k];
@@ -650,7 +680,7 @@ SOResult run_so_method(const std::string& method, const SpatialHamiltonian& H, c
         double vec = 0.0;
         for (std::size_t k : vi) vec += amplitude_count(s.vars[k].rank, s.sp);
         const int dsize = std::min(opt.diis_size, static_cast<int>(0.25 * opt.memory_mb * 1048576.0 / (16.0 * vec)));
-        Diis diis(dsize);
+        Diis diis(dsize, s.reduce_diis);
         double e_prev = 0.0;
         bool converged = false;
         std::string label = s.info.family == "MP" ? "MP order " + std::to_string(stage + 1) + " amplitudes"
@@ -727,6 +757,17 @@ SOResult run_so_method(const std::string& method, const SpatialHamiltonian& H, c
     res.seconds = seconds_since(t0);
     res.state = st;
     return res;
+}
+
+// 29.0: equations that do not converge are solved again with a DIIS that leaves out linearly dependent residuals
+// (amplitude_diis.h). Until 28.0 such a calculation failed (QCISD of H2/6-31G at 3.5 and at 8 angstrom: "the calculation
+// gave a non-finite number"). Calculations that converge are not changed.
+SOResult run_so_method(const std::string& method, const SpatialHamiltonian& H, const std::string& reference,
+                       const SOOptions& opt, const SOProgress& progress) {
+    SOResult r = run_so_equations(method, H, reference, opt, progress, false);
+    if (r.converged) return r;
+    SOResult again = run_so_equations(method, H, reference, opt, progress, true);
+    return again.converged ? again : r;
 }
 
 // ---- Lambda equations and densities -------------------------------------------------------------
@@ -845,7 +886,7 @@ SODensities so_densities(SOResult& result, const SOOptions& opt, const SOProgres
         double vec = 0.0;
         for (std::size_t k : vi) vec += amplitude_count(s.vars[k].rank, s.sp);
         const int dsize = std::min(opt.diis_size, static_cast<int>(0.25 * opt.memory_mb * 1048576.0 / (16.0 * vec)));
-        Diis diis(dsize);
+        Diis diis(dsize, s.reduce_diis);
         bool converged = false;
         double worst = 0.0;
         for (int it = 1; it <= opt.max_iter; ++it) {
@@ -954,7 +995,7 @@ SOSecondOrder so_second_order(SOResult& result, const std::vector<HamiltonianDer
             double vec = 0.0;
             for (std::size_t k : vi) vec += amplitude_count(s.vars[k].rank, s.sp);
             const int dsize = std::min(opt.diis_size, static_cast<int>(0.25 * opt.memory_mb * 1048576.0 / (16.0 * vec)));
-            Diis diis(dsize);
+            Diis diis(dsize, s.reduce_diis);
             bool converged = false;
             double worst = 0.0;
             for (int it = 1; it <= opt.max_iter; ++it) {

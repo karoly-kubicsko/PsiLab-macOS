@@ -356,6 +356,10 @@ NumericalHessianCost numerical_hessian_cost(const Molecule& mol, bool analytic_g
         return c;
     }
     const SimpleInternals si = simple_internals(mol);
+    if (analytic_gradients && si.values.size() == 3 && std::fabs(std::sin(si.values[2])) < 1.0e-6) {
+        c.gradients = static_cast<int>(6 * mol.atoms.size());  // linear H2O: every Cartesian coordinate, + and -
+        return c;
+    }
     const auto dirs = directions(mol, si);
     for (const auto& d : dirs) c.coordinates.push_back(d.name);
     const std::size_t n = dirs.size();
@@ -487,6 +491,8 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
     }
     // ---- 10.0: analytic Full-CI, CCSD and CCSD(T) Hessians
     std::string correlated_reason;
+    // 29.0: the amplitudes of a method of lagrangian_method()
+    const SOResult* amplitudes = ref.point.so ? &*ref.point.so : ref.amplitudes ? &*ref.amplitudes : nullptr;
     // ---- 15.0: analytic Hessians of the spin-orbital engine's methods (closed shells)
     if (scf_ref == "RHF" && lagrangian_method(method, "RHF") && !ho.force_numerical && !ho.from_energies) {
         const RHFResult& rhf = ref.point.rhf;
@@ -499,7 +505,7 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
         else if (need > eo.fci_memory_mb)
             correlated_reason = strprintf("the analytic Hessian would need about %.1f GB (limit %.1f GB)", need / 1024.0,
                                        eo.fci_memory_mb / 1024.0);
-        else if (!ref.point.so || !(ref.point.so->state || ref.point.so->strings))
+        else if (!amplitudes || !(amplitudes->state || amplitudes->strings))
             correlated_reason = "the amplitudes at the geometry are not available";
         if (correlated_reason.empty()) {
             report_progress(JobStage::Hessian, 1);
@@ -510,7 +516,7 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
             so.amplitude_tol = std::min(eo.cc_amplitude_tol, ho.response_tol);
             so.energy_tol = eo.cc_energy_tol;
             so.memory_mb = eo.fci_memory_mb;
-            SOResult res = amplitudes_of(*ref.point.so, choice.code, method,
+            SOResult res = amplitudes_of(*amplitudes, choice.code, method,
                                          closed_shell_hamiltonian(mo, rhf.n_occupied, rhf.nuclear_repulsion), "RHF", so);
             const CorrelatedHessianResult ch = so_closed_shell_hessian(mol, basis, rhf, mo, res, so, eo.threads,
                                                                        eo.memory_mb, ho.dipoles);
@@ -551,7 +557,7 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
         else if (need > eo.fci_memory_mb)
             correlated_reason = strprintf("the analytic Hessian would need about %.1f GB (limit %.1f GB)", need / 1024.0,
                                        eo.fci_memory_mb / 1024.0);
-        else if (!ref.point.so || !(ref.point.so->state || ref.point.so->strings))
+        else if (!amplitudes || !(amplitudes->state || amplitudes->strings))
             correlated_reason = "the amplitudes at the geometry are not available";
         if (correlated_reason.empty()) {
             report_progress(JobStage::Hessian, 1);
@@ -579,7 +585,7 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
             H.ab = uhf ? &ab : &aa;
             H.nuclear_repulsion = scf.nuclear_repulsion;
             H.restricted = !uhf;
-            SOResult res = amplitudes_of(*ref.point.so, choice.code, method, H, scf_ref, so);
+            SOResult res = amplitudes_of(*amplitudes, choice.code, method, H, scf_ref, so);
             const CorrelatedHessianResult ch = open_shell_correlated_hessian(
                 mol, basis, scf, aa, uhf ? bb : aa, uhf ? ab : aa, res, so, eo.threads, eo.memory_mb, ho.dipoles);
             if (!(ch.method_converged && ch.cphf_converged && ch.zvector_converged))
