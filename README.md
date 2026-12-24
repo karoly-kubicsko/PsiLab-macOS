@@ -412,6 +412,8 @@ same calculations run in the terminal on Linux and macOS
   - The output always wrote "converged when |H c − E c| < 1.0e-06", also where 10⁻⁸ or less was used, and an
     integral transformation of 0.00 s for UHF, ROHF and all jobs with derivatives. Both are the real values now.
   - The estimate of open-shell gradients used the formula of closed shells.
+  - A constrained optimisation (relaxed scan) divided by a rounding error where no displacement changes the frozen coordinate (an
+    angle at exactly 180°); with exactly symmetric gradients this moved atoms 10⁷ bohr apart. Such a scan still cannot leave 180°.
   - Messages, app and README called Full-CI impossible for H₂O, H₂O₂ and NH₃ "in every basis set", which is wrong for small
     ones, and possible for LiH "up to aug-cc-pCVTZ".
 - **Equations** (Summary and Methods ▸ Analytic of H, the hydrogen-like ions and H₂⁺). `MathLayout.swift` sets

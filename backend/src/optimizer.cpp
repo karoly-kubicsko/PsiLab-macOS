@@ -210,6 +210,11 @@ ConstraintProjection project_constraints(const InternalCoordinates& ic, const st
     for (std::size_t a = 0; a < nc; ++a)
         for (std::size_t b = 0; b < nc; ++b)
             M(a, b) = P(static_cast<std::size_t>(r.index[a]), static_cast<std::size_t>(r.index[b]));
+    // 29.0: a coordinate that no displacement changes (an angle at exactly 180 degrees): its element of the projector is a
+    // rounding error, and dividing by it could move the atoms millions of bohr apart
+    for (std::size_t k = 0; k < nc; ++k)
+        if (M(k, k) < 1.0e-10)
+            for (std::size_t l = 0; l < nc; ++l) M(k, l) = M(l, k) = 0.0;
     const Matrix Mi = generalized_inverse(M, 1.0e-10);
     // PC (nq x nc) = columns of P
     Matrix PCM(nq, nc);  // P C M^-

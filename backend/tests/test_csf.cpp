@@ -869,6 +869,10 @@ static void test_symmetry_in_jobs() {
         CHECK(r["error"].is_null() && r["scan"]["points"].size() == 3);
         if (r["error"].is_null()) check_near("H4, A1: last point of the scan", r["scan"]["points"].back()["energy"], -2.25057977, 1e-6);
     }
+    // an angle at exactly 180 degrees cannot be scanned (no displacement changes it), with any method; the atoms stay where they are
+    const json stuck = job({{"Be", 0, 0, 0}, {"H", 0, 0, 1.33}, {"H", 0, 0, -1.33}}, {{"job", "scan"}, {"scan", "A 2 1 3 S 1 -10"}});
+    CHECK(contains(error_of(stuck), "did not converge within 50 steps at point 2") && stuck["scan"]["points"].size() == 2);
+    for (const auto& p : stuck["scan"]["points"].back()["geometry"]["atoms"]) CHECK(std::fabs(p["position"][2].get<double>()) < 3.0);
     // the displaced geometries of numerical derivatives: a diatomic molecule keeps its group, others need more determinants
     const json h2 = job({{"H", 0, 0, 0}, {"H", 0, 0, 1.0}}, {{"basis", "aug-cc-pVDZ"}, {"job", "freq"}, {"fciIrrep", "B1u"}, {"hessian", "numerical"}});
     const json h2a = job({{"H", 0, 0, 0}, {"H", 0, 0, 1.0}}, {{"basis", "aug-cc-pVDZ"}, {"job", "freq"}, {"fciIrrep", "B1u"}});
