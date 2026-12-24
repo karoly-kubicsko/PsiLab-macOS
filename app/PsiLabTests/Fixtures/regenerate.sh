@@ -94,6 +94,14 @@ cat > "$WORK/nh2-uccsdtq56-sto3g.in.json" <<'EOF'
 EOF
 psilab_json nh2-uccsdtq56-sto3g
 
+#     29.0: Full-CI in configuration state functions: NH2 (doublet, UHF natural orbitals), the lowest state of all representations
+cat > "$WORK/nh2-fci-uhf-sto3g.in.json" <<'EOF'
+{"molecule":"custom","atoms":[{"symbol":"N","x":0,"y":0,"z":0},{"symbol":"H","x":0.95,"y":0,"z":0.62},
+ {"symbol":"H","x":-0.95,"y":0,"z":0.62}],"charge":0,"multiplicity":2,"basis":"STO-3G","method":"FCI",
+ "reference":"UHF","basisDirectory":"basis","job":"energy","printLevel":2,"threads":1}
+EOF
+psilab_json nh2-fci-uhf-sto3g
+
 # 4b. 28.0 (OI-01): O2 ROHF/STO-3G, the canonical ROHF orbitals (occupations 2/1/0 and the note)
 cat > "$WORK/o2-rohf-sto3g.in.json" <<'EOF'
 {"molecule":"O2","R":0,"basis":"STO-3G","method":"HF","reference":"ROHF","basisDirectory":"basis",

@@ -738,7 +738,9 @@ int main() {
         r = run({{"molecule", "H2O"}, {"method", "CCSDTQ"}, {"job", "energy"}, {"estimateOnly", true}});
         CHECK(contains(r["job"]["estimate"]["refusal"].get<std::string>(), "CCSDTQ is not possible here"));
         r = run({{"molecule", "H2O"}, {"method", "FCI"}, {"job", "opt+freq"}});
-        CHECK(!r["error"].is_null() && contains(r["error"].get<std::string>(), "impossible"));
+        // 29.0: until 28.0 "impossible in every basis set offered", which is wrong for small ones
+        CHECK(!r["error"].is_null() && contains(r["error"].get<std::string>(), "Full-CI is not possible here: 10 electrons (5 alpha, 5 beta) in 41 orbitals") &&
+              contains(r["error"].get<std::string>(), "feasible only for few electrons in small basis sets"));
         // job 5 with an impossible single point is refused before anything runs
         r = run({{"molecule", "H2O"}, {"method", "HF"}, {"job", "opt+freq+sp"}, {"spMethod", "FCI"}});
         CHECK(!r["error"].is_null() && contains(r["error"].get<std::string>(), "single-point step is not possible"));

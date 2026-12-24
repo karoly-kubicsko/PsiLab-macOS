@@ -6,6 +6,7 @@
 #include <stdexcept>
 
 #include "psilab/ci.h"
+#include "psilab/csf_ci.h"
 #include "psilab/gradient.h"
 #include "psilab/gto_derivatives.h"
 #include "psilab/helpers.h"
@@ -703,11 +704,15 @@ CorrelatedHessianResult correlated_hessian(const Molecule& mol, const BasisSet& 
 CorrelatedHessianResult fci_hessian(const Molecule& mol, const BasisSet& basis, const RHFResult& rhf,
                                     const MOIntegrals& mo, const std::vector<double>& c, double E, int threads,
                                     double memory_mb, double fci_memory_mb, bool dipoles) {
-    const int nt = resolve_threads(threads);
     const int nel = mol.electrons();
     if (nel % 2 != 0) throw std::invalid_argument("fci_hessian: closed shell only");
-    const int na = nel / 2;
-    const std::size_t n = static_cast<std::size_t>(mo.n);
+    return fci_hessian(mol, basis, rhf, mo, determinant_derivatives(mo, nel / 2, nel / 2, c, E, resolve_threads(threads), fci_memory_mb),
+                       threads, memory_mb, dipoles);
+}
+
+CorrelatedHessianResult fci_hessian(const Molecule& mol, const BasisSet& basis, const RHFResult& rhf, const MOIntegrals& mo,
+                                    const FCIDerivatives& ci, int threads, double memory_mb, bool dipoles) {
+    const int nt = resolve_threads(threads);
     const auto t0 = Clock::now();
     const OrbitalResponse resp = rhf_orbital_response(mol, basis, rhf, nt, memory_mb, 1.0e-10, CPHFCallback(), dipoles);
     const double orbital_seconds = seconds_since(t0);
@@ -716,40 +721,32 @@ CorrelatedHessianResult fci_hessian(const Molecule& mol, const BasisSet& basis, 
     dr.internal = true;
     dr.directions = vibrational_directions(mol);
     const std::size_t m = dr.directions.size();
-    const FCIResponse fr = fci_vector_responses(
-        mo, na, na, c, E, m, [&](std::size_t k) { return perturbed_hamiltonian(mo, resp, dr.directions[k], nt); }, nt,
-        fci_memory_mb, 1.0e-10);
-    const CorrelatedDensity dens = fci_densities(mo.n, na, na, c, nt);
-    dr.D.resize(m);
-    dr.G.resize(m);
-    std::vector<double> cp(c.size()), cm(c.size());
-    for (std::size_t x = 0; x < m; ++x) {
-        check_cancelled();
-        const std::vector<double>& y = fr.vectors[x];
-        for (std::size_t i = 0; i < c.size(); ++i) {
-            cp[i] = c[i] + y[i];
-            cm[i] = c[i] - y[i];
+    const FCIDerivatives::Solution fr =
+        ci.solve(m, [&](std::size_t k) { return perturbed_hamiltonian(mo, resp, dr.directions[k], nt); }, 1.0e-10, 200);
+    CorrelatedHessianResult r;
+    if (!fr.degenerate) {
+        const CorrelatedDensity dens = ci.density();
+        dr.D.resize(m);
+        dr.G.resize(m);
+        for (std::size_t x = 0; x < m; ++x) {
+            check_cancelled();
+            CorrelatedDensity d = ci.density_response(x);
+            dr.D[x] = std::move(d.D);
+            dr.G[x] = std::move(d.G);
         }
-        const CorrelatedDensity dp = fci_densities(mo.n, na, na, cp, nt);
-        const CorrelatedDensity dm = fci_densities(mo.n, na, na, cm, nt);
-        Matrix D(n, n);
-        for (std::size_t p = 0; p < n; ++p)
-            for (std::size_t q = 0; q < n; ++q) D(p, q) = 0.5 * (dp.D(p, q) - dm.D(p, q));
-        Packed4 G(n);
-        for (std::size_t k = 0; k < G.v.size(); ++k) G.v[k] = 0.5 * (dp.G.v[k] - dm.G.v[k]);
-        dr.D[x] = std::move(D);
-        dr.G[x] = std::move(G);
+        const double method_seconds = seconds_since(t1);
+        r = correlated_hessian(mol, basis, rhf, mo, dens, resp, dr, nt, memory_mb);
+        r.method_seconds = method_seconds;
     }
-    const double method_seconds = seconds_since(t1);
-    CorrelatedHessianResult r = correlated_hessian(mol, basis, rhf, mo, dens, resp, dr, nt, memory_mb);
     r.cphf_converged = resp.cphf_converged;
     r.cphf_iterations = resp.cphf_iterations;
     r.cphf_residual = resp.cphf_residual;
     r.method_converged = fr.converged;
     r.method_iterations = fr.iterations;
     r.method_residual = fr.residual;
+    r.degenerate = fr.degenerate;
+    r.higher = fr.higher;
     r.orbital_seconds = orbital_seconds;
-    r.method_seconds = method_seconds;
     r.seconds = seconds_since(t0);
     return r;
 }

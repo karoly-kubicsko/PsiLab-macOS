@@ -534,6 +534,10 @@ struct SidebarView: View {
         }
         .disabled(model.isRunning || model.isScanning)
 
+        if model.usesFullCI && !model.showsExactSolution {
+            fullCISection
+        }
+
         Group {
         if model.job.hasSinglePoint {
             Section("Single-point energy") {
@@ -705,6 +709,42 @@ struct SidebarView: View {
 
     private func valueText(_ v: Double, unit: String) -> String {
         unit == "Å" ? String(format: "%.4f Å", v) : String(format: "%.2f°", v)
+    }
+
+    /// ΨLab 29.0: the representation of the Full-CI state and the code.
+    private var fullCISection: some View {
+        Section("Full-CI") {
+            Picker("State", selection: $model.fciIrrep) {
+                Text("Lowest of all").tag(String?.none)
+                ForEach(model.fciRepresentations, id: \.self) { name in
+                    Text("Lowest \(name)").tag(String?.some(name))
+                }
+            }
+            .pickerStyle(.menu)
+            Text(fullCIStateText)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Picker("Vectors", selection: $model.fciDeterminants) {
+                Text("CSFs").tag(false)
+                Text("Determinants").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .accessibilityLabel("Full-CI vectors")
+            Text(model.fciDeterminants
+                 ? "Determinants, projected onto the spin: the code of earlier versions, slower and with more memory; the same energies."
+                 : "Configuration state functions of one irreducible representation: exact spin and symmetry.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .disabled(model.isRunning || model.isScanning)
+    }
+
+    private var fullCIStateText: String {
+        let group = model.estimate?.job?.estimate.fciGroup.map { " of the Abelian point group " + $0 } ?? ""
+        if let irrep = model.fciIrrep {
+            return "The lowest state of the representation \(irrep)\(group). It need not be the ground state."
+        }
+        return "The lowest state over all irreducible representations\(group)."
     }
 
     /// ΨLab 10.0: analytic or numerical Hessians of Full-CI, CCSD and CCSD(T).
@@ -1023,6 +1063,11 @@ struct EstimatePanel: View {
                                 Fmt.count(e.uniqueIntegrals) + (e.integralsStored ? " (in memory)" : " (direct)"))
                         if let f = e.fci {
                             InfoRow("Determinants", Fmt.count(f.determinants))
+                            if let csfs = f.csfs, let group = f.group {   // 29.0
+                                InfoRow("CSFs", Fmt.count(csfs))
+                                InfoRow(model.fciIrrep.map { "Determinants, \($0) of \(group)" } ?? "Largest representation (\(group))",
+                                        Fmt.count(f.largestDeterminants ?? 0))
+                            }
                             InfoRow("Full-CI memory", Fmt.memory(f.memoryMB))  // 16.0: also when not possible
                         }
                         if let c = e.coupledCluster {

@@ -210,6 +210,11 @@ ConstraintProjection project_constraints(const InternalCoordinates& ic, const st
     for (std::size_t a = 0; a < nc; ++a)
         for (std::size_t b = 0; b < nc; ++b)
             M(a, b) = P(static_cast<std::size_t>(r.index[a]), static_cast<std::size_t>(r.index[b]));
+    // 29.0: a coordinate that no displacement changes (an angle at exactly 180 degrees): its element of the projector is a
+    // rounding error, and dividing by it could move the atoms millions of bohr apart
+    for (std::size_t k = 0; k < nc; ++k)
+        if (M(k, k) < 1.0e-10)
+            for (std::size_t l = 0; l < nc; ++l) M(k, l) = M(l, k) = 0.0;
     const Matrix Mi = generalized_inverse(M, 1.0e-10);
     // PC (nq x nc) = columns of P
     Matrix PCM(nq, nc);  // P C M^-
@@ -543,9 +548,10 @@ OptimizationResult optimize_geometry(const Molecule& start, const BasisSet& basi
             Matrix Hcorr;
             if (!carried && kind == "analytic" && method != "RHF") {
                 const RHFResult& rr = g.point.rhf;
-                const double need = analytic_hessian_mb(method, rr.reference, rr.n_alpha, rr.n_beta,
-                                                        static_cast<int>(rr.C.cols()), static_cast<int>(rr.C.rows()),
-                                                        static_cast<int>(x.atoms.size()), eo.fci_memory_mb);
+                const int nmo = static_cast<int>(rr.C.cols()), nbf = static_cast<int>(rr.C.rows()), nat = static_cast<int>(x.atoms.size());
+                const double need =
+                    method == "FCI" ? full_ci_hessian_bytes(fci_space(x, bx, eo.full_ci), rr.reference, rr.n_alpha, rr.n_beta, nmo, nbf, nat) / 1048576.0
+                                    : analytic_hessian_mb(method, rr.reference, rr.n_alpha, rr.n_beta, nmo, nbf, nat, eo.fci_memory_mb);
                 if (!g.analytic) model_reason = "the gradient is numerical";
                 else if (need > eo.fci_memory_mb)
                     model_reason = strprintf("the analytic %s Hessian would need about %.1f GB (limit %.1f GB)", method.c_str(),
@@ -914,7 +920,7 @@ OptimizationResult optimize_geometry(const Molecule& start, const BasisSet& basi
                 }
             }
         }
-        if (step == 1 && !negative_direction.empty()) {
+        if (step == 1 && !negative_direction.empty() && !eo.full_ci.group) {  // 29.0: a fixed group is not left
             std::vector<double> nd(nq, 0.0);
             for (std::size_t i = 0; i < nq; ++i)
                 for (std::size_t j = 0; j < nq; ++j) nd[i] += Pt(i, j) * negative_direction[j];
@@ -1046,7 +1052,7 @@ OptimizationResult optimize_geometry(const Molecule& start, const BasisSet& basi
             res.message = strprintf("The optimisation did not converge within %d steps.", oo.max_steps);
             break;
         }
-        x = bt.molecule;
+        x = method == "FCI" ? symmetric_step(x, bt.molecule, eo.full_ci) : bt.molecule;
     }
     res.final_parameters = geometric_parameters(res.final_geometry);
     res.initial_energy = res.history.empty() ? 0.0 : res.history.front().energy;

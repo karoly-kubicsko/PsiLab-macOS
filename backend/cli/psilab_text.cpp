@@ -228,6 +228,8 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
         if (k == "optalgorithm" || k == "algorithm" || k == "optstep") return "opt_algorithm";
         if (k == "scfstability" || k == "stability") return "scf_stability";  // 28.0 (R-16)
         if (k == "scfconvergence") return "scf_convergence";                 // 28.0 (B9, OI-40)
+        if (k == "fciirrep" || k == "irrep" || k == "representation") return "fci_irrep";  // 29.0
+        if (k == "fcialgorithm") return "fci_algorithm";
         return "";
     };
     std::map<std::string, Entry> entries;
@@ -307,7 +309,8 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
                            "' (known: molecule, basis, R, angle, R_OO, dihedral, method, job, sp_method, sp_basis, temperature, "
                            "pressure, opt_convergence, max_steps, scan, scan_start, ts_hessian, opt_hessian, recalc_fc, opt_algorithm, eigen_test, "
                            "hessian, initial_hessian, zeta_He, zeta_H, exact_erf, scan_step, szabo_ostlund, threads, memory, "
-                           "fci_memory, basis_dir, geometry, charge, multiplicity, reference, title, scf_stability, scf_convergence)");
+                           "fci_memory, basis_dir, geometry, charge, multiplicity, reference, title, scf_stability, scf_convergence, "
+                           "fci_irrep, fci_algorithm)");
         if (entries.count(k) && inlineLine && (k == "geometry" || k == "charge" || k == "multiplicity"))
             fail(line, "'" + key + "' is already set by the geometry block on line " + std::to_string(inlineLine));
         if (entries.count(k)) fail(line, "'" + key + "' is given twice");
@@ -432,6 +435,8 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
     only("basis_dir", !heh, general);
     only("scf_stability", !heh, general);
     only("scf_convergence", !heh, general);
+    only("fci_irrep", !heh, general);
+    only("fci_algorithm", !heh, general);
     for (const char* k : {"job", "sp_method", "sp_basis", "temperature", "pressure", "opt_convergence", "max_steps",
                           "ts_hessian", "eigen_test", "hessian", "initial_hessian", "opt_hessian", "recalc_fc",
                           "opt_algorithm"})
@@ -653,6 +658,11 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
             const std::string mode = psilab::canonical_stability_mode(value);
             if (mode.empty()) fail(ln, "scf_stability must be check, follow or off, got '" + value + "'");
             s.input.scfStability = mode;
+        } else if (k == "fci_irrep") {  // 29.0: the names depend on the molecule (prepare_molecular)
+            s.input.fciIrrep = psilab::canonical_fci_irrep(value);
+        } else if (k == "fci_algorithm") {
+            s.input.fciAlgorithm = psilab::canonical_fci_algorithm(value);
+            if (s.input.fciAlgorithm.empty()) fail(ln, "fci_algorithm must be csf or determinants, got '" + value + "'");
         } else if (k == "scf_convergence") {
             // 28.0 (B9, OI-40): normal (default: |dE| < 1e-10 E_h, max |X'(FPS - SPF)X| < 1e-7) or tight (orbital
             // gradient 1e-9, as the SCF of the derivative jobs, jobs.cpp, and of the RHF tests)
@@ -691,6 +701,10 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
                 (ts_job ? s.input.tsHessian : s.input.optHessian) = "recalcfc";
             }
         }
+        for (const char* key : {"fci_irrep", "fci_algorithm"})
+            if (auto it = entries.find(key); it != entries.end() && psilab::canonical_method_name(s.input.method) != "FCI" &&
+                                             psilab::canonical_method_name(s.input.spMethod) != "FCI")
+                fail(it->second.line, std::string("'") + it->second.key + "' applies to Full-CI only (method = FCI or sp_method = FCI)");
         job_only("scan", psilab::job_has_scan(job), "scan");
         job_only("scan_start", psilab::job_has_scan(job), "scan");
         if (psilab::job_has_scan(job) && s.input.scan.empty())

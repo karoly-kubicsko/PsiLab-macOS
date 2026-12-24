@@ -192,10 +192,44 @@ int main() {
     CHECK(contains(h2occ.text, "CCSD(T) total energy:  -76.2760053269 E_h"));
     CHECK(contains(h2occ.text, "(T) correction"));
     const psilab::RunResult h2ofci = psilab::run_to_text(psilab::parse_input_text("molecule = H2O\nmethod = FCI\n"));
-    CHECK(contains(h2ofci.error, "impossible") && contains(h2ofci.text, "NOT POSSIBLE") &&
+    CHECK(contains(h2ofci.error, "Full-CI is not possible here") && contains(h2ofci.text, "NOT POSSIBLE") &&  // 29.0: was "impossible"
           contains(h2ofci.text, "Error termination"));
-    CHECK(contains(psilab::estimate_text(psilab::parse_input_text("molecule = LiH\nbasis = aug-cc-pVQZ\nmethod = FCI\n")),
+    // 29.0: the limit counts the determinants of one representation, so that aug-cc-pVQZ is possible
+    CHECK(contains(psilab::estimate_text(psilab::parse_input_text("molecule = LiH\nbasis = aug-cc-pCVQZ\nmethod = FCI\n")),
                    "NOT POSSIBLE"));
+    CHECK(!contains(psilab::estimate_text(psilab::parse_input_text("molecule = LiH\nbasis = aug-cc-pVQZ\nmethod = FCI\n")),
+                    "NOT POSSIBLE"));
+    CHECK(contains(psilab::estimate_text(psilab::parse_input_text(
+                       "molecule = LiH\nbasis = aug-cc-pVQZ\nmethod = FCI\nfci_algorithm = determinants\n")),
+                   "NOT POSSIBLE"));
+    // 29.0: the representation and the code of Full-CI
+    {
+        const psilab::RunResult b1 = psilab::run_to_text(psilab::parse_input_text("molecule = H2O\nbasis = STO-3G\nmethod = FCI\nfci_irrep = b1\n"));
+        CHECK(b1.error.empty() && contains(b1.text, "    state: singlet B1 (representation chosen: its lowest state)\n"));
+        CHECK(contains(b1.text, "fci_irrep"));
+        const psilab::RunResult all = psilab::run_to_text(psilab::parse_input_text("molecule = H2O\nbasis = STO-3G\nmethod = FCI\n"));
+        CHECK(all.error.empty() && contains(all.text, "    representation A1\n") &&
+              contains(all.text, "representations of C2v to choose from (fci_irrep): A1, A2, B1, B2\n") && !contains(all.text, "fci_irrep  "));
+        const psilab::RunResult det =
+            psilab::run_to_text(psilab::parse_input_text("molecule = H2O\nbasis = STO-3G\nmethod = FCI\nfci_algorithm = determinants\n"));
+        CHECK(det.error.empty() && contains(det.text, "projected onto S = 0 (Loewdin") && !contains(det.text, "    representation "));
+        const psilab::RunResult wrong = psilab::run_to_text(psilab::parse_input_text("molecule = H2O\nbasis = STO-3G\nmethod = FCI\nfci_irrep = B1u\n"));
+        CHECK(contains(wrong.error, "C2v: A1, A2, B1, B2"));
+        CHECK(contains(psilab::estimate_text(psilab::parse_input_text("molecule = H2O\nbasis = STO-3G\nmethod = FCI\n")),
+                       "196 configuration state functions; largest representation of C2v: 133 determinants"));
+        for (const char* text : {"molecule = H2O\nmethod = MP2\nfci_irrep = A1\n", "molecule = H2O\nmethod = FCI\nfci_algorithm = guga\n",
+                                 "basis = STO-3G\nfci_irrep = A1\n"}) {
+            bool refused = false;
+            try {
+                psilab::parse_input_text(text);
+            } catch (const std::exception&) {
+                refused = true;
+            }
+            CHECK(refused);
+        }
+        const psilab::Settings sp = psilab::parse_input_text("molecule = H2O\nmethod = HF\njob = opt+freq+sp\nsp_method = FCI\nsp_basis = STO-3G\nfci_irrep = B1\n");
+        CHECK(sp.input.fciIrrep == "B1" && sp.input.fciAlgorithm.empty());
+    }
     const psilab::RunResult lih =
         psilab::run_to_text(psilab::parse_input_text("molecule = LiH\nbasis = aug-cc-pCV5Z\n"));
     CHECK(lih.text.empty() && contains(lih.error, "not available for Li"));

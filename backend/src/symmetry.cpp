@@ -5,6 +5,7 @@
 #include <cmath>
 #include <map>
 
+#include "psilab/abelian_symmetry.h"
 #include "psilab/constants.h"
 
 namespace psilab {
@@ -160,6 +161,96 @@ int expected_order(const std::string& name) {
     return 0;
 }
 
+// Candidate axes and plane normals (used by point_group() and, 29.0, by abelian_symmetry.cpp); x: positions about the centre
+// of mass.
+// Axes that differ by less than `distinct` (rad) are the same: the first one is kept.
+std::vector<Vec3> axis_candidates(const Molecule& mol, const std::vector<Vec3>& x, double tol, double distinct = 0.0) {
+    const std::size_t n = x.size();
+    // candidate axes / plane normals: Cartesian and principal axes, atoms, and for pairs of
+    // symmetry-equivalent atoms (same element, same distance from the centre of mass) their
+    // midpoint, difference and cross product; normals of triangles of equivalent atoms (C_n axes
+    // without atoms on them)
+    std::vector<Vec3> cand;
+    std::vector<std::array<long long, 3>> keys;
+    auto add = [&](Vec3 v) {
+        const double l = norm(v);
+        if (l < 1.0e-6) return;
+        for (double& c : v) c /= l;
+        // canonical hemisphere, then a coarse key for duplicates
+        const double s = (v[2] > 1.0e-9 || (std::fabs(v[2]) <= 1.0e-9 && (v[1] > 1.0e-9 || (std::fabs(v[1]) <= 1.0e-9 && v[0] > 0.0)))) ? 1.0 : -1.0;
+        for (double& c : v) c *= s;
+        const std::array<long long, 3> key{std::llround(v[0] * 1.0e7), std::llround(v[1] * 1.0e7), std::llround(v[2] * 1.0e7)};
+        if (distinct == 0.0 && std::find(keys.begin(), keys.end(), key) != keys.end()) return;
+        for (const auto& w : cand)
+            if (distinct > 0.0 ? norm(cross(v, w)) < distinct : std::fabs(std::fabs(dot(v, w)) - 1.0) < 1.0e-10) return;
+        keys.push_back(key);
+        cand.push_back(v);
+    };
+    for (int k = 0; k < 3; ++k) {
+        Vec3 e{0.0, 0.0, 0.0};
+        e[static_cast<std::size_t>(k)] = 1.0;
+        add(e);
+    }
+    {
+        // principal axes of the (mass-weighted) inertia tensor, by Jacobi rotations
+        double T[3][3] = {};
+        for (std::size_t a = 0; a < n; ++a) {
+            const double m = isotope_mass(mol.atoms[a].Z), r2 = dot(x[a], x[a]);
+            for (int i = 0; i < 3; ++i)
+                for (int j = 0; j < 3; ++j) T[i][j] += m * ((i == j ? r2 : 0.0) - x[a][static_cast<std::size_t>(i)] * x[a][static_cast<std::size_t>(j)]);
+        }
+        double V[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+        for (int sweep = 0; sweep < 50; ++sweep) {
+            double off = std::fabs(T[0][1]) + std::fabs(T[0][2]) + std::fabs(T[1][2]);
+            if (off < 1.0e-14) break;
+            for (int p = 0; p < 2; ++p)
+                for (int q = p + 1; q < 3; ++q) {
+                    if (std::fabs(T[p][q]) < 1.0e-300) continue;
+                    const double th = 0.5 * std::atan2(2.0 * T[p][q], T[q][q] - T[p][p]);
+                    const double c = std::cos(th), s = std::sin(th);
+                    for (int k = 0; k < 3; ++k) {
+                        const double tkp = T[k][p], tkq = T[k][q];
+                        T[k][p] = c * tkp - s * tkq;
+                        T[k][q] = s * tkp + c * tkq;
+                    }
+                    for (int k = 0; k < 3; ++k) {
+                        const double tpk = T[p][k], tqk = T[q][k];
+                        T[p][k] = c * tpk - s * tqk;
+                        T[q][k] = s * tpk + c * tqk;
+                    }
+                    for (int k = 0; k < 3; ++k) {
+                        const double vkp = V[k][p], vkq = V[k][q];
+                        V[k][p] = c * vkp - s * vkq;
+                        V[k][q] = s * vkp + c * vkq;
+                    }
+                }
+        }
+        for (int k = 0; k < 3; ++k) add({V[0][k], V[1][k], V[2][k]});
+    }
+    auto equivalent = [&](std::size_t a, std::size_t b) {
+        return mol.atoms[a].Z == mol.atoms[b].Z && std::fabs(norm(x[a]) - norm(x[b])) < 2.0 * tol;
+    };
+    for (std::size_t a = 0; a < n; ++a) {
+        add(x[a]);
+        std::vector<std::size_t> set;
+        for (std::size_t b = a + 1; b < n; ++b) {
+            if (!equivalent(a, b)) continue;
+            set.push_back(b);
+            add({x[a][0] + x[b][0], x[a][1] + x[b][1], x[a][2] + x[b][2]});
+            add({x[a][0] - x[b][0], x[a][1] - x[b][1], x[a][2] - x[b][2]});
+            add(cross(x[a], x[b]));
+        }
+        if (set.size() >= 2 && set.size() <= 12)
+            for (std::size_t i = 0; i < set.size(); ++i)
+                for (std::size_t j = i + 1; j < set.size(); ++j) {
+                    const std::size_t b = set[i], c = set[j];
+                    add(cross({x[b][0] - x[a][0], x[b][1] - x[a][1], x[b][2] - x[a][2]},
+                              {x[c][0] - x[a][0], x[c][1] - x[a][1], x[c][2] - x[a][2]}));
+                }
+    }
+    return cand;
+}
+
 }  // namespace
 
 PointGroup point_group(const Molecule& mol, double tol) {
@@ -263,88 +354,7 @@ PointGroup point_group(const Molecule& mol, double tol) {
         }
     }
 
-    // candidate axes / plane normals: Cartesian and principal axes, atoms, and for pairs of
-    // symmetry-equivalent atoms (same element, same distance from the centre of mass) their
-    // midpoint, difference and cross product; normals of triangles of equivalent atoms (C_n axes
-    // without atoms on them)
-    std::vector<Vec3> cand;
-    std::vector<std::array<long long, 3>> keys;
-    auto add = [&](Vec3 v) {
-        const double l = norm(v);
-        if (l < 1.0e-6) return;
-        for (double& c : v) c /= l;
-        // canonical hemisphere, then a coarse key for duplicates
-        const double s = (v[2] > 1.0e-9 || (std::fabs(v[2]) <= 1.0e-9 && (v[1] > 1.0e-9 || (std::fabs(v[1]) <= 1.0e-9 && v[0] > 0.0)))) ? 1.0 : -1.0;
-        for (double& c : v) c *= s;
-        const std::array<long long, 3> key{std::llround(v[0] * 1.0e7), std::llround(v[1] * 1.0e7), std::llround(v[2] * 1.0e7)};
-        if (std::find(keys.begin(), keys.end(), key) != keys.end()) return;
-        for (const auto& w : cand)
-            if (std::fabs(std::fabs(dot(v, w)) - 1.0) < 1.0e-10) return;
-        keys.push_back(key);
-        cand.push_back(v);
-    };
-    for (int k = 0; k < 3; ++k) {
-        Vec3 e{0.0, 0.0, 0.0};
-        e[static_cast<std::size_t>(k)] = 1.0;
-        add(e);
-    }
-    {
-        // principal axes of the (mass-weighted) inertia tensor, by Jacobi rotations
-        double T[3][3] = {};
-        for (std::size_t a = 0; a < n; ++a) {
-            const double m = isotope_mass(mol.atoms[a].Z), r2 = dot(x[a], x[a]);
-            for (int i = 0; i < 3; ++i)
-                for (int j = 0; j < 3; ++j) T[i][j] += m * ((i == j ? r2 : 0.0) - x[a][static_cast<std::size_t>(i)] * x[a][static_cast<std::size_t>(j)]);
-        }
-        double V[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
-        for (int sweep = 0; sweep < 50; ++sweep) {
-            double off = std::fabs(T[0][1]) + std::fabs(T[0][2]) + std::fabs(T[1][2]);
-            if (off < 1.0e-14) break;
-            for (int p = 0; p < 2; ++p)
-                for (int q = p + 1; q < 3; ++q) {
-                    if (std::fabs(T[p][q]) < 1.0e-300) continue;
-                    const double th = 0.5 * std::atan2(2.0 * T[p][q], T[q][q] - T[p][p]);
-                    const double c = std::cos(th), s = std::sin(th);
-                    for (int k = 0; k < 3; ++k) {
-                        const double tkp = T[k][p], tkq = T[k][q];
-                        T[k][p] = c * tkp - s * tkq;
-                        T[k][q] = s * tkp + c * tkq;
-                    }
-                    for (int k = 0; k < 3; ++k) {
-                        const double tpk = T[p][k], tqk = T[q][k];
-                        T[p][k] = c * tpk - s * tqk;
-                        T[q][k] = s * tpk + c * tqk;
-                    }
-                    for (int k = 0; k < 3; ++k) {
-                        const double vkp = V[k][p], vkq = V[k][q];
-                        V[k][p] = c * vkp - s * vkq;
-                        V[k][q] = s * vkp + c * vkq;
-                    }
-                }
-        }
-        for (int k = 0; k < 3; ++k) add({V[0][k], V[1][k], V[2][k]});
-    }
-    auto equivalent = [&](std::size_t a, std::size_t b) {
-        return mol.atoms[a].Z == mol.atoms[b].Z && std::fabs(norm(x[a]) - norm(x[b])) < 2.0 * tol;
-    };
-    for (std::size_t a = 0; a < n; ++a) {
-        add(x[a]);
-        std::vector<std::size_t> set;
-        for (std::size_t b = a + 1; b < n; ++b) {
-            if (!equivalent(a, b)) continue;
-            set.push_back(b);
-            add({x[a][0] + x[b][0], x[a][1] + x[b][1], x[a][2] + x[b][2]});
-            add({x[a][0] - x[b][0], x[a][1] - x[b][1], x[a][2] - x[b][2]});
-            add(cross(x[a], x[b]));
-        }
-        if (set.size() >= 2 && set.size() <= 12)
-            for (std::size_t i = 0; i < set.size(); ++i)
-                for (std::size_t j = i + 1; j < set.size(); ++j) {
-                    const std::size_t b = set[i], c = set[j];
-                    add(cross({x[b][0] - x[a][0], x[b][1] - x[a][1], x[b][2] - x[a][2]},
-                              {x[c][0] - x[a][0], x[c][1] - x[a][1], x[c][2] - x[a][2]}));
-                }
-    }
+    const std::vector<Vec3> cand = axis_candidates(mol, x, tol);
     test(I, "E");
     test(inversion, "i");
     constexpr int kMaxN = 8;  // C2 ... C8 and S3 ... S8 (and their powers)
@@ -460,32 +470,25 @@ PointGroup point_group(const Molecule& mol, double tol) {
             c3axis = operation_axis(op.R, true);
             break;
         }
-    // C2v: sigma_v'(yz) is the plane with more atoms in it (the molecular plane of a planar molecule)
-    int best_atoms = -1, best = -1;
-    for (std::size_t o = 0; o < g.operations.size(); ++o) {
+    // C2v: sigma_v'(yz) is the plane with more atoms in it (the molecular plane of a planar molecule). 29.0: ties are decided by
+    // the rules of abelian_symmetry.h, so that the species of Full-CI states and of normal modes have the same axes.
+    int best = -1;
+    for (std::size_t o = 0; o < g.operations.size() && g.name == "C2v"; ++o) {
         if (g.operations[o].kind != "sigma") continue;
-        int in = 0;
-        for (std::size_t a = 0; a < n; ++a)
-            if (g.operations[o].permutation[a] == static_cast<int>(a)) ++in;
-        if (in > best_atoms) {
-            best_atoms = in;
-            best = static_cast<int>(o);
+        const Vec3 normal = operation_axis(g.operations[o].R, false);
+        if (best >= 0) {
+            const Vec3 other = operation_axis(g.operations[static_cast<std::size_t>(best)].R, false);
+            int c = compare_yz_planes(mol, x, normal, other, tol);
+            if (c == 0) c = compare_with_input(other, normal);
+            if (c <= 0) continue;
         }
+        best = static_cast<int>(o);
     }
     // D2, D2h (9.0): the axes x, y, z (Mulliken, J. Chem. Phys. 23, 1997 (1955)): a planar molecule
-    // has x perpendicular to its plane; z is the C2 axis through the most atoms (then y)
+    // has x perpendicular to its plane; z is the C2 axis through the most atoms, then the most bonds (then y)
     std::vector<Vec3> d2axes;
     if (g.name == "D2" || g.name == "D2h") {
         std::vector<Vec3> c2 = axes_of("C2");
-        auto on_axis = [&](const Vec3& ax) {
-            int k = 0;
-            for (std::size_t a = 0; a < n; ++a) {
-                const double along = dot(x[a], ax);
-                const Vec3 perp{x[a][0] - along * ax[0], x[a][1] - along * ax[1], x[a][2] - along * ax[2]};
-                if (norm(perp) < tol) ++k;
-            }
-            return k;
-        };
         auto in_plane = [&](const Vec3& nrm) {
             int k = 0;
             for (std::size_t a = 0; a < n; ++a)
@@ -499,7 +502,11 @@ PointGroup point_group(const Molecule& mol, double tol) {
         std::vector<int> rest;
         for (int k = 0; k < static_cast<int>(c2.size()); ++k)
             if (k != xi) rest.push_back(k);
-        std::stable_sort(rest.begin(), rest.end(), [&](int a, int b) { return on_axis(c2[static_cast<std::size_t>(a)]) > on_axis(c2[static_cast<std::size_t>(b)]); });
+        std::stable_sort(rest.begin(), rest.end(), [&](int a, int b) {
+            const Vec3 &u = c2[static_cast<std::size_t>(a)], &v = c2[static_cast<std::size_t>(b)];
+            const int c = compare_z_axes(mol, x, u, v, tol);  // 29.0: ties as in abelian_symmetry.h
+            return (c ? c : compare_with_input(u, v)) > 0;
+        });
         if (c2.size() == 3) {
             // order z, y, x
             if (xi >= 0) d2axes = {c2[static_cast<std::size_t>(rest[0])], c2[static_cast<std::size_t>(rest[1])], c2[static_cast<std::size_t>(xi)]};
@@ -536,6 +543,19 @@ PointGroup point_group(const Molecule& mol, double tol) {
         }
     }
     return g;
+}
+
+std::vector<std::array<double, 3>> symmetry_axis_candidates(const Molecule& mol, double tol) {
+    Vec3 com{0.0, 0.0, 0.0};
+    double M = 0.0;
+    for (const Atom& a : mol.atoms) {
+        const double m = isotope_mass(a.Z);
+        for (std::size_t k = 0; k < 3; ++k) com[k] += m * a.position[k];
+        M += m;
+    }
+    std::vector<Vec3> x;
+    for (const Atom& a : mol.atoms) x.push_back({a.position[0] - com[0] / M, a.position[1] - com[1] / M, a.position[2] - com[2] / M});
+    return axis_candidates(mol, x, tol, 1.0e-12);
 }
 
 bool has_degenerate_species(const PointGroup& g) {

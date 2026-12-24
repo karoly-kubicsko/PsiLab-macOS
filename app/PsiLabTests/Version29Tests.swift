@@ -389,6 +389,72 @@ final class Version29Tests: XCTestCase {
         XCTAssertEqual(uhf.output.fullCILabels.lowest, "0", "it is not the UHF determinant")
         XCTAssertEqual(uhf.output.fullCILabels.orbitals, "UHF α")
         XCTAssertTrue(uhf.lines.contains("  UHF alpha orbitals:   |C_0|^2 = 0.933870"))
+        XCTAssertNil(uhf.output.fullCI?.stateLabel, "results of earlier versions have no representation")
+    }
+
+    /// 29.0: Full-CI in configuration state functions: the state, the representations and the orbitals of the CI.
+    func testFullCIInConfigurationStateFunctions() throws {
+        let out = try Fixtures.output("nh2-fci-uhf-sto3g.json")
+        let f = try XCTUnwrap(out.fullCI)
+        XCTAssertEqual(f.algorithm, "csf")
+        XCTAssertEqual(f.stateLabel, "²B1 of C2v")
+        XCTAssertEqual(f.representationChosen, false)
+        XCTAssertEqual(f.representations?.map(\.name), ["A1", "A2", "B1", "B2"])
+        XCTAssertEqual(f.representations?.map(\.csfs).reduce(0, +), f.csfs, "Weyl–Paldus formula")
+        XCTAssertEqual(f.representations?.map(\.determinants).reduce(0, +), f.determinants)
+        XCTAssertEqual(f.representations?.first { $0.name == "B1" }?.energy ?? .nan, f.totalEnergy, accuracy: 1e-9)
+        XCTAssertEqual(f.degeneratePartners, [])
+        XCTAssertNil(f.linearSpecies)
+        XCTAssertEqual(f.ciOrbitals?.count, f.orbitals)
+        XCTAssertEqual(f.naturalUHF, true)
+        XCTAssertEqual(f.history.count, f.iterations)
+        XCTAssertEqual(out.fullCILabels.determinant, "UHF determinant", "the weight of the real UHF determinant")
+        XCTAssertEqual(out.fullCILabels.orbitals, "UHF natural")
+        let m = TestModels.fresh()
+        m.result = out
+        let lines = try XCTUnwrap(m.summaryText()).components(separatedBy: "\n")
+        XCTAssertTrue(lines.contains("  state:                ²B1 of C2v"), lines.joined(separator: "\n"))
+        XCTAssertTrue(lines.contains { $0.hasPrefix("  UHF determinant:      |C_0|^2 = ") })
+    }
+
+    /// 29.0: the representation and the code are sent for Full-CI only, and only if they are not the defaults.
+    func testRequestOfTheRepresentation() throws {
+        let m = TestModels.fresh()
+        m.molecule = .h2o
+        m.method = .fci
+        var json = try requestJSON(m)
+        XCTAssertNil(json["fciIrrep"])
+        XCTAssertNil(json["fciAlgorithm"])
+        let key = m.estimateKey
+        m.fciIrrep = "B1"
+        XCTAssertNotEqual(m.estimateKey, key, "a new estimate")
+        m.fciDeterminants = true
+        json = try requestJSON(m)
+        XCTAssertEqual(json["fciIrrep"] as? String, "B1")
+        XCTAssertEqual(json["fciAlgorithm"] as? String, "determinants")
+        m.method = .ccsd
+        json = try requestJSON(m)
+        XCTAssertNil(json["fciIrrep"], "not for another method")
+        XCTAssertFalse(m.usesFullCI)
+        m.job = .optFreqSP
+        m.spMethod = .fci
+        json = try requestJSON(m)
+        XCTAssertEqual(json["fciIrrep"] as? String, "B1", "Full-CI as the single point")
+        XCTAssertTrue(m.fciRepresentations.contains("B1"), "the choice stays in the menu while the estimate is computed")
+    }
+
+    /// 29.0: the estimate offers the representations of the molecule.
+    func testEstimateOffersTheRepresentations() throws {
+        let m = TestModels.fresh()
+        m.molecule = .h2o
+        m.method = .fci
+        m.estimate = try Fixtures.output("estimate-h2o-fci-augccpvtz.json")
+        XCTAssertEqual(m.fciRepresentations, ["A1", "A2", "B1", "B2"])
+        XCTAssertEqual(m.estimate?.job?.estimate.fciGroup, "C2v")
+        let f = try XCTUnwrap(m.estimate?.estimate?.fci)
+        XCTAssertEqual(f.group, "C2v")
+        XCTAssertGreaterThan(f.csfs ?? 0, 1e14)
+        XCTAssertGreaterThan(f.largestDeterminants ?? 0, 2.0e7, "more than the limit of one representation")
     }
 
     // MARK: Shell overview

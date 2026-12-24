@@ -51,11 +51,27 @@ private:
     std::vector<std::vector<std::size_t>> binom_;  // binom_[i][k] = C(i, k), k <= N + 1
 };
 
+// "1,656,369", "5.60e+11" (from 1e9 on), "more than 10^300"
+std::string count_text(double value);
+
 // Number of strings C(n, N) as a floating-point number (no overflow).
 double binomial_count(int n, int N);
 // 15.0: number of configuration state functions of N electrons in n orbitals with total spin S
 // (Weyl-Paldus dimension formula).
 double csf_count(int n, int N, double S);
+
+// 29.0, CSF code: the search in one representation.
+struct FCIRepresentation {
+    std::string name;
+    double determinants = 0.0, csfs = 0.0;
+    double energy = 0.0;       // total energy of the lowest state found (E_h)
+    double residual = 0.0;
+    int iterations = 0;
+    bool searched = false;     // false: not asked for, or no CSF of this spin
+    bool converged = false;
+    bool excluded = false;     // the search ended before convergence, because the ground state is certainly lower
+    bool degenerate = false;   // with the state reported
+};
 
 struct FCISize {
     int orbitals = 0, alpha = 0, beta = 0;
@@ -65,6 +81,10 @@ struct FCISize {
     double seconds = 0.0;        // integral transformation + Davidson, estimated
     bool feasible = true;
     std::string reason;          // why not feasible
+    // 29.0, CSF code (estimate_csf): CSFs of the spin, the representations, determinants of the largest one (or the chosen one)
+    double csfs = 0.0, largest = 0.0;
+    std::vector<FCIRepresentation> representations;
+    std::string group;
 };
 
 // Hard limit on the determinant space (about 160 MB per CI vector).
@@ -79,10 +99,13 @@ FCISize estimate_fci(int n_orbitals, int n_basis, int n_alpha, int n_beta, int t
                      double eri_pass_seconds);
 
 struct FCIOptions {
+    // 29.0: only the determinants of one representation: those of the orbitals (products: exclusive or), and the one wanted
+    std::vector<int> orbital_irreps;
+    int irrep = -1;
     bool keep_vector = false;  // return the CI vector (for density matrices and gradients)
     int threads = 0;
     double memory_limit_mb = 4096.0;
-    int max_iter = 100;  // 29.0: of every search for the lowest state (up to three, see ci.cpp)
+    int max_iter = 100;  // 29.0: of every search for the lowest state (up to three, see ci_davidson.h)
     double residual_tol = 1.0e-6;
     double energy_tol = 1.0e-10;
 };
@@ -92,6 +115,7 @@ struct FCIIteration {
     double energy = 0.0;     // total energy (E_h)
     double residual = 0.0;   // norm of H x - E x
     int subspace = 0;
+    std::string representation;  // 29.0, CSF code: the representation of the vector
 };
 
 struct FCIDeterminant {
@@ -128,6 +152,25 @@ struct FCIResultGeneral {
     std::size_t symmetry_blocks = 1;
     bool other_symmetry = false;
     int search_first = 0, search_last = 0;
+    double residual_tol = 1.0e-6, energy_tol = 1.0e-10;  // 29.0: the thresholds of this calculation
+    // 29.0, CSF code (csf_ci.h); `iterations`, `history` and the notes above are those of the representation reported
+    bool csf_vectors = false;
+    std::string group, point_group, axes;      // Abelian group, point group of the molecule, axes in the input frame
+    std::string representation, species;       // of the state, and what it can be in a linear molecule
+    bool chosen = false;                       // the representation was asked for
+    std::vector<FCIRepresentation> representations;
+    int products = 0;                          // H c, all representations
+    double neglected_energy = 0.0;             // nearly symmetric molecule: effect of the integrals left out (estimate, E_h)
+    std::string exact_group;                   // the group of the last iterations, if they were done with all integrals
+    double asymmetry = 0.0;                    // largest distance of an atom from the image of another one (bohr)
+    // the orbitals of the CI: numbers, representation, occupation in the SCF density, energy; the SCF orbital they equal (or -1)
+    struct Orbital {
+        std::string irrep;
+        double occupation = 0.0, energy = 0.0;
+        int scf_orbital = -1;
+    };
+    std::vector<Orbital> orbitals_used;
+    bool natural_uhf = false;                  // they are the natural orbitals of the UHF density
 };
 
 using FCIProgress = std::function<void(const FCIIteration&)>;
@@ -157,6 +200,16 @@ SODensities fci_spin_densities(int n_orbitals, int n_alpha, int n_beta, const st
 // Memory (bytes) of fci_densities.
 double fci_density_bytes(int n_orbitals, int n_alpha);
 
+// States of the same energy (both codes). A response y is suspicious if y.(H - E).y < kNearlyDegenerate y.y: then it is solved
+// again with H - E + kResponseShift. A partner that the perturbation couples with the element J contributes J^2 / (energy
+// difference) to y.b, and J^2 / shift to shift y.y. More than kStateMixing (E_h/bohr^2) means that there are no second
+// derivatives: Jahn-Teller states give 40 and more, the two components of a Pi state in a linear molecule with rounded coordinates
+// (Renner-Teller) up to 5. If the energy difference is lost in rounding errors (below 1e-10 E_h), the solution with the shift is
+// kept: the partner does not contribute, as in the exactly linear molecule.
+constexpr double kNearlyDegenerate = 1.0e-5, kResponseShift = 1.0e-7, kStateMixing = 20.0;
+// false: no second derivatives; otherwise `y` (the solution with the shift) becomes the response. `positive`: `first` is a solution.
+bool resolve_degeneracy(bool positive, std::vector<double>& first, std::vector<double>& y, const std::vector<double>& b);
+
 // ΨLab 10.0: first-order response of the Full-CI ground state (normalised vector c, electronic
 // energy E) to perturbed Hamiltonians H^(x) (the electronic part, e.g. perturbed_hamiltonian):
 //   (H - E) c^x = -(H^(x) - E^(x)) c,  c' c^x = 0,  E^(x) = c' H^(x) c,
@@ -169,6 +222,8 @@ struct FCIResponse {
     bool converged = true;
     int iterations = 0;                        // largest number of iterations
     double residual = 0.0;                     // largest final residual norm
+    bool degenerate = false;                   // 29.0: a perturbation couples a state of the same energy: no second derivatives exist
+    bool higher = false;                       // 29.0: other states lie below c: the equations are not positive definite
 };
 FCIResponse fci_vector_responses(const MOIntegrals& mo, int n_alpha, int n_beta, const std::vector<double>& c,
                                  double electronic_energy, std::size_t count,

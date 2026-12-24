@@ -43,6 +43,11 @@ struct PointGroup {
 // one of the groups above.
 PointGroup point_group(const Molecule& mol, double tolerance = 0.0);
 
+// 29.0: the axes and plane normals that point_group() tries: input and principal axes, atoms, and sums, differences and cross
+// products of the positions of equivalent atoms (unit vectors about the centre of mass).
+// Candidates that differ by more than 1e-12 rad are all listed: one of them carries the operations exactly.
+std::vector<std::array<double, 3>> symmetry_axis_candidates(const Molecule& mol, double tolerance);
+
 // True if the group has degenerate species (E, T, Pi): near-degenerate modes are then classified
 // together.
 bool has_degenerate_species(const PointGroup& group);

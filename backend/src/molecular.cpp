@@ -106,27 +106,68 @@ std::string orbital_list(const std::vector<int>& o) {
     return s;
 }
 
+// 29.0: the vectors of the CSF code: group, representation, and the search in every representation
+std::string fci_representation_block(const FCIResultGeneral& f, const std::string& spin_name) {
+    std::string s = strprintf("    Abelian point group %s", f.group.c_str());
+    if (f.point_group != f.group) s += strprintf(" (subgroup of %s)", f.point_group.c_str());
+    if (f.group != "C1") s += "; axes in the input frame:\n      " + f.axes;
+    s += "\n";
+    if (f.asymmetry > kExactSymmetry) {
+        s += strprintf("    the geometry is symmetric within %.1e bohr only", f.asymmetry);
+        if (!f.exact_group.empty())
+            s += ": the last iterations used all integrals (" + f.exact_group + ")\n";
+        else
+            s += strprintf("; integrals between the representations left out: about %.0e E_h\n", f.neglected_energy);
+    }
+    s += "    state: " + spin_name + " " + f.representation;
+    if (!f.species.empty()) s += ", in the linear molecule " + f.species;
+    s += f.chosen ? " (representation chosen: its lowest state)\n" : " (the lowest state of all representations)\n";
+    std::string partners;
+    for (const auto& p : f.representations)
+        if (p.degenerate) partners += (partners.empty() ? "" : ", ") + p.name;
+    if (!partners.empty()) s += "    states of the same energy in " + partners + " (a degenerate level)\n";
+    if (f.representations.empty()) return s;
+    s += "      repr.      determinants              CSFs   iterations    energy (E_h)\n";
+    for (const auto& p : f.representations) {
+        s += strprintf("      %-5s  %16s  %16s", p.name.c_str(), thousands_d(p.determinants).c_str(), thousands_d(p.csfs).c_str());
+        if (p.searched)
+            s += strprintf("  %11d  %14.6f  %s", p.iterations, p.energy,
+                           p.excluded ? "higher (search ended)" : p.name == f.representation ? "state reported" : p.degenerate ? "same energy" : p.converged ? "higher" : "NOT converged");
+        else
+            s += p.csfs > 0.0 ? "            -               -  not searched" : "            -               -  no state of this spin";
+        s += "\n";
+    }
+    return s;
+}
+
 // 29.0: the lines name the reference of the calculation (28.0: "RHF" for UHF and ROHF too, and "ROHF orbitals" for UHF);
-// the Full-CI of a UHF reference uses the alpha orbitals for both spins.
+// the determinant code uses the UHF alpha orbitals for both spins, the CSF code the UHF natural orbitals.
 std::string fci_section_impl(const FCIResultGeneral& f, double scf_energy, const std::string& reference, int level) {
-    const bool uhf = reference == "UHF";
+    const bool uhf = reference == "UHF" && f.orbitals_used.empty();
+    const std::string orbitals = uhf ? "UHF alpha" : f.natural_uhf ? "UHF natural" : reference;
     const int mult = f.alpha - f.beta + 1;
     static const char* spin_names[] = {"singlet", "doublet", "triplet", "quartet", "quintet", "sextet", "septet"};
     const std::string spin_name = mult >= 1 && mult <= 7 ? spin_names[mult - 1] : strprintf("multiplicity %d", mult);
-    std::string s = strprintf("\nFull-CI         all electrons correlated, M_S = %s determinants, lowest %s state\n",
-                           f.alpha == f.beta ? "0" : strprintf("%g", 0.5 * (f.alpha - f.beta)).c_str(), spin_name.c_str());
+    std::string s = strprintf("\nFull-CI         all electrons correlated, M_S = %s determinants, lowest %s state%s\n",
+                           f.alpha == f.beta ? "0" : strprintf("%g", 0.5 * (f.alpha - f.beta)).c_str(), spin_name.c_str(),
+                           f.chosen ? (" of the representation " + f.representation).c_str() : "");
     s += strprintf("    %d electrons (%d alpha, %d beta) in %d orbitals: %s alpha x %s beta strings = %s determinants\n",
                 f.alpha + f.beta, f.alpha, f.beta, f.orbitals, thousands(f.alpha_strings).c_str(),
                 thousands(f.beta_strings).c_str(), thousands(f.determinants).c_str());
-    if (f.spin_adapted)
+    const std::string csfs = thousands(static_cast<std::size_t>(std::llround(f.csfs)));
+    if (f.csf_vectors)
+        s += strprintf("    spin-adapted: %s configuration state functions with S = %g (Weyl–Paldus); the Davidson vectors\n"
+                    "    hold the CSFs of one representation (genealogical coupling), sigma = H c in its determinants\n",
+                    csfs.c_str(), f.spin);
+    else if (f.spin_adapted)
         s += strprintf("    spin-adapted: %s configuration state functions with S = %g (Weyl–Paldus), the Davidson\n"
                     "    vectors projected onto S = %g (Loewdin projector from S^2), sigma = H c in the determinants\n",
-                    thousands(static_cast<std::size_t>(std::llround(f.csfs))).c_str(), f.spin, f.spin);
-    s += strprintf("    integral transformation to the %s orbitals: %.2f s\n", uhf ? "UHF alpha" : reference.c_str(),
-                f.transform_seconds);
-    s += f.alpha == f.beta ? "    Davidson method: diagonal preconditioner, singlet projection (C = C^T),\n"
-                           : "    Davidson method: diagonal preconditioner,\n";
-    s += "    converged when |H c - E c| < 1.0e-06 and |dE| < 1.0e-10 E_h\n";
+                    csfs.c_str(), f.spin, f.spin);
+    if (!f.representation.empty()) s += fci_representation_block(f, spin_name);
+    s += strprintf("    integral transformation to the %s orbitals: %.2f s\n", orbitals.c_str(), f.transform_seconds);
+    s += f.alpha == f.beta && !f.csf_vectors ? "    Davidson method: diagonal preconditioner, singlet projection (C = C^T),\n"
+                                             : "    Davidson method: diagonal preconditioner,\n";
+    s += strprintf("    converged when |H c - E c| < %.1e and |dE| < %.1e E_h\n", f.residual_tol, f.energy_tol);
     if (level >= 2) {
         s += "    iter        total energy (E_h)        residual   subspace\n";
         for (const auto& it : f.history)
@@ -134,11 +175,13 @@ std::string fci_section_impl(const FCIResultGeneral& f, double scf_energy, const
     }
     s += f.converged ? strprintf("    Davidson converged in %d iterations (%.2f s)\n", f.iterations, f.ci_seconds)
                      : strprintf("    Davidson NOT converged after %d iterations\n", f.iterations);
+    if (f.csf_vectors) s += strprintf("    %d products H c in all representations\n", f.products);
     if (f.search_first > 0)  // 29.0
         s += strprintf("    iterations %d to %d looked for a lower state and %s\n", f.search_first,
                     f.search_last, f.converged || f.search_last < f.iterations ? "found none" : "did not converge");
     if (f.other_symmetry)  // 29.0
-        s += "    note: this state has another spatial symmetry than the determinant of lowest energy\n";
+        s += f.csf_vectors ? "    note: this state has another representation than the " + reference + " determinant\n"
+                           : "    note: this state has another spatial symmetry than the determinant of lowest energy\n";
     s += "\nFull-CI energies (E_h)\n";
     s += strprintf("    %-26s%20.10f\n", (reference + " energy").c_str(), scf_energy);
     s += strprintf("    Full-CI energy            %20.10f\n", f.total_energy);
@@ -146,8 +189,26 @@ std::string fci_section_impl(const FCIResultGeneral& f, double scf_energy, const
     s += strprintf("    <S^2>                     %20.10f\n", f.s2);
     s += strprintf("    weight of the %s |C_0|^2  %.8f\n",
                 uhf ? "determinant of the UHF alpha orbitals" : (reference + " determinant").c_str(), f.hf_weight);
+    if (!f.orbitals_used.empty()) {
+        // up to the highest orbital in the leading determinants
+        std::size_t last = static_cast<std::size_t>(f.alpha);
+        for (const auto& d : f.leading)
+            for (const std::vector<int>* o : {&d.alpha, &d.beta})
+                for (int p : *o) last = std::max(last, static_cast<std::size_t>(p));
+        last = std::min(last, f.orbitals_used.size());
+        s += strprintf("\nOrbitals of the CI (%s; the first %zu of %zu)\n",
+                       f.natural_uhf ? "natural orbitals of the UHF density, for both spins" : (reference + " orbitals, symmetry-adapted").c_str(),
+                       last, f.orbitals_used.size());
+        s += strprintf("      no.  repr.  occupation   orbital energy (E_h)   %s orbital\n", f.natural_uhf ? "UHF alpha" : reference.c_str());
+        for (std::size_t p = 0; p < last; ++p) {
+            const auto& o = f.orbitals_used[p];
+            s += strprintf("    %5zu  %-5s  %10.6f  %21.6f   %s\n", p + 1, o.irrep.c_str(), std::fabs(o.occupation) < 5.0e-7 ? 0.0 : o.occupation, o.energy,
+                           o.scf_orbital >= 0 ? std::to_string(o.scf_orbital + 1).c_str() : "-");
+        }
+        if (f.natural_uhf) s += "    (occupation in the UHF density; energy: expectation value of the averaged alpha and beta Fock operators)\n";
+    }
     s += strprintf("\nLeading determinants (occupied MOs, alpha | beta; excitation level relative to %s)\n",
-                uhf ? "the lowest UHF alpha orbitals" : reference.c_str());
+                uhf ? "the lowest UHF alpha orbitals" : f.natural_uhf ? "the first orbitals of the CI" : reference.c_str());
     for (const auto& d : f.leading)
         s += strprintf("    %+12.8f   %-14s | %-14s  %d\n", d.coefficient, orbital_list(d.alpha).c_str(),
                     orbital_list(d.beta).c_str(), d.excitation);
@@ -407,6 +468,7 @@ std::string validate_molecular(const MolecularInput& in) {
                " (with U or RO for the reference, e.g. UMP2)";
     if (!in.reference.empty() && canonical_reference_name(in.reference).empty())
         return "reference must be RHF, UHF or ROHF";
+    if (canonical_fci_algorithm(in.fci_algorithm).empty()) return "fci_algorithm must be csf or determinants";
     if (!std::isfinite(in.fci_memory_mb) || in.fci_memory_mb < 64.0)
         return "fciMemoryMB (memory limit of Full-CI and coupled cluster) must be at least 64";
     if (!std::isfinite(in.R) || in.R < 0.0) return "R must be a positive, finite number (bohr)";
@@ -537,8 +599,37 @@ MolecularResult prepare_molecular(const MolecularInput& input) {
     } catch (const std::runtime_error& e) {
         throw std::runtime_error(e.what());
     }
+    AbelianGroup choices;
+    if (r.input.method == "FCI") {  // 29.0: code and representation
+        r.full_ci.algorithm = canonical_fci_algorithm(r.input.fci_algorithm);
+        r.full_ci.irrep = canonical_fci_irrep(r.input.fci_irrep);
+        if (r.full_ci.algorithm.empty()) throw std::runtime_error("fci_algorithm must be csf or determinants");
+        FCISettings fixed = r.full_ci;
+        fix_group(fixed, r.molecule, r.input.scan_coordinate, true);
+        choices = *fixed.group;
+        if (r.full_ci.chosen()) {
+            r.full_ci = fixed;
+            double shift = 0.0;
+            r.molecule = symmetric_geometry(r.molecule, r.full_ci, &shift);
+            if (shift > kExactSymmetry)
+                r.notes.push_back(strprintf("Full-CI representation %s: the atoms were moved by up to %.1e bohr, so that the geometry has "
+                                            "the exact symmetry %s.", r.full_ci.irrep.c_str(), shift, r.full_ci.group->name.c_str()));
+        }
+    }
     r.basis = build_basis(r.molecule, r.input.basis, r.input.basis_directory);
     r.molecule = attach_ecps(r.molecule, r.basis);  // 14.0: effective core potentials
+    if (r.input.method == "FCI") {
+        FCISettings lowest = r.full_ci;  // the group of all points of a scan; of a single geometry: its own
+        if (!r.input.scan_coordinate.empty() && !r.full_ci.chosen()) fix_group(lowest, r.molecule, r.input.scan_coordinate, false);
+        r.fci_space = fci_space(r.molecule, r.basis, lowest);
+        const auto spin = alpha_beta_electrons(r.molecule.electrons(), r.input.multiplicity);
+        r.fci_group = choices.name;
+        if (spin.first <= r.basis.n_functions) {
+            const CSFCounts counts = csf_counts(functions_per_irrep(choices, r.molecule, r.basis), spin.first, spin.second);
+            for (std::size_t g = 0; g < choices.irreps.size(); ++g)
+                if (counts.csfs[g] > 0.0) r.fci_irreps.push_back(choices.irreps[g]);
+        }
+    }
     for (const auto& a : r.basis.atoms)
         if (!a.note.empty() && std::find(r.notes.begin(), r.notes.end(), a.note) == r.notes.end())
             r.notes.push_back(a.note);
@@ -615,26 +706,18 @@ MolecularResult prepare_molecular(const MolecularInput& input) {
         return r;
     }
     if (r.input.method == "FCI") {
-        const int nel = r.molecule.electrons();
         const double pass = estimate_rhf_seconds(r.basis, false, e.threads, 1);
-        e.fci = estimate_fci(r.basis.n_functions, r.basis.n_functions, ab.first, ab.second, e.threads,
-                             r.input.fci_memory_mb, pass);
-        (void)nel;
+        e.fci = estimate_full_ci(*r.fci_space, r.basis.n_functions, ab.first, ab.second, e.threads, r.input.fci_memory_mb, pass);
         e.total_seconds += e.fci->seconds;
         if (!e.fci->feasible) {
             r.refusal = e.fci->reason;
-            if (r.molecule.custom)
-                r.refusal += " Full-CI is feasible only for very few electrons in small basis sets; use coupled cluster.";
-            else if (r.molecule.name == "H2O" || r.molecule.name == "H2O2" || r.molecule.name == "NH3")
-                r.refusal += " Full-CI for " + r.molecule.name + " is impossible in every basis set offered; use RHF.";
-            else if (r.molecule.name == "LiH")
-                r.refusal += " For LiH, Full-CI is possible up to aug-cc-pCVTZ (11 million determinants).";
+            r.refusal += " Full-CI is feasible only for few electrons in small basis sets: use a smaller basis set or coupled cluster.";
             return r;
         }
         if (e.total_seconds > kLongCalculationSeconds)
-            r.warnings.push_back(strprintf("Long calculation: Full-CI with %s determinants in %d orbitals after RHF; about %.1f GB of "
+            r.warnings.push_back(strprintf("Long calculation: Full-CI with %s determinants in %d orbitals after %s; about %.1f GB of "
                 "memory. Estimated time %s on %d threads.",
-                thousands(static_cast<std::size_t>(e.fci->determinants)).c_str(), e.fci->orbitals,
+                thousands(static_cast<std::size_t>(e.fci->determinants)).c_str(), e.fci->orbitals, r.reference.c_str(),
                 e.fci->memory_bytes / (1024.0 * 1024.0 * 1024.0), human_seconds(e.total_seconds).c_str(), e.threads));
         return r;
     }
@@ -704,6 +787,7 @@ void run_molecular(MolecularResult& r, const RHFProgress& progress, const FCIPro
         eo.reference = r.reference;
         eo.multiplicity = r.input.multiplicity;
         eo.scf_stability = r.input.scf_stability;
+        eo.full_ci = r.full_ci;
         ElectronicCallbacks cb;
         cb.scf = progress;
         cb.fci = fci_progress;
@@ -745,15 +829,10 @@ void run_molecular(MolecularResult& r, const RHFProgress& progress, const FCIPro
     }
     fock.reset();
     if (r.input.method == "FCI" && r.rhf->converged) {
-        const auto t0 = std::chrono::steady_clock::now();
-        const MOIntegrals mo = transform_to_mo(r.basis, r.rhf->H, r.rhf->C, r.input.threads);
-        const double transform = seconds_since(t0);
         FCIOptions fo;
         fo.threads = r.input.threads;
         fo.memory_limit_mb = r.input.fci_memory_mb;
-        const int nocc = r.rhf->n_occupied;
-        r.fci = run_fci_determinants(mo, nocc, nocc, r.rhf->nuclear_repulsion, r.rhf->total_energy, fo, fci_progress);
-        r.fci->transform_seconds = transform;
+        r.fci = run_full_ci(r.molecule, r.basis, *r.rhf, r.full_ci, fo, {}, false, fci_progress).result;
         if (!r.fci->converged)
             r.warnings.push_back(strprintf("The Full-CI (Davidson) did not converge in %d iterations.", r.fci->iterations));
     }
@@ -860,6 +939,11 @@ std::string molecular_report(const MolecularResult& r) {
                     f.alpha + f.beta, f.alpha, f.beta, f.orbitals, thousands_d(f.alpha_strings).c_str(),
                     thousands_d(f.beta_strings).c_str(), thousands_d(f.determinants).c_str(),
                     estimate_memory_mb(f.memory_bytes / (1024.0 * 1024.0)).c_str(), human_seconds(e.total_seconds).c_str());
+        if (!f.representations.empty())
+            s += strprintf("             %s configuration state functions; %s of %s: %s determinants\n", thousands_d(f.csfs).c_str(),
+                           r.full_ci.chosen() ? ("representation " + r.full_ci.irrep).c_str() : "largest representation", f.group.c_str(),
+                           thousands_d(f.largest).c_str());
+        if (r.fci_irreps.size() > 1) s += "             " + fci_choices_text(r.fci_group, r.fci_irreps) + "\n";
     }
     if (e.cc) {
         const CCSize& c = *e.cc;

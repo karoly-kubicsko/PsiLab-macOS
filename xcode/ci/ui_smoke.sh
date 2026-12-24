@@ -1182,6 +1182,16 @@ shard_2() {
     expect_line "13-lih-fci-summary" "-7.9841394069" "-8.0212084789"   # terminal version: the same
     view_tab "14-lih-fci-full-ci" "Full-CI"
     expect_line "14-lih-fci-full-ci" "-8.0212084789"
+    # 29.0: the state and its representation, the search in every representation, the orbitals of the CI
+    expect "14-lih-fci-full-ci" "¹A1 of C2v (lowest of all representations)" "Σ⁺ or Δ" "state reported" "higher (search ended)" "Orbitals of the CI"
+    echo "== 29.0: LiH, the lowest singlet state of the representation B1, chosen in the sidebar"
+    popup "State" "Lowest B1"
+    sleep 2
+    run_job "14b-lih-fci-b1"
+    sleep 8
+    view_tab "14b-lih-fci-b1" "Full-CI"
+    expect "14b-lih-fci-b1" "¹B1 of C2v (representation chosen)" "Π or Φ"
+    expect_line "14b-lih-fci-b1" "-7.8534033237"   # terminal version: the same
 
     echo "== H2, Full-CI/aug-cc-pVDZ potential curve"
     relaunch -appearanceChoice light -psilabMolecule H2 -psilabBasis aug-cc-pVDZ -psilabMethod FCI

@@ -93,6 +93,10 @@ add_library(psilab_core STATIC
   backend/src/accelerators.cpp
   backend/src/mo_integrals.cpp
   backend/src/ci.cpp
+  backend/src/full_ci.cpp
+  backend/src/csf_ci.cpp
+  backend/src/csf_densities.cpp
+  backend/src/abelian_symmetry.cpp
   backend/src/cc_general.cpp
   backend/src/cc_closed_shell.cpp
   backend/src/cc_estimate.cpp
@@ -171,6 +175,19 @@ set_tests_properties(psilab_fci_tests PROPERTIES
 # 29.0: the larger cases of the lowest states (HCN+; derivatives of CO+, CO and BN). Label long, see psilab_so_long_tests.
 add_test(NAME psilab_fci_long_tests COMMAND psilab_fci_tests long)
 set_tests_properties(psilab_fci_long_tests PROPERTIES LABELS long
+  ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 7200)
+# 29.0: Full-CI in configuration state functions, separately for every irreducible representation
+add_executable(psilab_csf_tests backend/tests/test_csf.cpp)
+target_link_libraries(psilab_csf_tests PRIVATE psilab_core)
+target_include_directories(psilab_csf_tests PRIVATE third_party)
+target_compile_definitions(psilab_csf_tests PRIVATE
+  PSILAB_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
+add_test(NAME psilab_csf_tests COMMAND psilab_csf_tests)
+set_tests_properties(psilab_csf_tests PROPERTIES
+  ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 3600)
+# H2O/6-31G (every representation) and LiH up to aug-cc-pCVTZ. Label long, see psilab_so_long_tests.
+add_test(NAME psilab_csf_long_tests COMMAND psilab_csf_tests long)
+set_tests_properties(psilab_csf_long_tests PROPERTIES LABELS long
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 7200)
 # ΨLab 4.0: coupled cluster (brute-force references, PySCF, Full-CI).
 add_executable(psilab_cc_tests backend/tests/test_cc.cpp)

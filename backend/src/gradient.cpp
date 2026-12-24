@@ -2,6 +2,7 @@
 #include "psilab/helpers.h"
 #include "psilab/open_shell_correlated.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -167,33 +168,16 @@ void correlated_energy(SinglePoint& sp, const BasisSet& basis, const ElectronicO
                                          labelled(m, sp.rhf.reference).c_str(), sp.so->iterations));
         return;
     }
-    if (m == "FCI" && sp.rhf.n_alpha != sp.rhf.n_beta) {
-        // open shell: Full-CI in the (ROHF) orbitals of one set, alpha and beta strings
-        MOIntegrals local;
-        if (!mo_in) local = transform_to_mo(basis, sp.rhf.H, sp.rhf.C, o.threads);
-        const MOIntegrals& mo = mo_in ? *mo_in : local;
-        sp.fci = run_fci_determinants(mo, sp.rhf.n_alpha, sp.rhf.n_beta, sp.rhf.nuclear_repulsion, sp.rhf.total_energy,
-                                      fci_options(o, false), cb.fci);
-        sp.energy = sp.fci->total_energy;
-        sp.converged = sp.fci->converged;
-        if (!sp.fci->converged)  // 28.0 (R-22): as the closed-shell branch below
-            sp.warnings.push_back(strprintf("The Full-CI (Davidson) did not converge in %d iterations.", sp.fci->iterations));
-        return;
-    }
-    if (m != "FCI" && sp.rhf.open_shell())
-        throw std::runtime_error(m + " on an open-shell reference is computed by the spin-orbital engine");
-    if (m == "FCI") {
-        MOIntegrals local;
-        if (!mo_in) local = transform_to_mo(basis, sp.rhf.H, sp.rhf.C, o.threads);
-        const MOIntegrals& mo = mo_in ? *mo_in : local;
-        sp.fci = run_fci_determinants(mo, nocc, nocc, sp.rhf.nuclear_repulsion, sp.rhf.total_energy,
-                                      fci_options(o, false), cb.fci);
+    if (m == "FCI") {  // every reference: orbitals of one set (full_ci.h)
+        sp.fci = run_full_ci(sp.molecule, basis, sp.rhf, o.full_ci, fci_options(o, false), o.field, false, cb.fci).result;
         sp.energy = sp.fci->total_energy;
         sp.converged = sp.fci->converged;
         if (!sp.fci->converged)
             sp.warnings.push_back(strprintf("The Full-CI (Davidson) did not converge in %d iterations.", sp.fci->iterations));
         return;
     }
+    if (sp.rhf.open_shell())
+        throw std::runtime_error(m + " on an open-shell reference is computed by the spin-orbital engine");
     CCMethod ccm = CCMethod::CCSD;
     if (m == "CCSD(T)") ccm = CCMethod::CCSD_T;
     else if (m == "CCSDT") ccm = CCMethod::CCSDT;
@@ -564,8 +548,8 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
         reason = strprintf("%d near-linear dependencies were removed; the analytic %s gradient does not contain the "
                         "rotation of the kept orbital space",
                         sp.rhf.removed_functions, method.c_str());
-    else if (method == "FCI" && sp.rhf.open_shell()) {
-        const double need = open_shell_fci_gradient_bytes(sp.rhf.n_alpha, sp.rhf.n_beta, nmo, nbf) / (1024.0 * 1024.0);
+    else if (method == "FCI") {
+        const double need = full_ci_gradient_bytes(fci_space(mol, basis, o.full_ci), ref, sp.rhf.n_alpha, sp.rhf.n_beta, nmo, nbf) / 1048576.0;
         if (need > o.fci_memory_mb)
             reason = strprintf("the analytic gradient would need about %.1f GB (limit %.1f GB)", need / 1024.0,
                             o.fci_memory_mb / 1024.0);
@@ -593,44 +577,31 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
                             std::string(sp.rhf.removed_functions ? ", rotation of the kept orbital space" : "") + ")";
             g.dipole = dipole_moment(mol, basis, sp.rhf.P);
             g.has_dipole = true;
-        } else if (method == "FCI" && sp.rhf.open_shell()) {
-            // 15.0: Full-CI on an open-shell reference (orbitals of one set: ROHF, or the alpha orbitals of
-            // UHF); the energy is invariant to the orbital rotations, so no Z-vector
-            report_progress(JobStage::Transformation);
-            const MOIntegrals mo = transform_to_mo(basis, sp.rhf.H, sp.rhf.C, o.threads);
+        } else if (method == "FCI") {
+            // UHF and ROHF (15.0): the energy is invariant to the orbital rotations, so there is no Z-vector
             FCIOptions fo = fci_options(o, true);
-            fo.residual_tol = std::min(fo.residual_tol, 1.0e-9);
-            sp.fci = run_fci_determinants(mo, sp.rhf.n_alpha, sp.rhf.n_beta, sp.rhf.nuclear_repulsion, sp.rhf.total_energy,
-                                          fo, cb.fci);
-            sp.energy = sp.fci->total_energy;
-            sp.converged = sp.fci->converged;
-            if (!sp.fci->converged)
-                sp.warnings.push_back(strprintf("The Full-CI (Davidson) did not converge in %d iterations.", sp.fci->iterations));
+            if (sp.rhf.open_shell()) fo.residual_tol = std::min(fo.residual_tol, 1.0e-9);
+            FullCI ci = run_full_ci(mol, basis, sp.rhf, o.full_ci, fo, {}, true, cb.fci);
+            sp.energy = ci.result.total_energy;
+            sp.converged = ci.result.converged;
+            if (!sp.converged)
+                sp.warnings.push_back(strprintf("The Full-CI (Davidson) did not converge in %d iterations.", ci.result.iterations));
+            if (cb.note) cb.note(sp.rhf.open_shell() ? "Full-CI spin densities from the CI vector" : "Full-CI densities from the CI vector");
             if (sp.converged) {
-                if (cb.note) cb.note("Full-CI spin densities from the CI vector");
-                const OpenShellGradient og = open_shell_fci_gradient(mol, basis, sp.rhf, mo, sp.fci->vector, o.threads, o.memory_mb);
-                CorrelatedGradientResult cg;
-                cg.gradient = og.gradient;
-                cg.nuclear = og.nuclear;
-                cg.one_electron = og.one_electron;
-                cg.two_electron = og.two_electron;
-                cg.overlap = og.overlap;
-                cg.relaxed_density_ao = og.relaxed_density_ao;
-                cg.relaxed_dipole = og.relaxed_dipole;
-                cg.orbital_lagrangian_oo_vv = og.redundant_asymmetry;
-                cg.zvector_converged = true;
-                cg.density_energy = og.density_energy;
-                cg.seconds = og.seconds;
-                g.correlated = cg;
-                g.gradient = og.gradient;
-                g.dipole = og.relaxed_dipole;
+                g.correlated = full_ci_gradient(mol, basis, ci, o.threads, o.memory_mb, cb.cphf);
+                g.gradient = g.correlated->gradient;
+                g.dipole = g.correlated->relaxed_dipole;
                 g.has_dipole = true;
+                if (!g.correlated->zvector_converged) sp.warnings.push_back("The Z-vector equations did not converge.");
             }
+            sp.fci = std::move(ci.result);
             sp.fci->vector.clear();
             sp.fci->vector.shrink_to_fit();
-            g.description = "analytic (Full-CI on " + ref +
-                            " orbitals: spin-resolved one- and two-particle densities of the CI vector; the energy is "
-                            "invariant to the orbital rotations, so there is no Z-vector)";
+            g.description = sp.rhf.open_shell()
+                                ? "analytic (Full-CI on " + ref +
+                                      " orbitals: spin-resolved one- and two-particle densities of the CI vector; the energy is "
+                                      "invariant to the orbital rotations, so there is no Z-vector)"
+                                : std::string("analytic (Full-CI one- and two-particle densities, orbital response by Z-vector)");
         } else if (so) {
             report_progress(JobStage::Transformation);
             const SOSetup setup(sp.rhf, basis, o.threads);
@@ -744,40 +715,28 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
             report_progress(JobStage::Transformation);
             const MOIntegrals mo = transform_to_mo(basis, sp.rhf.H, sp.rhf.C, o.threads);
             CorrelatedDensity dens;
-            if (method == "FCI") {
-                sp.fci = run_fci_determinants(mo, nocc, nocc, sp.rhf.nuclear_repulsion, sp.rhf.total_energy,
-                                              fci_options(o, true), cb.fci);
-                sp.energy = sp.fci->total_energy;
-                sp.converged = sp.fci->converged;
-                if (cb.note) cb.note("Full-CI densities from the CI vector");
-                dens = fci_densities(nmo, nocc, nocc, sp.fci->vector, o.threads);
-                sp.fci->vector.clear();
-                sp.fci->vector.shrink_to_fit();
-                g.description = "analytic (Full-CI one- and two-particle densities, orbital response by Z-vector)";
-            } else {
-                const bool triples = method == "CCSD(T)";
-                const CCIntegrals ints = cc_integrals_from_mo(mo, nocc);
-                auto ladder = make_ao_ladder(basis, sp.rhf.C, nocc, o.threads, o.memory_mb);
-                const CCOptions co = cc_options(o);
-                sp.cc = run_ccsd_closed_shell(ints, *ladder, sp.rhf.total_energy, triples, co, cb.cc);
-                sp.energy = sp.cc->total_energy;
-                sp.converged = sp.cc->converged;
-                if (sp.cc->converged) {
-                    CCDensityResult d = ccsd_densities(ints, *ladder, sp.cc->t1, sp.cc->t2, triples, co, cb.lambda);
-                    g.lambda_converged = d.lambda_converged;
-                    g.lambda_iterations = d.lambda_iterations;
-                    g.lambda_residual = d.lambda_residual;
-                    g.l1 = std::move(d.l1);
-                    g.l2 = std::move(d.l2);
-                    if (!d.lambda_converged)
-                        sp.warnings.push_back(strprintf("The %s Lambda equations did not converge in %d iterations.",
-                                                     method.c_str(), d.lambda_iterations));
-                    dens = std::move(d.density);
-                }
-                g.description = std::string("analytic (") + method +
-                                " Lambda equations, relaxed one- and two-particle densities, orbital response by "
-                                "Z-vector)";
+            const bool triples = method == "CCSD(T)";
+            const CCIntegrals ints = cc_integrals_from_mo(mo, nocc);
+            auto ladder = make_ao_ladder(basis, sp.rhf.C, nocc, o.threads, o.memory_mb);
+            const CCOptions co = cc_options(o);
+            sp.cc = run_ccsd_closed_shell(ints, *ladder, sp.rhf.total_energy, triples, co, cb.cc);
+            sp.energy = sp.cc->total_energy;
+            sp.converged = sp.cc->converged;
+            if (sp.cc->converged) {
+                CCDensityResult d = ccsd_densities(ints, *ladder, sp.cc->t1, sp.cc->t2, triples, co, cb.lambda);
+                g.lambda_converged = d.lambda_converged;
+                g.lambda_iterations = d.lambda_iterations;
+                g.lambda_residual = d.lambda_residual;
+                g.l1 = std::move(d.l1);
+                g.l2 = std::move(d.l2);
+                if (!d.lambda_converged)
+                    sp.warnings.push_back(strprintf("The %s Lambda equations did not converge in %d iterations.",
+                                                 method.c_str(), d.lambda_iterations));
+                dens = std::move(d.density);
             }
+            g.description = std::string("analytic (") + method +
+                            " Lambda equations, relaxed one- and two-particle densities, orbital response by "
+                            "Z-vector)";
             if (sp.converged) {
                 g.correlated = correlated_gradient(mol, basis, sp.rhf, mo, dens, o.threads, o.memory_mb, cb.cphf);
                 g.gradient = g.correlated->gradient;
@@ -798,6 +757,10 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
         g.seconds = seconds_since(t0);
         return g;
     }
+    ElectronicOptions displaced_options = o;
+    if (method == "FCI")  // 29.0: a representation does not hold at displaced geometries
+        displaced_options.full_ci =
+            settings_for_displacements(mol, basis, sp.rhf, o.full_ci, fci_options(o, false), sp.energy, mol.atoms.size() == 2);
     const double h = o.numerical_step;
     SimpleInternals si;
     bool linear = false;
@@ -806,7 +769,7 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
         linear = mol.atoms.size() == 3 && std::fabs(std::sin(si.values[2])) < 1.0e-6;
     }
     auto energy_at = [&](const Molecule& m) {
-        const SinglePoint p = run_single_point(m, basis_at_geometry(basis, m), method, o, &sp.rhf.C, ElectronicCallbacks(), &sp.rhf.Cb);
+        const SinglePoint p = run_single_point(m, basis_at_geometry(basis, m), method, displaced_options, &sp.rhf.C, ElectronicCallbacks(), &sp.rhf.Cb);
         ++g.energy_evaluations;
         if (!p.converged) throw std::runtime_error("a displaced calculation of the numerical gradient did not converge");
         return p.energy;

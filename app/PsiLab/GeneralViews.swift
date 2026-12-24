@@ -104,6 +104,9 @@ struct GeneralSummaryView: View {
                         InfoRow("Determinants", Fmt.count(f.determinants) + String(
                             format: " (%@ α × %@ β strings)", Fmt.count(f.alphaStrings), Fmt.count(f.betaStrings)))
                         InfoRow("Electrons in orbitals", "\(f.alphaElectrons + f.betaElectrons) in \(f.orbitals)")
+                        if let state = f.stateLabel {   // 29.0
+                            InfoRow("State", state + (f.representationChosen == true ? " (chosen)" : ""))
+                        }
                         InfoRow("Converged", f.converged ? "yes (\(f.iterations) Davidson iterations)" : "no")
                         InfoRow("⟨S²⟩", String(format: "%.8f", f.S2))
                         InfoRow("Weight of the \(out.fullCILabels.determinant) |C₀|²", String(format: "%.8f", f.hfWeight))
@@ -410,8 +413,21 @@ struct GeneralFullCIView: View {
                     }
                     .dataPanel()
 
+                    if let state = f.stateLabel {   // 29.0
+                        SectionTitle("State and symmetry")
+                        stateRows(f, state: state)
+                        if let list = f.representations, !list.isEmpty {
+                            representationTable(f, list)
+                        }
+                    }
+
                     SectionTitle("Leading determinants")
                     determinantTable(f)
+
+                    if let list = f.ciOrbitals, !list.isEmpty {   // 29.0
+                        SectionTitle("Orbitals of the CI")
+                        orbitalTable(f, list)
+                    }
 
                     SectionTitle("Natural-orbital occupation numbers")
                     occupationChart(f)
@@ -442,13 +458,113 @@ struct GeneralFullCIView: View {
             return refusal
         }
         if out.input.method != "FCI" {
-            return "This result is \(out.methodTitle). Choose Full-CI in the sidebar and press Run (H₂ and LiH up to aug-cc-pCVTZ; for H₂O Full-CI is impossible)."
+            return "This result is \(out.methodTitle). Choose Full-CI in the sidebar and press Run (possible for few electrons in small basis sets; the sidebar shows size, memory and time)."
         }
         return "Full-CI needs a converged Hartree–Fock calculation."
     }
 
     private func orbitals(_ list: [Int]) -> String {
         list.map(String.init).joined(separator: " ")
+    }
+
+    /// 29.0: the state, the point group with its axes, and states of the same energy.
+    private func stateRows(_ f: PsiLabFullCI, state: String) -> some View {
+        VStack(spacing: 8) {
+            InfoRow("State", state + (f.representationChosen == true ? " (representation chosen)" : " (lowest of all representations)"))
+            if let species = f.linearSpecies {
+                InfoRow("In the linear molecule", species)
+            }
+            if let group = f.group, let point = f.pointGroup, point != group {
+                InfoRow("Point group of the molecule", point)
+            }
+            if !f.degeneratePartners.isEmpty {
+                InfoRow("States of the same energy", f.degeneratePartners.joined(separator: ", "))
+            }
+            if let axes = f.axes, f.group != "C1" {
+                InfoRow("Axes in the input frame", axes)
+            }
+        }
+        .dataPanel()
+    }
+
+    private func representationTable(_ f: PsiLabFullCI, _ list: [PsiLabRepresentation]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Grid(alignment: .trailing, horizontalSpacing: 26, verticalSpacing: 5) {
+                GridRow {
+                    Text("Representation").gridColumnAlignment(.leading)
+                    Text("Determinants")
+                    Text("CSFs")
+                    Text("Iterations")
+                    LaTeX.heading("Energy (E_h)")
+                    Text("Result").gridColumnAlignment(.leading)
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+                Divider().gridCellUnsizedAxes(.horizontal)
+                ForEach(list) { r in
+                    GridRow {
+                        Text(r.name)
+                        Text(Fmt.count(r.determinants))
+                        Text(Fmt.count(r.csfs))
+                        Text(r.searched ? "\(r.iterations)" : "–")
+                        Text(r.energy.map { String(format: "%.6f", $0) } ?? "–")
+                        Text(resultText(f, r))
+                    }
+                    .fontWeight(r.name == f.representation ? .semibold : .regular)
+                }
+            }
+            .monospacedDigit()
+            .textSelection(.enabled)
+            Text("The search in a representation ends as soon as its energy and residual show that its states lie higher; its energy is then an upper bound.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .dataPanel()
+    }
+
+    private func resultText(_ f: PsiLabFullCI, _ r: PsiLabRepresentation) -> String {
+        if r.name == f.representation { return "state reported" }
+        if !r.searched { return r.csfs > 0 ? "not searched" : "no state of this spin" }
+        if r.degenerate { return "same energy" }
+        return r.excluded ? "higher (search ended)" : r.converged ? "higher" : "not converged"
+    }
+
+    /// The orbitals up to the highest one in the leading determinants.
+    private func orbitalTable(_ f: PsiLabFullCI, _ list: [PsiLabCIOrbital]) -> some View {
+        let used = f.leadingDeterminants.flatMap { $0.alpha + $0.beta }.max() ?? 0
+        let shown = Array(list.prefix(max(used, f.alphaElectrons)))
+        return VStack(alignment: .leading, spacing: 8) {
+            Grid(alignment: .trailing, horizontalSpacing: 26, verticalSpacing: 5) {
+                GridRow {
+                    Text("Number").gridColumnAlignment(.leading)
+                    Text("Representation").gridColumnAlignment(.leading)
+                    Text("Occupation")
+                    LaTeX.heading("Energy (E_h)")
+                    Text(f.naturalUHF == true ? "UHF α orbital" : "\(out.referenceLabel) orbital")
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+                Divider().gridCellUnsizedAxes(.horizontal)
+                ForEach(Array(shown.enumerated()), id: \.offset) { index, o in
+                    GridRow {
+                        Text("\(index + 1)")
+                        Text(o.representation)
+                        Text(String(format: "%.6f", abs(o.occupation) < 5.0e-7 ? 0 : o.occupation))
+                        Text(String(format: "%.6f", o.energy))
+                        Text(o.scfOrbital.map(String.init) ?? "–")
+                    }
+                }
+            }
+            .monospacedDigit()
+            .textSelection(.enabled)
+            Text((f.naturalUHF == true
+                  ? "Natural orbitals of the UHF density, the same for both spins; energies: averaged α and β Fock operators."
+                  : "The \(out.referenceLabel) orbitals, adapted to the point group.")
+                 + " The first \(shown.count) of \(list.count).")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .dataPanel()
     }
 
     private func determinantTable(_ f: PsiLabFullCI) -> some View {
@@ -476,7 +592,9 @@ struct GeneralFullCIView: View {
             }
             .monospacedDigit()
             .textSelection(.enabled)
-            Text("Occupied molecular orbitals (numbered by \(out.fullCILabels.orbitals) orbital energy) of the α and β spin strings.")
+            Text(f.ciOrbitals == nil
+                 ? "Occupied molecular orbitals (numbered by \(out.fullCILabels.orbitals) orbital energy) of the α and β spin strings."
+                 : "Occupied orbitals of the CI (numbers of the table below) of the α and β spin strings.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

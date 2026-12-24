@@ -20,7 +20,8 @@ structure and texts and invariant for what is defined only up to a convention:
   - dihedral angles modulo 360 degrees (-180 and 180 are the same geometry): the keys "dihedral"
     and the "value" of a scan parameter with "angle": true;
   - SIGNED_BY_VECTOR: numbers whose sign follows an eigenvector's sign (the gradient along the
-    followed Hessian eigenvector of a transition-state step) are compared in absolute value;
+    followed Hessian eigenvector of a transition-state step; 29.0: the coefficients of determinants, whose signs follow those
+    of the orbitals) are compared in absolute value;
   - NOT_COMPARED: the largest element of the SCF orbital gradient X^T(FPS - SPF)X in the iteration
     history depends on the orthogonaliser X (eigenvectors of S, defined only up to rotations in
     degenerate shells); the energies of the history and the converged results are compared;
@@ -62,7 +63,7 @@ LOOSE = [                # (path pattern, absolute tolerance, relative tolerance
     (re.compile(r"/optimization/history/\d+/ratio$"), 0.0, 1e-5),
     (re.compile(r"/curves/\d+/Re$"), 0.0, 1e-6),
 ]
-SIGNED_BY_VECTOR = [re.compile(r"/ts/followedGradient$")]
+SIGNED_BY_VECTOR = [re.compile(r"/ts/followedGradient$"), re.compile(r"/leadingDeterminants/\d+/coefficient$")]
 NOT_COMPARED = [re.compile(r"/scfHistory/\d+/gradient$")]
 IGNORED_KEYS = {"program", "written", "exportId"}
 NUMBER = re.compile(r"[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eEdD][-+]?\d+)?")

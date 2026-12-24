@@ -160,6 +160,8 @@ struct JobEstimate {
     std::string refusal;                 // non-empty: the job is not possible
     std::vector<std::string> warnings;   // long calculation etc.
     std::vector<std::string> notes;      // what is analytic / numerical, ...
+    std::string fci_group;               // 29.0, Full-CI (method or single point): the group of all geometries of the job
+    std::vector<std::string> fci_irreps; // and its representations, which fci_irrep can choose
 };
 
 // Uses prepare_molecular() for the cost of single energies (sp_prepared: the method and basis
