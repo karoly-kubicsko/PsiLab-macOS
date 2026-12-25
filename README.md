@@ -473,7 +473,7 @@ switches to a quadratically convergent algorithm where DIIS fails, EDIIS, and a 
   calculation that converges within 32 iterations without stalling is unchanged, bit for bit. See
   [SCF algorithms](#scf-algorithms-diis-ediis-and-qc-version-290).
   - *Results that change*: calculations that need more than 32 iterations. In the survey 133 do; 95 of them converged in 28.0, and QC
-    gives the same energy in 42, a lower one in 42 and a higher one in 11 of these.
+    gives the same energy in 43, a lower one in 41 and a higher one in 11 of these.
   - QC replaces the second attempt with a level shift of 28.0.
 - **EDIIS combined with DIIS** (`scf_algorithm = ediis`) and QC from the start (`qc`). The default stays `diis`; `scf_fallback = none`
   turns the switch off. The output, the JSON and the app show the kind of every step, where the program changed, and why.
