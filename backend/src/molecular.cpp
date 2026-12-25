@@ -313,7 +313,8 @@ std::string so_report_section(const SOResult& r, int level) {
         for (const auto& a : r.amplitudes) s += strprintf(" %s %s (|t| %.3e);", a.name.c_str(), thousands_d(a.count).c_str(), a.norm);
         s += "\n";
         if (!mp) s += strprintf("  T1 diagnostic %.6f\n", r.t1_diagnostic);
-        s += strprintf("  %d iterations, %.2f s\n", r.iterations, r.seconds);
+        s += r.occupied_integrals ? strprintf("  computed directly, no iterations; %.2f s\n", r.seconds)
+                                  : strprintf("  %d iterations, %.2f s\n", r.iterations, r.seconds);
     }
     return s;
 }

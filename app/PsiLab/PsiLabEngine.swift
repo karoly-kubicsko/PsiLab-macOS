@@ -478,6 +478,12 @@ nonisolated struct PsiLabCorrelated: Codable, Sendable, Equatable {
 
     var title: String { label ?? method }
 
+    /// 29.0: MP2 with little memory computes the energy directly
+    var convergenceText: String {
+        if integralPasses != nil { return "computed directly, no iterations" }
+        return converged ? "yes (\(iterations) iterations)" : "no"
+    }
+
     /// 29.0: the page of the Methods tab
     var page: MethodsPage {
         if method.hasPrefix("MP") { return .mollerPlesset }

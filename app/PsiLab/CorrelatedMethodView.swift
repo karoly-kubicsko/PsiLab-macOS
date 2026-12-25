@@ -81,7 +81,8 @@ struct CorrelatedResultPage: View {
                     SectionTitle(c.page == .configurationInteraction ? "CI coefficients" : "Amplitudes")
                     amplitudeTable(amplitudes)
                 }
-                if let history = c.history, !history.isEmpty {
+                // 29.0: MP2 with little memory has no iterations: the first-order amplitudes follow directly
+                if let history = c.history, !history.isEmpty, c.integralPasses == nil {
                     SectionTitle("Iterations")
                     convergenceChart(history)
                     iterationTable(history)

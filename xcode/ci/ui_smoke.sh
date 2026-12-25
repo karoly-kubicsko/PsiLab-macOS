@@ -1771,7 +1771,7 @@ shard_4() {
     sleep 25
     dump_tab "v14-ne-mp2-ccpv6z-page-dark" ""
     print_shot "v14-ne-mp2-ccpv6z-page-dark"
-    expect "v14-ne-mp2-ccpv6z-page-dark" "MP2 correlation energy"
+    expect "v14-ne-mp2-ccpv6z-page-dark" "MP2 correlation energy" "with little memory"
     # 29.0: the View menu
     osascript -e 'tell application "System Events" to tell process "ΨLab" to click menu bar item "View" of menu bar 1' > /dev/null 2>&1 || true
     sleep 2

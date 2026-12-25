@@ -376,7 +376,11 @@ final class Version29Tests: XCTestCase {
         XCTAssertNil(e.determinants)
         XCTAssertLessThan(e.memoryMB, 100)
         // the other codes have no passes
-        XCTAssertNil(try Fixtures.output("h2o-mp6-sto3g.json").correlated?.integralPasses)
+        let mp6 = try XCTUnwrap(try Fixtures.output("h2o-mp6-sto3g.json").correlated)
+        XCTAssertNil(mp6.integralPasses)
+        // it has no iterations to show
+        XCTAssertEqual(c.convergenceText, "computed directly, no iterations")
+        XCTAssertEqual(mp6.convergenceText, "yes (\(mp6.iterations) iterations)")
     }
 
     /// 29.0: Copy Summary as Text contains MPn, CI, QCI and open-shell coupled cluster.
