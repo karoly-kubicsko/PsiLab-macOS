@@ -189,6 +189,10 @@ final class AppModel {
     var fciIrrep: String?
     var fciDeterminants = false                       // false: configuration state functions
 
+    // 29.0: the algorithm of the SCF, and whether it switches to the quadratically convergent SCF by itself
+    var scfAlgorithm: SCFAlgorithm = .diis
+    var scfSwitchesToQC = true
+
     /// 29.0: the job or its single point is a Full-CI.
     var usesFullCI: Bool { method == .fci || (job.hasSinglePoint && spMethod == .fci) }
 
@@ -402,7 +406,7 @@ final class AppModel {
             + "\(job.rawValue)|\(spMethod?.rawValue ?? "")|\(spBasis ?? "")|\(temperature)|\(pressure)|"
             + "\(tightConvergence)|\(maxSteps)|\(s.line)|\(s.fromInput)|\(s.start)|\(tsHessianMode.rawValue)|\(eigenTest)|\(analyticHessian)|\(analyticInitialHessian)|"
             + "\(presetKey)|\(presetValues[presetKey] ?? [])|\(charge)|\(multiplicity)|\(reference.rawValue)|\(hehSzaboOstlund)|\(optHessianMode.rawValue)|\(recalcFC)|\(gediis)|"
-            + "\(usesFullCI ? "\(fciIrrep ?? "")|\(fciDeterminants)" : "")"
+            + "\(usesFullCI ? "\(fciIrrep ?? "")|\(fciDeterminants)" : "")|\(scfAlgorithm.rawValue)|\(scfSwitchesToQC)"
     }
 
     /// The backend refuses the calculation (reason), or the inputs are invalid.
@@ -691,6 +695,9 @@ final class AppModel {
         // 29.0: -psilabFCIIrrep B1, -psilabFCIAlgorithm determinants
         if let r = defaults.string(forKey: "psilabFCIIrrep"), r.lowercased() != "auto" { fciIrrep = r }
         if let a = defaults.string(forKey: "psilabFCIAlgorithm") { fciDeterminants = a.lowercased() == "determinants" }
+        // 29.0: -psilabSCFAlgorithm ediis, -psilabSCFFallback none
+        if let a = defaults.string(forKey: "psilabSCFAlgorithm"), let c = SCFAlgorithm(rawValue: a.lowercased()) { scfAlgorithm = c }
+        if let f = defaults.string(forKey: "psilabSCFFallback") { scfSwitchesToQC = f.lowercased() != "none" }
         if let t = defaults.string(forKey: "psilabTab") {
             switch t.lowercased() {
             case "methods": selectedTab = .methods
@@ -857,6 +864,9 @@ final class AppModel {
                 input.fciIrrep = fciIrrep
                 input.fciAlgorithm = fciDeterminants ? "determinants" : nil
             }
+            // 29.0: sent only if they are not the defaults
+            input.scfAlgorithm = scfAlgorithm == .diis ? nil : scfAlgorithm.rawValue
+            input.scfFallback = scfSwitchesToQC || scfAlgorithm == .qc ? nil : "none"
             input.eigenTest = eigenTest
             input.hessian = analyticHessian ? "analytic" : "numerical"
             // "auto": the analytic Hessian where possible, else Lindh's model
@@ -1385,6 +1395,9 @@ final class AppModel {
         lines.append("")
         lines.append("Hartree–Fock (\(out.referenceLabel))")
         lines.append("  converged:            \(rhf.converged ? "yes" : "no") (\(rhf.iterations) iterations)")
+        if let text = rhf.algorithmText {   // 29.0
+            lines.append("  SCF algorithm:        " + text)
+        }
         lines.append("  total energy:         " + Fmt.energy10(rhf.totalEnergy) + " E_h")
         lines.append("  electronic energy:    " + Fmt.energy10(rhf.electronicEnergy) + " E_h")
         lines.append("  nuclear repulsion:    " + Fmt.energy10(rhf.nuclearRepulsion) + " E_h")

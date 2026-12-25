@@ -1772,6 +1772,18 @@ shard_4() {
     dump_tab "v14-ne-mp2-ccpv6z-page-dark" ""
     print_shot "v14-ne-mp2-ccpv6z-page-dark"
     expect "v14-ne-mp2-ccpv6z-page-dark" "MP2 correlation energy" "from the integrals"
+    # 29.0: the SCF of the Cl atom with UHF/cc-pVDZ needs more than 32 iterations with DIIS: the switch to the quadratically
+    # convergent SCF; EDIIS
+    relaunch -appearanceChoice light -psilabMolecule Cl -psilabBasis cc-pVDZ -psilabMethod HF -psilabReference UHF -psilabAutoRun YES -psilabTab hf
+    sleep 6
+    dump_tab "v15-cl-scf-switch" ""
+    print_shot "v15-cl-scf-switch"
+    expect "v15-cl-scf-switch" "quadratically convergent SCF (QC) continued" "QC, Newton"
+    relaunch -appearanceChoice dark -psilabMolecule NO -psilabBasis STO-3G -psilabMethod HF -psilabReference UHF -psilabSCFAlgorithm ediis -psilabAutoRun YES -psilabTab hf
+    sleep 6
+    dump_tab "v16-no-ediis-dark" ""
+    print_shot "v16-no-ediis-dark"
+    expect "v16-no-ediis-dark" "EDIIS+DIIS" "Often better for stretched molecules"
     # 29.0: the View menu
     osascript -e 'tell application "System Events" to tell process "ΨLab" to click menu bar item "View" of menu bar 1' > /dev/null 2>&1 || true
     sleep 2

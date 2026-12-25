@@ -1,0 +1,861 @@
+{
+ "program": "PySCF 2.15.1",
+ "cases": [
+  {
+   "name": "N2 RHF/6-31G*",
+   "atoms": [
+    [
+     "N",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "N",
+     0.0,
+     0.0,
+     1.1
+    ]
+   ],
+   "charge": 0,
+   "multiplicity": 1,
+   "reference": "RHF",
+   "basis": "6-31G*",
+   "expected": "ordinary",
+   "functions": 30,
+   "solutions": [
+    {
+     "energy": -108.9423457832,
+     "lowest_eigenvalue": 1.01636
+    },
+    {
+     "energy": -108.2062914441,
+     "lowest_eigenvalue": -1.375949
+    }
+   ]
+  },
+  {
+   "name": "CO RHF/6-31G*",
+   "atoms": [
+    [
+     "C",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "O",
+     0.0,
+     0.0,
+     1.13
+    ]
+   ],
+   "charge": 0,
+   "multiplicity": 1,
+   "reference": "RHF",
+   "basis": "6-31G*",
+   "expected": "ordinary",
+   "functions": 30,
+   "solutions": [
+    {
+     "energy": -112.7371771989,
+     "lowest_eigenvalue": 1.233704
+    }
+   ]
+  },
+  {
+   "name": "CO2 RHF/6-31G*",
+   "atoms": [
+    [
+     "C",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "O",
+     1.16,
+     0.0,
+     7.102951435054648e-17
+    ],
+    [
+     "O",
+     -1.16,
+     0.0,
+     7.102951435054648e-17
+    ]
+   ],
+   "charge": 0,
+   "multiplicity": 1,
+   "reference": "RHF",
+   "basis": "6-31G*",
+   "expected": "ordinary",
+   "functions": 45,
+   "solutions": [
+    {
+     "energy": -187.6328313481,
+     "lowest_eigenvalue": 1.154963
+    }
+   ]
+  },
+  {
+   "name": "NO+ RHF/6-31G*",
+   "atoms": [
+    [
+     "N",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "O",
+     0.0,
+     0.0,
+     1.06
+    ]
+   ],
+   "charge": 1,
+   "multiplicity": 1,
+   "reference": "RHF",
+   "basis": "6-31G*",
+   "expected": "ordinary",
+   "functions": 30,
+   "solutions": [
+    {
+     "energy": -128.9081554476,
+     "lowest_eigenvalue": 1.124919
+    }
+   ]
+  },
+  {
+   "name": "NO UHF/6-31G*",
+   "atoms": [
+    [
+     "N",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "O",
+     0.0,
+     0.0,
+     1.15
+    ]
+   ],
+   "charge": 0,
+   "multiplicity": 2,
+   "reference": "UHF",
+   "basis": "6-31G*",
+   "expected": "ordinary",
+   "functions": 30,
+   "solutions": [
+    {
+     "energy": -129.2466809843,
+     "lowest_eigenvalue": -0.0
+    }
+   ]
+  },
+  {
+   "name": "NO2 ROHF/6-31G*",
+   "atoms": [
+    [
+     "N",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "O",
+     1.095400775608404,
+     0.0,
+     0.4649700429022357
+    ],
+    [
+     "O",
+     -1.095400775608404,
+     0.0,
+     0.4649700429022357
+    ]
+   ],
+   "charge": 0,
+   "multiplicity": 2,
+   "reference": "ROHF",
+   "basis": "6-31G*",
+   "expected": "ordinary",
+   "functions": 45,
+   "solutions": [
+    {
+     "energy": -204.0202109462,
+     "lowest_eigenvalue": 0.122536
+    },
+    {
+     "energy": -203.9106028313,
+     "lowest_eigenvalue": -0.227158
+    }
+   ]
+  },
+  {
+   "name": "H2O RHF/cc-pVDZ",
+   "atoms": [
+    [
+     "O",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "H",
+     0.7590619907940895,
+     0.0,
+     0.5877285888330713
+    ],
+    [
+     "H",
+     -0.7590619907940895,
+     0.0,
+     0.5877285888330713
+    ]
+   ],
+   "charge": 0,
+   "multiplicity": 1,
+   "reference": "RHF",
+   "basis": "cc-pVDZ",
+   "expected": "ordinary",
+   "functions": 24,
+   "solutions": [
+    {
+     "energy": -76.0266536619,
+     "lowest_eigenvalue": 1.397667
+    }
+   ]
+  },
+  {
+   "name": "NH2 UHF/cc-pVDZ",
+   "atoms": [
+    [
+     "N",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "H",
+     0.7982603199894622,
+     0.0,
+     0.634964929370372
+    ],
+    [
+     "H",
+     -0.7982603199894622,
+     0.0,
+     0.634964929370372
+    ]
+   ],
+   "charge": 0,
+   "multiplicity": 2,
+   "reference": "UHF",
+   "basis": "cc-pVDZ",
+   "expected": "ordinary",
+   "functions": 24,
+   "solutions": [
+    {
+     "energy": -55.5671354946,
+     "lowest_eigenvalue": 0.163847
+    }
+   ]
+  },
+  {
+   "name": "SiH4 RHF/6-31G*, one bond of 4.00 angstrom",
+   "atoms": [
+    [
+     "Si",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "H",
+     0.0,
+     0.0,
+     4.0
+    ],
+    [
+     "H",
+     1.3953573815414537,
+     0.0,
+     -0.4933333333333334
+    ],
+    [
+     "H",
+     -0.6976786907707265,
+     1.2084149397730346,
+     -0.4933333333333334
+    ],
+    [
+     "H",
+     -0.6976786907707275,
+     -1.2084149397730342,
+     -0.4933333333333334
+    ]
+   ],
+   "charge": 0,
+   "multiplicity": 1,
+   "reference": "RHF",
+   "basis": "6-31G*",
+   "expected": "ordinary",
+   "functions": 27,
+   "solutions": [
+    {
+     "energy": -290.9728623911,
+     "lowest_eigenvalue": 0.954284
+    }
+   ]
+  },
+  {
+   "name": "B UHF/6-31G*",
+   "atoms": [
+    [
+     "B",
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "charge": 0,
+   "multiplicity": 2,
+   "reference": "UHF",
+   "basis": "6-31G*",
+   "expected": "ordinary",
+   "functions": 15,
+   "solutions": [
+    {
+     "energy": -24.5220371858,
+     "lowest_eigenvalue": 0.0
+    }
+   ]
+  },
+  {
+   "name": "C UHF/6-31G*",
+   "atoms": [
+    [
+     "C",
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "charge": 0,
+   "multiplicity": 3,
+   "reference": "UHF",
+   "basis": "6-31G*",
+   "expected": "ordinary",
+   "functions": 15,
+   "solutions": [
+    {
+     "energy": -37.6808603247,
+     "lowest_eigenvalue": 0.0
+    }
+   ]
+  },
+  {
+   "name": "N ROHF/6-31G*",
+   "atoms": [
+    [
+     "N",
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "charge": 0,
+   "multiplicity": 4,
+   "reference": "ROHF",
+   "basis": "6-31G*",
+   "expected": "ordinary",
+   "functions": 15,
+   "solutions": [
+    {
+     "energy": -54.3823112598,
+     "lowest_eigenvalue": 0.646554
+    }
+   ]
+  },
+  {
+   "name": "O ROHF/cc-pVDZ",
+   "atoms": [
+    [
+     "O",
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "charge": 0,
+   "multiplicity": 3,
+   "reference": "ROHF",
+   "basis": "cc-pVDZ",
+   "expected": "ordinary",
+   "functions": 14,
+   "solutions": [
+    {
+     "energy": -74.7875130746,
+     "lowest_eigenvalue": -0.0
+    }
+   ]
+  },
+  {
+   "name": "F UHF/cc-pVDZ",
+   "atoms": [
+    [
+     "F",
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "charge": 0,
+   "multiplicity": 2,
+   "reference": "UHF",
+   "basis": "cc-pVDZ",
+   "expected": "either",
+   "functions": 14,
+   "solutions": [
+    {
+     "energy": -99.3752403031,
+     "lowest_eigenvalue": 0.0
+    }
+   ]
+  },
+  {
+   "name": "CO RHF/STO-3G, 2.26 angstrom",
+   "atoms": [
+    [
+     "C",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "O",
+     0.0,
+     0.0,
+     2.26
+    ]
+   ],
+   "charge": 0,
+   "multiplicity": 1,
+   "reference": "RHF",
+   "basis": "STO-3G",
+   "expected": "switch",
+   "functions": 10,
+   "solutions": [
+    {
+     "energy": -110.7809775933,
+     "lowest_eigenvalue": 0.034814
+    },
+    {
+     "energy": -110.7625516199,
+     "lowest_eigenvalue": -0.000404
+    }
+   ]
+  },
+  {
+   "name": "BeO RHF/6-31G, 3.99 angstrom",
+   "atoms": [
+    [
+     "Be",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "O",
+     0.0,
+     0.0,
+     3.99
+    ]
+   ],
+   "charge": 0,
+   "multiplicity": 1,
+   "reference": "RHF",
+   "basis": "6-31G",
+   "expected": "switch",
+   "functions": 18,
+   "solutions": [
+    {
+     "energy": -89.2229974951,
+     "lowest_eigenvalue": 0.000675
+    },
+    {
+     "energy": -89.2227131709,
+     "lowest_eigenvalue": -0.000462
+    }
+   ]
+  },
+  {
+   "name": "OH UHF/6-31G, 1.37 angstrom",
+   "atoms": [
+    [
+     "O",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "H",
+     0.0,
+     0.0,
+     1.37
+    ]
+   ],
+   "charge": 0,
+   "multiplicity": 2,
+   "reference": "UHF",
+   "basis": "6-31G",
+   "expected": "switch",
+   "functions": 11,
+   "solutions": [
+    {
+     "energy": -75.3034312991,
+     "lowest_eigenvalue": 0.0
+    }
+   ]
+  },
+  {
+   "name": "NO UHF/STO-3G, 1.15 angstrom",
+   "atoms": [
+    [
+     "N",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "O",
+     0.0,
+     0.0,
+     1.15
+    ]
+   ],
+   "charge": 0,
+   "multiplicity": 2,
+   "reference": "UHF",
+   "basis": "STO-3G",
+   "expected": "switch",
+   "functions": 10,
+   "solutions": [
+    {
+     "energy": -127.5301344124,
+     "lowest_eigenvalue": -0.0
+    }
+   ]
+  },
+  {
+   "name": "ring of 5 H atoms UHF/STO-3G, 3.00 angstrom",
+   "atoms": [
+    [
+     "H",
+     2.5519524250561196,
+     0.0,
+     0.0
+    ],
+    [
+     "H",
+     0.7885966681787004,
+     2.427050983124842,
+     0.0
+    ],
+    [
+     "H",
+     -2.06457288070676,
+     1.5000000000000002,
+     0.0
+    ],
+    [
+     "H",
+     -2.0645728807067605,
+     -1.4999999999999996,
+     0.0
+    ],
+    [
+     "H",
+     0.7885966681786999,
+     -2.4270509831248424,
+     0.0
+    ]
+   ],
+   "charge": 0,
+   "multiplicity": 2,
+   "reference": "UHF",
+   "basis": "STO-3G",
+   "expected": "switch",
+   "functions": 5,
+   "solutions": [
+    {
+     "energy": -2.3331655764,
+     "lowest_eigenvalue": 1.191439
+    },
+    {
+     "energy": -2.3324698703,
+     "lowest_eigenvalue": 1.187083
+    },
+    {
+     "energy": -1.7184196951,
+     "lowest_eigenvalue": -1.06524
+    },
+    {
+     "energy": -1.662741825,
+     "lowest_eigenvalue": -0.904154
+    }
+   ]
+  },
+  {
+   "name": "CO+ ROHF/6-31G, 1.68 angstrom",
+   "atoms": [
+    [
+     "C",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "O",
+     0.0,
+     0.0,
+     1.68
+    ]
+   ],
+   "charge": 1,
+   "multiplicity": 2,
+   "reference": "ROHF",
+   "basis": "6-31G",
+   "expected": "switch",
+   "functions": 18,
+   "solutions": [
+    {
+     "energy": -112.0431981593,
+     "lowest_eigenvalue": 0.0
+    },
+    {
+     "energy": -111.9633098621,
+     "lowest_eigenvalue": -0.027659
+    }
+   ]
+  },
+  {
+   "name": "SO ROHF/6-31G, 2.22 angstrom",
+   "atoms": [
+    [
+     "S",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "O",
+     0.0,
+     0.0,
+     2.22
+    ]
+   ],
+   "charge": 0,
+   "multiplicity": 3,
+   "reference": "ROHF",
+   "basis": "6-31G",
+   "expected": "switch",
+   "functions": 22,
+   "solutions": [
+    {
+     "energy": -472.1878583877,
+     "lowest_eigenvalue": 0.043327
+    },
+    {
+     "energy": -472.1759205539,
+     "lowest_eigenvalue": -0.0
+    },
+    {
+     "energy": -472.1537511663,
+     "lowest_eigenvalue": 0.043904
+    }
+   ]
+  },
+  {
+   "name": "CN ROHF/STO-3G, 1.755 angstrom",
+   "atoms": [
+    [
+     "C",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "N",
+     0.0,
+     0.0,
+     1.755
+    ]
+   ],
+   "charge": 0,
+   "multiplicity": 2,
+   "reference": "ROHF",
+   "basis": "STO-3G",
+   "expected": "switch",
+   "functions": 10,
+   "solutions": [
+    {
+     "energy": -90.8035212784,
+     "lowest_eigenvalue": -0.0
+    },
+    {
+     "energy": -90.7853191547,
+     "lowest_eigenvalue": -0.0
+    },
+    {
+     "energy": -90.6828569486,
+     "lowest_eigenvalue": -0.306326
+    }
+   ]
+  },
+  {
+   "name": "acetaldehyde RHF/6-31G*",
+   "atoms": [
+    [
+     "C",
+     1.50922715,
+     0.0,
+     0.0
+    ],
+    [
+     "C",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "O",
+     -0.64970323,
+     0.99447488,
+     0.0
+    ],
+    [
+     "H",
+     -0.49115764,
+     -0.97997015,
+     0.0
+    ],
+    [
+     "H",
+     1.91357137,
+     -1.00489424,
+     0.0
+    ],
+    [
+     "H",
+     1.86703445,
+     0.5308038,
+     0.87582391
+    ],
+    [
+     "H",
+     1.86703445,
+     0.5308038,
+     -0.87582391
+    ]
+   ],
+   "charge": 0,
+   "multiplicity": 1,
+   "reference": "RHF",
+   "basis": "6-31G*",
+   "expected": "ordinary",
+   "functions": 53,
+   "solutions": [
+    {
+     "energy": -152.9143264544,
+     "lowest_eigenvalue": 0.756338
+    }
+   ],
+   "guess": "core",
+   "published": -152.914325877
+  },
+  {
+   "name": "cadmium(II)-imidazole RHF/3-21G",
+   "atoms": [
+    [
+     "Cd",
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     "N",
+     0.0,
+     0.0,
+     -2.260001
+    ],
+    [
+     "N",
+     -0.685444,
+     0.0,
+     -4.348035
+    ],
+    [
+     "C",
+     0.676053,
+     0.0,
+     -4.385069
+    ],
+    [
+     "C",
+     1.08524,
+     0.0,
+     -3.091231
+    ],
+    [
+     "C",
+     -1.044752,
+     0.0,
+     -3.06022
+    ],
+    [
+     "H",
+     1.23153,
+     0.0,
+     -5.300759
+    ],
+    [
+     "H",
+     2.088641,
+     0.0,
+     -2.711077
+    ],
+    [
+     "H",
+     -2.06875,
+     0.0,
+     -2.726515
+    ],
+    [
+     "H",
+     -1.31317,
+     0.0,
+     -5.174718
+    ]
+   ],
+   "charge": 2,
+   "multiplicity": 1,
+   "reference": "RHF",
+   "basis": "3-21G",
+   "expected": "switch",
+   "functions": 92,
+   "solutions": [
+    {
+     "energy": -5663.143380989,
+     "lowest_eigenvalue": null
+    }
+   ],
+   "guess": "core",
+   "published": -5663.14338
+  }
+ ]
+}

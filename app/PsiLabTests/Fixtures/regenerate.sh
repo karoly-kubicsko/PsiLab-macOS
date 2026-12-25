@@ -101,6 +101,19 @@ cat > "$WORK/h2o-mp2-ccpvtz-100mb.in.json" <<'EOF'
 EOF
 psilab_json h2o-mp2-ccpvtz-100mb
 
+#     29.0: the switch to the quadratically convergent SCF (CO at 2.26 angstrom, where DIIS does not converge), and EDIIS
+cat > "$WORK/co-rhf-switch-sto3g.in.json" <<'EOF'
+{"molecule":"custom","atoms":[{"symbol":"C","x":0,"y":0,"z":0},{"symbol":"O","x":0,"y":0,"z":2.26}],"charge":0,
+ "multiplicity":1,"basis":"STO-3G","method":"HF","basisDirectory":"basis","job":"energy","printLevel":2,"threads":1}
+EOF
+psilab_json co-rhf-switch-sto3g
+cat > "$WORK/co-rhf-ediis-sto3g.in.json" <<'EOF'
+{"molecule":"custom","atoms":[{"symbol":"C","x":0,"y":0,"z":0},{"symbol":"O","x":0,"y":0,"z":2.26}],"charge":0,
+ "multiplicity":1,"basis":"STO-3G","method":"HF","scfAlgorithm":"ediis","scfFallback":"none","basisDirectory":"basis",
+ "job":"energy","printLevel":2,"threads":1}
+EOF
+psilab_json co-rhf-ediis-sto3g
+
 #     29.0: Full-CI in configuration state functions: NH2 (doublet, UHF natural orbitals), the lowest state of all representations
 cat > "$WORK/nh2-fci-uhf-sto3g.in.json" <<'EOF'
 {"molecule":"custom","atoms":[{"symbol":"N","x":0,"y":0,"z":0},{"symbol":"H","x":0.95,"y":0,"z":0.62},

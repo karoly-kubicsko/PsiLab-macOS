@@ -74,6 +74,9 @@ struct GeneralSummaryView: View {
                     SectionTitle("Hartree–Fock (\(out.referenceLabel))")
                     VStack(spacing: 8) {
                         InfoRow("Converged", rhf.converged ? "yes (\(rhf.iterations) iterations)" : "no")
+                        if let text = rhf.algorithmText {   // 29.0
+                            InfoRow("SCF algorithm", text)
+                        }
                         if let na = rhf.alphaElectrons, let nb = rhf.betaElectrons, let m = rhf.multiplicity, m != 1 || out.referenceLabel != "RHF" {
                             InfoRow("Electrons", "\(na) α, \(nb) β (multiplicity \(m))")
                         }
@@ -315,6 +318,11 @@ struct GeneralHartreeFockView: View {
                     orbitalGrid(rhf)
 
                     SectionTitle("SCF iterations")
+                    if let text = rhf.algorithmText {   // 29.0: EDIIS, QC and the switch to it
+                        Text(text + ".")
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                    }
                     scfTable(rhf)
                 }
                 .padding(20)
@@ -364,7 +372,8 @@ struct GeneralHartreeFockView: View {
                 LaTeX.heading("Total energy (E_h)")
                 LaTeX.heading("ΔE (E_h)")
                 Text("Orbital gradient")
-                Text("DIIS").gridColumnAlignment(.leading)
+                // 29.0: the kind of each step if EDIIS or QC was used
+                Text(rhf.algorithm == nil ? "DIIS" : "Step").gridColumnAlignment(.leading)
             }
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(.secondary)
@@ -375,7 +384,7 @@ struct GeneralHartreeFockView: View {
                     Text(Fmt.energy10(step.totalEnergy))
                     Text(Fmt.scientific(step.deltaE))
                     Text(Fmt.scientific(step.gradient))
-                    Text(step.diis ? "yes" : "")
+                    Text(rhf.algorithm == nil ? (step.diis ? "yes" : "") : step.stepText)
                 }
             }
         }

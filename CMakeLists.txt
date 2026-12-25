@@ -439,6 +439,20 @@ add_test(NAME psilab_stability_tests COMMAND psilab_stability_tests)
 set_tests_properties(psilab_stability_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 1800)
 
+# ΨLab 29.0: EDIIS + DIIS, the quadratically convergent SCF, the switch to it and their settings, against PySCF.
+add_executable(psilab_scf_tests backend/tests/test_scf_convergence.cpp)
+target_link_libraries(psilab_scf_tests PRIVATE psilab_text)
+target_include_directories(psilab_scf_tests PRIVATE third_party)
+target_compile_definitions(psilab_scf_tests PRIVATE
+  PSILAB_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
+add_test(NAME psilab_scf_tests COMMAND psilab_scf_tests)
+set_tests_properties(psilab_scf_tests PROPERTIES
+  ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 1800)
+# the survey of 743 calculations with every algorithm. Label long, see psilab_so_long_tests.
+add_test(NAME psilab_scf_long_tests COMMAND psilab_scf_tests long)
+set_tests_properties(psilab_scf_long_tests PROPERTIES LABELS long
+  ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 7200)
+
 # ΨLab 28.0 (review of 27.0, R-26): coupled-cluster jobs at the same time through the C API (a UCCSD
 # energy and two CCSD optimisations with 1 and 3 threads); the concurrent results must equal the
 # sequential ones. Built with -fsanitize=thread it showed the data race on the thread count of the
