@@ -40,8 +40,8 @@ The cases (28.0, batch B2 of docs/reviews/open-issues.md added the last ten):
     its lowest eigenvalues (0 for the rotation of the Pi hole about the axis, then +0.206 E_h, a minimum) and
     the search for another stationary point from the ROHF orbitals (a Levenberg-Marquardt minimisation of
     |g|^2 with the exact Hessian), which ends at max |g| = 7e-3 E_h: no second UHF solution exists near the
-    region where DIIS stalls. ΨLab's DIIS from its SAD guess does not converge there; since batch B2 its
-    second attempt with a level shift (run_scf) reaches this solution.
+    region where DIIS stalls. ΨLab's DIIS from its SAD guess does not converge there; the
+    quadratically convergent SCF, to which it switches (29.0; 28.0: a second attempt with a level shift), reaches this solution.
 
 Usage (needs: pip install pyscf):
   python3 reference/pyscf_stability_reference.py           # -> backend/tests/data/stability_reference.json
@@ -355,7 +355,7 @@ def oh_section():
     """OI-03: OH UHF/6-31G at R = 1.37 angstrom. The UHF solution (PySCF's default guess; also reached from the
     SAD-like 'atom' guess) with its lowest UHF -> UHF eigenvalues, and the search for another stationary point
     from the ROHF orbitals, where the DIIS iterations of ΨLab (SAD guess) and of PySCF (huckel, 1e, sap guesses)
-    stall without converging (ΨLab's second attempt with a level shift reaches the solution)."""
+    stall without converging (ΨLab's switch to the quadratically convergent SCF reaches the solution)."""
     mol = build("OH-1.37", "6-31G", 2)
     mf = converge(scf.UHF(mol))
     _, M = dense_uhf(mf, mf.mo_coeff, mf.mo_occ)

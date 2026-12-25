@@ -434,6 +434,9 @@ jobs:
           python3 reference/pyscf_sextuple_reference.py --check --only orbitals
           python3 reference/pyscf_sextuple_reference.py --check --only series B
 
+      - name: Solutions of difficult SCF problems (29.0; DIIS, EDIIS and the second-order solver of PySCF)
+        run: python3 reference/pyscf_scf_reference.py --check
+
       - name: Elements beyond Kr (def2 sets with ECPs, I in 6-311G*; energies, gradients, Hessians)
         run: python3 reference/pyscf_ecp_reference.py --check
 
@@ -487,7 +490,8 @@ jobs:
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
           # 28.0 (review of 27.0, R-10): psilab_job_tests too; 27.0 ran it in the last step without building it
-          cmake --build build --parallel --target psilab_rhf_tests psilab_fci_tests psilab_csf_tests psilab_gradient_tests psilab_correlated_gradient_tests psilab_job_tests psilab_so_tests
+          # 29.0: also psilab_string_tests and psilab_scf_tests, whose long groups the last step runs
+          cmake --build build --parallel --target psilab_rhf_tests psilab_fci_tests psilab_csf_tests psilab_gradient_tests psilab_correlated_gradient_tests psilab_job_tests psilab_so_tests psilab_string_tests psilab_scf_tests
 
       - name: All RHF cases against PySCF
         env:
@@ -520,7 +524,8 @@ jobs:
         run: ./build/psilab_job_tests
 
       # 28.0 (B9, OI-35): the tests with the ctest label long, which the push and pull-request jobs leave out:
-      # the quadruples of LiH/6-31G (CISDTQ, CCSDTQ, QCISDTQ) against so_reference.json (psilab_so_long_tests)
+      # the quadruples of LiH/6-31G (CISDTQ, CCSDTQ, QCISDTQ) against so_reference.json (psilab_so_long_tests);
+      # 29.0: Full-CI, CSFs, the string-based methods, and the survey of 743 SCF calculations (psilab_scf_long_tests)
       - name: Long tests (ctest label long)
         run: ctest --test-dir build --output-on-failure -L long -E '^psilab_sextuple_long_tests$'   # its own job, below
 

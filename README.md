@@ -135,6 +135,7 @@ same calculations run in the terminal on Linux and macOS
   singlets, UHF for open shells, ROHF for open-shell Full-CI), RHF, UHF or ROHF. For **Full-CI** (29.0) also the *State*: the lowest
   of all irreducible representations, or the lowest one of a chosen representation (the menu lists those of the molecule), and the
   *Vectors* (CSFs, or the determinants of earlier versions).
+- **SCF** (29.0): the algorithm (DIIS, *EDIIS and DIIS*, *Quadratically convergent*) and what happens if it fails (*Switch to QC*, *Stop*).
 - **Basis set** (a menu by family, 48 sets): STO-nG, 6-31G, 6-311G, the Dunning sets cc-pVXZ, aug-cc-pVXZ,
   cc-pCVXZ and aug-cc-pCVXZ, and the def2 sets.
 - **Settings of the job**:
@@ -193,7 +194,8 @@ same calculations run in the terminal on Linux and macOS
     m (29.0; click a name to draw the function in the large viewer). H₂⁺: R and the state, the
     potential-energy curves, the separated functions X(ξ) and Y(η), Φ along the axis and in the plane
     of the nuclei, and the surface |Φ|²;
-  - *Hartree–Fock* (energy components and virial ratio, orbital energies, SCF iterations; for the
+  - *Hartree–Fock* (energy components and virial ratio, orbital energies, SCF iterations, 29.0: with the kind of each step if EDIIS
+    or QC was used, and the reason of the switch to QC; for the
     Szabo–Ostlund calculation also the integrals and the S/H/F/C/P matrices);
   - (29.0) *Møller–Plesset* (the energy of each order E⁽ⁿ⁾ and the energies of MP2 up to the chosen order),
     *Configuration interaction* (energies, the weight |C₀|² of the reference determinant) and
@@ -347,7 +349,8 @@ same calculations run in the terminal on Linux and macOS
 ## Versions
 
 ### 29.0
-**The equations of the one-electron systems typeset as LaTeX does, the functions of a shell of the hydrogen atom arranged by l and m, pages for Møller–Plesset, CI and QCI, a new View menu, a correction of Full-CI, which could return an excited state, and Full-CI in configuration state functions for every irreducible representation.**
+**The equations of the one-electron systems typeset as LaTeX does, the functions of a shell of the hydrogen atom arranged by l and m, pages for Møller–Plesset, CI and QCI, a new View menu, a correction of Full-CI, which could return an excited state, Full-CI in configuration state functions for every irreducible representation, an SCF that
+switches to a quadratically convergent algorithm where DIIS fails, EDIIS, and a list of all algorithms.**
 
 - **Full-CI finds the lowest state of the requested spin**, whatever the reference. Until 28.0 the Davidson iteration
   started from the determinant of lowest energy and found the lowest state with the spatial symmetry of *this
@@ -464,6 +467,19 @@ same calculations run in the terminal on Linux and macOS
   (cc-pV6Z also Be), and Sc–Zn in cc-pV5Z and aug-cc-pV5Z; for every method and job type. The core functions of B–Ne come from the
   EMSL library and have not been printed in a journal; the output says so. No such sets are published for Li, Na and Mg. See
   [Sextuple-zeta basis sets](#sextuple-zeta-basis-sets-and-mp2-energies-version-290).
+- **The SCF converges where DIIS fails.** If the ordinary SCF stalls or needs more than 32 iterations, the program changes to the
+  quadratically convergent SCF (QC) by itself and continues from the best orbitals found so far, in every job type. In a survey of 743
+  calculations (atoms and stretched molecules; RHF, UHF, ROHF) 28.0 did not converge in 38 cases; now all converge. A
+  calculation that converges within 32 iterations without stalling is unchanged, bit for bit. See
+  [SCF algorithms](#scf-algorithms-diis-ediis-and-qc-version-290).
+  - *Results that change*: calculations that need more than 32 iterations. In the survey 133 do; 95 of them converged in 28.0, and QC
+    gives the same energy in 42, a lower one in 42 and a higher one in 11 of these.
+  - QC replaces the second attempt with a level shift of 28.0.
+- **EDIIS combined with DIIS** (`scf_algorithm = ediis`) and QC from the start (`qc`). The default stays `diis`; `scf_fallback = none`
+  turns the switch off. The output, the JSON and the app show the kind of every step, where the program changed, and why.
+- **A list of all numerical algorithms** of the backend with their sources: [List of algorithms](#list-of-algorithms-version-290).
+- **New warnings of the SCF**: an empty orbital below an occupied one (possible with QC for RHF and ROHF; HOMO and LUMO are then the highest
+  occupied and the lowest empty orbital), and displaced geometries of a numerical derivative whose SCF went to another solution.
 - **MP2 energies are faster and need little memory.** They are now computed from the integrals (ia|jb) alone, without iterations, for RHF,
   UHF and ROHF: CO₂/def2-TZVP 1.0 s instead of 16 s, H₂O/cc-pV5Z, refused until 28.0 with 15.7 GB, 42 s and 229 MB. The energies
   change by at most 2.4 · 10⁻⁹ E_h (58 cases). That is the error which the default SCF convergence leaves in both codes, because MP2 is
@@ -657,6 +673,8 @@ maximum number of iterations, a second attempt starts from the same guess with a
 iterations of both attempts are counted. OH UHF/6-31G at 1.37 Å from the SAD guess, whose DIIS
 oscillates, now converges in 100 + 68–70 iterations at 1–4 threads to −75.3034312991 E_h, the
 only UHF solution found there (a minimum; PySCF). An SCF that converges with DIIS is unchanged.
+(29.0: the quadratically convergent SCF replaces this second attempt; see
+[SCF algorithms](#scf-algorithms-diis-ediis-and-qc-version-290).)
 
 Verification (OI-03, OI-09–OI-11): PySCF confirms the instabilities that CI reports (O₂ UHF/6-31G
 and O₂ UHF/6-31G\* at the UMP2 minima, NO₂ ROHF/STO-3G at the ROMP2 minimum; eigenvalues to
@@ -2347,6 +2365,8 @@ pressure = 101325 Pa         # and pressure (Pa, kPa, MPa, bar, atm or Torr)
 opt_convergence = normal     # normal | tight (optimisation criteria, see below)
 scf_convergence = normal     # normal | tight (28.0: SCF orbital gradient 1e-7 or 1e-9; |dE| < 1e-10 E_h)
 scf_stability = check        # 28.0: check (warns if a lower SCF solution exists) | follow (continues from it) | off
+scf_algorithm = diis         # 29.0: diis | ediis (EDIIS far from convergence, DIIS close to it) | qc (quadratically convergent)
+scf_fallback = qc            # 29.0: qc (change to QC if the SCF stalls or needs more than 32 iterations) | none (never)
 max_steps = 50               # optimisation steps
 ```
 
@@ -2521,7 +2541,8 @@ ROHF, `scf_open.cpp`; 28.0: the stability analysis of the SCF solution, `scf_sta
   reported), core-Hamiltonian guess (since 14.0 the superposition of atomic densities), DIIS (8 vectors), convergence |ΔE| < 1e-10 Eₕ and
   max |X†(FPS − SPF)X| < 1e-7. The unique two-electron integrals are kept in memory when they fit
   into 1 GB (default), otherwise every Fock matrix is built integral-direct. Integrals and Fock
-  builds run on all processor cores (`std::thread`). Householder/QL eigensolver.
+  builds run on all processor cores (`std::thread`). Householder/QL eigensolver. 29.0: EDIIS and the quadratically convergent SCF
+  ([SCF algorithms](#scf-algorithms-diis-ediis-and-qc-version-290)).
 - **Driver** (`molecular.cpp`): input validation, basis assignment, a size and time estimate
   before the calculation (warning above 30 s), the text report (geometry, basis per atom, SCF
   iterations, energy components, virial ratio, orbital energies).
@@ -2649,6 +2670,187 @@ function combination in LiH/aug-cc-pCVQZ, whose smallest overlap eigenvalue is 8
 
 (number of basis functions in parentheses; for H₂ the aug-cc-pCVXZ rows equal aug-cc-pVXZ, because
 H takes the aug-cc-pVXZ functions)
+
+### SCF algorithms: DIIS, EDIIS and QC (version 29.0)
+
+`rhf.cpp` (RHF), `scf_open.cpp` (UHF, ROHF and the switch), `scf_convergence.cpp` (EDIIS, the test for a stall), `scf_qc.cpp` (QC),
+`orbital_hessian.cpp` (orbital Hessian times a vector, shared with the stability analysis).
+
+| `scf_algorithm` | What it does | When to use it |
+|---|---|---|
+| `diis` (default) | DIIS with the commutator FPS − SPF (Pulay 1982), up to 8 Fock matrices. Open shells start with a level shift of 0.3 E_h until the gradient is below 10⁻² | ordinary molecules |
+| `ediis` | EDIIS far from convergence, DIIS close to it, as in Gaussian | stretched molecules, open-shell atoms |
+| `qc` | second-order steps from the first orbitals on | if the others fail, or for a check |
+
+- **EDIIS** (Kudin, Scuseria and Cancès 2002). The next Fock matrix is Σ c_i F_i with c_i ≥ 0 and Σ c_i = 1. The coefficients minimise
+  E(c) = Σ c_i E_i − ¼ Σ c_i c_j Tr[(F_i − F_j)(P_i − P_j)], for open shells with the trace summed over α and β. E(c) is exactly the
+  Hartree–Fock energy of the density Σ c_i P_i. ΨLab finds the exact minimum from the linear equations of every subset of the matrices.
+  - *EDIIS or DIIS?* The rule of Garza and Scuseria (2012), Gaussian's default. *e* is the largest element of the orbital gradient:
+    *e* > 0.1 EDIIS; *e* < 10⁻⁴ DIIS; between them 10*e* parts of EDIIS and 1 − 10*e* of DIIS; EDIIS also if *e* is more than 10 % above its smallest
+    value. Below 10⁻⁴ always DIIS.
+  - The start density (a sum of atomic densities) stays out of EDIIS: it has no orbitals, and its energy is often too low.
+  - UHF: EDIIS replaces the level shift. ROHF: both together; the coefficients come from the α and β matrices and are applied to the
+    effective Fock matrices. For ROHF there is no proof that this lowers the energy.
+- **When the SCF changes to QC** (`scf_fallback = qc`): after 32 iterations (Gaussian's limit for SCF=XQC), or before if it *stalls*:
+  for 15 iterations neither the energy fell below its lowest value (by more than 10⁻⁶ E_h) nor the largest gradient element below its
+  smallest value. QC starts from the last orbitals if their energy is within 10⁻⁶ E_h of the lowest one, otherwise from
+  the orbitals with the lowest energy.
+- **QC** follows Gaussian's description of SCF=QC. Gradient above 0.1: linear searches along the gradient divided by the
+  orbital-energy differences. Below: Newton–Raphson steps with a limited rotation, solved with conjugate gradients. A step that raises the energy
+  is shortened. At the start after a switch, and at the end, an occupied orbital above an empty one is exchanged with it if this
+  lowers the energy. At most 100 steps. Two differences: Gaussian changes to Newton steps at 0.01, and it has no QC for ROHF.
+- **Which solution?** A difficult case has several SCF solutions, and no algorithm finds the lowest one with certainty. The stability
+  analysis warns if the solution is a saddle point; it cannot tell which of two minima is lower.
+
+In the output file (OH, UHF/6-31G at 1.37 Å; `psilab` and the app show the same):
+
+```text
+      23          -75.283789446854      -6.891e-04     1.239e-02  DIIS
+      24          -75.282056057641       1.733e-03     1.455e-02  DIIS
+      25          -75.282227798717      -1.717e-04     1.294e-02
+    The SCF stalls: no lower energy and no smaller orbital gradient for 15 iterations.
+    Switch to the quadratically convergent SCF (QC) from the orbitals of iteration 10 (lowest energy, -75.2974766213 E_h).
+      26          -75.301160158023      -3.684e-03     7.021e-03  QC, Newton (5 Fock builds)
+      27          -75.303109513207      -1.949e-03     6.924e-03  QC, Newton (3 Fock builds)
+      28          -75.303428071218      -3.186e-04     7.087e-04  QC, Newton (4 Fock builds)
+      29          -75.303431294885      -3.224e-06     4.920e-05  QC, Newton (5 Fock builds)
+      30          -75.303431299088      -4.203e-09     2.016e-07  QC, Newton (6 Fock builds)
+      31          -75.303431299088      -1.247e-13     4.396e-09  QC, Newton (5 Fock builds)
+
+    DIIS stalled after 25 iterations; switch to the quadratically convergent SCF (QC): converged in 6 steps (28 Fock builds)
+```
+
+**Comparison** (`psilab_scf_tests long`: 743 calculations with atoms H–Ar and Sc–Zn, 34 diatomic and 14 triatomic systems, bonds up to
+3 times the normal length; *ordinary* cases converge with DIIS within 32 iterations, *difficult* ones do not):
+
+| | Converged | Fock builds, ordinary (610) | Fock builds, difficult (133) | Change to QC | Another solution in ordinary cases |
+|---|---|---|---|---|---|
+| `diis`, `scf_fallback = none` | 652 | 11.0 | 84.8 | – | – |
+| `diis` | 743 | 11.0 | 74.0 | 133 | 0 |
+| `ediis` | 743 | 11.0 | 26.3 | 27 | 32 (22 lower, 10 higher) |
+| `qc` | 743 | 19.0 | 35.4 | – | 49 (43 lower, 6 higher) |
+
+Cases with several solutions, all of them also found with PySCF (`reference/pyscf_scf_reference.py`; iterations / Fock builds):
+
+| Case | `diis` | `ediis` | `qc` | Energy (E_h) |
+|---|---|---|---|---|
+| CO, RHF/STO-3G, 2.26 Å (28.0: not converged) | 39 / 55 | 21 / 21 | 10 / 24 | −110.780977593 |
+| OH, UHF/6-31G, 1.37 Å | 31 / 56 | 24 / 24 | 7 / 30 | −75.303431299 |
+| Ring of 5 H atoms, UHF/STO-3G, 3.00 Å | 37 / 43 | 15 / 15 | 9 / 15 | −2.333165576 |
+| CO⁺, ROHF/6-31G, 1.68 Å | 27 / 63 | 18 / 18 | 9 / 38 | −111.963309862 |
+| SO, ROHF/6-31G, 2.22 Å | 24 / 48 | 36 / 52 | 9 / 32 | −472.187858388 |
+| CN, ROHF/STO-3G, 1.755 Å | 26 / 54 | 20 / 20 | 9 / 27 | `diis` −90.785319155, others −90.803521278 |
+| Cd²⁺–imidazole, RHF/3-21G (Hu and Yang 2010) | 42 / 67 | 23 / 23 | 61 / 101 | −5663.143380989 |
+
+References (every DOI checked at Crossref). Read for this work: Kudin 2002, Garza 2012, Hu 2010 (it compares EDIIS with ADIIS, which ΨLab does
+not have) and the pages of Gaussian ([SCF](https://gaussian.com/scf/)). Not read: Pulay 1980 and 1982, Bacskay 1981 (named by Gaussian as the
+source of its QC) and 1982 (open shells), and Bach 1994 except its abstract (a UHF minimum has no empty orbital below an occupied one).
+
+```bibtex
+@article{Pulay_1980,
+	doi       = {10.1016/0009-2614(80)80396-4},
+	title     = {Convergence acceleration of iterative sequences. The case of {SCF} iteration},
+	author    = {Pulay, P{\'e}ter},
+	publisher = {Elsevier},
+	journal   = {Chemical Physics Letters},
+	year      = {1980},
+	volume    = {73},
+	issue     = {2},
+	pages     = {393--398},
+	url       = {https://doi.org/10.1016/0009-2614(80)80396-4}
+}
+
+@article{Pulay_1982,
+	doi       = {10.1002/jcc.540030413},
+	title     = {Improved {SCF} convergence acceleration},
+	author    = {Pulay, P.},
+	publisher = {Wiley},
+	journal   = {Journal of Computational Chemistry},
+	year      = {1982},
+	volume    = {3},
+	issue     = {4},
+	pages     = {556--560},
+	url       = {https://doi.org/10.1002/jcc.540030413}
+}
+
+@article{Kudin_2002,
+	doi       = {10.1063/1.1470195},
+	title     = {A black-box self-consistent field convergence algorithm: One step closer},
+	author    = {Kudin, Konstantin N. and Scuseria, Gustavo E. and Canc{\`e}s, Eric},
+	publisher = {AIP Publishing},
+	journal   = {The Journal of Chemical Physics},
+	year      = {2002},
+	volume    = {116},
+	issue     = {19},
+	pages     = {8255--8261},
+	url       = {https://doi.org/10.1063/1.1470195}
+}
+
+@article{Garza_2012,
+	doi       = {10.1063/1.4740249},
+	title     = {Comparison of self-consistent field convergence acceleration techniques},
+	author    = {Garza, Alejandro J. and Scuseria, Gustavo E.},
+	publisher = {AIP Publishing},
+	journal   = {The Journal of Chemical Physics},
+	year      = {2012},
+	volume    = {137},
+	issue     = {5},
+	pages     = {054110},
+	url       = {https://doi.org/10.1063/1.4740249}
+}
+
+@article{Hu_2010,
+	doi       = {10.1063/1.3304922},
+	title     = {Accelerating self-consistent field convergence with the augmented {Roothaan--Hall} energy function},
+	author    = {Hu, Xiangqian and Yang, Weitao},
+	publisher = {AIP Publishing},
+	journal   = {The Journal of Chemical Physics},
+	year      = {2010},
+	volume    = {132},
+	issue     = {5},
+	pages     = {054109},
+	url       = {https://pmc.ncbi.nlm.nih.gov/articles/PMC2830258}
+}
+
+@article{Bacskay_1981,
+	doi       = {10.1016/0301-0104(81)85156-7},
+	title     = {A quadratically convergent {Hartree--Fock} ({QC-SCF}) method. {Application} to closed shell systems},
+	author    = {Bacskay, George B.},
+	publisher = {Elsevier},
+	journal   = {Chemical Physics},
+	year      = {1981},
+	volume    = {61},
+	issue     = {3},
+	pages     = {385--404},
+	url       = {https://doi.org/10.1016/0301-0104(81)85156-7}
+}
+
+@article{Bacskay_1982,
+	doi       = {10.1016/0301-0104(82)85211-7},
+	title     = {A quadratically convergent {Hartree--Fock} ({QC-SCF}) method. {Application} to open shell orbital optimization and coupled perturbed {Hartree--Fock} calculations},
+	author    = {Bacskay, George B.},
+	publisher = {Elsevier},
+	journal   = {Chemical Physics},
+	year      = {1982},
+	volume    = {65},
+	issue     = {3},
+	pages     = {383--396},
+	url       = {https://doi.org/10.1016/0301-0104(82)85211-7}
+}
+
+@article{Bach_1994,
+	doi       = {10.1103/PhysRevLett.72.2981},
+	title     = {There are no unfilled shells in unrestricted {Hartree--Fock} theory},
+	author    = {Bach, Volker and Lieb, Elliott H. and Loss, Michael and Solovej, Jan Philip},
+	publisher = {American Physical Society},
+	journal   = {Physical Review Letters},
+	year      = {1994},
+	volume    = {72},
+	issue     = {19},
+	pages     = {2981--2983},
+	url       = {https://doi.org/10.1103/PhysRevLett.72.2981}
+}
+```
 
 ### Full-CI in configuration state functions (version 29.0)
 
@@ -3482,6 +3684,794 @@ the orbitals:
 | Full-CI natural orbitals of LiH: occupations; density Σ n_k χ_k²; Cᵀ S C = 1 | 1.6·10⁻⁸; 7.5·10⁻⁹; 4·10⁻¹⁴ |
 | Isosurfaces: |ψ| at the vertices of the H₂O HOMO after the Newton steps; a Gaussian sphere closed, oriented, volume | 1.5·10⁻⁷ (relative); 0.15 % |
 
+### List of algorithms (version 29.0)
+
+Every numerical algorithm of the backend. The files are in `backend/src/`. The last column says what the code is, compared with the source:
+
+- **original**: the published algorithm, without a change that matters; **variant**: it differs as described;
+- **standard**: a textbook method without one particular source; **own**: developed for ΨLab.
+
+A tick (✓) marks a paper that was read for this version. All other sources are those that the code names; they were not read again for this list. The keys belong to
+the BibTeX entries [below the tables](#sources-of-the-algorithms) or in the sections [SCF algorithms](#scf-algorithms-diis-ediis-and-qc-version-290) and
+[Full-CI in configuration state functions](#full-ci-in-configuration-state-functions-version-290). "DOPI program" is `cpp_DOPI_expval_array.cpp` in `reference/nuclear_motion/`,
+the program of the MSc thesis cited at [20.0](#200).
+
+#### Integrals
+
+| Purpose | Algorithm | File | Source | Original or variant |
+|---|---|---|---|---|
+| Overlap, kinetic energy | Obara–Saika recurrence | `gto_integrals` | Obara_1986 | variant: recurrence for the overlap only; the kinetic energy is a combination of overlaps |
+| Dipole moment | overlaps with l + 1 | `gto_integrals` | – | standard |
+| Nuclear attraction | Obara–Saika vertical and Head-Gordon–Pople horizontal recurrence | `gto_integrals` | Obara_1986, HeadGordon_1988 | original |
+| Electron repulsion | the same: [e0\|f0] for every primitive quartet, contraction, horizontal recurrence | `gto_integrals` | HeadGordon_1988 | original; the recurrence takes the direction with the smallest exponent; primitive pairs below 10⁻¹⁷ are left out; l ≤ 6 (second derivatives 8) |
+| Boys function F_m(T) | table with 7 Taylor terms and downward recursion; for T ≥ 45 the asymptotic form | `gto_integrals` | – | standard |
+| Cartesian to spherical functions | closed formula of the real solid harmonics | `gto_integrals`, `ecp` | Helgaker_2000, Eqs. 6.4.47–50 | original |
+| Skipping small integrals | Schwarz screening | `rhf`, `gto_derivatives` | – | standard; stored integrals 10⁻¹⁴, direct 10⁻¹³ with the density, derivatives 10⁻¹⁵; none in the transformation to molecular orbitals |
+| First and second derivatives | shells with l ± 1 (l ± 2); the last centre from translational invariance | `gto_derivatives` | – | standard |
+| ECP, local part | Obara–Saika recurrence for three centres | `ecp` | Obara_1986 | original |
+| ECP, semi-local part, angles | expansion in spherical harmonics and Bessel functions | `ecp` | McMurchie_1981 | original |
+| ECP, semi-local part, radius | Gauss–Legendre quadrature | `ecp` | FloresMoreno_2006 | variant: always 64 points around the peak, no adaptive grid |
+| Bessel functions for the ECP | series, Miller's downward or upward recurrence, by the size of x | `ecp` | – | standard |
+| Integrals in molecular orbitals | direct transformation in two halves | `mo_integrals` | – | standard; the half-transformed integrals stay in memory |
+| Integrals of the Szabo–Ostlund HeH⁺ | closed formulas for s functions | `integrals` | Szabo_1996, Appendix B | original, with the constants of the book's program |
+| erf(x) of the same program | rational approximation 7.1.26 | `integrals` | Abramowitz_1964 | original; `exact_erf` takes the exact function |
+
+#### Hartree–Fock
+
+| Purpose | Algorithm | File | Source | Original or variant |
+|---|---|---|---|---|
+| HeH⁺ of Szabo and Ostlund | Roothaan iterations without acceleration | `scf` | Szabo_1996, Appendix B | original |
+| Orthonormal basis | canonical orthogonalisation | `rhf`, `scf_open` | – | standard; overlap eigenvalues below 10⁻⁷ are removed |
+| Start density | superposition of atomic densities | `rhf` | – | own: a small SCF of every atom in the basis set of the molecule |
+| Start from the last geometry | Löwdin orthonormalisation of the occupied orbitals | `rhf`, `scf_open`, `scf_qc` | – | standard |
+| Fock matrix | unique integrals (8-fold symmetry), stored or direct | `rhf` | – | standard; direct RHF adds the change of the density, with a full build after 8 iterations |
+| UHF | Pople–Nesbet equations | `scf_open` | Pople_1954 | original |
+| ROHF | one effective Fock matrix (Roothaan) | `scf_open` | PySCF, `get_roothaan_fock` | original; blocks: F_β closed–open, F_α open–empty, the mean for all others |
+| Convergence (default) | DIIS, commutator form | `rhf`, `scf_open` | Pulay_1982, Garza_2012 ✓ | original; 8 matrices; UHF: one set of coefficients; the form of Pulay_1980 is not used |
+| Convergence (option) | EDIIS | `scf_convergence` | Kudin_2002 ✓ | original; exact minimum over all subsets; ROHF is an own extension |
+| Change from EDIIS to DIIS | weights by the size of the error | `scf_convergence` | Garza_2012 ✓, p. 054110-3 | variant: *e* is the printed gradient, for RHF and ROHF twice the value of the paper |
+| First iterations of open shells | level shift 0.3 E_h until the gradient is below 10⁻² | `scf_open` | – | standard; not in UHF with EDIIS |
+| Detecting a stall | 15 iterations without lower energy or gradient, at most 32 iterations | `scf_convergence` | the 32: Gaussian, SCF=XQC | own |
+| Difficult cases | quadratically convergent SCF (QC) | `scf_qc` | Gaussian, SCF=QC; Bacskay_1981 | variant: details of the steps are own; also for ROHF |
+| QC, far from convergence | line search with a cubic polynomial | `scf_qc` | – | own; direction: gradient divided by orbital-energy differences |
+| QC, close to convergence | Newton–Raphson, preconditioned conjugate gradients, limited rotation | `scf_qc` | – | own; negative curvature: step to the limit |
+| QC, order of the orbitals | exchange of an occupied and an empty orbital if this lowers the energy | `scf_qc` | Bach_1994 (theorem for UHF) | own |
+| Rotation C exp(κ) | exponential of an antisymmetric matrix from the eigenvectors of κᵀκ | `orbital_hessian` | – | standard |
+
+#### Orbital response and derivatives of Hartree–Fock
+
+| Purpose | Algorithm | File | Source | Original or variant |
+|---|---|---|---|---|
+| Orbital Hessian times vectors | Fock builds with trial densities | `orbital_hessian` | ROHF: PySCF, `newton_ah` | original; valid away from convergence, too |
+| Stability analysis | lowest eigenvalue of the orbital Hessian | `scf_stability` | Seeger_1977, Bauernschmitt_1996 | original; in addition ROHF → UHF; the search for a lower solution (both directions, 4 steps) is own |
+| Its lowest eigenvalue | Davidson method | `scf_stability` | – | standard; start vectors with small random parts, so that no symmetry is missed |
+| Gradient of RHF, UHF, ROHF | derivative integrals with density and energy-weighted density | `rhf_derivatives`, `scf_open_derivatives` | – | standard; an extra term if basis functions were removed |
+| RHF Hessian, dipole derivatives | coupled-perturbed Hartree–Fock (CPHF) | `rhf_derivatives` | Pople_1979 | original |
+| UHF and ROHF Hessian | coupled-perturbed equations with general occupation numbers | `scf_open_hessian` | – | own derivation, written in the file |
+| Response equations | Krylov subspace, preconditioned with orbital-energy differences | `rhf_derivatives`, `scf_open_hessian` | – | standard; residual 10⁻⁹ |
+| Numerical gradient | central differences of energies, step 0.005 bohr or rad | `gradient` | – | standard; only where no analytic gradient is possible |
+| Displaced geometry in another SCF solution | smallest singular value of the overlap of the occupied orbitals (limit 0.5) | `gradient` | – | own |
+
+#### Correlated methods
+
+| Purpose | Algorithm | File | Source | Original or variant |
+|---|---|---|---|---|
+| MP2 energy | (ia\|jb) in batches of occupied orbitals, direct, not iterative | `mp2_energy` | – | standard; semicanonical orbitals for UHF and ROHF |
+| Equations up to quadruples | enumeration of diagrams; the signs from a fit to brute-force values in a determinant space | `tools/cc_diagrams.py`, `tools/so_equations.py` | – | own |
+| MP3, MP4, CI, QCI, open-shell CC, (T) | spin-orbital tensors in spin blocks, contracted with matrix products | `so_engine`, `so_methods` | – | own |
+| Λ equations, densities, responses | automatic differentiation of the contractions (forward and reverse) | `so_engine`, `string_methods` | – | standard; exact, no step size |
+| Solving the amplitude equations | Jacobi steps with orbital-energy denominators and DIIS | `so_methods`, `string_methods`, `cc_closed_shell`, `cc_general`, `cc_gradient`, `cc_hessian` | Pulay_1980, Pulay_1982 | variant: the error vector is the Jacobi step |
+| CISD … CISDTQ56 | amplitude equations in intermediate normalisation | `so_methods`, `string_methods` | – | variant: no Davidson diagonalisation |
+| QCISD … QCISDTQ | linear terms and one quadratic term (T₂ T_m)_C per level | `so_methods`, `string_methods` | Pople_1987, Cremer_1994, Cremer_1994b, He_2000 | original |
+| QCISDTQ5, QCISDTQ56 | the same rule with (T₂ T₅)_C and (T₂ T₆)_C | `string_methods` | He_2000 | original (Eqs. 4–7 for every n) |
+| MP3 … MP6 | order-by-order expansion of the coupled-cluster equations | `so_methods`, `string_methods` | ROHF: Knowles_1991 | standard; at most quadruples; iterated, because f_oo and f_vv of ROHF are not diagonal |
+| CC up to CCSDTQ56 | string-based: C = e^T, Z = H C, division by e^T gives the residual | `string_methods` | Olsen_2000, Hirata_2000, Kallay_2000 | variant: no diagrams and no commutators |
+| H times a vector sorted by excitation level | strings with one or two electrons less | `string_vectors` | Olsen_2000, Kallay_2000 | variant: matrix products, as in Full-CI |
+| Products e^T, T₂ T_m | all divisions of the holes and particles between two operators | `string_vectors` | – | own |
+| Position of strings in memory | combinatorial number system | `string_vectors`, `cc_general`, `ci`, `csf_ci` | – | standard |
+| Closed-shell CCSD | spin-adapted equations with intermediates | `cc_closed_shell` | Stanton_1991; PySCF, `rccsd` | variant: the ladder term is computed from integrals over basis functions, stored or direct |
+| Closed-shell (T) | loop over triples of occupied orbitals | `cc_closed_shell` | – | standard, o³v⁴ |
+| Other (T) corrections | T₃ from its own linear equations | `so_methods` | Pople_1987 (QCISD(T)); factor as in Psi4 | variant: also for orbitals that are not canonical |
+| Closed-shell CCSDT, CCSDTQ energies | generated diagrams, packed amplitudes, one vertex after the other | `cc_general` | – | own |
+| Λ equations of CCSD and CCSD(T) | equations of PySCF | `cc_gradient` | PySCF, `ccsd_lambda` and others | variant: blocks instead of full arrays for (T) |
+| Correlated gradients, RHF | relaxed densities with one Z-vector equation | `correlated_gradient`, `so_derivatives` | Handy_1984 | standard |
+| Correlated gradients, UHF and ROHF | the same with coupled-perturbed UHF; ROHF: multipliers of the SCF conditions | `uhf_correlated`, `open_shell_correlated` | – | UHF standard, ROHF own |
+| Correlated Hessians, RHF | derivative of the relaxed density, first-order response only | `correlated_hessian`, `so_derivatives` | Handy_1984 | variant: only the 3N − 6 internal directions are solved |
+| Correlated Hessians, UHF and ROHF | 2n + 2 rule with symmetrically orthonormalised orbitals | `open_shell_correlated` | – | own |
+| CCSD Hessian | five-point differences, exact because the residual is a polynomial of degree 4 | `cc_hessian` | – | own |
+| (T) part of the CCSD(T) Hessian | one central difference of the density | `cc_hessian` | – | own; the only numerical part, error about 10⁻¹⁰ E_h/bohr² |
+
+#### Full-CI
+
+| Purpose | Algorithm | File | Source | Original or variant |
+|---|---|---|---|---|
+| HeH⁺ of Szabo and Ostlund | full matrix (Slater–Condon rules), Jacobi rotations | `fci` | – | standard |
+| H c in determinants | alpha and beta strings, matrix products | `ci` | Knowles_1984, Olsen_1988 | variant: opposite spins through states with one electron less of each spin |
+| H c in CSFs (default) | CSF vector → determinants → H → CSFs | `csf_ci` | Olsen_2014, Fales_2020 | variant: one irreducible representation at a time |
+| Spin functions of the CSFs | genealogical coupling | `csf_ci` | Helgaker_2000, section 2.6 | original |
+| More than half-filled orbitals | states with one electron more instead of less | `csf_ci`, `csf_densities` | – | own |
+| Lowest state | Davidson method, one search for all symmetry blocks | `ci_davidson.h` | Davidson_1975 | variant: one trial vector for all blocks, thick restart |
+| Its start vectors | exact states of a small space of 75 to 125 determinants or CSFs | `ci_davidson.h`, `ci`, `csf_ci` | – | own |
+| No lower state missed | energy bounds from the residual, second search | `ci_davidson.h`, `csf_ci` | – | own; estimates, no strict proof |
+| Symmetry without the geometry | sign changes of orbitals that leave all integrals unchanged (linear equations modulo 2) | `ci`, `csf_ci` | – | own |
+| Pure spin with determinants | Löwdin's projector | `ci` | Loewdin_1955 | variant: applied to every Davidson vector |
+| Number of CSFs | Weyl–Paldus formula; per representation from the numbers of determinants | `ci`, `csf_ci` | Paldus_1974 | variant |
+| Densities, natural orbitals | matrix products of states with one or two electrons less | `ci`, `csf_densities` | – | standard |
+| Response of the CI vector | conjugate gradients; MINRES for a chosen higher state | `ci`, `csf_densities` | MINRES: Paige_1975 | variant: positive diagonal preconditioner |
+| States without second derivatives (Jahn–Teller) | second solution with a shift of 10⁻⁷ E_h | `ci`, `csf_densities` | – | own |
+| Point group and axes | the eight sign changes of the axes, Mulliken's rules | `abelian_symmetry` | Mulliken_1955 | variant: own rules where Mulliken leaves a choice |
+| Symmetric geometries and orbitals | averages and projection operators | `abelian_symmetry`, `full_ci` | – | standard |
+| Orbitals for a UHF reference | UHF natural orbitals | `abelian_symmetry` | Pulay_1988 | variant: used for all orbitals, not to choose an active space |
+| Free axes of atoms and linear molecules | mirror planes that change the density least, golden-section search | `abelian_symmetry` | – | own |
+| Nearly symmetric geometries | second-order estimate of the neglected integrals | `csf_ci`, `ci` | – | own |
+| Weight of the SCF determinant | determinants of the overlaps of the occupied orbitals | `csf_ci`, `full_ci` | – | standard |
+
+#### Geometry optimisation
+
+| Purpose | Algorithm | File | Source | Original or variant |
+|---|---|---|---|---|
+| Coordinates | redundant internal coordinates | `internal_coordinates` | Pulay_1992, Peng_1996 | original; linear bends above 175°, improper torsions for atoms with three bonds |
+| Derivatives of the coordinates | Wilson's B matrix | `internal_coordinates` | Blondel_1996 (dihedral angles) | original; linear bends and second derivatives by central differences |
+| Gradient, Hessian and new geometry in these coordinates | generalised inverse of BBᵀ, iterative back-transformation | `internal_coordinates`, `optimizer` | Pulay_1992, Peng_1996 | original |
+| First Hessian, if none is computed | model of Lindh | `optimizer` | Lindh_1995 | variant: diagonal in the internal coordinates; elements from Na on use the third row |
+| Second model Hessian (C++ interface only) | model of Schlegel | `optimizer` | Schlegel_1984 | variant: own values for the dihedral angles |
+| Step of a minimisation (default) | rational function optimisation (RFO) | `optimizer` | – | standard; a too long step is shortened |
+| Largest step | trust radius from actual and predicted energy change | `optimizer` | – | standard; 0.001 to 0.5 bohr or rad |
+| Update of the Hessian | BFGS | `optimizer` | – | standard |
+| Step on request | hybrid GEDIIS/RFO | `optimizer` | Li_2006 ✓ | variant: at most 5 points; RFO instead of GDIIS close to convergence |
+| Computed Hessian in a minimisation | negative eigenvalues replaced by their magnitude | `optimizer` | – | own |
+| Start at a saddle point | displacement along the negative curvature | `optimizer` | – | own |
+| End of an optimisation | limits for forces and displacements | `optimizer` | Gaussian | variant: internal coordinates, and also the energy change |
+| Transition states, step | partitioned RFO with eigenvector following | `optimizer` | Baker_1986 | original |
+| Transition states, update | Bofill's formula | `optimizer` | Bofill_1994 | original |
+| Fixed coordinate in a scan | projector | `optimizer` | Peng_1996 | original |
+| Next value of the scanned coordinate | repeated smallest change in internal coordinates | `optimizer` | – | own |
+| Minima and maxima of a scan | parabola through three points | `jobs` | – | standard |
+| Time and memory of a job | operation counts with measured times | `molecular`, `jobs`, `method_choice` | – | own |
+
+#### Frequencies and thermochemistry
+
+| Purpose | Algorithm | File | Source | Original or variant |
+|---|---|---|---|---|
+| Hessian from gradients | central differences along internal coordinates, or along Cartesian directions without translations and rotations | `hessian`, `gradient` | – | own; translations and rotations follow from invariance, also away from a stationary point |
+| Hessian from energies | second differences of energies; dipole derivatives from electric fields | `hessian` | – | standard; mixed derivatives from two more energies; only where gradients are not possible |
+| Orientation of displaced geometries | quaternion method, weighted with the masses | `hessian` | Horn_1987 | original |
+| Wavenumbers, normal modes | mass-weighted Hessian without translations and rotations | `frequencies` | – | standard |
+| IR intensities | double harmonic approximation | `frequencies` | – | standard |
+| Point group, symmetry number | test of candidate axes and planes | `symmetry` | – | own; S₁₀ and S₁₂ are not tested, so D₅d, D₆d and I_h are printed as incomplete |
+| Symmetry species of the modes | reduction formula with character tables | `symmetry` | Mulliken_1955 (axes) | standard |
+| U, H, S, G, heat capacity | ideal gas, rigid rotor, harmonic oscillator | `frequencies` | – | standard; modes below 10 cm⁻¹ are left out, with a warning |
+| Atomic charges | Mulliken and Löwdin populations | `output` | – | standard |
+
+#### One-electron systems and orbital surfaces
+
+| Purpose | Algorithm | File | Source | Original or variant |
+|---|---|---|---|---|
+| H and hydrogen-like ions | closed solution, three-term recurrences | `hydrogen` | – | standard |
+| H₂⁺ and other one-electron diatomics | separation in prolate spheroidal coordinates, two matrix eigenvalue problems | `h2plus` | Hunter_1967, Scott_2006 | original |
+| H₂⁺, function of ξ | expansion in Laguerre functions | `h2plus` | Hylleraas_1931 | original |
+| H₂⁺, function of η | expansion in associated Legendre functions | `h2plus` | Baber_1935 | original |
+| H₂⁺, integrals over ξ | Gauss–Laguerre quadrature | `h2plus` | Golub_1969 | variant: points refined with Newton steps, weights from the closed formula |
+| H₂⁺, energy and equilibrium distance | Brent's methods for a root and for a minimum | `h2plus` | Brent_1973 | original |
+| H₂⁺, LCAO comparison | closed formulas; golden-section search for ζ | `h2plus` | – | standard |
+| Values of orbitals | direct evaluation of the Gaussian functions | `orbitals` | – | standard |
+| Surfaces | marching tetrahedra | `orbitals` | – | standard |
+| Grid and exact surface points | coarse grid, fine grid, Newton steps along the normal | `orbitals`, `hydrogen`, `h2plus` | – | own |
+
+#### Nuclear motion
+
+| Purpose | Algorithm | File | Source | Original or variant |
+|---|---|---|---|---|
+| Potential energy | CVRQD surfaces | `cvrqd` | Barletta_2006; the authors' Fortran routines | original, translated by a script |
+| Levels of water isotopologues | DOPI: DVR, orthogonal coordinates, direct product basis, iterative diagonalisation | `nuclear_motion` | DOPI program; Czako_2004, Furtenbacher_2006 | variant: J = 1 like every other J; Radau coordinates |
+| Radial grid | Hermite DVR | `nuclear_motion` | DOPI program | original |
+| Angular grid | associated-Legendre DVR for every K | `nuclear_motion` | DOPI program | original |
+| Rotation | parity-adapted K blocks with Coriolis coupling | `nuclear_motion` | DOPI program; Furtenbacher_2006 | variant: no special case for J = 1 |
+| Coordinates | Jacobi or Radau | `nuclear_motion` | DOPI program | variant: Radau was only planned there |
+| Range of the grid | largest O–H distance at the corners of the grid | `nuclear_motion` | – | own |
+| Lowest levels (default) | shift-invert Lanczos, full reorthogonalisation | `nuclear_motion` | DOPI program | variant: test at every step, orthogonalised twice |
+| Lowest levels | Davidson | `nuclear_motion` | DOPI program | variant: several levels, restarts |
+| Lowest levels | Jacobi–Davidson | `nuclear_motion` | DOPI program; Fokkema_1998 (shift) | variant: several levels, converged ones are projected out |
+| Lowest levels | inverse iteration, for several levels in a subspace | `nuclear_motion` | DOPI program | variant: several levels |
+| Lowest levels | Rayleigh-quotient iteration with deflation | `nuclear_motion` | DOPI program | variant: several levels; protected against wrong shifts |
+| All levels of a small matrix | dense diagonalisation | `nuclear_motion`, `linalg` | – | standard |
+| Tridiagonal matrix | implicit QL | `nuclear_motion` | DOPI program | original |
+| Linear systems (default) | preconditioned conjugate gradients | `nuclear_motion` | DOPI program | original |
+| Linear systems | MINRES | `nuclear_motion` | Paige_1975 | original |
+| Linear systems | Chebyshev iteration | `nuclear_motion` | Saad_2003, Algorithm 12.1 | variant: with a preconditioner; range of the eigenvalues from a short Lanczos run (own) |
+| Linear systems | biconjugate gradients | `nuclear_motion` | DOPI program | variant: with a preconditioner |
+| Preconditioner | symmetric Gauss–Seidel ("ILU"), Jacobi or none | `nuclear_motion` | DOPI program | variant: the triangles of H itself, no factorisation; in parallel by levels |
+| Orthogonal vectors | Gram–Schmidt, always twice | `nuclear_motion` | Giraud_2005 | original |
+| Start vector (option) | product of Gaussians | `nuclear_motion` | MSc thesis, Algorithm 5 | variant: widths computed from the surface |
+| Mean distances and angle | DVR quadrature | `nuclear_motion` | DOPI program | original |
+| Quantum numbers | spreads of the wavefunction, order of the energies, symmetry | `nuclear_motion` | – | own, approximate |
+
+#### Helpers
+
+| Purpose | Algorithm | File | Source | Original or variant |
+|---|---|---|---|---|
+| Eigenvalues of symmetric matrices | Householder tridiagonalisation and QL | `linalg` | EISPACK `tred2`, `tql2` (as in JAMA) | original |
+| Small eigenvalue problems | Jacobi rotations | `linalg`, `symmetry` | – | standard |
+| Small linear systems | Gaussian elimination with pivoting | `rhf`, `scf_open`, `scf_convergence`, `rhf_derivatives`, `scf_open_hessian` | – | standard |
+| Matrix products | blocks and packed panels; Accelerate on macOS; CPU and GPU libraries if found | `gemm`, `accelerators` | – | standard |
+| Tensor contractions | permutation of the indices and one matrix product | `tensor` | – | standard |
+
+#### Sources of the algorithms
+
+<details>
+<summary>BibTeX, 43 entries (every DOI checked at Crossref)</summary>
+
+```bibtex
+@article{Obara_1986,
+	doi       = {10.1063/1.450106},
+	title     = {Efficient recursive computation of molecular integrals over {Cartesian} {Gaussian} functions},
+	author    = {Obara, S. and Saika, A.},
+	publisher = {AIP Publishing},
+	journal   = {The Journal of Chemical Physics},
+	year      = {1986},
+	volume    = {84},
+	issue     = {7},
+	pages     = {3963--3974},
+	url       = {https://doi.org/10.1063/1.450106}
+}
+
+@article{HeadGordon_1988,
+	doi       = {10.1063/1.455553},
+	title     = {A method for two-electron {Gaussian} integral and integral derivative evaluation using recurrence relations},
+	author    = {Head-Gordon, Martin and Pople, John A.},
+	publisher = {AIP Publishing},
+	journal   = {The Journal of Chemical Physics},
+	year      = {1988},
+	volume    = {89},
+	issue     = {9},
+	pages     = {5777--5786},
+	url       = {https://doi.org/10.1063/1.455553}
+}
+
+@article{McMurchie_1981,
+	doi       = {10.1016/0021-9991(81)90053-X},
+	title     = {Calculation of integrals over ab initio pseudopotentials},
+	author    = {McMurchie, Larry E and Davidson, Ernest R},
+	publisher = {Elsevier},
+	journal   = {Journal of Computational Physics},
+	year      = {1981},
+	volume    = {44},
+	issue     = {2},
+	pages     = {289--301},
+	url       = {https://doi.org/10.1016/0021-9991(81)90053-X}
+}
+
+@article{FloresMoreno_2006,
+	doi       = {10.1002/jcc.20410},
+	title     = {Half-numerical evaluation of pseudopotential integrals},
+	author    = {Flores-Moreno, Roberto and Alvarez-Mendez, Rodrigo J. and Vela, Alberto and K{\"o}ster, Andreas M.},
+	publisher = {Wiley},
+	journal   = {Journal of Computational Chemistry},
+	year      = {2006},
+	volume    = {27},
+	issue     = {9},
+	pages     = {1009--1019},
+	url       = {https://doi.org/10.1002/jcc.20410}
+}
+
+@article{Pople_1954,
+	doi       = {10.1063/1.1740120},
+	title     = {Self-Consistent Orbitals for Radicals},
+	author    = {Pople, J. A. and Nesbet, R. K.},
+	publisher = {AIP Publishing},
+	journal   = {The Journal of Chemical Physics},
+	year      = {1954},
+	volume    = {22},
+	issue     = {3},
+	pages     = {571--572},
+	url       = {https://doi.org/10.1063/1.1740120}
+}
+
+@article{Li_2006,
+	doi       = {10.1021/ct050275a},
+	title     = {Energy-Represented Direct Inversion in the Iterative Subspace within a Hybrid Geometry Optimization Method},
+	author    = {Li, Xiaosong and Frisch, Michael J.},
+	publisher = {American Chemical Society},
+	journal   = {Journal of Chemical Theory and Computation},
+	year      = {2006},
+	volume    = {2},
+	issue     = {3},
+	pages     = {835--839},
+	url       = {https://doi.org/10.1021/ct050275a}
+}
+
+@article{Seeger_1977,
+	doi       = {10.1063/1.434318},
+	title     = {Self-consistent molecular orbital methods. {XVIII}. {Constraints} and stability in {Hartree--Fock} theory},
+	author    = {Seeger, Rolf and Pople, John A.},
+	publisher = {AIP Publishing},
+	journal   = {The Journal of Chemical Physics},
+	year      = {1977},
+	volume    = {66},
+	issue     = {7},
+	pages     = {3045--3050},
+	url       = {https://doi.org/10.1063/1.434318}
+}
+
+@article{Bauernschmitt_1996,
+	doi       = {10.1063/1.471637},
+	title     = {Stability analysis for solutions of the closed shell {Kohn--Sham} equation},
+	author    = {Bauernschmitt, R{\"u}diger and Ahlrichs, Reinhart},
+	publisher = {AIP Publishing},
+	journal   = {The Journal of Chemical Physics},
+	year      = {1996},
+	volume    = {104},
+	issue     = {22},
+	pages     = {9047--9052},
+	url       = {https://doi.org/10.1063/1.471637}
+}
+
+@article{Pople_1979,
+	doi       = {10.1002/qua.560160825},
+	title     = {Derivative studies in {Hartree--Fock} and {M{\o}ller--Plesset} theories},
+	author    = {Pople, J. A. and Krishnan, R. and Schlegel, H. B. and Binkley, J. S.},
+	publisher = {Wiley},
+	journal   = {International Journal of Quantum Chemistry},
+	year      = {1979},
+	volume    = {16},
+	issue     = {S13},
+	pages     = {225--241},
+	url       = {https://doi.org/10.1002/qua.560160825}
+}
+
+@article{Handy_1984,
+	doi       = {10.1063/1.447489},
+	title     = {On the evaluation of analytic energy derivatives for correlated wave functions},
+	author    = {Handy, Nicholas C. and Schaefer, Henry F.},
+	publisher = {AIP Publishing},
+	journal   = {The Journal of Chemical Physics},
+	year      = {1984},
+	volume    = {81},
+	issue     = {11},
+	pages     = {5031--5033},
+	url       = {https://doi.org/10.1063/1.447489}
+}
+
+@article{Stanton_1991,
+	doi       = {10.1063/1.460620},
+	title     = {A direct product decomposition approach for symmetry exploitation in many-body methods. I. Energy calculations},
+	author    = {Stanton, John F. and Gauss, J{\"u}rgen and Watts, John D. and Bartlett, Rodney J.},
+	publisher = {AIP Publishing},
+	journal   = {The Journal of Chemical Physics},
+	year      = {1991},
+	volume    = {94},
+	issue     = {6},
+	pages     = {4334--4345},
+	url       = {https://doi.org/10.1063/1.460620}
+}
+
+@article{Pople_1987,
+	doi       = {10.1063/1.453520},
+	title     = {Quadratic configuration interaction. A general technique for determining electron correlation energies},
+	author    = {Pople, John A. and Head-Gordon, Martin and Raghavachari, Krishnan},
+	publisher = {AIP Publishing},
+	journal   = {The Journal of Chemical Physics},
+	year      = {1987},
+	volume    = {87},
+	issue     = {10},
+	pages     = {5968--5975},
+	url       = {https://doi.org/10.1063/1.453520}
+}
+
+@article{Cremer_1994,
+	doi       = {10.1007/BF01113733},
+	title     = {Analysis of coupled cluster methods},
+	author    = {Cremer, Dieter and He, Zhi},
+	publisher = {Springer},
+	journal   = {Theoretica Chimica Acta},
+	year      = {1994},
+	volume    = {88},
+	issue     = {1},
+	pages     = {47--67},
+	url       = {https://doi.org/10.1007/BF01113733}
+}
+
+@article{Cremer_1994b,
+	doi       = {10.1016/0009-2614(94)00328-9},
+	title     = {Size-extensive {QCISDT} -- implementation and application},
+	author    = {Cremer, Dieter and He, Zhi},
+	publisher = {Elsevier},
+	journal   = {Chemical Physics Letters},
+	year      = {1994},
+	volume    = {222},
+	issue     = {1--2},
+	pages     = {40--45},
+	url       = {https://doi.org/10.1016/0009-2614(94)00328-9}
+}
+
+@article{He_2000,
+	doi       = {10.1016/S0009-2614(99)01409-8},
+	title     = {Size-extensive quadratic {CI} methods including quadruple excitations: {QCISDTQ} and {QCISDTQ(6)} -- {On} the importance of four-electron correlation effects},
+	author    = {He, Yuan and He, Zhi and Cremer, Dieter},
+	publisher = {Elsevier},
+	journal   = {Chemical Physics Letters},
+	year      = {2000},
+	volume    = {317},
+	issue     = {6},
+	pages     = {535--544},
+	url       = {https://doi.org/10.1016/S0009-2614(99)01409-8}
+}
+
+@article{Knowles_1991,
+	doi       = {10.1016/S0009-2614(91)85118-G},
+	title     = {Restricted {M{\o}ller--Plesset} theory for open-shell molecules},
+	author    = {Knowles, Peter J. and Andrews, Jamie S. and Amos, Roger D. and Handy, Nicholas C. and Pople, John A.},
+	publisher = {Elsevier},
+	journal   = {Chemical Physics Letters},
+	year      = {1991},
+	volume    = {186},
+	issue     = {2--3},
+	pages     = {130--136},
+	url       = {https://doi.org/10.1016/S0009-2614(91)85118-G}
+}
+
+@article{Olsen_2000,
+	doi       = {10.1063/1.1290005},
+	title     = {The initial implementation and applications of a general active space coupled cluster method},
+	author    = {Olsen, Jeppe},
+	publisher = {AIP Publishing},
+	journal   = {The Journal of Chemical Physics},
+	year      = {2000},
+	volume    = {113},
+	issue     = {17},
+	pages     = {7140--7148},
+	url       = {https://doi.org/10.1063/1.1290005}
+}
+
+@article{Hirata_2000,
+	doi       = {10.1016/S0009-2614(00)00387-0},
+	title     = {High-order coupled-cluster calculations through connected octuple excitations},
+	author    = {Hirata, So and Bartlett, Rodney J.},
+	publisher = {Elsevier},
+	journal   = {Chemical Physics Letters},
+	year      = {2000},
+	volume    = {321},
+	issue     = {3--4},
+	pages     = {216--224},
+	url       = {https://doi.org/10.1016/S0009-2614(00)00387-0}
+}
+
+@article{Kallay_2000,
+	doi       = {10.1063/1.481925},
+	title     = {Computing coupled-cluster wave functions with arbitrary excitations},
+	author    = {K{\'a}llay, Mih{\'a}ly and Surj{\'a}n, P{\'e}ter R.},
+	publisher = {AIP Publishing},
+	journal   = {The Journal of Chemical Physics},
+	year      = {2000},
+	volume    = {113},
+	issue     = {4},
+	pages     = {1359--1365},
+	url       = {https://doi.org/10.1063/1.481925}
+}
+
+@article{Knowles_1984,
+	doi       = {10.1016/0009-2614(84)85513-X},
+	title     = {A new determinant-based full configuration interaction method},
+	author    = {Knowles, P. J. and Handy, N. C.},
+	publisher = {Elsevier},
+	journal   = {Chemical Physics Letters},
+	year      = {1984},
+	volume    = {111},
+	issue     = {4--5},
+	pages     = {315--321},
+	url       = {https://doi.org/10.1016/0009-2614(84)85513-X}
+}
+
+@article{Loewdin_1955,
+	doi       = {10.1103/PhysRev.97.1509},
+	title     = {Quantum theory of many-particle systems. {III}. {Extension} of the {Hartree--Fock} scheme to include degenerate systems and correlation effects},
+	author    = {L{\"o}wdin, Per-Olov},
+	publisher = {American Physical Society},
+	journal   = {Physical Review},
+	year      = {1955},
+	volume    = {97},
+	issue     = {6},
+	pages     = {1509--1520},
+	url       = {https://doi.org/10.1103/PhysRev.97.1509}
+}
+
+@article{Pulay_1992,
+	doi       = {10.1063/1.462844},
+	title     = {Geometry optimization in redundant internal coordinates},
+	author    = {Pulay, P. and Fogarasi, G.},
+	publisher = {AIP Publishing},
+	journal   = {The Journal of Chemical Physics},
+	year      = {1992},
+	volume    = {96},
+	issue     = {4},
+	pages     = {2856--2860},
+	url       = {https://doi.org/10.1063/1.462844}
+}
+
+@article{Peng_1996,
+	doi       = {10.1002/(SICI)1096-987X(19960115)17:1<49::AID-JCC5>3.0.CO;2-0},
+	title     = {Using redundant internal coordinates to optimize equilibrium geometries and transition states},
+	author    = {Peng, Chunyang and Ayala, Philippe Y. and Schlegel, H. Bernhard and Frisch, Michael J.},
+	publisher = {Wiley},
+	journal   = {Journal of Computational Chemistry},
+	year      = {1996},
+	volume    = {17},
+	issue     = {1},
+	pages     = {49--56},
+	url       = {https://doi.org/10.1002/(SICI)1096-987X(19960115)17:1<49::AID-JCC5>3.0.CO;2-0}
+}
+
+@article{Blondel_1996,
+	doi       = {10.1002/(SICI)1096-987X(19960715)17:9<1132::AID-JCC5>3.0.CO;2-T},
+	title     = {New formulation for derivatives of torsion angles and improper torsion angles in molecular mechanics: Elimination of singularities},
+	author    = {Blondel, Arnaud and Karplus, Martin},
+	publisher = {Wiley},
+	journal   = {Journal of Computational Chemistry},
+	year      = {1996},
+	volume    = {17},
+	issue     = {9},
+	pages     = {1132--1141},
+	url       = {https://doi.org/10.1002/(SICI)1096-987X(19960715)17:9<1132::AID-JCC5>3.0.CO;2-T}
+}
+
+@article{Lindh_1995,
+	doi       = {10.1016/0009-2614(95)00646-L},
+	title     = {On the use of a {Hessian} model function in molecular geometry optimizations},
+	author    = {Lindh, Roland and Bernhardsson, Anders and Karlstr{\"o}m, Gunnar and Malmqvist, Per-{\AA}ke},
+	publisher = {Elsevier},
+	journal   = {Chemical Physics Letters},
+	year      = {1995},
+	volume    = {241},
+	issue     = {4},
+	pages     = {423--428},
+	url       = {https://doi.org/10.1016/0009-2614(95)00646-L}
+}
+
+@article{Schlegel_1984,
+	doi       = {10.1007/BF00554788},
+	title     = {Estimating the {Hessian} for gradient-type geometry optimizations},
+	author    = {Schlegel, H. Bernhard},
+	publisher = {Springer},
+	journal   = {Theoretica Chimica Acta},
+	year      = {1984},
+	volume    = {66},
+	issue     = {5},
+	pages     = {333--340},
+	url       = {https://doi.org/10.1007/BF00554788}
+}
+
+@article{Baker_1986,
+	doi       = {10.1002/jcc.540070402},
+	title     = {An algorithm for the location of transition states},
+	author    = {Baker, Jon},
+	publisher = {Wiley},
+	journal   = {Journal of Computational Chemistry},
+	year      = {1986},
+	volume    = {7},
+	issue     = {4},
+	pages     = {385--395},
+	url       = {https://doi.org/10.1002/jcc.540070402}
+}
+
+@article{Bofill_1994,
+	doi       = {10.1002/jcc.540150102},
+	title     = {Updated {Hessian} matrix and the restricted step method for locating transition structures},
+	author    = {Bofill, Josep Maria},
+	publisher = {Wiley},
+	journal   = {Journal of Computational Chemistry},
+	year      = {1994},
+	volume    = {15},
+	issue     = {1},
+	pages     = {1--11},
+	url       = {https://doi.org/10.1002/jcc.540150102}
+}
+
+@article{Horn_1987,
+	doi       = {10.1364/JOSAA.4.000629},
+	title     = {Closed-form solution of absolute orientation using unit quaternions},
+	author    = {Horn, Berthold K. P.},
+	publisher = {Optica Publishing Group},
+	journal   = {Journal of the Optical Society of America A},
+	year      = {1987},
+	volume    = {4},
+	issue     = {4},
+	pages     = {629--642},
+	url       = {https://doi.org/10.1364/JOSAA.4.000629}
+}
+
+@article{Hunter_1967,
+	doi       = {10.1063/1.1841016},
+	title     = {{Born--Oppenheimer} separation for three-particle systems. {II}. {Two}-center wavefunctions},
+	author    = {Hunter, G. and Pritchard, H. O.},
+	publisher = {AIP Publishing},
+	journal   = {The Journal of Chemical Physics},
+	year      = {1967},
+	volume    = {46},
+	issue     = {6},
+	pages     = {2146--2152},
+	url       = {https://doi.org/10.1063/1.1841016}
+}
+
+@article{Scott_2006,
+	doi       = {10.1016/j.chemphys.2005.10.031},
+	title     = {New approach for the electronic energies of the hydrogen molecular ion},
+	author    = {Scott, Tony C. and Aubert-Fr{\'e}con, Monique and Grotendorst, Johannes},
+	publisher = {Elsevier},
+	journal   = {Chemical Physics},
+	year      = {2006},
+	volume    = {324},
+	issue     = {2--3},
+	pages     = {323--338},
+	url       = {https://doi.org/10.1016/j.chemphys.2005.10.031}
+}
+
+@article{Hylleraas_1931,
+	doi       = {10.1007/BF01344443},
+	title     = {{\"U}ber die {Elektronenterme} des {Wasserstoffmolek{\"u}ls}},
+	author    = {Hylleraas, Egil A.},
+	publisher = {Springer},
+	journal   = {Zeitschrift f{\"u}r Physik},
+	year      = {1931},
+	volume    = {71},
+	issue     = {11--12},
+	pages     = {739--763},
+	url       = {https://doi.org/10.1007/BF01344443}
+}
+
+@article{Baber_1935,
+	doi       = {10.1017/S0305004100013566},
+	title     = {The Two Centre Problem in Wave Mechanics},
+	author    = {Baber, W. G. and Hass{\'e}, H. R.},
+	publisher = {Cambridge University Press},
+	journal   = {Mathematical Proceedings of the Cambridge Philosophical Society},
+	year      = {1935},
+	volume    = {31},
+	issue     = {4},
+	pages     = {564--581},
+	url       = {https://doi.org/10.1017/S0305004100013566}
+}
+
+@article{Golub_1969,
+	doi       = {10.1090/S0025-5718-69-99647-1},
+	title     = {Calculation of {Gauss} quadrature rules},
+	author    = {Golub, Gene H. and Welsch, John H.},
+	publisher = {American Mathematical Society},
+	journal   = {Mathematics of Computation},
+	year      = {1969},
+	volume    = {23},
+	issue     = {106},
+	pages     = {221--230},
+	url       = {https://doi.org/10.1090/S0025-5718-69-99647-1}
+}
+
+@article{Barletta_2006,
+	doi       = {10.1063/1.2378766},
+	title     = {{CVRQD} \textit{ab initio} ground-state adiabatic potential energy surfaces for the water molecule},
+	author    = {Barletta, Paolo and Shirin, Sergei V. and Zobov, Nikolai F. and Polyansky, Oleg L. and Tennyson, Jonathan and Valeev, Edward F. and Cs{\'a}sz{\'a}r, Attila G.},
+	publisher = {AIP Publishing},
+	journal   = {The Journal of Chemical Physics},
+	year      = {2006},
+	volume    = {125},
+	issue     = {20},
+	pages     = {204307},
+	url       = {https://doi.org/10.1063/1.2378766}
+}
+
+@article{Czako_2004,
+	doi       = {10.1080/0026897042000274991},
+	title     = {Variational vibrational calculations using high-order anharmonic force fields},
+	author    = {Czak{\'o}, G{\'a}bor and Furtenbacher, Tibor and Cs{\'a}sz{\'a}r, Attila G. and Szalay, Viktor},
+	publisher = {Informa UK Limited},
+	journal   = {Molecular Physics},
+	year      = {2004},
+	volume    = {102},
+	issue     = {23--24},
+	pages     = {2411--2423},
+	url       = {https://doi.org/10.1080/0026897042000274991}
+}
+
+@article{Furtenbacher_2006,
+	doi       = {10.1016/j.molstruc.2005.06.052},
+	title     = {The methylene saga continues: Stretching fundamentals and zero-point energy of {$\tilde{X}\,^3B_1$} {CH$_2$}},
+	author    = {Furtenbacher, Tibor and Czak{\'o}, G{\'a}bor and Sutcliffe, Brian T. and Cs{\'a}sz{\'a}r, Attila G. and Szalay, Viktor},
+	publisher = {Elsevier},
+	journal   = {Journal of Molecular Structure},
+	year      = {2006},
+	volume    = {780--781},
+	issue     = {},
+	pages     = {283--294},
+	url       = {https://doi.org/10.1016/j.molstruc.2005.06.052}
+}
+
+@article{Fokkema_1998,
+	doi       = {10.1137/S1064827596300073},
+	title     = {{Jacobi--Davidson} style {QR} and {QZ} algorithms for the reduction of matrix pencils},
+	author    = {Fokkema, Diederik R. and Sleijpen, Gerard L. G. and Van der Vorst, Henk A.},
+	publisher = {Society for Industrial and Applied Mathematics},
+	journal   = {SIAM Journal on Scientific Computing},
+	year      = {1998},
+	volume    = {20},
+	issue     = {1},
+	pages     = {94--125},
+	url       = {https://doi.org/10.1137/S1064827596300073}
+}
+
+@article{Giraud_2005,
+	doi       = {10.1016/j.camwa.2005.08.009},
+	title     = {The loss of orthogonality in the {Gram--Schmidt} orthogonalization process},
+	author    = {Giraud, Luc and Langou, Julien and Rozlo{\v{z}}n{\'i}k, Miroslav},
+	publisher = {Elsevier},
+	journal   = {Computers \& Mathematics with Applications},
+	year      = {2005},
+	volume    = {50},
+	issue     = {7},
+	pages     = {1069--1075},
+	url       = {https://doi.org/10.1016/j.camwa.2005.08.009}
+}
+
+@book{Szabo_1996,
+	doi       = {},
+	author    = {Szabo, Attila and Ostlund, Neil S.},
+	title     = {Modern Quantum Chemistry: Introduction to Advanced Electronic Structure Theory},
+	publisher = {Dover Publications},
+	address   = {Mineola, New York},
+	isbn      = {978-0-486-69186-2},
+	series    = {},
+	edition   = {1},
+	year      = {1996},
+	volume    = {},
+	pages     = {},
+	biburl    = {}
+}
+
+@book{Abramowitz_1964,
+	doi       = {},
+	author    = {Abramowitz, Milton and Stegun, Irene A.},
+	title     = {Handbook of Mathematical Functions with Formulas, Graphs, and Mathematical Tables},
+	publisher = {National Bureau of Standards},
+	address   = {Washington, D.C.},
+	isbn      = {},
+	series    = {Applied Mathematics Series 55},
+	edition   = {1},
+	year      = {1964},
+	volume    = {},
+	pages     = {},
+	biburl    = {}
+}
+
+@book{Brent_1973,
+	doi       = {},
+	author    = {Brent, Richard P.},
+	title     = {Algorithms for Minimization without Derivatives},
+	publisher = {Prentice-Hall},
+	address   = {Englewood Cliffs, New Jersey},
+	isbn      = {978-0-13-022335-7},
+	series    = {},
+	edition   = {1},
+	year      = {1973},
+	volume    = {},
+	pages     = {},
+	biburl    = {}
+}
+
+@book{Saad_2003,
+	doi       = {10.1137/1.9780898718003},
+	author    = {Saad, Yousef},
+	title     = {Iterative Methods for Sparse Linear Systems},
+	publisher = {Society for Industrial and Applied Mathematics},
+	address   = {Philadelphia},
+	isbn      = {978-0-89871-534-7},
+	series    = {},
+	edition   = {2},
+	year      = {2003},
+	volume    = {},
+	pages     = {},
+	biburl    = {https://doi.org/10.1137/1.9780898718003}
+}
+```
+
+</details>
+
 ### Layout
 
 ```
@@ -3493,7 +4483,8 @@ backend/src/             HeH+ in STO-nG: linalg, integrals, scf, fci, report
                            ecp (14.0), symmetry (point groups, species), constants (CODATA 2018, AME 2020)
                          integrals: gto_integrals, gto_derivatives, mo_integrals
                          Hartree-Fock: rhf, rhf_derivatives; 15.0: scf_open (UHF, ROHF),
-                           scf_open_derivatives, scf_open_hessian; 28.0: scf_stability
+                           scf_open_derivatives, scf_open_hessian; 28.0: scf_stability; 29.0: scf_convergence (EDIIS, stall),
+                           scf_qc (quadratically convergent SCF), orbital_hessian
                          Full-CI: ci (determinants); 29.0: full_ci (driver), csf_ci, csf_densities (configuration
                            state functions), abelian_symmetry (point groups, orbitals), ci_davidson.h (solver)
                          coupled cluster (closed shells): cc_closed_shell (CCSD, (T)), cc_general (CCSDT, CCSDTQ),
@@ -3683,7 +4674,7 @@ Later versions add:
           {"symbol":"H","x":0,"y":-0.7572,"z":-0.4692}],
  "basis":"6-31G*","method":"QCISD(T)","reference":"RHF","job":"opt+freq",
  "hessian":"analytic","initialHessian":"auto","optHessian":"recalcfc","recalcFC":3,
- "optAlgorithm":"rfo","scfStability":"check"}
+ "optAlgorithm":"rfo","scfStability":"check","scfAlgorithm":"diis","scfFallback":"qc"}
 ```
 
 `atoms` (Å) and `title` describe a custom molecule (9.0); `charge` and `multiplicity` (15.0) apply to every
@@ -3693,7 +4684,9 @@ and `initialHessian` (`"auto"`, `"analytic"` or `"model"`) are those of 10.0. `o
 `"auto"`, `"calcfc"`, `"calcall"` or `"recalcfc"`, `recalcFC` the N of `"recalcfc"`, also for `tsHessian`;
 `optAlgorithm` `"rfo"` or `"gediis"`. `scfStability` (28.0) is `"check"`, `"follow"` or `"off"`. For Full-CI (29.0) `fciIrrep` is
 `"auto"` (default) or a representation (`"A1"`, `"B1u"`, `"A'"` …) and `fciAlgorithm` `"csf"` (default) or `"determinants"`; the
-result repeats them only if they are given.
+result repeats them only if they are given. The same holds for the SCF (29.0): `scfAlgorithm` is `"diis"` (default), `"ediis"` or `"qc"`, and
+`scfFallback` `"qc"` (default) or `"none"`. `scfMaxIter` (default 100): with `"qc"` as fallback the ordinary SCF ends after
+min(32, `scfMaxIter`) iterations, and QC has its own limit of 100 steps; with `"none"` it is the limit of the ordinary SCF.
 
 #### Output JSON
 
@@ -3851,8 +4844,13 @@ Versions 15.0 and 28.0 add the open shells and the methods of the spin-orbital e
   "molecule": {..., "multiplicity","formula","title","reference","custom","preset"},
   "reference": "RHF" | "UHF" | "ROHF",
   "rhf": {..., "reference","multiplicity","alphaElectrons","betaElectrons","S2","S2Exact",   // the SCF of
-          "orbitalEnergiesBeta","homoBeta","lumoBeta"},                                    // any reference
-  "estimate": {..., "stabilitySeconds",
+          "orbitalEnergiesBeta","homoBeta","lumoBeta",                                     // any reference
+          // 29.0, only if EDIIS or QC was chosen or used ("switchToQC" and "qcFailure" only if they happened):
+          "algorithm","fockBuilds","qcSteps","qcFailure",
+          "switchToQC":{"iteration","reason":"stall"|"limit","startIteration","startEnergy"},
+          "scfHistory":[{...,"step":"DIIS"|"EDIIS"|"EDIIS+DIIS"|"QC, linear search"|"QC, Newton"|...,"fockBuilds"}],
+          "aufbau":false},                                     // 29.0, only if an empty orbital lies below an occupied one
+  "estimate": {..., "stabilitySeconds","scfSwitchSeconds",      // the second one: 29.0, only with estimateOnly and if at least 10 s
           "correlated": {"method","engine","amplitudes","determinants","integralPasses","memoryMB","seconds","feasible","reason"} | null},
   "correlated": {"method","label","reference","referenceEnergy","converged","iterations",   // MPn, CI, QCI, open-shell
           "stringBased",                                                                   // CC, CCSDTQ5, CCSDTQ56
@@ -4395,7 +5393,8 @@ XcodeGen project spec in `xcode/project.yml`; the unit tests are in `app/PsiLabT
   `-psilabOrbital`, `-psilabOrbitalSet`, `-psilabOrbitalView`, `-psilabIsovalue`,
   `-psilabAutoRun`, `-psilabPlaySteps`, `-psilabStructure`, `-psilabStructureName` and
   `-psilabSaveOptimized`, `-psilabHessian` and `-psilabInitialHessian`, `-psilabCharge`,
-  `-psilabMultiplicity`, `-psilabReference`, `-psilabFCIIrrep`, `-psilabFCIAlgorithm`, `-psilabOptHessian`, `-psilabRecalcFC` and `-psilabGEDIIS`,
+  `-psilabMultiplicity`, `-psilabReference`, `-psilabFCIIrrep`, `-psilabFCIAlgorithm`, `-psilabSCFAlgorithm`,
+  `-psilabSCFFallback`, `-psilabOptHessian`, `-psilabRecalcFC` and `-psilabGEDIIS`,
   `-psilabCalculation nuclear` with `-psilabNuclearNs1`, `-psilabNuclearNp`, `-psilabNuclearJmax`,
   `-psilabNuclearLevels`, `-psilabNuclearSolver` and others of this prefix, `-psilabExact`,
   `-psilabShell` and `-psilabPhi`, (13.0) `-psilabOpenOutput` (opens an output file at launch,
