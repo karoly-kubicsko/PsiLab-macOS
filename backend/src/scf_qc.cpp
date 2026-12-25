@@ -278,7 +278,7 @@ private:
     Vec recall() const;
     bool newton_step(double* change_of_energy);
     bool relaxed_step(const Newton& step, State first, double* change_of_energy);
-    double rounding() const { return 1.0e-14 * std::fabs(s_.energy + p_.nuclear_repulsion); }
+    double rounding() const { return 0.5e-14 * std::fabs(s_.energy + p_.nuclear_repulsion); }
 
     const QCProblem& p_;
     bool closed_, uhf_;

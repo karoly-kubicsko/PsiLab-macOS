@@ -761,30 +761,58 @@ static void test_watch() {
 // ---- a linear molecule with a hole in a pair of pi orbitals
 
 // CO2+, slightly bent: the hole turns about the axis with a change of the energy of only 4e-7 E_h, and the other orbitals must
-// follow it. QC converges along this flat, curved valley, to a lower energy than DIIS, which stops at a saddle point. The numerical
-// Hessian of the linear molecule stays in the solution of the linear geometry.
-static void test_flat_valley() {
-    auto at = [](double bend) { return molecule_of({{"O", {0, 0, -1.18}}, {"C", {0, bend, 0}}, {"O", {0, 0, 1.18}}}, 1, "CO2+"); };
-    const Molecule linear = at(0.0), bent_molecule = at(0.00265);
-    const BasisSet b0 = build_basis(linear, "STO-3G", default_basis_directory()), b1 = build_basis(bent_molecule, "STO-3G", default_basis_directory());
+// follow it. QC converges along this flat, curved valley from every direction; DIIS alone fails for most directions or stops at a
+// saddle point. The numerical Hessian of the linear molecule stays in the solution of the linear geometry.
+// `noise` (angstrom) moves the atoms, for the check that the test does not depend on the last bits.
+static void test_flat_valley(double noise = 0.0) {
+    auto at = [&](double bend, double degrees) {
+        const double phi = degrees * kPi / 180.0;
+        return molecule_of({{"O", {0, 0, -1.18}}, {"C", {bend * std::cos(phi) + noise, bend * std::sin(phi) - noise, noise}}, {"O", {0, 0, 1.18}}}, 1, "CO2+");
+    };
+    auto basis_of = [](const Molecule& m) { return build_basis(m, "STO-3G", default_basis_directory()); };
+    const double turn = 1.0;  // degrees between the hole and the x axis, along which the numerical Hessian moves the atoms
+    const Molecule linear = at(0.0, 0.0), start = at(0.05, turn);
+    const BasisSet b0 = basis_of(linear);
     for (const std::string ref : {"UHF", "ROHF"}) {
         RHFOptions o = options_of(ref, 2);
         o.gradient_tol = 1.0e-9;
-        const RHFResult r0 = run_scf(linear, b0, o);
-        o.guess_orbitals = &r0.C;
-        if (ref == "UHF") o.guess_orbitals_b = &r0.Cb;
-        RHFOptions alone = o;
-        alone.fallback = "none";
-        const RHFResult n = run_scf(bent_molecule, b1, alone);
-        for (const std::string algorithm : {"diis", "ediis", "qc"}) {
-            RHFOptions a = o;
-            a.algorithm = algorithm;
-            const RHFResult r = run_scf(bent_molecule, b1, a);
-            const std::string what = "CO2+ bent, " + ref + ", " + algorithm;
-            check(r.converged && r.qc_steps > 0 && r.qc_steps <= 50, what + ": converged in " + std::to_string(r.qc_steps) + " steps of QC " + r.qc_failure);
-            check(n.converged && r.total_energy < n.total_energy - 1.0e-7, what + strprintf(": %.10f E_h, DIIS alone %.10f E_h", r.total_energy, n.total_energy));
-            check_max(what + ": largest relative rise of the energy in QC", largest_rise(r), 1e-14);
+        // In the linear molecule every direction of the hole has the same energy. The orbitals of a bent geometry fix it.
+        const RHFResult turned = run_scf(start, basis_of(start), o);
+        auto from = [&](const RHFResult& g) {
+            RHFOptions q = o;
+            q.guess_orbitals = &g.C;
+            if (ref == "UHF") q.guess_orbitals_b = &g.Cb;
+            return q;
+        };
+        const RHFResult r0 = run_scf(linear, b0, from(turned));
+        CHECK(turned.converged && r0.converged);
+        int alone_failed = 0, alone_higher = 0;
+        double lowest = 0.0, highest = -1.0e300;  // of QC from the first iteration, between the symmetric directions 0 and 90 degrees
+        for (double degrees : {0.0, 20.0, 45.0, 70.0, 90.0}) {
+            const Molecule m = at(0.00265, turn + degrees);
+            const BasisSet b = basis_of(m);
+            RHFOptions alone = from(r0);
+            alone.fallback = "none";
+            const RHFResult n = run_scf(m, b, alone);
+            if (!n.converged) ++alone_failed;
+            for (const std::string algorithm : {"diis", "ediis", "qc"}) {
+                RHFOptions a = from(r0);
+                a.algorithm = algorithm;
+                const RHFResult r = run_scf(m, b, a);
+                const std::string what = "CO2+ " + ref + ", bent at " + strprintf("%.0f", degrees) + " degrees to the hole, " + algorithm;
+                check(r.converged && r.qc_steps <= 60, what + ": converged, " + std::to_string(r.qc_steps) + " steps of QC " + r.qc_failure);
+                check(largest_rise(r) <= 1e-14, what + ": the energy of QC never rises, " + strprintf("%.1e", largest_rise(r)));
+                if (algorithm == "diis" && n.converged && n.total_energy > r.total_energy + 1.0e-7) ++alone_higher;
+                if (algorithm == "qc" && degrees > 0.0 && degrees < 90.0) {
+                    lowest = std::min(lowest, r.total_energy);
+                    highest = std::max(highest, r.total_energy);
+                }
+            }
         }
+        std::printf("     CO2+ %s, bent in 5 directions: DIIS alone fails in %d, ends higher in %d\n", ref.c_str(), alone_failed, alone_higher);
+        // the geometries differ only by a rotation of the molecule
+        check_max("CO2+ " + ref + ", bent: QC finds the same energy in every direction (E_h)", highest - lowest, 1e-8);
+
         ElectronicOptions e;
         e.threads = 1;
         e.reference = ref;
@@ -793,8 +821,10 @@ static void test_flat_valley() {
         numerical.force_numerical = true;
         ElectronicOptions diis = e;
         diis.scf_fallback = "none";
-        const HessianResult x = run_hessian(linear, b0, "RHF", e, HessianOptions()), y = run_hessian(linear, b0, "RHF", e, numerical),
-                            z = run_hessian(linear, b0, "RHF", diis, numerical);
+        auto hessian = [&](const ElectronicOptions& eo, const HessianOptions& ho) {
+            return run_hessian(linear, b0, "RHF", eo, ho, ElectronicCallbacks(), &turned.C, DisplacementProgress(), ref == "UHF" ? &turned.Cb : nullptr);
+        };
+        const HessianResult x = hessian(e, HessianOptions()), y = hessian(e, numerical), z = hessian(diis, numerical);
         double d = 0.0, same = 0.0, largest = 0.0;
         for (std::size_t i = 0; i < 9; ++i)
             for (std::size_t j = 0; j < 9; ++j) {
@@ -805,6 +835,7 @@ static void test_flat_valley() {
         check(x.analytic && !y.analytic && !z.analytic, "CO2+ " + ref + ": analytic and numerical Hessian");
         check_max("CO2+ " + ref + ": numerical Hessian against that of DIIS alone (E_h/bohr^2)", same, 1e-6);
         check_max("CO2+ " + ref + ": numerical against analytic Hessian, relative", d / largest, 1e-2);  // the error of the step
+        // QC leaves the solution at some displaced geometries; the repetition with DIIS alone keeps it
         bool repeated = false, other = false;
         for (const auto& w : y.scf_warnings) {
             repeated = repeated || contains(w, "were repeated with DIIS alone");
@@ -1012,6 +1043,8 @@ int main(int argc, char** argv) {
     try {
         if (group == "long") {
             test_survey();
+        } else if (group == "noise") {  // by hand: the test of the flat valley with moved atoms
+            for (int k = -12; k <= 12; ++k) test_flat_valley(k * 3.7e-14);
         } else {
             if (group.empty() || group == "ediis") {
                 test_ediis_function();

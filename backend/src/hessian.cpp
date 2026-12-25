@@ -881,6 +881,7 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
                     if (progress) progress(idx, static_cast<int>(2 * n3), strprintf("Cartesian coordinate %zu %s", x + 1, s > 0 ? "+" : "-"));
                     report_progress(JobStage::NumericalHessian, idx, ref.point.energy, 2.0 * n3);
                     const GradientResult g = run_gradient(m, basis_at_geometry(basis, m), method, eod, &C0, ElectronicCallbacks(), false, &Cb0);
+                    if (!g.point.converged) throw std::runtime_error("a displaced calculation of the numerical Hessian did not converge");  // 29.0
                     ++r.gradient_evaluations;
                     (s > 0 ? gp[x] : gm[x]) = g.gradient;
                     (s > 0 ? dp[x] : dm[x]) = g.dipole;
