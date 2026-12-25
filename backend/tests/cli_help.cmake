@@ -36,7 +36,7 @@ if(NOT "${missing}" STREQUAL "")
   message(FATAL_ERROR "psilab --help does not name these basis sets or methods:${missing}")
 endif()
 # the keys of the SCF algorithms with their values
-foreach(line IN ITEMS "scf_algorithm = diis | ediis | qc" "scf_fallback = qc | none")
+foreach(line IN ITEMS "scf_algorithm = ediis | diis | qc" "scf_fallback = qc | none")
   string(FIND "${help}" " ${line} " at)
   if(at EQUAL -1)
     message(FATAL_ERROR "psilab --help does not have the line \"${line}\"")

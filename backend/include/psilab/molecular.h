@@ -53,7 +53,7 @@ struct MolecularInput {
     // lowering if a lower solution exists, results unchanged), "follow" (continue from the lowest
     // solution found) or "off"
     std::string scf_stability = "check";
-    // 29.0: the algorithm of the SCF ("diis", the default, "ediis" or "qc") and what follows when it stalls or does not
+    // 29.0: the algorithm of the SCF ("ediis", the default, "diis" or "qc") and what follows when it stalls or does not
     // converge ("qc", the default, or "none"); "": not given
     std::string scf_algorithm;
     std::string scf_fallback;
