@@ -872,6 +872,9 @@ std::string scf_failure_text(const RHFResult& r) {
                               : "with the quadratically convergent SCF (QC): " + r.qc_failure;
 }
 
+double homo_energy(const std::vector<double>& e, int n) { return *std::max_element(e.begin(), e.begin() + n); }
+double lumo_energy(const std::vector<double>& e, int n) { return *std::min_element(e.begin() + n, e.end()); }
+
 std::vector<std::string> scf_warnings(const RHFResult& r) {
     std::vector<std::string> w;
     if (!r.converged) w.push_back("The SCF did not converge " + scf_failure_text(r) + ".");

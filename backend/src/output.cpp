@@ -244,11 +244,9 @@ std::string scf_result_block(const RHFResult& h, const Molecule& mol, const Basi
             if (k % 4 == 3 || k + 1 == nshow) t += "\n";
         }
         if (nocc >= 1 && nocc < nall)
-            t += strprintf("    HOMO %.8f E_h, LUMO %.8f E_h, gap %.8f E_h (%.4f eV)\n", eps[static_cast<std::size_t>(nocc - 1)],
-                           eps[static_cast<std::size_t>(nocc)],
-                           eps[static_cast<std::size_t>(nocc)] - eps[static_cast<std::size_t>(nocc - 1)],
-                           (eps[static_cast<std::size_t>(nocc)] - eps[static_cast<std::size_t>(nocc - 1)]) *
-                               codata2018::kHartree / codata2018::kElementaryCharge);
+            t += strprintf("    HOMO %.8f E_h, LUMO %.8f E_h, gap %.8f E_h (%.4f eV)\n", homo_energy(eps, nocc), lumo_energy(eps, nocc),
+                           lumo_energy(eps, nocc) - homo_energy(eps, nocc),
+                           (lumo_energy(eps, nocc) - homo_energy(eps, nocc)) * codata2018::kHartree / codata2018::kElementaryCharge);
         return t;
     };
     if (ref == "UHF") {

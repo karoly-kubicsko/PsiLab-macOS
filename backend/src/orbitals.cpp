@@ -21,12 +21,22 @@ namespace {
 
 constexpr double kPiOrbitals = 3.14159265358979323846;
 
-std::string frontier_label(int k, int homo) {
-    // k, homo: 0-based orbital numbers
-    if (k == homo) return "HOMO";
-    if (k == homo + 1) return "LUMO";
-    if (k < homo) return "HOMO-" + std::to_string(homo - k);
-    return "LUMO+" + std::to_string(k - homo - 1);
+// HOMO, HOMO-1, ..., LUMO, LUMO+1, ... of orbital k (from 0); the first nocc orbitals are occupied. 29.0: by the energies among
+// the occupied and among the empty orbitals (until 28.0 by the numbers, which is the same if the energies are in order).
+std::string frontier_label(int k, int nocc, const std::vector<double>& eps) {
+    const bool occupied = k < nocc;
+    int rank = occupied ? nocc - 1 - k : k - nocc;
+    if (static_cast<int>(eps.size()) > std::max(k, nocc - 1)) {
+        const double e = eps[static_cast<std::size_t>(k)];
+        const int first = occupied ? 0 : nocc, last = occupied ? nocc : static_cast<int>(eps.size());
+        rank = 0;
+        for (int j = first; j < last; ++j) {
+            const double x = eps[static_cast<std::size_t>(j)];
+            if (occupied ? (x > e || (x == e && j > k)) : (x < e || (x == e && j < k))) ++rank;
+        }
+    }
+    const std::string name = occupied ? "HOMO" : "LUMO";
+    return rank == 0 ? name : name + (occupied ? "-" : "+") + std::to_string(rank);
 }
 
 // x^a y^b z^c for a + b + c = l in the order of solid_harmonic_matrix: (l,0,0), (l-1,1,0),
@@ -60,7 +70,7 @@ OrbitalSet canonical_set(const Matrix& C, const std::vector<double>& eps, int no
         o.energy = k < static_cast<int>(eps.size()) ? eps[static_cast<std::size_t>(k)] : 0.0;
         o.has_energy = k < static_cast<int>(eps.size());
         o.occupation = occupation(k);
-        o.label = frontier_label(k, nocc - 1);
+        o.label = frontier_label(k, nocc, eps);
         set.orbitals.push_back(o);
         std::vector<double> c(nbf);
         for (std::size_t mu = 0; mu < nbf; ++mu) c[mu] = C(mu, static_cast<std::size_t>(k));

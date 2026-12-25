@@ -1,4 +1,5 @@
 #include "psilab/output.h"
+#include "psilab/scf_convergence.h"
 #include "psilab/molecular.h"
 #include "psilab/method_choice.h"
 #include "psilab/mp2_energy.h"
@@ -688,6 +689,21 @@ MolecularResult prepare_molecular(const MolecularInput& input) {
     e.rhf_seconds =
         estimate_rhf_seconds(r.basis, e.eri_stored, e.threads, expected_scf_iterations(r.molecule.name));
     e.rhf_seconds += atomic_guess_seconds(r.molecule, r.basis, r.input.memory_mb, e.threads);
+    // 29.0: the quadratically convergent SCF needs about twice as many Fock builds as DIIS (743 test cases: 23 and 11); after a
+    // switch about 30 in addition to the 32 iterations
+    const int usual = expected_scf_iterations(r.molecule.name);
+    const double pass = estimate_rhf_seconds(r.basis, e.eri_stored, e.threads, 0);  // the stored integrals
+    if (r.input.scf_algorithm == "qc") {
+        e.qc_seconds = estimate_rhf_seconds(r.basis, e.eri_stored, e.threads, usual) - pass;
+        e.rhf_seconds += e.qc_seconds;
+    } else if (r.input.scf_fallback != "none") {
+        e.switch_seconds = estimate_rhf_seconds(r.basis, e.eri_stored, e.threads, kScfOrdinaryLimit + 30 - usual) - pass;
+    }
+    if (r.input.scf_algorithm == "ediis") {
+        const double n2 = static_cast<double>(e.basis_functions) * e.basis_functions * 8.0 / 1048576.0;
+        r.notes.push_back(strprintf("EDIIS keeps up to 8 density and Fock matrices in addition to those of DIIS (%.0f MB).",
+                                    std::ceil(8.0 * n2 * (r.reference == "RHF" ? 2.0 : r.reference == "UHF" ? 4.0 : 5.0))));
+    }
     e.total_seconds = e.rhf_seconds;
     // 28.0 (R-16): the stability analysis of a stable solution costs about as much as kStabilityFockBuilds SCF
     // iterations (the Davidson iterations, whose kinds share one pass over the integrals); an instability adds the
@@ -1067,7 +1083,8 @@ std::string molecular_report(const MolecularResult& r) {
             t += (k % 4 == 3 || k + 1 == nshow) ? "\n" : "";
         }
         if (nocc >= 1 && nocc < static_cast<int>(eps.size()))
-            t += strprintf("    HOMO %.8f E_h, LUMO %.8f E_h, gap %.8f E_h\n", eps[nocc - 1], eps[nocc], eps[nocc] - eps[nocc - 1]);
+            t += strprintf("    HOMO %.8f E_h, LUMO %.8f E_h, gap %.8f E_h\n", homo_energy(eps, nocc), lumo_energy(eps, nocc),
+                        lumo_energy(eps, nocc) - homo_energy(eps, nocc));
         return t;
     };
     if (h.reference == "UHF") {

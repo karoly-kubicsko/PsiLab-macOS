@@ -197,6 +197,11 @@ struct RHFResult {
     }
 };
 
+// 29.0: the energies of the highest occupied and of the lowest empty orbital of a set whose first n_occupied orbitals are
+// occupied (1 <= n_occupied < size). They are orbitals n_occupied and n_occupied + 1 unless RHFResult::aufbau is false.
+double homo_energy(const std::vector<double>& orbital_energies, int n_occupied);
+double lumo_energy(const std::vector<double>& orbital_energies, int n_occupied);
+
 // Progress callback: called after each SCF iteration (may be empty).
 using RHFProgress = std::function<void(const RHFIteration&)>;
 

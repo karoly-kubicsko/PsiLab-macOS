@@ -790,6 +790,13 @@ static std::string wall_time(double s) {
     return s < 86400.0 ? psilab::strprintf("%.0f s", s) : psilab::estimate_duration(s);
 }
 
+// 29.0: what one SCF needs in addition if it stalls or does not converge ("" if that is short)
+static std::string switch_text(const psilab::CostEstimate& e) {
+    if (e.switch_seconds < psilab::kSwitchNoteSeconds) return "";
+    return psilab::strprintf("If an SCF stalls or needs more than 32 iterations, the quadratically convergent SCF continues (scf_fallback = none "
+                             "turns this off): about %s more for each\n", wall_time(e.switch_seconds).c_str());
+}
+
 std::string estimate_text(const Settings& settings) {
     if (psilab::is_heh_input(settings.input)) return "";
     psilab::Input in = settings.input;
@@ -805,12 +812,14 @@ std::string estimate_text(const Settings& settings) {
         if (e.stability_seconds > 0.0)
             t += psilab::strprintf("SCF stability check (scf_stability = %s; off skips it): about %s\n",
                         psilab::canonical_stability_mode(in.scfStability).c_str(), wall_time(e.stability_seconds).c_str());
+        t += switch_text(e);
         t += psilab::strprintf("Estimated wall time: %s on %d threads (rough estimate)\n",
                     wall_time(e.total_seconds + e.stability_seconds).c_str(), e.threads);
         return t;
     }
     t += "\nJob: " + psilab::job_title(job) + " (" + job + ")\n";
     t += psilab::job_estimate_text(*out.molecular, out.job->estimate);
+    t += switch_text(e);
     t += psilab::strprintf("Estimated wall time: %s on %d threads (rough estimate)\n", wall_time(out.job->estimate.total_seconds).c_str(),
                 e.threads);
     if (!out.job->estimate.refusal.empty()) t = "Error: " + out.job->estimate.refusal + "\n\n" + t;

@@ -107,6 +107,7 @@ DisplacedFCI displaced_fci(const MolecularResult& p) {
 double gradient_seconds(const MolecularResult& p, bool* analytic, std::string* how, int* energies) {
     const std::string& m = p.input.method;
     const CostEstimate& e = p.estimate;
+    const double scf = e.rhf_seconds - e.qc_seconds;  // 29.0: the ordinary SCF, the unit of the derivative integrals
     const int nbf = p.basis.n_functions;
     const bool c2v_or_diatomic = true;  // the sidebar geometries are C2v (H2O2: C2)
     const std::size_t nat = p.molecule.atoms.size();
@@ -128,13 +129,13 @@ double gradient_seconds(const MolecularResult& p, bool* analytic, std::string* h
                 *how = "analytic gradient (" + label + ": Lambda equations of the exactly differentiated Lagrangian "
                        "(string-based code), relaxed densities, Z-vector)";
                 const StringSize z = string_size(p);
-                return (z.seconds[0] + z.seconds[1]) / std::max(1, e.threads) + 3.0 * e.rhf_seconds + n5 + 0.2;
+                return (z.seconds[0] + z.seconds[1]) / std::max(1, e.threads) + 3.0 * scf + n5 + 0.2;
             }
             *how = "analytic gradient (" + label + ": Lambda equations of the automatically differentiated "
                    "Lagrangian, relaxed densities, Z-vector)";
             // MP2: the amplitudes of the engine, not the faster code of the energy
             const double energy = e.so ? e.total_seconds - e.so->seconds + e.so->engine_seconds : e.total_seconds;
-            return 2.5 * energy + 3.0 * e.rhf_seconds + n5 + 0.2;
+            return 2.5 * energy + 3.0 * scf + n5 + 0.2;
         }
         *how = strprintf("numerical gradient (%d %s energies; the analytic gradient would need %s)",
                          numerical_energies, m.c_str(), estimate_memory_mb(choice.memory_mb).c_str());
@@ -144,7 +145,7 @@ double gradient_seconds(const MolecularResult& p, bool* analytic, std::string* h
             *analytic = true;
             if (m == "RHF") {
                 *how = "analytic gradient (derivative integrals)";
-                return 4.0 * e.rhf_seconds;
+                return 4.0 * scf + e.qc_seconds;
             }
             const double n = nbf;
             const double n5 = 6.0 * std::pow(n, 5) / (4.0e9 * std::max(1, e.threads));
@@ -152,10 +153,10 @@ double gradient_seconds(const MolecularResult& p, bool* analytic, std::string* h
                 *how = p.reference.empty() || p.reference == "RHF"
                            ? "analytic gradient (Full-CI densities, Z-vector)"
                            : "analytic gradient (Full-CI spin densities; orbital-invariant energy, no Z-vector)";
-                return 1.3 * (e.total_seconds * 1.3 + 2.5 * e.rhf_seconds + n5) + 0.2;
+                return 1.3 * (e.total_seconds * 1.3 + 2.5 * scf + n5) + 0.2;
             }
             *how = "analytic gradient (" + m + " Lambda equations, relaxed densities, Z-vector)";
-            double t = e.total_seconds + 2.5 * e.rhf_seconds + n5;
+            double t = e.total_seconds + 2.5 * scf + n5;
             if (e.cc) t += e.cc->iterations * e.cc->iteration_seconds + 6.0 * e.cc->triples_seconds;
             return 1.3 * t + 0.2;
         }

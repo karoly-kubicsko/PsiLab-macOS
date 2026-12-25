@@ -50,6 +50,7 @@ MolecularInput molecular_input(const Input& in) {
     m.scf_stability = in.scfStability;
     m.scf_algorithm = in.scfAlgorithm;
     m.scf_fallback = in.scfFallback;
+    m.estimate_only = in.estimateOnly;
     m.fci_algorithm = in.fciAlgorithm;
     m.fci_irrep = in.fciIrrep;
     if (job_has_scan(canonical_job_type(in.job))) {  // 29.0: the symmetry that all points of the scan have

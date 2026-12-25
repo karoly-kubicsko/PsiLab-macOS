@@ -230,6 +230,8 @@ json molecular_json(const MolecularResult& m) {
                 {"totalSeconds", e.total_seconds},
                 {"stabilitySeconds", e.stability_seconds},  // 28.0 (R-16): one SCF stability analysis
                 {"longCalculation", e.total_seconds > kLongCalculationSeconds}};
+    // 29.0: only for estimates, and only if it matters
+    if (m.input.estimate_only && e.switch_seconds >= kSwitchNoteSeconds) est["scfSwitchSeconds"] = e.switch_seconds;
     if (e.fci) {
         const FCISize& f = *e.fci;
         est["fci"] = {{"orbitals", f.orbitals},
@@ -422,8 +424,8 @@ json molecular_json(const MolecularResult& m) {
         r["orbitalEnergies"] = h.orbital_energies;
         r["occupiedOrbitals"] = h.n_occupied;
         const int no = h.n_occupied, nmo = static_cast<int>(h.orbital_energies.size());
-        r["homo"] = no >= 1 ? json(h.orbital_energies[no - 1]) : json(nullptr);
-        r["lumo"] = no < nmo ? json(h.orbital_energies[no]) : json(nullptr);
+        r["homo"] = no >= 1 ? json(homo_energy(h.orbital_energies, no)) : json(nullptr);
+        r["lumo"] = no < nmo ? json(lumo_energy(h.orbital_energies, no)) : json(nullptr);
         r["smallestOverlapEigenvalue"] = h.smallest_overlap_eigenvalue;
         r["removedFunctions"] = h.removed_functions;
         r["integralsStored"] = h.eri_stored;
@@ -467,8 +469,8 @@ json molecular_json(const MolecularResult& m) {
         r["orbitalEnergiesBeta"] = h.reference == "UHF" ? json(h.orbital_energies_b) : json(nullptr);
         if (h.reference == "UHF") {
             const int nb = h.n_beta, nmb = static_cast<int>(h.orbital_energies_b.size());
-            r["homoBeta"] = nb >= 1 ? json(h.orbital_energies_b[nb - 1]) : json(nullptr);
-            r["lumoBeta"] = nb < nmb ? json(h.orbital_energies_b[nb]) : json(nullptr);
+            r["homoBeta"] = nb >= 1 ? json(homo_energy(h.orbital_energies_b, nb)) : json(nullptr);
+            r["lumoBeta"] = nb < nmb ? json(lumo_energy(h.orbital_energies_b, nb)) : json(nullptr);
         }
         out["rhf"] = r;
     } else {

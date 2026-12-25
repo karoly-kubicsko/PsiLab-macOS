@@ -7,7 +7,7 @@
 //   far     the largest orbital-gradient element is above kQCFar: linear search along x = -g / |d|, d the orbital-energy
 //           differences 2 (F_aa - F_ii) (at least 0.2 E_h); the energies and slopes at two points give the third (cubic).
 //   close   H x = -g, solved by conjugate gradients with the preconditioner |d| and the products of orbital_hessian.h until the
-//           residual is below min(0.1, sqrt|g|) of its start. No element of x exceeds a limit (0.5 at first), which grows and
+//           residual is below min(0.1, sqrt|g|) of its start, or below a tenth of the threshold of the gradient. No element of x exceeds a limit (0.5 at first), which grows and
 //           shrinks with the quality of the quadratic model; along a direction of negative curvature x goes to the limit.
 //   energy  the change E(P') - E(P) = 1/2 sum_s Tr[(P'_s - P_s)(F'_s + F_s)] is exact for Hartree-Fock and has no difference of two
 //           large numbers. A step that raises the energy by more than the rounding error is shortened.

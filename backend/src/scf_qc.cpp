@@ -422,7 +422,8 @@ bool OrbitalOptimiser::newton_step(double* change_of_energy) {
         if (at_limit) break;
         for (std::size_t i = 0; i < n; ++i) z[i] = r[i] / M[i];
         const double next = dotv(r, z);
-        if (std::sqrt(next) <= stop) break;
+        // small enough for the next step, or for the end of the iterations
+        if (std::sqrt(next) <= stop || max_element_abs(r) <= 0.1 * p_.gradient_tol) break;
         for (std::size_t i = 0; i < n; ++i) p[i] = z[i] + next / rz * p[i];
         rz = next;
     }
