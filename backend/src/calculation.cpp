@@ -48,6 +48,8 @@ MolecularInput molecular_input(const Input& in) {
     m.gradient_tol = in.gradientConvergence;
     m.print_level = in.printLevel;
     m.scf_stability = in.scfStability;
+    m.scf_algorithm = in.scfAlgorithm;
+    m.scf_fallback = in.scfFallback;
     m.fci_algorithm = in.fciAlgorithm;
     m.fci_irrep = in.fciIrrep;
     if (job_has_scan(canonical_job_type(in.job))) {  // 29.0: the symmetry that all points of the scan have
@@ -122,6 +124,8 @@ std::string job_input_error(const Input& in) {
     if (in.scfStability != "check" && in.scfStability != "follow" && in.scfStability != "off")
         return "scfStability must be check, follow or off";
     if (canonical_fci_algorithm(in.fciAlgorithm).empty()) return "fciAlgorithm must be csf or determinants";
+    if (!in.scfAlgorithm.empty() && canonical_scf_algorithm(in.scfAlgorithm).empty()) return "scfAlgorithm must be diis, ediis or qc";
+    if (!in.scfFallback.empty() && canonical_scf_fallback(in.scfFallback).empty()) return "scfFallback must be qc or none";
     return "";
 }
 
@@ -159,10 +163,7 @@ void set_energy_result(Output& out, JobResult jr) {
     out.report = m.report;
     const RHFResult& h = *m.rhf;
     if (!h.converged)
-        out.error = "SCF did not converge in " + std::to_string(h.iterations) + " iterations" +
-                    (h.restarted ? " (" + std::to_string(h.first_attempt_iterations) + " with DIIS, then " +
-                                       std::to_string(h.iterations - h.first_attempt_iterations) + " with a level shift)"
-                                 : std::string());
+        out.error = "SCF did not converge " + scf_failure_text(h);
     else if (!std::isfinite(h.total_energy))
         out.error = "SCF produced non-finite energies";
     else if (m.fci && !m.fci->converged)
@@ -358,6 +359,14 @@ std::string input_echo(const Input& in) {
     kv("scf_stability", in.scfStability == "follow" ? "follow (continue from a lower SCF solution if one exists)"
                         : in.scfStability == "off"  ? "off (no stability analysis)"
                                                      : "check (warn if a lower SCF solution exists)");
+    // 29.0: only if they are given
+    if (!in.scfAlgorithm.empty())
+        kv("scf_algorithm", in.scfAlgorithm == "ediis" ? "ediis (EDIIS far from convergence, DIIS close to it)"
+                            : in.scfAlgorithm == "qc"  ? "qc (quadratically convergent from the first orbitals on)"
+                                                       : "diis");
+    if (!in.scfFallback.empty())
+        kv("scf_fallback", in.scfFallback == "none" ? "none (no switch to the quadratically convergent SCF)"
+                                                    : "qc (switch to the quadratically convergent SCF if the SCF stalls or does not converge)");
     // 28.0 (B9, OI-40): the SCF thresholds, only when they are not the defaults (scf_convergence = tight; the
     // JSON keys energyConvergence and gradientConvergence), so that the echo of every other input is unchanged
     if (in.energyConvergence != 1.0e-10 || in.gradientConvergence != 1.0e-7)

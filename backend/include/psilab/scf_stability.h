@@ -79,6 +79,9 @@ struct StabilityStep {
     bool other_ran = false;    // the SCF of the other sign ran (it did not throw)
     double energy_other = 0.0;
     bool converged_other = false;
+    // 29.0: the ordinary iterations after which the SCF of the kept and of the other sign switched to the quadratically
+    // convergent SCF (0: no switch)
+    int switch_iteration = 0, switch_iteration_other = 0;
 };
 
 struct SCFStability {

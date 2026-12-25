@@ -431,6 +431,10 @@ std::string validate_molecular(const MolecularInput& in) {
     if (in.multiplicity < 1 || in.multiplicity > 20) return "the multiplicity must be between 1 and 20";
     if (in.scf_stability != "check" && in.scf_stability != "follow" && in.scf_stability != "off")
         return "scf_stability must be check, follow or off";
+    if (!in.scf_algorithm.empty() && in.scf_algorithm != "diis" && in.scf_algorithm != "ediis" && in.scf_algorithm != "qc")
+        return "scf_algorithm must be diis, ediis or qc";
+    if (!in.scf_fallback.empty() && in.scf_fallback != "qc" && in.scf_fallback != "none")
+        return "scf_fallback must be qc or none";
     if (m == "custom") {
         if (in.atoms.empty()) return "a custom molecule needs atoms (read from an .xyz or .gjf file)";
         if (in.atoms.size() > 200) return "a custom molecule may have at most 200 atoms";
@@ -836,6 +840,8 @@ void run_molecular(MolecularResult& r, const RHFProgress& progress, const FCIPro
         eo.reference = r.reference;
         eo.multiplicity = r.input.multiplicity;
         eo.scf_stability = r.input.scf_stability;
+        if (!r.input.scf_algorithm.empty()) eo.scf_algorithm = r.input.scf_algorithm;
+        if (!r.input.scf_fallback.empty()) eo.scf_fallback = r.input.scf_fallback;
         eo.full_ci = r.full_ci;
         ElectronicCallbacks cb;
         cb.scf = progress;
@@ -862,16 +868,17 @@ void run_molecular(MolecularResult& r, const RHFProgress& progress, const FCIPro
     opt.gradient_tol = r.input.gradient_tol;
     opt.threads = r.input.threads;
     opt.memory_limit_mb = r.input.memory_mb;
+    if (!r.input.scf_algorithm.empty()) opt.algorithm = r.input.scf_algorithm;
+    if (!r.input.scf_fallback.empty()) opt.fallback = r.input.scf_fallback;
     // 28.0 (batch B7, OI-31): the SCF's FockBuilder is kept for the stability analysis, which then computes no
     // two-electron integral again; it is freed after the analysis, before the transformations below build their own
     FockSlot fock;
-    r.rhf = run_rhf(r.molecule, r.basis, opt, progress, r.input.scf_stability == "check" ? &fock : nullptr);
+    r.rhf = run_scf(r.molecule, r.basis, opt, progress, r.input.scf_stability == "check" ? &fock : nullptr);
     if (r.rhf->removed_functions > 0)
         r.warnings.push_back(strprintf("%d near-linearly dependent combination(s) of basis functions removed "
                                     "(overlap eigenvalues below %.0e).",
                                     r.rhf->removed_functions, opt.lindep_tol));
-    if (!r.rhf->converged)
-        r.warnings.push_back(strprintf("The SCF did not converge in %d iterations.", r.rhf->iterations));
+    for (const auto& w : scf_warnings(*r.rhf)) r.warnings.push_back(w);
     if (r.rhf->converged && r.input.scf_stability == "check") {  // 28.0 (R-16)
         r.stability = scf_stability(r.molecule, r.basis, *r.rhf, opt, "check", 4, fock.get());
         for (const auto& w : r.stability->warnings) r.warnings.push_back(w);
@@ -1019,18 +1026,21 @@ std::string molecular_report(const MolecularResult& r) {
     const char* guess = h.guess == "sad"        ? "superposition of atomic densities (SAD)"
                         : h.guess == "orbitals" ? "orbitals of the previous geometry"
                                                 : "core-Hamiltonian guess";
-    s += strprintf("\nSCF             %s, DIIS (up to 8 Fock matrices)\n", guess);
+    s += strprintf("\nSCF             %s, %s\n", guess,
+                h.algorithm == "ediis" ? "EDIIS and DIIS (up to 8 Fock matrices)"
+                : h.algorithm == "qc"  ? "quadratically convergent (QC)"
+                                       : "DIIS (up to 8 Fock matrices)");
     s += strprintf("    converged when |dE| < %.1e E_h and max |X'(FPS - SPF)X| < %.1e\n", r.input.energy_tol,
                 r.input.gradient_tol);
     if (level >= 2) {
         s += "    iter        total energy (E_h)        dE (E_h)      gradient\n";
         for (const auto& it : h.history)
-            s += strprintf("    %4d  %24.12f  %14.3e  %12.3e%s\n", it.iteration, it.energy, it.delta_e, it.gradient,
-                        it.diis ? "  DIIS" : "");
+            s += it.note + strprintf("    %4d  %24.12f  %14.3e  %12.3e%s\n", it.iteration, it.energy, it.delta_e, it.gradient,
+                                     scf_step_mark(it).c_str());
     }
     s += h.converged ? strprintf("    SCF converged in %d iterations\n", h.iterations)
                      : strprintf("    SCF NOT converged after %d iterations\n", h.iterations);
-    s += scf_restart_note(h);
+    s += scf_algorithm_note(h);
     s += strprintf("    time: integrals %.2f s, SCF %.2f s, %d threads\n\n", h.integral_seconds, h.scf_seconds, h.threads);
 
     if (h.open_shell())

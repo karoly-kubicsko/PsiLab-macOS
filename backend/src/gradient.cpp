@@ -42,6 +42,9 @@ RHFOptions rhf_options(const ElectronicOptions& o, const Matrix* guess, const Ma
     r.field = o.field;
     r.reference = o.reference.empty() ? "RHF" : o.reference;
     r.multiplicity = o.multiplicity;
+    r.algorithm = o.scf_algorithm;
+    r.fallback = o.scf_fallback;
+    r.keep_occupation = guess && o.scf_keep_occupation;
     return r;
 }
 
@@ -124,8 +127,7 @@ FCIOptions fci_options(const ElectronicOptions& o, bool keep) {
 double norm3(const double* a) { return std::sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]); }
 
 void check_rhf(SinglePoint& sp) {
-    if (!sp.rhf.converged)
-        sp.warnings.push_back(strprintf("The SCF did not converge in %d iterations.", sp.rhf.iterations));
+    for (const auto& w : scf_warnings(sp.rhf)) sp.warnings.push_back(w);
 }
 
 // Correlated energy after RHF (MO integrals given when available).
@@ -259,6 +261,7 @@ SinglePoint run_single_point(const Molecule& mol, const BasisSet& basis, const s
     const bool analyse = o.scf_stability == "check" || o.scf_stability == "follow";
     FockSlot fock;
     sp.rhf = run_scf(mol, basis, rhf_options(o, guess, guess_b), cb.scf, analyse ? &fock : nullptr);
+    if (o.after_scf) o.after_scf(sp.rhf);
     check_rhf(sp);
     // 28.0 (R-16): stability analysis; "follow" replaces the solution by a lower one (RHF and ROHF
     // may continue as UHF), and the correlated method then uses it
@@ -272,6 +275,45 @@ SinglePoint run_single_point(const Molecule& mol, const BasisSet& basis, const s
     if (sp.so) sp.so->state.reset();  // energy only: no derivatives follow
     sp.seconds = seconds_since(t0);
     return sp;
+}
+
+void SCFWatch::check(const RHFResult& r) {
+    ++count_;
+    if (r.switch_iteration && switched_++ == 0)
+        first_switch_ = strprintf("%s after %d iterations, %s", where_.c_str(), r.switch_iteration,
+                                  r.switch_reason == "stall" ? "because it stalled" : "without convergence before");
+    if (!r.converged || r.S.rows() != reference_.C.rows()) return;
+    // the smallest singular value of C_ref' S C (occupied orbitals of one spin)
+    auto smallest = [&](const Matrix& A, const Matrix& B, int n) {
+        const std::size_t m = r.S.rows(), k = static_cast<std::size_t>(n);
+        if (n == 0) return 1.0;
+        Matrix SB(m, k), O(k, k), M(k, k);
+        for (std::size_t i = 0; i < m; ++i)
+            for (std::size_t l = 0; l < m; ++l)
+                for (std::size_t q = 0; q < k; ++q) SB(i, q) += r.S(i, l) * B(l, q);
+        for (std::size_t i = 0; i < m; ++i)
+            for (std::size_t p = 0; p < k; ++p)
+                for (std::size_t q = 0; q < k; ++q) O(p, q) += A(i, p) * SB(i, q);
+        for (std::size_t p = 0; p < k; ++p)
+            for (std::size_t q = 0; q < k; ++q)
+                for (std::size_t l = 0; l < k; ++l) M(p, q) += O(l, p) * O(l, q);
+        return std::sqrt(std::max(0.0, symmetric_eigen(M).values.front()));
+    };
+    double s = smallest(reference_.C, r.C, r.n_alpha);
+    if (r.open_shell()) s = std::min(s, smallest(reference_.beta_orbitals(), r.beta_orbitals(), r.n_beta));
+    if (s < 0.5 && other_++ == 0) first_other_ = strprintf("%s, overlap %.2f", where_.c_str(), s);
+}
+
+std::vector<std::string> SCFWatch::warnings() const {
+    std::vector<std::string> w;
+    if (switched_)
+        w.push_back(strprintf("%s: %d of the %d SCF calculations switched to the quadratically convergent SCF (the first: %s).", what_.c_str(),
+                              switched_, count_, first_switch_.c_str()));
+    if (other_)
+        w.push_back(strprintf("%s: %d of the %d SCF calculations ended in another solution than the calculation at the geometry itself (the "
+                              "first: %s). The derivatives are not reliable.",
+                              what_.c_str(), other_, count_, first_other_.c_str()));
+    return w;
 }
 
 void check_scf_stability(SinglePoint& sp, const BasisSet& basis, const ElectronicOptions& o) {
@@ -546,6 +588,7 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
     sp.method = method;
     sp.reference = o.reference.empty() ? "RHF" : o.reference;
     sp.rhf = run_scf(mol, basis, rhf_options(o, guess, guess_b), cb.scf);
+    if (o.after_scf) o.after_scf(sp.rhf);
     check_rhf(sp);
     const int nocc = sp.rhf.n_occupied, nmo = sp.rhf.n_mo, nbf = basis.n_functions;
     const std::string& ref = sp.rhf.reference;
@@ -774,6 +817,10 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
     if (method == "FCI")  // 29.0: a representation does not hold at displaced geometries
         displaced_options.full_ci =
             settings_for_displacements(mol, basis, sp.rhf, o.full_ci, fci_options(o, false), sp.energy, mol.atoms.size() == 2);
+    // 29.0: the SCF at the displaced geometries (followed here unless a numerical Hessian follows them already)
+    SCFWatch watch(sp.rhf, "Numerical gradient");
+    displaced_options.scf_keep_occupation = !sp.rhf.aufbau;
+    if (!o.after_scf) displaced_options.after_scf = [&watch](const RHFResult& r) { watch.check(r); };
     const double h = o.numerical_step;
     SimpleInternals si;
     bool linear = false;
@@ -782,6 +829,7 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
         linear = mol.atoms.size() == 3 && std::fabs(std::sin(si.values[2])) < 1.0e-6;
     }
     auto energy_at = [&](const Molecule& m) {
+        watch.at("energy " + std::to_string(g.energy_evaluations + 1));
         const SinglePoint p = run_single_point(m, basis_at_geometry(basis, m), method, displaced_options, &sp.rhf.C, ElectronicCallbacks(), &sp.rhf.Cb);
         ++g.energy_evaluations;
         if (!p.converged) throw std::runtime_error("a displaced calculation of the numerical gradient did not converge");
@@ -804,6 +852,7 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
         g.description = strprintf("numerical (central differences of %s energies along %zu Cartesian directions orthogonal "
                                "to the translations and rotations, %d energies, step %.4f bohr)",
                                method.c_str(), dirs.size(), g.energy_evaluations, h);
+        for (const auto& w : watch.warnings()) sp.warnings.push_back(w);
         g.seconds = seconds_since(t0);
         return g;
     }
@@ -819,6 +868,7 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
         }
         g.description = strprintf("numerical (central differences of %s energies, %d Cartesian displacements of %.4f bohr)",
                                method.c_str(), g.energy_evaluations, h);
+        for (const auto& w : watch.warnings()) sp.warnings.push_back(w);
         g.seconds = seconds_since(t0);
         return g;
     }
@@ -873,6 +923,7 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
                            "energies, step %.4f bohr / rad)",
                            method.c_str(), disps.size(), symmetric ? "symmetry-adapted " : "",
                            disps.size() == 1 ? "" : "s", g.energy_evaluations, h);
+    for (const auto& w : watch.warnings()) sp.warnings.push_back(w);
     g.seconds = seconds_since(t0);
     return g;
 }

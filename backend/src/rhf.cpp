@@ -2,6 +2,7 @@
 
 #include "psilab/helpers.h"
 #include "psilab/job.h"
+#include "psilab/scf_convergence.h"
 
 #include <algorithm>
 #include <atomic>
@@ -695,6 +696,14 @@ RHFResult run_rhf(const Molecule& mol, const BasisSet& basis, const RHFOptions& 
     diagonalize(H, C, eps);
     Matrix P = density(C, nocc);
     r.guess = "core";
+    // 29.0: the occupied orbitals of P (none for the superposition of atomic densities), for the switch to QC
+    auto occupied_columns = [&](const Matrix& A) {
+        Matrix o(n, static_cast<std::size_t>(nocc));
+        for (std::size_t i = 0; i < n; ++i)
+            for (std::size_t k = 0; k < static_cast<std::size_t>(nocc); ++k) o(i, k) = A(i, k);
+        return o;
+    };
+    Matrix occupied = occupied_columns(C);
     if (opt.guess_orbitals && opt.guess_orbitals->rows() == n &&
         opt.guess_orbitals->cols() >= static_cast<std::size_t>(nocc)) {
         Matrix Co(n, static_cast<std::size_t>(nocc));
@@ -716,6 +725,7 @@ RHFResult run_rhf(const Molecule& mol, const BasisSet& basis, const RHFOptions& 
                 }
             const Matrix Cn = mm(Co, Mh);
             P = density(Cn, nocc);
+            occupied = Cn;
             r.guess_from_orbitals = true;
             r.guess = "orbitals";
         }
@@ -732,6 +742,12 @@ RHFResult run_rhf(const Molecule& mol, const BasisSet& basis, const RHFOptions& 
     double e_prev = 0.0;
     Matrix F;
     int since_full = 0;
+    // 29.0: EDIIS, the test for an SCF that stalls, and the orbitals from which QC continues
+    const bool ediis = opt.algorithm == "ediis";
+    r.algorithm = opt.algorithm;
+    EdiisHistory stored(static_cast<std::size_t>(opt.diis_size));
+    StallTest stall(opt.stall_window);
+    SCFStartChoice start;
     for (int it = 1; it <= opt.max_iter; ++it) {
         check_cancelled();
         // Fock matrix; integral-direct builds are incremental in the density change.
@@ -773,6 +789,24 @@ RHFResult run_rhf(const Molecule& mol, const BasisSet& basis, const RHFOptions& 
             break;
         }
 
+        // 29.0: iteration 1 from the superposition of atomic densities is no determinant (it has no orbitals, and its energy
+        // can lie far below the converged one): not for EDIIS, the test for a stall and the start of QC
+        const bool determinant = it > 1 || r.guess != "sad";
+        if (opt.stall_window > 0) {
+            if (determinant) start.add(it, e_tot, occupied, Matrix());
+            if (stall.stalled(it, e_tot, gmax, determinant)) {
+                r.stalled = true;
+                r.history.push_back(rec);
+                if (progress) progress(rec);
+                break;
+            }
+        }
+        double weight = 0.0;  // of EDIIS
+        if (ediis && determinant) {
+            stored.add(e_tot, gmax, {P}, {}, {F});
+            weight = ediis_weight(gmax, stored.smallest_error());
+        }
+
         // DIIS extrapolation.
         Matrix Fx = F;
         diis_f.push_back(F);
@@ -781,7 +815,7 @@ RHFResult run_rhf(const Molecule& mol, const BasisSet& basis, const RHFOptions& 
             diis_f.erase(diis_f.begin());
             diis_e.erase(diis_e.begin());
         }
-        while (diis_f.size() >= 2) {
+        while (weight < 1.0 && diis_f.size() >= 2) {
             const std::size_t m = diis_f.size(), dim = m + 1;
             std::vector<double> B(dim * dim, 0.0), rhs(dim, 0.0), c;
             double scale = 0.0;
@@ -805,15 +839,34 @@ RHFResult run_rhf(const Molecule& mol, const BasisSet& basis, const RHFOptions& 
             diis_f.erase(diis_f.begin());
             diis_e.erase(diis_e.begin());
         }
+        if (weight > 0.0) {
+            const Matrix Fe = stored.combine()[0];
+            if (weight < 1.0 && rec.diis) {
+                for (std::size_t i = 0; i < n; ++i)
+                    for (std::size_t j = 0; j < n; ++j) Fx(i, j) = weight * Fe(i, j) + (1.0 - weight) * Fx(i, j);
+                rec.step = "EDIIS+DIIS";
+            } else {
+                Fx = Fe;
+                if (stored.count() >= 2) rec.step = "EDIIS";
+            }
+        }
         r.history.push_back(rec);
         if (progress) progress(rec);
 
         diagonalize(Fx, C, eps);
         P = density(C, nocc);
+        if (opt.stall_window > 0) occupied = occupied_columns(C);
     }
 
     // Final orbitals from the (non-extrapolated) Fock matrix of the last density.
     if (r.converged) diagonalize(F, C, eps);
+    r.fock_builds = r.iterations;
+    if (!r.converged && opt.stall_window > 0) {
+        SCFStart s = start.choose();
+        r.start_iteration = s.iteration;
+        r.start_energy = s.energy;
+        r.start_C = std::move(s.a);
+    }
     r.C = C;
     r.orbital_energies = eps;
     r.P = P_built;

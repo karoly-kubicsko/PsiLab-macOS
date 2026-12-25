@@ -13,6 +13,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "psilab/basis.h"
@@ -51,6 +52,31 @@ struct ElectronicOptions {
     // "follow"; the jobs set it for the calculations whose energies they report.
     std::string scf_stability = "off";
     FCISettings full_ci;  // 29.0: code and representation of Full-CI (full_ci.h)
+    // 29.0: RHFOptions::algorithm, fallback and keep_occupation (rhf.h)
+    std::string scf_algorithm = "diis";
+    std::string scf_fallback = "qc";
+    bool scf_keep_occupation = false;
+    // 29.0: called after every SCF of run_single_point and run_gradient; the finite differences follow the SCF of their
+    // displaced geometries with it (SCFWatch below)
+    std::function<void(const RHFResult&)> after_scf;
+};
+
+// 29.0: follows the SCF calculations of the displaced geometries of finite differences, which print nothing: how many
+// switched to the quadratically convergent SCF, and whether one ended in another solution than the calculation at the
+// geometry itself (the smallest singular value of the overlap of the occupied orbitals is below 0.5), which makes the
+// derivatives meaningless.
+class SCFWatch {
+public:
+    SCFWatch(const RHFResult& reference, std::string what) : reference_(reference), what_(std::move(what)) {}
+    void at(const std::string& where) { where_ = where; }  // the displacement of the next SCF
+    void check(const RHFResult& scf);
+    std::vector<std::string> warnings() const;  // empty if nothing of this happened
+
+private:
+    const RHFResult& reference_;
+    std::string what_, where_;
+    int count_ = 0, switched_ = 0, other_ = 0;
+    std::string first_switch_, first_other_;
 };
 
 // Callbacks for progress and for the text output (each may be empty).

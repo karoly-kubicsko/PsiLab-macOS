@@ -80,6 +80,9 @@ add_library(psilab_core STATIC
   backend/src/scf_open_derivatives.cpp
   backend/src/scf_open_hessian.cpp
   backend/src/scf_stability.cpp
+  backend/src/orbital_hessian.cpp
+  backend/src/scf_convergence.cpp
+  backend/src/scf_qc.cpp
   backend/src/so_engine.cpp
   backend/src/so_methods.cpp
   backend/src/string_methods.cpp

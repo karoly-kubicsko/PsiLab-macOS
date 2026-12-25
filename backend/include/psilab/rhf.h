@@ -96,12 +96,20 @@ struct RHFOptions {
     const Matrix* guess_orbitals_b = nullptr;
     // Open shells: a level shift (E_h) of the virtual orbitals in the first iterations, which
     // stabilises the aufbau of atoms with degenerate open shells; 0: automatic.
+    // The shift is applied (without DIIS) until the largest orbital-gradient element falls below 1e-2.
     double level_shift = 0.0;
-    // 28.0: the shift is applied (without DIIS) until the largest orbital-gradient element falls below
-    // level_shift_until, also for n_alpha = n_beta when level_shift_always is set (used by the second
-    // attempt of run_scf when DIIS does not converge).
-    double level_shift_until = 1.0e-2;
-    bool level_shift_always = false;
+    // 29.0: the algorithm. "diis" (default); "ediis": EDIIS + DIIS (scf_convergence.h; UHF: in place of the level shift,
+    // ROHF: together with it); "qc": quadratically convergent (scf_qc.h) from the first orbitals on, in run_scf only.
+    std::string algorithm = "diis";
+    // 29.0: what run_scf does when the ordinary SCF stalls or has not converged after 32 iterations: "qc", the switch to the
+    // quadratically convergent SCF, or "none": the ordinary SCF alone, up to max_iter iterations.
+    std::string fallback = "qc";
+    // 29.0: the starting orbitals belong to a solution in which an empty orbital lies below an occupied one
+    // (RHFResult::aufbau). The ordinary SCF would lose it in the first diagonalisation: run_scf starts with "qc".
+    bool keep_occupation = false;
+    // 29.0, set by run_scf: run_rhf, run_uhf and run_rohf end (converged = false) when the SCF stalls for this number of
+    // iterations (StallTest in scf_convergence.h; 0: never), and return the orbitals from which QC continues.
+    int stall_window = 0;
 };
 
 struct RHFIteration {
@@ -109,7 +117,12 @@ struct RHFIteration {
     double energy = 0.0;      // total energy (E_h)
     double delta_e = 0.0;
     double gradient = 0.0;    // max |orbital gradient|
-    bool diis = false;
+    bool diis = false;        // DIIS (alone or with EDIIS)
+    // 29.0: "EDIIS", "EDIIS+DIIS", "QC, linear search", "QC, Newton", "QC, exchange of orbitals", "QC, start"; empty for the
+    // ordinary iterations with DIIS, with the level shift or without either (as until 28.0)
+    std::string step;
+    int fock_builds = 1;      // J/K builds of this step (QC: the energies of the step and the Hessian-vector products)
+    std::string note;         // text printed before this line (the switch to QC), else empty
 };
 
 struct RHFResult {
@@ -127,7 +140,8 @@ struct RHFResult {
     int n_occupied = 0;
     double smallest_overlap_eigenvalue = 0.0;
     int removed_functions = 0;
-    std::vector<double> orbital_energies;  // ascending, n_mo values
+    std::vector<double> orbital_energies;  // n_mo values, the occupied orbitals first, ascending among them and among the
+                                           // empty ones (ROHF: closed, open, empty); see `aufbau`
     Matrix C;              // AO x MO coefficients
     Matrix P;              // total density
     Matrix H;              // core Hamiltonian
@@ -156,12 +170,25 @@ struct RHFResult {
     Matrix Fa, Fb;                      // alpha and beta Fock matrices (AO) at convergence (open shells)
     double s2 = 0.0;                    // <S^2> of the determinant
     double s2_exact = 0.0;              // S(S+1)
-    // 28.0 (batch B2): UHF and ROHF only. The iterations with DIIS did not converge in max_iter iterations, and
-    // run_scf made a second attempt from the same start with a level shift (kScfRestartShift E_h until the
-    // largest orbital-gradient element falls below kScfRestartUntil, then DIIS). iterations, history and the
-    // times count both attempts.
-    bool restarted = false;
-    int first_attempt_iterations = 0;
+    // 29.0: the switch to the quadratically convergent SCF (run_scf). switch_iteration: the number of ordinary iterations
+    // before it (0: no switch); switch_reason: "stall" or "limit"; QC continued from the orbitals of iteration
+    // start_iteration with the energy start_energy. iterations, history and the times count the ordinary and the QC steps.
+    int switch_iteration = 0;
+    std::string switch_reason;
+    int start_iteration = 0;
+    double start_energy = 0.0;
+    std::string algorithm = "diis";  // of the options
+    int qc_steps = 0;                // steps of the quadratically convergent SCF
+    std::string qc_failure;          // why it ended without convergence, else empty
+    int fock_builds = 0;             // J/K builds of all steps
+    // 29.0: false if an empty orbital lies below an occupied one (possible for a solution of QC with RHF or ROHF; ROHF: in
+    // the order closed, open, empty of the effective Fock matrix). The occupied orbitals come first in every case.
+    bool aufbau = true;
+    // 29.0: when the SCF ended without convergence and RHFOptions::stall_window was set: whether it stalled, and the occupied
+    // orbitals from which QC continues: those of the iteration with the lowest energy, or of the last one if its energy is
+    // within 1e-6 E_h of the lowest.
+    bool stalled = false;
+    Matrix start_C, start_Cb;
     bool open_shell() const { return reference != "RHF"; }
     // The beta orbitals: Cb for UHF, C otherwise.
     const Matrix& beta_orbitals() const { return Cb.rows() ? Cb : C; }
@@ -205,14 +232,10 @@ RHFResult run_uhf(const Molecule& mol, const BasisSet& basis, const RHFOptions& 
 RHFResult run_rohf(const Molecule& mol, const BasisSet& basis, const RHFOptions& options,
                    const RHFProgress& progress = RHFProgress(), FockSlot* fock = nullptr,
                    const FockBuilder* shared = nullptr);
-// RHF, UHF or ROHF according to options.reference. 28.0 (batch B2): if the UHF or ROHF iterations do not converge
-// in options.max_iter iterations, a second attempt from the same start applies a level shift of kScfRestartShift
-// E_h to the virtual orbitals (without DIIS) until the largest orbital-gradient element falls below
-// kScfRestartUntil, then DIIS, again for up to options.max_iter iterations (OH UHF/6-31G at 1.37 angstrom from the
-// SAD guess: DIIS oscillates; the second attempt converges in about 70 iterations at any thread count). An SCF
-// that converges in the first attempt is unchanged.
-constexpr double kScfRestartShift = 1.0;
-constexpr double kScfRestartUntil = 1.0e-3;
+// RHF, UHF or ROHF according to options.reference. 29.0: with options.fallback = "qc" (default) the ordinary SCF ends after
+// min(32, max_iter) iterations, or before if it stalls (scf_convergence.h), and the quadratically convergent SCF (scf_qc.h)
+// continues from the best orbitals found so far. An SCF that converges before is unchanged. This takes the place of the
+// second attempt with a level shift of 28.0 (UHF and ROHF).
 RHFResult run_scf(const Molecule& mol, const BasisSet& basis, const RHFOptions& options,
                   const RHFProgress& progress = RHFProgress(), FockSlot* fock = nullptr,
                   const FockBuilder* shared = nullptr);
@@ -220,8 +243,16 @@ RHFResult run_scf(const Molecule& mol, const BasisSet& basis, const RHFOptions& 
 // put into *slot if slot is given (the caller keeps it), else into `local`. Sets *built to whether a new one was built.
 const FockBuilder& scf_fock_builder(const BasisSet& basis, const RHFOptions& options, FockSlot* slot,
                                     const FockBuilder* shared, FockSlot& local, bool* built = nullptr);
-// One line for the output file about the second attempt of run_scf ("" if there was none).
-std::string scf_restart_note(const RHFResult& r);
+// 29.0: the text of the output file about the algorithm, the switch to QC and a solution in which an empty orbital lies
+// below an occupied one ("" for an SCF that converged with DIIS).
+std::string scf_algorithm_note(const RHFResult& r);
+// 29.0: the warnings of an SCF for output, JSON and app: no convergence, an empty orbital below an occupied one.
+std::vector<std::string> scf_warnings(const RHFResult& r);
+// 29.0: why the SCF did not converge, e.g. "in 32 iterations with DIIS and 100 steps of the quadratically convergent SCF".
+std::string scf_failure_text(const RHFResult& r);
+// 29.0: "diis", "ediis" or "qc", and "qc" or "none", for any accepted spelling; "" if unknown.
+std::string canonical_scf_algorithm(const std::string& text);
+std::string canonical_scf_fallback(const std::string& text);
 
 // Numbers of alpha and beta electrons for `electrons` and the multiplicity 2S + 1; throws with an
 // explanation if they do not fit (e.g. an even number of electrons in a doublet).

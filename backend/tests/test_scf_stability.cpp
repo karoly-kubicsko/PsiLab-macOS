@@ -15,8 +15,9 @@
 //    every step converges the SCF from both signs of the eigenvector and keeps the lower solution (batch B2):
 //    NO2 at its ROMP2/STO-3G minimum reaches UHF -201.3360269152 E_h at 1, 3 and 4 threads, run after run
 //    (with one sign, ΨLab ended at either of two UHF solutions from run to run);
-//  - OH UHF/6-31G at R = 1.37 angstrom (OI-03): DIIS from the SAD guess does not converge; the second attempt
-//    of run_scf with a level shift reaches the stable solution of PySCF at 1, 2 and 4 threads (batch B2); the
+//  - OH UHF/6-31G at R = 1.37 angstrom (OI-03): DIIS from the SAD guess does not converge; run_scf switches to the
+//    quadratically convergent SCF (29.0; 28.0, batch B2: a second attempt with a level shift), which reaches the stable
+//    solution of PySCF at 1, 2 and 4 threads; the
 //    rigid scan from 0.97 angstrom ends at the same solution, with the lowest eigenvalue 0 (the rotation of
 //    the Pi hole about the axis), as in PySCF;
 //  - batch B7 (OI-31): the analysis and the SCFs of its steps reuse the FockBuilder of the SCF of the solution (no
@@ -238,8 +239,8 @@ int main() {
     // there (ref["oh"], PySCF) is a minimum: its lowest orbital-Hessian eigenvalue is 0 (the rotation of the Pi
     // hole about the axis), the next +0.206 E_h; a search for another stationary point from the ROHF orbitals,
     // where the UHF iterations stall, ends at max |g| = 7e-3 (no stationary point). DIIS from the SAD guess
-    // oscillates; since batch B2 the second attempt of run_scf (a level shift until max |g| < 1e-3, then DIIS)
-    // converges to the PySCF solution at any thread count.
+    // oscillates; the quadratically convergent SCF, to which run_scf switches (29.0; since batch B2 a second attempt with a
+    // level shift), converges to the PySCF solution at any thread count.
     {
         const json& oh = ref["oh"];
         const double e_oh = oh["energy"], ev0 = oh["eigenvalues"][0];
@@ -248,31 +249,26 @@ int main() {
             for (const std::string mode : {"", "scf_stability = follow\n"}) {
                 const std::string what = "OH UHF/6-31G at 1.37 angstrom from the SAD guess, " + std::to_string(threads) +
                                          " threads" + (mode.empty() ? "" : ", follow");
-                Run r = run_text(oh["input"].get<std::string>() + mode, threads);
-                // 29.0: the oscillation depends on the last bits (threads, matrix library), and in about 3 of 1000 runs DIIS
-                // converges by chance after 94 to 100 iterations, to the same solution (macOS, 4 threads: 98). Such a run must
-                // give the right energy, and it is repeated: the second attempt is required for every number of threads.
-                for (int again = 0; again < 5 && r.output.molecular && r.output.molecular->rhf && !r.output.molecular->rhf->restarted; ++again) {
-                    const psilab::RHFResult& h = *r.output.molecular->rhf;
-                    CHECK(r.error.empty() && h.converged && h.iterations <= 100 && !contains(r.text, "second attempt"));
-                    check_max(what + ": DIIS converged by chance, energy (E_h) vs PySCF", std::fabs(h.total_energy - e_oh), 1e-8);
-                    r = run_text(oh["input"].get<std::string>() + mode, threads);
-                }
+                const Run r = run_text(oh["input"].get<std::string>() + mode, threads);
                 CHECK(r.error.empty());
                 if (!r.output.molecular || !r.output.molecular->rhf || !r.output.molecular->stability) {
                     CHECK(false);
                     continue;
                 }
                 const psilab::RHFResult& h = *r.output.molecular->rhf;
-                CHECK(h.converged && h.restarted && h.first_attempt_iterations == 100);
-                CHECK(contains(r.text, "DIIS did not converge in 100 iterations; second attempt"));
+                // 29.0: the switch to the quadratically convergent SCF, when DIIS stalls or after 32 iterations (28.0: a second
+                // attempt with a level shift after 100 iterations)
+                CHECK(h.converged && h.switch_iteration > 15 && h.switch_iteration <= 32 && h.qc_steps > 0 && h.qc_failure.empty());
+                CHECK(h.switch_reason == "stall" || (h.switch_reason == "limit" && h.switch_iteration == 32));
+                CHECK(contains(r.text, "Switch to the quadratically convergent SCF (QC) from the orbitals of iteration"));
+                CHECK(h.total_energy <= h.start_energy);
                 check_max(what + ": energy (E_h) vs PySCF", std::fabs(h.total_energy - e_oh), 1e-8);
                 const psilab::SCFStability& st = *r.output.molecular->stability;
                 CHECK(st.stable && !st.lower_found && !st.followed);
                 check_max(what + ": lowest eigenvalue UHF -> UHF (E_h) vs PySCF (0, the Pi hole)",
                           std::fabs(st.analyses.front().eigenvalues.front().eigenvalue - ev0), 1e-6);
-                std::printf("     %s: %d + %d SCF iterations\n", what.c_str(), h.first_attempt_iterations,
-                            h.iterations - h.first_attempt_iterations);
+                std::printf("     %s: %d SCF iterations and %d QC steps, %d Fock builds\n", what.c_str(), h.switch_iteration, h.qc_steps,
+                            h.fock_builds);
             }
         // the stable solution, reached by the rigid scan from 0.97 angstrom (each point from the orbitals of the
         // previous one): every point is checked and stable, the last one is the PySCF solution
