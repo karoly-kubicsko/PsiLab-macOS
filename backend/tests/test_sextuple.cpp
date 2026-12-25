@@ -506,18 +506,22 @@ static void test_jobs(bool long_cases) {
         CHECK(std::fabs(r["job"]["finalEnergy"].get<double>() - five["job"]["finalEnergy"].get<double>()) < (long_cases ? 1e-3 : 1e-4));
     }
     if (!long_cases) return;
+    // two electrons: Full-CI, and CCSD, which is exact for them, in aug-cc-pV6Z (the integrals of Full-CI would need 8.4 GB)
+    constexpr double kExact = -1.1744757142;  // at 1.4 bohr; Pachucki, Phys. Rev. A 82, 032509 (2010), as in test_fci.cpp
     double previous = 0.0;
     for (const char* basis : {"cc-pVQZ", "cc-pV5Z", "cc-pV6Z", "aug-cc-pV6Z"}) {
-        json f = input_of("H2", basis, "FCI");
-        f["atoms"][1]["z"] = 1.4011 * kBohrInAngstrom;
+        const std::string method = basis[0] == 'a' ? "CCSD" : "FCI";
+        json f = input_of("H2", basis, method);
+        f["atoms"][1]["z"] = 1.4 * kBohrInAngstrom;
         const json e = run(f);
-        CHECK(e["error"].is_null());
+        CHECK(e["error"].is_null() && e["refusal"].is_null());
+        if (!e["error"].is_null() || !e["refusal"].is_null()) continue;
         const double x = final_energy(e);
-        std::printf("     Full-CI/%-12s %.10f  above the exact energy: %.1e\n", basis, x, x + 1.17447571);
-        CHECK(x < previous && x > -1.17447571);  // Kolos and Wolniewicz, Pachucki: -1.1744757 E_h
+        std::printf("     %-4s/%-12s %.10f  above the exact energy: %.1e\n", method.c_str(), basis, x, x - kExact);
+        CHECK(x < previous && x > kExact);
         previous = x;
     }
-    check_max("Full-CI/aug-cc-pV6Z of H2 at 1.4011 bohr vs the exact energy", std::fabs(previous + 1.17447571), 1.5e-4);
+    check_max("CCSD/aug-cc-pV6Z of H2 at 1.4 bohr vs the exact energy", std::fabs(previous - kExact), 1.5e-4);
 }
 
 int main(int argc, char** argv) {

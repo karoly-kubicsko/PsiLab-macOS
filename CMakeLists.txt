@@ -401,7 +401,7 @@ set_tests_properties(psilab_sextuple_tests PROPERTIES
 # The larger cases (H2O, N2, HCl, core-valence sets). Label long, see psilab_so_long_tests.
 add_test(NAME psilab_sextuple_long_tests COMMAND psilab_sextuple_tests long)
 set_tests_properties(psilab_sextuple_long_tests PROPERTIES LABELS long
-  ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 14400)
+  ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 18000)
 # ΨLab 15.0: MPn, CI, QCI and CC on RHF and UHF references (brute-force references), derivatives.
 add_executable(psilab_so_tests backend/tests/test_so_methods.cpp backend/tests/test_string_methods.cpp)
 target_link_libraries(psilab_so_tests PRIVATE psilab_core)

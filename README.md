@@ -4033,12 +4033,17 @@ Time and memory (4 threads, 2.1 GHz x86-64, integrals recomputed in every iterat
 
 **Verification** (`psilab_sextuple_tests`, and `psilab_sextuple_long_tests` with the label `long`; `reference/pyscf_sextuple_reference.py`):
 
-- integrals with every l up to 6 against PySCF (10⁻⁹ or better), and all first and second derivatives with s to i functions on three atoms
-  against finite differences;
-- the values of the basis functions of N/aug-cc-pV6Z against PySCF (10⁻¹⁵);
-- the files: elements, contractions, the rule for the diffuse functions, the valence functions of cc-pV6Z in cc-pCV6Z, messages;
-- Hartree–Fock, MP2 and CCSD energies of atoms and small molecules against PySCF with the same files;
-- MP2 with little memory against the other codes (nine cases, one and several passes): 2 · 10⁻¹² E_h.
+| Check | Result |
+|---|---|
+| Integrals with every l up to 6 against PySCF; first and second derivatives with s to i functions on three atoms against finite differences | ≤ 10⁻⁹ |
+| Values of the basis functions of N/aug-cc-pV6Z against PySCF | 7 · 10⁻¹⁶ |
+| 27 energies against PySCF with the same files: He, Be, B, N, Ne, S, Ar, Sc³⁺, Zn, H₂, BH, HF, HCl, N₂, H₂O (RHF, UHF, ROHF) | HF ≤ 5 · 10⁻¹¹ E_h, MP2 ≤ 2 · 10⁻⁹ E_h, CCSD ≤ 2 · 10⁻¹⁰ E_h |
+| Analytic gradients of BH and N₂ (HF) and H₂ (HF, CCSD) against PySCF | ≤ 5 · 10⁻¹⁰ E_h/bohr |
+| Hartree–Fock Hessians of BH and H₂ against PySCF | ≤ 3 · 10⁻¹⁰ E_h/bohr² |
+| Hartree–Fock energies from 5Z to 6Z: H, He, B–Ne and Al–Ar in cc-pVXZ and aug-cc-pVXZ, B and Ne in the core-valence sets | fall by 4 to 291 · 10⁻⁶ E_h |
+| Exact energy of H₂ at 1.4 bohr (two electrons: Full-CI = CCSD) in cc-pVQZ, cc-pV5Z, cc-pV6Z | 6.8, 2.5 and 1.3 · 10⁻⁴ E_h above it |
+| MP2 with little memory against the other codes (nine cases, one and several passes) | 2 · 10⁻¹² E_h |
+| The files: elements, contractions, the rule for the diffuse functions, the valence functions of cc-pV6Z in cc-pCV6Z | exact |
 
 References (every DOI checked at Crossref; the abstract of Wilson and Dunning read in the original):
 
