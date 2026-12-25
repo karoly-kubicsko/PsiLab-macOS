@@ -287,6 +287,22 @@ jobs:
           if ./build/psilab kh.inp > kh.out 2>&1; then echo "cc-pCVDZ for K must be refused"; exit 1; fi
           grep -q "Li–Ar and Ca" kh.out
 
+      - name: Terminal version, 29.0 (sextuple-zeta basis sets, MP2 energies)
+        run: |
+          python3 backend/tools/basis_identity.py && git diff --exit-code app/PsiLab/BasisIdentity.swift
+          printf 'molecule = Ne\nbasis = cc-pV6Z\nmethod = MP2\nfci_memory = 1 GB\n' > ne-v6z.inp
+          ./build/psilab ne-v6z.inp > ne-v6z.out
+          grep -q "140 basis functions" ne-v6z.out
+          grep -q "from the integrals (ia|jb), without iterations" ne-v6z.out
+          grep -q -- "-128.5470611" ne-v6z.out
+          printf 'molecule = H2O\nbasis = aug-cc-pCV6Z\nmethod = HF\n' > h2o-acv6z.inp
+          ./build/psilab --estimate h2o-acv6z.inp > h2o-acv6z.out
+          grep -q "533 basis functions" h2o-acv6z.out
+          grep -q "EMSL" h2o-acv6z.out
+          printf 'molecule = LiH\nbasis = cc-pV6Z\nmethod = HF\n' > lih-v6z.inp
+          if ./build/psilab lih-v6z.inp > lih-v6z.out 2>&1; then echo "cc-pV6Z for Li must be refused"; exit 1; fi
+          grep -q "use cc-pV5Z" lih-v6z.out
+
   # The same build and tests on macOS (Apple clang, libc++, matrix products through Apple's
   # Accelerate), and the installed terminal version: psilab must find its basis-set files in
   # <prefix>/share/psilab/basis through the executable's path, without the source tree.
@@ -359,7 +375,7 @@ jobs:
       - name: Install PySCF and geomeTRIC
         run: python3 -m pip install -r reference/requirements-ci.txt
 
-      - name: Integral invariants (S, T, V, ERI; l up to 5)
+      - name: Integral invariants (S, T, V, ERI; l up to 6)
         run: python3 reference/pyscf_integral_reference.py --check
 
       - name: RHF energies (cases with up to 110 basis functions)
@@ -410,6 +426,13 @@ jobs:
 
       - name: Basis sets of 14.0 (6-31G family 6D, 6-311G, def2; energies, gradients, Hessian, orbitals)
         run: python3 reference/pyscf_basis_sets_reference.py --check
+
+      - name: Sextuple-zeta sets (29.0; energies of Ne, N and B with HF, MP2 and ROMP2, basis functions up to l = 6)
+        run: |
+          python3 reference/pyscf_sextuple_reference.py --check --only Ne cc-pV6Z MP2
+          python3 reference/pyscf_sextuple_reference.py --check --only N cc-pV6Z
+          python3 reference/pyscf_sextuple_reference.py --check --only orbitals
+          python3 reference/pyscf_sextuple_reference.py --check --only series B
 
       - name: Elements beyond Kr (def2 sets with ECPs, I in 6-311G*; energies, gradients, Hessians)
         run: python3 reference/pyscf_ecp_reference.py --check
@@ -499,7 +522,24 @@ jobs:
       # 28.0 (B9, OI-35): the tests with the ctest label long, which the push and pull-request jobs leave out:
       # the quadruples of LiH/6-31G (CISDTQ, CCSDTQ, QCISDTQ) against so_reference.json (psilab_so_long_tests)
       - name: Long tests (ctest label long)
-        run: ctest --test-dir build --output-on-failure -L long
+        run: ctest --test-dir build --output-on-failure -L long -E '^psilab_sextuple_long_tests$'   # its own job, below
+
+  # 29.0: the larger cases of the sextuple-zeta sets (psilab_sextuple_long_tests), by hand (full) and weekly, in a job of
+  # their own beside rhf-full
+  sextuple-long:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full && !inputs.sanitizers)
+    runs-on: ubuntu-latest
+    timeout-minutes: 320
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel --target psilab_sextuple_tests
+
+      - name: Long tests of the sextuple-zeta sets
+        run: ctest --test-dir build --output-on-failure -R '^psilab_sextuple_long_tests$'
 
   # 28.0 (B9, OI-38): the whole ctest suite built with AddressSanitizer and UndefinedBehaviorSanitizer
   # (-DPSILAB_SANITIZE=address,undefined; an undefined-behaviour report stops the test, so it fails). Weekly on

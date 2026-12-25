@@ -317,10 +317,12 @@ final class Version29Tests: XCTestCase {
         XCTAssertGreaterThan(try XCTUnwrap(e.determinants), 0)
         XCTAssertGreaterThan(e.memoryMB, 0)
         XCTAssertTrue(e.feasible)
-        // the estimate of the spin-orbital engine has no determinants
+        // MP2 energies have neither determinants nor iterations
         let mp2 = try XCTUnwrap(try Fixtures.output("o2-ump2-sto3g.json").estimate?.correlated)
         XCTAssertEqual(mp2.method, "UMP2")
         XCTAssertNil(mp2.determinants)
+        XCTAssertEqual(mp2.integralPasses, 1)
+        XCTAssertEqual(mp2.engine, "integrals (ia|jb)")
     }
 
     /// Open shell; the page of coupled cluster shows it as one energy, not as a (T) method.
@@ -339,6 +341,48 @@ final class Version29Tests: XCTestCase {
         XCTAssertEqual(amplitudes[5].normText, "0.000000")
         XCTAssertEqual(PsiLabCorrelatedAmplitudes(name: "T5", rank: 5, count: 1, norm: 0.0000123).normText, "1.230e-05")
         XCTAssertEqual(PsiLabCorrelatedAmplitudes(name: "T2", rank: 2, count: 1, norm: 0.123456789).normText, "0.123457")
+    }
+
+    /// 29.0: the sextuple-zeta sets: after 5Z in every Dunning family, with their sources.
+    func testSextupleZetaSets() {
+        XCTAssertEqual(BasisSets.all.count, 48)
+        XCTAssertEqual(Set(BasisSets.all).count, 48)
+        let dunning = BasisSets.families.filter { $0.title.hasPrefix("Dunning") }
+        XCTAssertEqual(dunning.map(\.names.last), ["cc-pV6Z", "aug-cc-pV6Z", "cc-pCV6Z", "aug-cc-pCV6Z"])
+        XCTAssertTrue(dunning.allSatisfy { $0.names.count == 5 })
+        XCTAssertEqual(BasisSets.source("cc-pV6Z"), "basissetexchange.org")
+        XCTAssertEqual(BasisSets.source("aug-cc-pCV5Z"), "basissetexchange.org")
+        XCTAssertEqual(BasisSets.source("cc-pCV6Z"), "ccRepo and the EMSL library")
+        XCTAssertEqual(BasisSets.source("aug-cc-pCV6Z"), "ccRepo and the EMSL library")
+        // the files are in the app, and the table of identical sets knows them; H: cc-pCV6Z is cc-pV6Z
+        for name in dunning.compactMap(\.names.last) {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: BasisSets.directory + "/" + name.lowercased() + ".gbs"), name)
+            XCTAssertNotNil(BasisIdentity.groups[name]?["O"])
+            XCTAssertNil(BasisIdentity.groups[name]?["Li"], "no sextuple-zeta set for Li")
+        }
+        XCTAssertEqual(BasisIdentity.groups["cc-pCV6Z"]?["H"], BasisIdentity.groups["cc-pV6Z"]?["H"])
+        XCTAssertNotEqual(BasisIdentity.groups["cc-pCV6Z"]?["O"], BasisIdentity.groups["cc-pV6Z"]?["O"])
+    }
+
+    /// 29.0: an MP2 energy, computed without iterations, with a memory limit of 100 MB
+    func testMP2Energy() throws {
+        let out = try Fixtures.output("h2o-mp2-ccpvtz-100mb.json")
+        XCTAssertEqual(out.basis?.functions, 58)
+        let c = try XCTUnwrap(out.correlated)
+        XCTAssertEqual(c.page, .mollerPlesset)
+        XCTAssertEqual(c.integralPasses, 1)
+        XCTAssertEqual(c.terms?.map(\.latexLabel), ["E^{(2)}"])
+        XCTAssertEqual(c.referenceEnergy + c.correlationEnergy, c.totalEnergy, accuracy: 1e-10)
+        let e = try XCTUnwrap(out.estimate?.correlated)
+        XCTAssertEqual(e.integralPasses, 1)
+        XCTAssertNil(e.determinants)
+        XCTAssertLessThan(e.memoryMB, 100)
+        // the other codes have no passes
+        let mp6 = try XCTUnwrap(try Fixtures.output("h2o-mp6-sto3g.json").correlated)
+        XCTAssertNil(mp6.integralPasses)
+        // it has no iterations to show
+        XCTAssertEqual(c.convergenceText, "computed directly, no iterations")
+        XCTAssertEqual(mp6.convergenceText, "yes (\(mp6.iterations) iterations)")
     }
 
     /// 29.0: Copy Summary as Text contains MPn, CI, QCI and open-shell coupled cluster.

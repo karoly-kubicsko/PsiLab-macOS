@@ -46,7 +46,7 @@ struct CorrelatedMethodView: View {
 
     private var placeholderText: String {
         if !model.isGeneral {
-            return "HeH⁺ in an STO-nG basis (Szabo–Ostlund) runs Hartree–Fock and Full-CI. Choose a Gaussian basis set (6-31G … aug-cc-pCV5Z) for \(page.resultName)."
+            return "HeH⁺ in an STO-nG basis (Szabo–Ostlund) runs Hartree–Fock and Full-CI. Choose a Gaussian basis set (6-31G … aug-cc-pCV6Z) for \(page.resultName)."
         }
         if page.methods.contains(model.method), let refusal = model.refusal {
             return refusal
@@ -81,7 +81,8 @@ struct CorrelatedResultPage: View {
                     SectionTitle(c.page == .configurationInteraction ? "CI coefficients" : "Amplitudes")
                     amplitudeTable(amplitudes)
                 }
-                if let history = c.history, !history.isEmpty {
+                // 29.0: MP2 energies have no iterations: the first-order amplitudes follow directly
+                if let history = c.history, !history.isEmpty, c.integralPasses == nil {
                     SectionTitle("Iterations")
                     convergenceChart(history)
                     iterationTable(history)
@@ -112,6 +113,9 @@ struct CorrelatedResultPage: View {
             }
             if c.page == .quadraticCI || c.page == .coupledCluster, let t1 = c.t1Diagnostic {
                 InfoRow("T₁ diagnostic", String(format: "%.6f", t1))
+            }
+            if let passes = c.integralPasses {
+                InfoRow("Computation", "from the integrals (ia|jb), \(passes) \(passes == 1 ? "pass" : "passes") over the two-electron integrals")
             }
         }
         .dataPanel()

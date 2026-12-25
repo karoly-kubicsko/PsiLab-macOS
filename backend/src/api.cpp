@@ -273,13 +273,14 @@ json molecular_json(const MolecularResult& m) {
     if (e.so) {
         const CostEstimate::SOCost& c = *e.so;
         est["correlated"] = {{"method", c.method},
-                             {"engine", c.strings ? "string-based" : "spin-orbital, dense spin blocks"},
+                             {"engine", c.passes ? "integrals (ia|jb)" : c.strings ? "string-based" : "spin-orbital, dense spin blocks"},
                              {"amplitudes", c.amplitudes},
                              {"memoryMB", c.memory_bytes / (1024.0 * 1024.0)},
                              {"seconds", c.seconds},
                              {"feasible", c.feasible},
                              {"reason", c.reason.empty() ? json(nullptr) : json(c.reason)}};
         if (c.strings) est["correlated"]["determinants"] = c.determinants;  // 29.0
+        if (c.passes) est["correlated"]["integralPasses"] = c.passes;
     } else {
         est["correlated"] = nullptr;
     }
@@ -461,6 +462,7 @@ json molecular_json(const MolecularResult& m) {
         cj["label"] = method_label(c.method, c.reference);
         cj["reference"] = c.reference;
         if (c.string_based) cj["stringBased"] = true;  // 29.0; otherwise the spin-orbital engine
+        if (c.occupied_integrals) cj["integralPasses"] = c.passes;  // 29.0: or the MP2 energy code
         cj["converged"] = c.converged;
         cj["iterations"] = c.iterations;
         cj["referenceEnergy"] = c.reference_energy;

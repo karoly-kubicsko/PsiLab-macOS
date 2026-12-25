@@ -92,6 +92,7 @@ add_library(psilab_core STATIC
   backend/src/gemm.cpp
   backend/src/accelerators.cpp
   backend/src/mo_integrals.cpp
+  backend/src/mp2_energy.cpp
   backend/src/ci.cpp
   backend/src/full_ci.cpp
   backend/src/csf_ci.cpp
@@ -388,6 +389,19 @@ target_compile_definitions(psilab_basis_tests PRIVATE
 add_test(NAME psilab_basis_tests COMMAND psilab_basis_tests)
 set_tests_properties(psilab_basis_tests PROPERTIES
   ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 3600)
+# ΨLab 29.0: the sextuple-zeta sets (i functions) and the MP2 energies with little memory against PySCF.
+add_executable(psilab_sextuple_tests backend/tests/test_sextuple.cpp)
+target_link_libraries(psilab_sextuple_tests PRIVATE psilab_core)
+target_include_directories(psilab_sextuple_tests PRIVATE third_party)
+target_compile_definitions(psilab_sextuple_tests PRIVATE
+  PSILAB_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/backend/tests/data")
+add_test(NAME psilab_sextuple_tests COMMAND psilab_sextuple_tests)
+set_tests_properties(psilab_sextuple_tests PROPERTIES
+  ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 3600)
+# The larger cases (H2O, N2, HCl, core-valence sets). Label long, see psilab_so_long_tests.
+add_test(NAME psilab_sextuple_long_tests COMMAND psilab_sextuple_tests long)
+set_tests_properties(psilab_sextuple_long_tests PROPERTIES LABELS long
+  ENVIRONMENT "PSILAB_BASIS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/basis" TIMEOUT 18000)
 # ΨLab 15.0: MPn, CI, QCI and CC on RHF and UHF references (brute-force references), derivatives.
 add_executable(psilab_so_tests backend/tests/test_so_methods.cpp backend/tests/test_string_methods.cpp)
 target_link_libraries(psilab_so_tests PRIVATE psilab_core)

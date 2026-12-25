@@ -627,7 +627,10 @@ double so_method_seconds(const std::string& method, const SOSize& size, int thre
     // dense contractions at about 1.5 GFlop/s per thread (portable GEMM, measured), 20 iterations; 29.0: the
     // antisymmetrisers (one thread); MPn evaluates the equations of every order about twice
     const double iterations = mp ? 2.0 * (method[2] - '1') : 20.0;
-    return iterations * size.flops_per_iteration / (1.5e9 * threads) + (mp ? 2.0 : 20.0) * 3.0e-9 * size.permuted_elements;
+    // Several threads gain little: 4 threads were 1.05 to 1.5 times faster than one (MP3, CISD, UCCSD, CISDT; most of the time
+    // goes into the copies of the tensors). Until 28.0 the estimate assumed a factor of 4.
+    const double gain = 1.0 + 0.15 * (std::max(1, threads) - 1);
+    return iterations * size.flops_per_iteration / (1.5e9 * gain) + (mp ? 2.0 : 20.0) * 3.0e-9 * size.permuted_elements;
 }
 
 static SOResult run_so_equations(const std::string& method, const SpatialHamiltonian& H, const std::string& reference,

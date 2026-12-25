@@ -14,8 +14,10 @@ namespace psilab {
 namespace {
 
 constexpr double kPiExact = 3.14159265358979323846;
-constexpr int kMaxLL = 2 * kMaxAngularMomentum;      // highest l of a shell pair, + headroom
-constexpr int kMaxM = 4 * kMaxAngularMomentum + 2;   // highest Boys order supported
+constexpr int kMaxLL = 2 * kMaxAngularMomentum;      // highest l of a shell pair, second derivatives included
+// Highest Boys order: that of the second derivatives of (ii|ii). 26, as in 28.0, where it was not used up by h functions:
+// the table, and with it every integral of 28.0, is unchanged.
+constexpr int kMaxM = 4 * (kMaxAngularMomentum - 1) + 2;
 
 // ---------------------------------------------------------------- Boys function
 

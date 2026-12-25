@@ -233,7 +233,8 @@ static void test_formula_and_checks() {
     CHECK(contains(estimate({{"atoms", rb}}), "effective core potentials"));
     const json zn = json::array({{{"symbol", "Zn"}, {"x", 0}, {"y", 0}, {"z", 0}}});
     CHECK(estimate({{"atoms", zn}, {"basis", "aug-cc-pVQZ"}}).empty());
-    CHECK(contains(estimate({{"atoms", zn}, {"basis", "aug-cc-pV5Z"}}), "i functions"));
+    CHECK(estimate({{"atoms", zn}, {"basis", "aug-cc-pV5Z"}}).empty());  // 29.0: with i functions (until 28.0 refused)
+    CHECK(contains(estimate({{"atoms", zn}, {"basis", "aug-cc-pV6Z"}}), "not available for Zn"));
     const json h2o = json::array({{{"symbol", "H"}, {"x", 0.757}, {"y", 0}, {"z", 0.587}},
                                   {{"symbol", "O"}, {"x", 0}, {"y", 0}, {"z", 0}},
                                   {{"symbol", "H"}, {"x", -0.757}, {"y", 0}, {"z", 0.587}}});

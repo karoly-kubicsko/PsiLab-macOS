@@ -1,9 +1,46 @@
 # Basis sets
 
+**ΨLab 29.0: cc-pV6Z, aug-cc-pV6Z, cc-pCV6Z and aug-cc-pCV6Z** (i functions, l = 6), and Sc–Zn in cc-pV5Z and aug-cc-pV5Z.
+
+| File | Elements | Source |
+|---|---|---|
+| `cc-pv6z.gbs` | H, He, Be, B–Ne, Al–Ar | Basis Set Exchange, data version 0.12 (set version 1, the data of the ccRepo) |
+| `aug-cc-pv6z.gbs` | H, He, B–Ne, Al–Ar | the same |
+| `cc-pcv6z.gbs` | B–Ne | cc-pV6Z above and the core functions (5s5p4d3f2g1h) of the EMSL basis-set library |
+| | Al–Ar | [ccRepo](http://www.grant-hill.group.shef.ac.uk/ccrepo/) (Hill, Mazumder and Peterson 2010) |
+| `aug-cc-pcv6z.gbs` | B–Ne, Al–Ar | cc-pCV6Z and the diffuse functions of aug-cc-pV6Z, the rule of the smaller sets |
+| `cc-pv5z.gbs`, `aug-cc-pv5z.gbs` | Sc–Zn added | Basis Set Exchange, data version 0.12 (Balabanov and Peterson 2005); the other elements unchanged byte for byte |
+
+- **The core functions of B–Ne have not been printed in a journal.** The EMSL library, distributed with NWChem and Psi4,
+  cites them as "to be published" (B–F: A. K. Wilson and T. H. Dunning; Ne: D. Feller). Wilson and Dunning presented these sets at
+  a conference in 1997 (LBNL-40103, abstract without exponents). The output of ΨLab says so in every such calculation.
+- No source has 6Z sets for Li, Na and Mg, nor any but cc-pV6Z for Be; ΨLab refuses these elements and names the set to use.
+- H and He take the functions of cc-pV6Z or aug-cc-pV6Z in the core-valence sets, as in the smaller sets.
+- The valence files are written by the package of the Basis Set Exchange, as described below for ΨLab 16.0. The core-valence files are written by
+  `backend/tools/cv6z.py`, which contains no exponents. It reads the sources, checks their SHA-256 sums, and checks that
+  the EMSL core functions are the same in the copies of NWChem and Psi4, that Al–Ar equal PySCF's copy, and that the rule for the
+  diffuse functions holds exactly for all smaller sets. (The EMSL copies of cc-pCV6Z for Al–Ar have one s and one p function
+  more than the ccRepo's and are not used.)
+- Test of the core functions of B–Ne (PySCF, part of the MP2 correlation energy that involves the 1s electrons, E_h): it
+  converges smoothly.
+
+| cc-pCVXZ | T | Q | 5 | 6 |
+|---|---|---|---|---|
+| B | −0.04343 | −0.04712 | −0.04835 | −0.04885 |
+| N | −0.04912 | −0.05432 | −0.05589 | −0.05654 |
+| Ne | −0.05745 | −0.06401 | −0.06604 | −0.06688 |
+
+| Contraction (functions) | H, He | Be | B–Ne | Al–Ar |
+|---|---|---|---|---|
+| cc-pV6Z | [6s5p4d3f2g1h] (91) | [7s6p5d4f3g2h1i] (140) | [7s6p5d4f3g2h1i] (140) | [8s7p5d4f3g2h1i] (144) |
+| aug-cc-pV6Z | [7s6p5d4f3g2h] (127) | – | [8s7p6d5f4g3h2i] (189) | [9s8p6d5f4g3h2i] (193) |
+| cc-pCV6Z | as cc-pV6Z | – | [12s11p9d7f5g3h1i] (230) | [12s11p10d8f6g4h2i] (275) |
+| aug-cc-pCV6Z | as aug-cc-pV6Z | – | [13s12p10d8f6g4h2i] (279) | [13s12p11d9f7g5h3i] (324) |
+
 **ΨLab 16.0: cc-pVXZ and cc-pCVXZ** (`cc-pvdz.gbs` … `cc-pv5z.gbs`, `cc-pcvdz.gbs` … `cc-pcv5z.gbs`):
 Basis Set Exchange data version 0.12 (`pip install basis_set_exchange==0.12`), written with
 `basis_set_exchange.get_basis(<name>, elements=<Z, ...>, fmt="gaussian94", header=True)` for every
-element up to Kr the BSE defines, without the sets with i functions (cc-pV5Z of Sc–Zn): cc-pVDZ, TZ,
+element up to Kr the BSE defines, without the sets with i functions (cc-pV5Z of Sc–Zn; added in 29.0): cc-pVDZ, TZ,
 QZ H–Ar and Ca–Kr; cc-pV5Z H–Ar, Ca, Ga–Kr; cc-pCVDZ, TZ, QZ Li–Ar and Ca; cc-pCV5Z B–Ar and Ca.
 The same package writes the existing `aug-cc-pvtz.gbs` byte for byte. H and He take the cc-pVXZ functions in the
 core-valence sets, as with aug-cc-pCVXZ.
@@ -31,7 +68,7 @@ https://www.basissetexchange.org/api/basis/<name>/format/gaussian94/?elements=<Z
 ```
 
 ΨLab reads these files at run time (`backend/src/basis.cpp`); they are not edited by hand. The
-functions are used as spherical harmonics (5d, 7f, 9g, 11h), as the correlation-consistent sets are
+functions are used as spherical harmonics (5d, 7f, 9g, 11h, 13i), as the correlation-consistent sets are
 designed — except (14.0) the d shells of the 6-31G family, which are six Cartesian functions (6D),
 as Gaussian uses them (see [ΨLab 14.0](#ψlab-140-the-pople-6-31g-and-6-311g-families-and-the-def2-sets)). Contracted functions are normalised; the contraction coefficients refer to normalised
 primitives (Gaussian94 convention).
@@ -67,8 +104,8 @@ basis_set_exchange.get_basis(<name>, elements=<Z, ...>, fmt="gaussian94", header
 ```
 
 with every element the BSE defines among H-Ar and Sc-Kr: aug-cc-pVDZ, TZ and QZ for H-Ar and
-Sc-Kr, aug-cc-pV5Z for H-Ar and Ga-Kr (the 5Z sets of Sc-Zn contain i functions, l = 6, beyond
-ΨLab's integrals), aug-cc-pCVDZ, TZ and QZ for Li-Ar, aug-cc-pCV5Z for B-Ar. The BSE has no
+Sc-Kr, aug-cc-pV5Z for H-Ar and Ga-Kr (the 5Z sets of Sc-Zn contain i functions, l = 6, until 28.0 beyond
+ΨLab's integrals; added in 29.0), aug-cc-pCVDZ, TZ and QZ for Li-Ar, aug-cc-pCV5Z for B-Ar. The BSE has no
 aug-cc-pVXZ sets for K and Ca; elements beyond Kr need effective core potentials (aug-cc-pVXZ-PP),
 which ΨLab does not implement. The blocks of H, He, Li, N and O are unchanged byte for byte (checked
 when the files were written). Molecules with other elements can be read and shown, and are refused

@@ -17,9 +17,9 @@ CCSDT, CCSDTQ, CCSDTQ5, CCSDTQ56); 5 and 6 stand for all five-fold and all six-f
 
 - **The atoms H–Ar, twenty molecules** (H₂⁺, H₂, HeH⁺, H₃⁺, H₅⁺, LiH, H₂O, CH₄, NH₃, CO, N₂, NO, O₂,
   H₂CO, H₂O₂, F₂, CO₂, N₂O, NO₂, Cl₂) **and custom molecules** of H–Rn and Th–Lr, with any charge and
-  spin multiplicity, in 44 Gaussian basis sets from basissetexchange.org: the correlation-consistent
-  sets cc-pVXZ, aug-cc-pVXZ, cc-pCVXZ and aug-cc-pCVXZ (X = D, T, Q, 5; spherical Gaussians up to
-  h functions; 16.0: cc-pVXZ and cc-pCVXZ), the minimal STO-1G, STO-2G and STO-3G (15.0) and (14.0)
+  spin multiplicity, in 48 Gaussian basis sets, almost all from basissetexchange.org: the correlation-consistent
+  sets cc-pVXZ, aug-cc-pVXZ, cc-pCVXZ and aug-cc-pCVXZ (X = D, T, Q, 5, 6; spherical Gaussians up to
+  i functions; 16.0: cc-pVXZ and cc-pCVXZ; 29.0: X = 6), the minimal STO-1G, STO-2G and STO-3G (15.0) and (14.0)
   the Pople sets 6-31G … 6-31++G** (Cartesian d functions, 6D, as in Gaussian) and
   6-311G … 6-311++G(3df,3pd) and the Karlsruhe sets def2-SVP … def2-QZVPPD for every element the Basis
   Set Exchange defines them for, with the **effective core potentials** of the def2 sets beyond Kr.
@@ -135,7 +135,7 @@ same calculations run in the terminal on Linux and macOS
   singlets, UHF for open shells, ROHF for open-shell Full-CI), RHF, UHF or ROHF. For **Full-CI** (29.0) also the *State*: the lowest
   of all irreducible representations, or the lowest one of a chosen representation (the menu lists those of the molecule), and the
   *Vectors* (CSFs, or the determinants of earlier versions).
-- **Basis set** (a menu by family, 44 sets): STO-nG, 6-31G, 6-311G, the Dunning sets cc-pVXZ, aug-cc-pVXZ,
+- **Basis set** (a menu by family, 48 sets): STO-nG, 6-31G, 6-311G, the Dunning sets cc-pVXZ, aug-cc-pVXZ,
   cc-pCVXZ and aug-cc-pCVXZ, and the def2 sets.
 - **Settings of the job**:
   - job 6, the **scanned coordinate**: suggested scans of the molecule (H₂O₂ torsion 0–180°, NH₃
@@ -460,6 +460,18 @@ same calculations run in the terminal on Linux and macOS
 - **View menu** in the order of the window, with new shortcuts (see
   [Menus, files and windows](README.md#menus-files-and-windows)). The pages of Methods have
   ⌥⇧⌘1 … ⌥⇧⌘8, because macOS takes its screenshots with ⇧⌘3, ⇧⌘4 and ⇧⌘5.
+- **Sextuple-zeta basis sets**: cc-pV6Z, aug-cc-pV6Z, cc-pCV6Z and aug-cc-pCV6Z with i functions (l = 6), for H, He, B–Ne and Al–Ar
+  (cc-pV6Z also Be), and Sc–Zn in cc-pV5Z and aug-cc-pV5Z; for every method and job type. The core functions of B–Ne come from the
+  EMSL library and have not been printed in a journal; the output says so. No such sets are published for Li, Na and Mg. See
+  [Sextuple-zeta basis sets](#sextuple-zeta-basis-sets-and-mp2-energies-version-290).
+- **MP2 energies are faster and need little memory.** They are now computed from the integrals (ia|jb) alone, without iterations, for RHF,
+  UHF and ROHF: CO₂/def2-TZVP 1.0 s instead of 16 s, H₂O/cc-pV5Z, refused until 28.0 with 15.7 GB, 42 s and 229 MB. The energies
+  change by at most 2.4 · 10⁻⁹ E_h (58 cases). That is the error which the default SCF convergence leaves in both codes, because MP2 is
+  linear in the error of the orbitals; with a tightly converged SCF they agree within 3 · 10⁻¹¹ E_h. The gradients and Hessians of MP2 are computed as before.
+- **Estimates of time and memory** count two parts that were missing until 28.0: the atomic start density of the SCF, and, for MP3 and
+  higher, CI, QCI and open-shell coupled cluster, the matrix products and the memory of the integral transformation. They also no longer
+  assume that the spin-orbital engine gains a factor of four from four threads (measured: 1.05 to 1.5). Until 28.0 the announced time was up to 5 times
+  too short (H₂O MP3/cc-pVQZ: 2.4 s announced, 9.9 s needed; now 6.6 s announced).
 - **MP6, and CI, QCI and CC with all five- and six-fold excitations**: MP6, CISDTQ5, CISDTQ56, QCISDTQ5, QCISDTQ56,
   CCSDTQ5 and CCSDTQ56, for RHF, UHF and ROHF references, in every job type, with analytic gradients, Hessians and
   IR intensities. A new [string-based code](#string-based-methods-version-290) computes them; H₂O/6-31G (1.66 × 10⁶
@@ -473,7 +485,7 @@ same calculations run in the terminal on Linux and macOS
   of an estimated quarter of an hour) and needs far less memory (H₂O/6-31G CISDTQ, refused until 28.0 with 27 GB: 0.2 GB and
   2 s). The spin-orbital engine is used only where the string-based code (at least about 130 MB) does not fit into the memory
   limit.
-- **MP2–MP4, CISD, CISDT, QCISD, QCISDT and open-shell CCSD and CCSDT** use the string-based code where the spin-orbital
+- **MP3, MP4, CISD, CISDT, QCISD, QCISDT and open-shell CCSD and CCSDT, and the derivatives of MP2,** use the string-based code where the spin-orbital
   engine does not fit into the memory limit, or would need more than ten minutes per energy while the string-based code is at
   least ten times faster. Until 28.0 such energies were refused, and the derivatives were numerical or not possible. All
   other calculations are computed as before.
@@ -507,7 +519,7 @@ same calculations run in the terminal on Linux and macOS
   energy changes.
 - The two example outputs that `psilab` writes from an input of `examples/outputs` (H₂O CCSD, H₂ Full-CI) are
   recomputed with 29.0; every reported result is unchanged.
-- `psilab --help` lists all 44 basis sets; cc-pVXZ and cc-pCVXZ, available since 16.0, were missing.
+- `psilab --help` lists all basis sets; cc-pVXZ and cc-pCVXZ, available since 16.0, were missing.
 - `-psilabTab` opens every page of Methods (`analytic`, `hf`, `mp`, `ci`, `qci`, `cc`, `fci`, `orbitals`).
 - **This README** is revised: the electronic structure comes before the nuclear motion in the introduction, *Using
   the app* describes the interface of 29.0 with both kinds of calculation, the sections on `psilab`, the backend and
@@ -2319,8 +2331,8 @@ equilibrium geometry:
 
 ```text
 molecule = H2O               # H2, LiH, H2O or one of the molecules below (default HeH+)
-basis    = aug-cc-pVTZ       # one of 44 sets: STO-1G ... STO-3G, 6-31G ... 6-311++G(3df,3pd), cc-pVXZ, aug-cc-pVXZ,
-                             # cc-pCVXZ, aug-cc-pCVXZ (X = D, T, Q, 5), def2-SVP ... def2-QZVPPD
+basis    = aug-cc-pVTZ       # one of 48 sets: STO-1G ... STO-3G, 6-31G ... 6-311++G(3df,3pd), cc-pVXZ, aug-cc-pVXZ,
+                             # cc-pCVXZ, aug-cc-pCVXZ (X = D, T, Q, 5, 6), def2-SVP ... def2-QZVPPD
 R        = 0.9572 angstrom   # O-H (H2: H-H, LiH: Li-H); default 0.74144 / 1.5949 / 0.9572 Å
 angle    = 104.52            # H-O-H in degrees (H2O only)
 method   = HF                # HF, MP2 ... MP6, CISD ... CISDTQ56, QCISD ... QCISDTQ56, CCSD ... CCSDTQ56, FCI
@@ -2491,7 +2503,8 @@ Reference values (R = 1.4632 bohr, STO-3G, ζ = 2.0925 / 1.24): E_HF,total = −
 and aug-cc-pCVXZ (X = D, T, Q, 5), up to h functions (l = 5) and up to 341 basis functions (H₂O in
 aug-cc-pCV5Z), with restricted Hartree–Fock and Full-CI, in the app and in `psilab`. Later versions
 extended both to other molecules (7.0, 9.0, 15.0), basis sets (14.0–16.0) and open shells (15.0: UHF and
-ROHF, `scf_open.cpp`; 28.0: the stability analysis of the SCF solution, `scf_stability.cpp`).
+ROHF, `scf_open.cpp`; 28.0: the stability analysis of the SCF solution, `scf_stability.cpp`); 29.0: up to i functions
+([sextuple-zeta sets](#sextuple-zeta-basis-sets-and-mp2-energies-version-290)).
 
 - **Basis sets**: the Gaussian94 files in [`basis/`](basis/README.md), downloaded from the Basis
   Set Exchange and read at run time (`basis.cpp`, G94 parser with `D` exponents, SP shells, scale
@@ -2919,7 +2932,8 @@ Phys. Lett.* 321, 216 (2000); Kállay and Surján, *J. Chem. Phys.* 113, 1359 (2
   operations gives the multipliers, the one- and two-electron densities, the amplitude responses and the second-order
   terms exactly. The orbital response and the dipole derivatives are those of the [other
   methods](#analytic-derivatives-version-50).
-- **Which code runs** (`method_choice.cpp`, the same decision in the estimate and in the calculation): MP5, MP6 and the
+- **Which code runs** (`method_choice.cpp`, the same decision in the estimate and in the calculation): MP2 energies have
+  [a code of their own](#sextuple-zeta-basis-sets-and-mp2-energies-version-290); MP5, MP6 and the
   methods with quadruple and higher excitations use this code (MP5, CISDTQ, QCISDTQ and open-shell CCSDTQ fall back to the
   spin-orbital engine if only that fits into memory); closed-shell CCSDT and CCSDTQ use it for gradients and
   Hessians; the other methods of the spin-orbital engine use it where that engine needs more than the memory limit
@@ -3488,6 +3502,7 @@ backend/src/             HeH+ in STO-nG: linalg, integrals, scf, fci, report
                            so_derivatives, uhf_correlated, open_shell_correlated
                          string-based methods (29.0; MP2-MP6, CI, QCI, CC up to six-fold excitations):
                            string_vectors, string_methods; method_choice (which code computes what)
+                         mp2_energy (29.0; MP2 energies without iterations and with little memory)
                          derivatives in general: gradient, correlated_gradient, correlated_hessian, hessian
                          internal_coordinates, optimizer (RFO, BFGS, GEDIIS, transition states), frequencies
                          orbitals (orbital sets, grids, isosurfaces)
@@ -3500,8 +3515,9 @@ backend/cli/psilab*      terminal version `psilab` (text input file -> text outp
 backend/tests/           test programs (CTest), reference data in tests/data/
 backend/tools/           cc_diagrams.py and so_equations.py (generate and verify the coupled-cluster and
                          spin-orbital equations), sto_ng.py (STO-1G), basis_identity.py (built-in Gaussian sets),
+                         cv6z.py (cc-pCV6Z and aug-cc-pCV6Z from their sources; 29.0),
                          cvrqd/ (Fortran 77 -> C++ translation of the surfaces), nuclear_memory_check.py
-basis/                   Gaussian94 basis-set files from basissetexchange.org (+ README)
+basis/                   Gaussian94 basis-set files, from basissetexchange.org except cc-pCV6Z, aug-cc-pCV6Z (+ README)
 examples/                input and structure files for `psilab`; examples/outputs/: complete output files
 reference/               hartree_fock_sto3g.py, the verified Python reference (HeH+); pyscf_*.py, the PySCF
                          reference scripts; so_brute_force.py (every correlated method from its definition);
@@ -3837,9 +3853,10 @@ Versions 15.0 and 28.0 add the open shells and the methods of the spin-orbital e
   "rhf": {..., "reference","multiplicity","alphaElectrons","betaElectrons","S2","S2Exact",   // the SCF of
           "orbitalEnergiesBeta","homoBeta","lumoBeta"},                                    // any reference
   "estimate": {..., "stabilitySeconds",
-          "correlated": {"method","engine","amplitudes","determinants","memoryMB","seconds","feasible","reason"} | null},
+          "correlated": {"method","engine","amplitudes","determinants","integralPasses","memoryMB","seconds","feasible","reason"} | null},
   "correlated": {"method","label","reference","referenceEnergy","converged","iterations",   // MPn, CI, QCI, open-shell
           "stringBased",                                                                   // CC, CCSDTQ5, CCSDTQ56
+          "integralPasses",                                                                // 29.0: MP2 energies
           "terms":[{"label","value"}],
           "correlationEnergy","totalEnergy","t1Diagnostic",
           "amplitudes":[{"name","rank","count","norm"}],
@@ -3941,8 +3958,7 @@ Z-matrices, ghost and dummy atoms are refused with the line number. Every elemen
 be read; masses are those of the most abundant isotope (AME 2020 up to Kr).
 
 **Basis sets.** The eight Gaussian94 files of 9.0 (aug-cc-pVXZ, aug-cc-pCVXZ) contain every element the Basis Set Exchange defines
-among H–Ar and Sc–Kr (see [`basis/README.md`](basis/README.md)); Sc–Zn stop at aug-cc-pVQZ (their 5Z
-sets need i functions). K and Ca have no aug-cc-pVXZ sets, and beyond Kr these sets need effective core
+among H–Ar and Sc–Kr (see [`basis/README.md`](basis/README.md); the 5Z sets of Sc–Zn, which need i functions, since 29.0). K and Ca have no aug-cc-pVXZ sets, and beyond Kr these sets need effective core
 potentials (aug-cc-pVXZ-PP), which ΨLab does not have: such molecules are refused with this
 explanation, and the def2 sets (14.0) take their place, with their
 [effective core potentials](#effective-core-potentials-140), up to Rn and Lr. Open shells (15.0): any
@@ -3977,10 +3993,230 @@ use the relaxed scan for custom molecules.
 | H₂O (H, O, H) CCSD/aug-cc-pVDZ opt+freq against the built-in H₂O | energy identical to 10⁻¹⁰ Eₕ; wavenumbers within 0.1 cm⁻¹, IR intensities within 10⁻⁴ km/mol |
 | Point groups and symmetry numbers of 18 molecules (C1, Cs, C2v, C2, C3v, D3h, Td, D2h, D2d, D3d, C3h, D4h, D6h, Oh, D∞h, C∞v) | all correct |
 
+### Sextuple-zeta basis sets and MP2 energies (version 29.0)
+
+ΨLab 29.0 adds cc-pV6Z, aug-cc-pV6Z, cc-pCV6Z and aug-cc-pCV6Z, whose heavier elements have i functions (l = 6).
+
+| Set | Elements | H₂O | Source |
+|---|---|---|---|
+| cc-pV6Z | H, He, Be, B–Ne, Al–Ar | 322 functions | Basis Set Exchange |
+| aug-cc-pV6Z | H, He, B–Ne, Al–Ar | 443 | Basis Set Exchange |
+| cc-pCV6Z | (H, He,) B–Ne, Al–Ar | 412 | Al–Ar: ccRepo; B–Ne: cc-pV6Z and the core functions of the EMSL library |
+| aug-cc-pCV6Z | (H, He,) B–Ne, Al–Ar | 533 | cc-pCV6Z and the diffuse functions of aug-cc-pV6Z |
+
+- **No sextuple-zeta set is published for Li, Na and Mg**, and only cc-pV6Z for Be. ΨLab refuses these elements and names the
+  set to use instead, e.g. cc-pV5Z for LiH.
+- **The core functions of B–Ne (cc-pCV6Z) have not been printed in a journal.** The EMSL library cites them as "to be published"
+  (B–F: Wilson and Dunning; Ne: Feller). The output says so. All sources and checks: [`basis/README.md`](basis/README.md).
+- **Sc–Zn in cc-pV5Z and aug-cc-pV5Z**, which also need i functions, are available now.
+- **Integrals.** The recurrences are general in l, so only the limits of the tables changed; the integrals of all other sets are
+  the same to the last bit. Precision: the recurrences lose digits for two shells of high l on different atoms. A single integral
+  of two pairs of i shells can deviate by 10⁻⁹ (h: 6 · 10⁻¹¹, g: 2 · 10⁻¹²; found with extended precision). Energies and gradients are
+  not affected: N₂/cc-pV6Z (Hartree–Fock) agrees with PySCF within 10⁻¹² E_h and 6 · 10⁻¹¹ E_h/bohr, its MP2 energy within 2 · 10⁻¹⁰ E_h (SCF
+  converged to 10⁻⁹).
+- **MP2 energies** (`mp2_energy.cpp`). The spin-orbital engine and the string-based code keep all molecular integrals; H₂O would need
+  15.7 GB in cc-pV5Z and about 100 GB in cc-pV6Z. The MP2 energy code computes only (ia|μν) with one occupied orbital i, for as many i as fit into the memory limit, and
+  repeats the pass over the integrals for the others. The energy is E⁽²⁾ = Σ |f_ia|² / D_ia + ¼ Σ |⟨ij||ab⟩|² / D_ijab in
+  semicanonical orbitals, the same as in the other codes, for RHF, UHF and ROHF (there with the single excitations). There are no
+  iterations. The analytic gradients and Hessians of MP2 use the two other codes; where these do not fit into `fci_memory`, the derivatives
+  are numerical, from the energies.
+
+Time and memory (4 threads, 2.1 GHz x86-64, integrals recomputed in every iteration, without the stability check):
+
+| H₂O | Functions | Time | Memory | Energy |
+|---|---|---|---|---|
+| MP2/cc-pV5Z (refused until 28.0) | 201 | 42 s (Hartree–Fock 35 s) | 229 MB | −76.3958609715 E_h |
+| MP2/cc-pV6Z | 322 | 4.8 min (Hartree–Fock 3.9 min) | 900 MB | −76.4053241765 E_h |
+| CCSD/cc-pV6Z | 322 | 17 min | 2.2 GB | −76.4059725400 E_h |
+| MP2/aug-cc-pV6Z | 443 | 15 min (Hartree–Fock 13 min) | 2.0 GB | −76.4063121606 E_h |
+
+- The stability check of the SCF solution (`scf_stability = check`, the default) is estimated to take about twice as long as the
+  Hartree–Fock calculation itself in such large sets; `scf_stability = off` leaves it out.
+- Sc–Zn have long contractions: Hartree–Fock of a Zn atom takes 13 min in cc-pV5Z (cc-pVQZ: 3.4 min).
+- **Estimates** (4 threads): the announced time of these calculations is 1.2 to 1.8 times the real one for H₂O and 0.7 times for Zn/cc-pV5Z; the
+  announced memory is within 12 % for MP2 and a third too high for CCSD.
+
+**Verification** (`psilab_sextuple_tests`, and `psilab_sextuple_long_tests` with the label `long`; `reference/pyscf_sextuple_reference.py`):
+
+| Check | Result |
+|---|---|
+| Integrals with every l up to 6 against PySCF; first and second derivatives with s to i functions on three atoms against finite differences | ≤ 10⁻⁹ |
+| Values of the basis functions of N/aug-cc-pV6Z against PySCF | 7 · 10⁻¹⁶ |
+| 27 energies against PySCF with the same files: He, Be, B, N, Ne, S, Ar, Sc³⁺, Zn, H₂, BH, HF, HCl, N₂, H₂O (RHF, UHF, ROHF) | HF ≤ 5 · 10⁻¹¹ E_h, MP2 and CCSD ≤ 2 · 10⁻¹⁰ E_h |
+| Analytic gradients of BH and N₂ (HF) and H₂ (HF, CCSD) against PySCF | ≤ 5 · 10⁻¹⁰ E_h/bohr |
+| Hartree–Fock Hessians of BH and H₂ against PySCF | ≤ 3 · 10⁻¹⁰ E_h/bohr² |
+| Hartree–Fock energies from 5Z to 6Z: H, He, B–Ne and Al–Ar in cc-pVXZ and aug-cc-pVXZ, B and Ne in the core-valence sets | fall by 4 to 291 · 10⁻⁶ E_h |
+| Exact energy of H₂ at 1.4 bohr (two electrons: Full-CI = CCSD) in cc-pVQZ, cc-pV5Z, cc-pV6Z | 6.8, 2.5 and 1.3 · 10⁻⁴ E_h above it |
+| MP2 energies against the spin-orbital engine and the string-based code (nine cases, one and several passes) | 5 · 10⁻¹² E_h |
+| The files: elements, contractions, the rule for the diffuse functions, the valence functions of cc-pV6Z in cc-pCV6Z | exact |
+
+References (every DOI checked at Crossref; the abstract of Wilson and Dunning read in the original):
+
+```bibtex
+@article{Wilson_1996,
+	doi       = {10.1016/S0166-1280(96)80048-0},
+	title     = {Gaussian basis sets for use in correlated molecular calculations. {VI}. Sextuple zeta correlation consistent basis sets for boron through neon},
+	author    = {Wilson, Angela K. and van Mourik, Tanja and Dunning, Thom H.},
+	publisher = {Elsevier},
+	journal   = {Journal of Molecular Structure: THEOCHEM},
+	year      = {1996},
+	volume    = {388},
+	issue     = {},
+	pages     = {339--349},
+	url       = {https://doi.org/10.1016/S0166-1280(96)80048-0}
+}
+
+@article{Peterson_1994,
+	doi       = {10.1063/1.466884},
+	title     = {Benchmark calculations with correlated molecular wave functions. {IV}. The classical barrier height of the {H}+{H$_2$}→{H$_2$}+{H} reaction},
+	author    = {Peterson, Kirk A. and Woon, David E. and Dunning, Thom H.},
+	publisher = {AIP Publishing},
+	journal   = {The Journal of Chemical Physics},
+	year      = {1994},
+	volume    = {100},
+	issue     = {10},
+	pages     = {7410--7415},
+	url       = {https://doi.org/10.1063/1.466884}
+}
+
+@article{vanMourik_1999,
+	doi       = {10.1080/00268979909482990},
+	title     = {Benchmark calculations with correlated molecular wavefunctions. {XIII}. Potential energy curves for {He$_2$}, {Ne$_2$} and {Ar$_2$} using correlation consistent basis sets through augmented sextuple zeta},
+	author    = {van Mourik, Tanja and Wilson, Angela K. and Dunning, Thom H.},
+	publisher = {Informa UK Limited},
+	journal   = {Molecular Physics},
+	year      = {1999},
+	volume    = {96},
+	issue     = {4},
+	pages     = {529--547},
+	url       = {https://doi.org/10.1080/00268979909482990}
+}
+
+@article{vanMourik_2000,
+	doi       = {10.1002/(SICI)1097-461X(2000)76:2<205::AID-QUA10>3.0.CO;2-C},
+	title     = {Gaussian basis sets for use in correlated molecular calculations. {VIII}. Standard and augmented sextuple zeta correlation consistent basis sets for aluminum through argon},
+	author    = {van Mourik, Tanja and Dunning, Thom H.},
+	publisher = {Wiley},
+	journal   = {International Journal of Quantum Chemistry},
+	year      = {2000},
+	volume    = {76},
+	issue     = {2},
+	pages     = {205--221},
+	url       = {https://doi.org/10.1002/(SICI)1097-461X(2000)76:2<205::AID-QUA10>3.0.CO;2-C}
+}
+
+@article{Prascher_2011,
+	doi       = {10.1007/s00214-010-0764-0},
+	title     = {Gaussian basis sets for use in correlated molecular calculations. {VII}. Valence, core-valence, and scalar relativistic basis sets for {Li}, {Be}, {Na}, and {Mg}},
+	author    = {Prascher, Brian P. and Woon, David E. and Peterson, Kirk A. and Dunning, Thom H. and Wilson, Angela K.},
+	publisher = {Springer},
+	journal   = {Theoretical Chemistry Accounts},
+	year      = {2011},
+	volume    = {128},
+	issue     = {1},
+	pages     = {69--82},
+	url       = {https://doi.org/10.1007/s00214-010-0764-0}
+}
+
+@article{Hill_2010,
+	doi       = {10.1063/1.3308483},
+	title     = {Correlation consistent basis sets for molecular core-valence effects with explicitly correlated wave functions: The atoms {B}--{Ne} and {Al}--{Ar}},
+	author    = {Hill, J. Grant and Mazumder, Shivnath and Peterson, Kirk A.},
+	publisher = {AIP Publishing},
+	journal   = {The Journal of Chemical Physics},
+	year      = {2010},
+	volume    = {132},
+	issue     = {5},
+	pages     = {054108},
+	url       = {https://doi.org/10.1063/1.3308483}
+}
+
+@article{Woon_1995,
+	doi       = {10.1063/1.470645},
+	title     = {Gaussian basis sets for use in correlated molecular calculations. {V}. Core-valence basis sets for boron through neon},
+	author    = {Woon, David E. and Dunning, Thom H.},
+	publisher = {AIP Publishing},
+	journal   = {The Journal of Chemical Physics},
+	year      = {1995},
+	volume    = {103},
+	issue     = {11},
+	pages     = {4572--4585},
+	url       = {https://doi.org/10.1063/1.470645}
+}
+
+@book{Wilson_1997,
+	doi       = {},
+	author    = {Wilson, Angela K. and Dunning, Thom H.},
+	title     = {Sextuple Zeta Core-valence Correlation Consistent Basis Sets: Benchmark Calculations Near the Complete Basis Set Limit. Abstract in: Eighteenth Annual West Coast Theoretical Chemistry Conference: Book of Abstracts, April 9--11, 1997},
+	publisher = {Ernest Orlando Lawrence Berkeley National Laboratory},
+	address   = {Berkeley, California},
+	isbn      = {},
+	series    = {LBNL-40103},
+	edition   = {},
+	year      = {1997},
+	volume    = {},
+	pages     = {},
+	biburl    = {https://www.osti.gov/biblio/475603}
+}
+
+@article{Feller_1996,
+	doi       = {10.1002/(SICI)1096-987X(199610)17:13<1571::AID-JCC9>3.0.CO;2-P},
+	title     = {The role of databases in support of computational chemistry calculations},
+	author    = {Feller, David},
+	publisher = {Wiley},
+	journal   = {Journal of Computational Chemistry},
+	year      = {1996},
+	volume    = {17},
+	issue     = {13},
+	pages     = {1571--1586},
+	url       = {https://doi.org/10.1002/(SICI)1096-987X(199610)17:13<1571::AID-JCC9>3.0.CO;2-P}
+}
+
+@article{Schuchardt_2007,
+	doi       = {10.1021/ci600510j},
+	title     = {Basis Set Exchange: A Community Database for Computational Sciences},
+	author    = {Schuchardt, Karen L. and Didier, Brett T. and Elsethagen, Todd and Sun, Lisong and Gurumoorthi, Vidhya and Chase, Jared and Li, Jun and Windus, Theresa L.},
+	publisher = {American Chemical Society},
+	journal   = {Journal of Chemical Information and Modeling},
+	year      = {2007},
+	volume    = {47},
+	issue     = {3},
+	pages     = {1045--1052},
+	url       = {https://doi.org/10.1021/ci600510j}
+}
+
+@article{Pritchard_2019,
+	doi       = {10.1021/acs.jcim.9b00725},
+	title     = {New Basis Set Exchange: An Open, Up-to-Date Resource for the Molecular Sciences Community},
+	author    = {Pritchard, Benjamin P. and Altarawy, Doaa and Didier, Brett and Gibson, Tara D. and Windus, Theresa L.},
+	publisher = {American Chemical Society},
+	journal   = {Journal of Chemical Information and Modeling},
+	year      = {2019},
+	volume    = {59},
+	issue     = {11},
+	pages     = {4814--4820},
+	url       = {https://doi.org/10.1021/acs.jcim.9b00725}
+}
+
+@article{Balabanov_2005,
+	doi       = {10.1063/1.1998907},
+	title     = {Systematically convergent basis sets for transition metals. {I}. All-electron correlation consistent basis sets for the 3d elements {Sc}--{Zn}},
+	author    = {Balabanov, Nikolai B. and Peterson, Kirk A.},
+	publisher = {AIP Publishing},
+	journal   = {The Journal of Chemical Physics},
+	year      = {2005},
+	volume    = {123},
+	issue     = {6},
+	pages     = {064107},
+	url       = {https://doi.org/10.1063/1.1998907}
+}
+```
+
 ### Pople and def2 basis sets (version 14.0)
 
 ΨLab 14.0 adds 25 basis sets to the eight correlation-consistent ones; with STO-nG (15.0) and the cc-pVXZ
-and cc-pCVXZ sets (16.0) the library (`basis_set_library()` in `basis.cpp`) has 44 sets in eight families:
+and cc-pCVXZ sets (16.0) and the sextuple-zeta sets (29.0) the library (`basis_set_library()` in `basis.cpp`) has 48 sets in eight
+families:
 
 | Family | Sets | Function types | Elements (ΨLab) |
 |---|---|---|---|
@@ -3988,10 +4224,10 @@ and cc-pCVXZ sets (16.0) the library (`basis_set_library()` in `basis.cpp`) has 
 | Pople 6-31G | 6-31G, 6-31G\*, 6-31+G, 6-31+G\*, 6-31+G\*\*, 6-31++G\*, 6-31++G\*\* | Cartesian d (6D), spherical f (7F) | 6-31G, 6-31G\*: H–Kr; the diffuse sets H–Ar |
 | Pople 6-311G | 6-311G, 6-311G\*, 6-311+G, 6-311+G\*, 6-311+G\*\*, 6-311++G\*, 6-311++G\*\*, 6-311++G(2d,2p), 6-311++G(3df,3pd) | spherical (5D, 7F) | 6-311G, 6-311G\*: H–Ca, Ga–Kr, I; 6-311+G…: H–Ca; 6-311++G…: H, Li–Ca; (3df,3pd): H, Li–Ar |
 | Karlsruhe def2 | def2-SVP, def2-mTZVP, def2-mTZVPP, def2-TZVP, def2-TZVPP, def2-TZVPPD, def2-QZVP, def2-QZVPP, def2-QZVPPD | spherical (5D, 7F) | H–Rn (TZVPPD, QZVPPD: H–La, Hf–Rn; mTZVP, mTZVPP also Th–Lr), with ECPs from Rb on |
-| Dunning (16.0) | cc-pVDZ … cc-pV5Z | spherical | H–Ar, Ca–Kr (5Z: H–Ar, Ca, Ga–Kr) |
-| Dunning | aug-cc-pVDZ … aug-cc-pV5Z | spherical | H–Ar, Sc–Kr (not K, Ca) |
-| Dunning core-valence (16.0) | cc-pCVDZ … cc-pCV5Z | spherical | Li–Ar, Ca (5Z: B–Ar, Ca; H, He: cc-pVXZ) |
-| Dunning core-valence | aug-cc-pCVDZ … aug-cc-pCV5Z | spherical | Li–Ar (H, He: aug-cc-pVXZ) |
+| Dunning (16.0) | cc-pVDZ … cc-pV6Z | spherical | H–Ar, Ca–Kr (6Z: H, He, Be, B–Ne, Al–Ar) |
+| Dunning | aug-cc-pVDZ … aug-cc-pV6Z | spherical | H–Ar, Sc–Kr (not K, Ca; 6Z: H, He, B–Ne, Al–Ar) |
+| Dunning core-valence (16.0) | cc-pCVDZ … cc-pCV6Z | spherical | Li–Ar, Ca (5Z: B–Ar, Ca; 6Z: B–Ne, Al–Ar; H, He: cc-pVXZ) |
+| Dunning core-valence | aug-cc-pCVDZ … aug-cc-pCV6Z | spherical | Li–Ar (5Z: B–Ar; 6Z: B–Ne, Al–Ar; H, He: aug-cc-pVXZ) |
 
 - **Names**: any case; Gaussian's notation for the Pople polarisation functions, `6-31G(d)` =
   6-31G\*, `6-31+G(d,p)` = 6-31+G\*\*, `6-311++G(d,p)` = 6-311++G\*\*; `def2SVP` = def2-SVP. The

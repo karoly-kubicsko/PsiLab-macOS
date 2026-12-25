@@ -1,6 +1,7 @@
 #include "psilab/output.h"
 #include "psilab/molecular.h"
 #include "psilab/method_choice.h"
+#include "psilab/mp2_energy.h"
 #include "psilab/string_methods.h"
 
 #include "psilab/gradient.h"
@@ -272,6 +273,10 @@ std::string fci_report_section(const FCIResultGeneral& f, double scf_energy, con
 
 std::string cc_report_section(const CCResult& c, int level) { return cc_section_impl(c, level); }
 
+std::string mp2_energy_text(int passes) {
+    return strprintf("(not stored: from the integrals (ia|jb), %d pass%s over the two-electron integrals)", passes, passes == 1 ? "" : "es");
+}
+
 std::string so_report_section(const SOResult& r, int level) {
     std::string s;
     const std::string label = method_label(r.method, r.reference);
@@ -286,7 +291,9 @@ std::string so_report_section(const SOResult& r, int level) {
          "\n";
     s += strprintf("  %s on the %s reference; %s\n", r.converged ? "converged" : "NOT converged", r.reference.c_str(),
                 r.string_based ? "string-based code (determinants sorted by excitation level)"
-                               : "spin-orbital engine (dense spin blocks, verified equations)");
+                : r.occupied_integrals ? "from the integrals (ia|jb), without iterations"
+                                       : "spin-orbital engine (dense spin blocks, verified equations)");
+    if (r.passes > 1) s += strprintf("  %d passes over the two-electron integrals (memory limit)\n", r.passes);
     if (!r.restart_note.empty()) s += "  " + r.restart_note + "\n";  // 29.0
     s += strprintf("  reference energy (%s)        %20.10f E_h\n", r.reference.c_str(), r.reference_energy);
     double running = r.reference_energy;
@@ -306,7 +313,8 @@ std::string so_report_section(const SOResult& r, int level) {
         for (const auto& a : r.amplitudes) s += strprintf(" %s %s (|t| %.3e);", a.name.c_str(), thousands_d(a.count).c_str(), a.norm);
         s += "\n";
         if (!mp) s += strprintf("  T1 diagnostic %.6f\n", r.t1_diagnostic);
-        s += strprintf("  %d iterations, %.2f s\n", r.iterations, r.seconds);
+        s += r.occupied_integrals ? strprintf("  computed directly, no iterations; %.2f s\n", r.seconds)
+                                  : strprintf("  %d iterations, %.2f s\n", r.iterations, r.seconds);
     }
     return s;
 }
@@ -547,6 +555,37 @@ double estimate_stability_seconds(const BasisSet& basis, bool eri_stored, int th
     return with_integrals - estimate_rhf_seconds(basis, true, threads, 0);
 }
 
+namespace {
+// 29.0: two parts of the calculation that the estimates left out until 28.0.
+
+// The SCF of every element for the superposition of atomic densities: one pass over the integrals of the atom where they are
+// stored. Recomputed integrals: the density is spherical, so the screening leaves the work of about four full passes.
+double atomic_guess_seconds(const Molecule& mol, const BasisSet& basis, double memory_mb, int threads) {
+    double seconds = 0.0;
+    std::vector<int> done;
+    for (std::size_t a = 0; a < mol.atoms.size(); ++a) {
+        if (std::find(done.begin(), done.end(), mol.atoms[a].Z) != done.end()) continue;
+        done.push_back(mol.atoms[a].Z);
+        BasisSet atom;
+        for (const Shell& s : basis.shells)
+            if (s.atom == static_cast<int>(a)) {
+                atom.shells.push_back(s);
+                atom.n_functions += s.size();
+            }
+        const double mb = static_cast<double>(unique_eri_count(static_cast<std::size_t>(atom.n_functions))) * 8.0 / 1048576.0;
+        const bool stored = memory_mb > 0.0 && mb <= memory_mb;
+        seconds += estimate_rhf_seconds(atom, stored, threads, stored ? 15 : 4);
+    }
+    return seconds;
+}
+
+// The matrix products of the transformation to molecular orbitals: (rs|mu nu), then (rs|pq); UHF: three times.
+double transformation_products_seconds(int n_basis, bool uhf, int threads) {
+    const double n = n_basis, pairs = 0.5 * n * (n + 1.0);
+    return (uhf ? 3.0 : 1.0) * 4.0 * pairs * n * n * n / (2.4e9 * std::max(1, threads));
+}
+}  // namespace
+
 MolecularResult prepare_molecular(const MolecularInput& input) {
     const std::string problem = validate_molecular(input);
     if (!problem.empty()) throw std::runtime_error(problem);
@@ -644,6 +683,7 @@ MolecularResult prepare_molecular(const MolecularInput& input) {
     e.threads = resolve_threads(r.input.threads);
     e.rhf_seconds =
         estimate_rhf_seconds(r.basis, e.eri_stored, e.threads, expected_scf_iterations(r.molecule.name));
+    e.rhf_seconds += atomic_guess_seconds(r.molecule, r.basis, r.input.memory_mb, e.threads);
     e.total_seconds = e.rhf_seconds;
     // 28.0 (R-16): the stability analysis of a stable solution costs about as much as kStabilityFockBuilds SCF
     // iterations (the Davidson iterations, whose kinds share one pass over the integrals); an instability adds the
@@ -661,19 +701,27 @@ MolecularResult prepare_molecular(const MolecularInput& input) {
         c.method = method_label(r.input.method, r.reference);
         // 29.0: the spin-orbital engine or the string-based code (method_choice.h)
         const MethodChoice choice = choose_method_code(r.input.method, r.reference, ab.first, ab.second, nbf, nbf,
-                                                       static_cast<int>(r.molecule.atoms.size()), 0, r.input.fci_memory_mb);
+                                                       static_cast<int>(r.molecule.atoms.size()), 0, r.input.fci_memory_mb,
+                                                       largest_shell_pair(r.basis), e.threads);
         c.memory_bytes = choice.memory_mb * 1048576.0;
         const double transformation = 2.0 * estimate_rhf_seconds(r.basis, false, e.threads, 1);
-        if (choice.code == MethodCode::Strings) {
+        const double products = transformation_products_seconds(nbf, r.reference == "UHF", e.threads) + (r.reference == "UHF" ? 2.0 * transformation : 0.0);
+        const SOSize engine = estimate_so_method(r.input.method, on, vn);
+        if (r.input.method != "MP6") c.engine_seconds = so_method_seconds(r.input.method, engine, e.threads) + transformation + products;
+        if (choice.code == MethodCode::OccupiedIntegrals) {  // the integrals again in every pass
+            const MP2Size sz = estimate_mp2_energy(on, vn, r.reference == "RHF", nbf, largest_shell_pair(r.basis), e.threads, r.input.fci_memory_mb);
+            c.passes = sz.passes;
+            c.amplitudes = estimate_string_method(r.input.method, on, vn, r.reference == "RHF").amplitudes;
+            c.seconds = sz.seconds + sz.passes * transformation;
+        } else if (choice.code == MethodCode::Strings) {
             const StringSize sz = estimate_string_method(r.input.method, on, vn, r.reference == "RHF");
             c.strings = true;
             c.amplitudes = sz.amplitudes;
             c.determinants = sz.determinants;
-            c.seconds = sz.seconds[0] / e.threads + transformation;
+            c.seconds = sz.seconds[0] / e.threads + transformation + products;
         } else {
-            const SOSize sz = estimate_so_method(r.input.method, on, vn);
-            c.amplitudes = sz.amplitudes;
-            c.seconds = so_method_seconds(r.input.method, sz, e.threads) + transformation;
+            c.amplitudes = engine.amplitudes;
+            c.seconds = c.engine_seconds;
         }
         const std::string limit = excitation_note(r.input.method, on, vn);
         if (!limit.empty()) r.notes.push_back(limit);
@@ -685,8 +733,9 @@ MolecularResult prepare_molecular(const MolecularInput& input) {
             c.reason = strprintf("%s would need about %s of memory (limit %.1f GB): %s amplitudes%s.", c.method.c_str(),
                               estimate_memory_mb(c.memory_bytes / 1048576.0).c_str(), r.input.fci_memory_mb / 1024.0,
                               thousands_d(c.amplitudes).c_str(),
-                              c.strings ? (", vectors of " + thousands_d(c.determinants) + " determinants").c_str()
-                                        : " in dense spin blocks");
+                              c.passes    ? (" " + mp2_energy_text(c.passes)).c_str()
+                              : c.strings ? (", vectors of " + thousands_d(c.determinants) + " determinants").c_str()
+                                          : " in dense spin blocks");
         } else if (c.seconds > kMaxCCSeconds) {
             c.feasible = false;
             c.reason = strprintf("%s would take about %s; ΨLab refuses calculations above three days.", c.method.c_str(),
@@ -726,7 +775,7 @@ MolecularResult prepare_molecular(const MolecularInput& input) {
         const int nel = r.molecule.electrons();
         const double pass = estimate_rhf_seconds(r.basis, false, e.threads, 1);
         e.cc = estimate_cc(ccm, nel / 2, r.basis.n_functions, r.basis.n_functions, static_cast<double>(e.unique_eris),
-                           pass, e.threads, r.input.fci_memory_mb, r.input.memory_mb);
+                           pass, e.threads, r.input.fci_memory_mb, r.input.memory_mb, largest_shell_pair(r.basis));
         e.total_seconds += e.cc->seconds;
         const int rank = cc_max_rank(ccm);
         if (nel == 2)
@@ -910,7 +959,7 @@ std::string molecular_report(const MolecularResult& r) {
     s += strprintf("Nuclear repulsion energy  %20.10f E_h\n\n", mol.nuclear_repulsion());
 
     const BasisSet& b = r.basis;
-    s += "Basis set       " + b.name + " (" + basis_function_types(b.name) + "; basissetexchange.org, Gaussian94 format)\n";
+    s += "Basis set       " + b.name + " (" + basis_function_types(b.name) + "; " + basis_set_source(b.name) + ", Gaussian94 format)\n";
     int width = 13;  // 14.0: names up to "6-311++G(3df,3pd)"
     for (const auto& a : b.atoms) width = std::max(width, static_cast<int>(a.basis.size()));
     std::vector<std::string> seen;
@@ -955,8 +1004,9 @@ std::string molecular_report(const MolecularResult& r) {
     if (e.so)
         s += strprintf("    %s: %s amplitudes%s, about %s of memory, estimated time %s\n",
                     e.so->method.c_str(), thousands_d(e.so->amplitudes).c_str(),
-                    e.so->strings ? (", vectors of " + thousands_d(e.so->determinants) + " determinants (string-based code)").c_str()
-                                  : " (dense spin blocks)",
+                    e.so->passes    ? (" " + mp2_energy_text(e.so->passes)).c_str()
+                    : e.so->strings ? (", vectors of " + thousands_d(e.so->determinants) + " determinants (string-based code)").c_str()
+                                    : " (dense spin blocks)",
                     estimate_memory_mb(e.so->memory_bytes / 1048576.0).c_str(), human_seconds(e.total_seconds).c_str());
     for (const auto& w : r.warnings) s += "Warning: " + w + "\n";
     if (!r.refusal.empty()) s += "NOT POSSIBLE: " + r.refusal + "\n";

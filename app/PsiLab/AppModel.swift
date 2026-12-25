@@ -1422,7 +1422,8 @@ final class AppModel {
         if let c = out.correlated {
             lines.append("")
             lines.append(c.title)
-            lines.append("  converged:            \(c.converged ? "yes" : "no") (\(c.iterations) iterations)")
+            let iterated = "\(c.converged ? "yes" : "no") (\(c.iterations) iterations)"
+            lines.append("  converged:            " + (c.integralPasses == nil ? iterated : c.convergenceText))
             for t in c.terms ?? [] where (c.terms ?? []).count > 1 {
                 lines.append("  " + (t.label + ":").padding(toLength: 22, withPad: " ", startingAt: 0) + Fmt.energy10(t.value) + " E_h")
             }

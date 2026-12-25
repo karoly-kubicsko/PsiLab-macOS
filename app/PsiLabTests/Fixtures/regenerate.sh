@@ -94,6 +94,13 @@ cat > "$WORK/nh2-uccsdtq56-sto3g.in.json" <<'EOF'
 EOF
 psilab_json nh2-uccsdtq56-sto3g
 
+# 4c. 29.0: an MP2 energy with a memory limit of 100 MB
+cat > "$WORK/h2o-mp2-ccpvtz-100mb.in.json" <<'EOF'
+{"molecule":"H2O","basis":"cc-pVTZ","method":"MP2","basisDirectory":"basis","job":"energy","printLevel":2,"threads":1,
+ "fciMemoryMB":100}
+EOF
+psilab_json h2o-mp2-ccpvtz-100mb
+
 #     29.0: Full-CI in configuration state functions: NH2 (doublet, UHF natural orbitals), the lowest state of all representations
 cat > "$WORK/nh2-fci-uhf-sto3g.in.json" <<'EOF'
 {"molecule":"custom","atoms":[{"symbol":"N","x":0,"y":0,"z":0},{"symbol":"H","x":0.95,"y":0,"z":0.62},

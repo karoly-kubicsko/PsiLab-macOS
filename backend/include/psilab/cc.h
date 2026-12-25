@@ -122,9 +122,10 @@ struct CCSize {
 // Estimate for nocc occupied orbitals, nmo molecular orbitals and nbasis AO functions.
 // unique_eris: number of unique AO integrals; eri_pass_seconds: time of one pass over the
 // AO integrals (from the RHF estimate). Not feasible above memory_limit_mb or above
-// kMaxCCSeconds.
+// kMaxCCSeconds. largest_pair (29.0): functions of the largest shell pair, 169 with i functions; smaller sets count as
+// h x h, as before.
 CCSize estimate_cc(CCMethod method, int nocc, int nmo, int nbasis, double unique_eris, double eri_pass_seconds,
-                   int threads, double memory_limit_mb, double eri_memory_mb);
+                   int threads, double memory_limit_mb, double eri_memory_mb, int largest_pair = 121);
 
 // Calculations estimated to take longer than this are refused (three days).
 constexpr double kMaxCCSeconds = 3.0 * 86400.0;

@@ -1,7 +1,7 @@
 // Tests of the analytic derivatives of ΨLab 5.0 (CTest):
 //  - first and second derivatives of the overlap, kinetic, nuclear-attraction, dipole and
 //    electron-repulsion integrals against finite differences of the integrals, for a test
-//    basis with every angular momentum up to h (l = 5) on three different atoms;
+//    basis with every angular momentum up to h (l = 5), and another up to i (l = 6), on three different atoms;
 //  - the RHF gradient against finite differences of the energy (also with removed
 //    near-linear dependencies) and against PySCF;
 //  - the RHF Hessian and the dipole derivatives against finite differences of the analytic
@@ -132,14 +132,15 @@ static Matrix random_symmetric(std::size_t n, std::mt19937& rng) {
 
 // ---------------------------------------------------------------- derivative integrals
 
-static void test_derivative_integrals() {
-    std::printf("\n== Derivative integrals (test basis s ... h on O, H, Li) against finite differences\n");
+// `highest`: 5 (s ... h) or, 29.0, 6 (s ... i)
+static void test_derivative_integrals(int highest) {
+    std::printf("\n== Derivative integrals (test basis s ... %c on O, H, Li) against finite differences\n", highest == 6 ? 'i' : 'h');
     const json ref = json::parse(read_file(std::string(PSILAB_TEST_DATA_DIR) + "/integral_reference.json"));
     Molecule mol;
     BasisSet b;
     for (const auto& c : ref["cases"])
-        if (c["name"] == "test-basis-l5") b = custom_basis(c, mol);
-    CHECK(b.max_l == 5);
+        if (c["name"] == "test-basis-l" + std::to_string(highest)) b = custom_basis(c, mol);
+    CHECK(b.max_l == highest);
     const int nat = static_cast<int>(mol.atoms.size());
     const std::size_t N = static_cast<std::size_t>(b.n_functions);
     std::mt19937 rng(20261113);
@@ -460,7 +461,8 @@ int main() {
     psilab_test::print_limits();
     try {
         const auto t0 = Clock::now();
-        test_derivative_integrals();
+        test_derivative_integrals(5);
+        test_derivative_integrals(6);
         test_rhf_gradient_fd();
         test_pyscf();
         test_rhf_hessian_fd();

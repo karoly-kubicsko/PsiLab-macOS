@@ -133,7 +133,7 @@ struct GeneralSummaryView: View {
                         if let t1 = c.t1Diagnostic, t1 > 0 {
                             InfoRow("T₁ diagnostic", String(format: "%.6f", t1))
                         }
-                        InfoRow("Converged", c.converged ? "yes (\(c.iterations) iterations)" : "no")
+                        InfoRow("Converged", c.convergenceText)
                     }
                     .dataPanel()
                 }

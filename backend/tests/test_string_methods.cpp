@@ -583,8 +583,11 @@ void test_choice() {
         return choose_method_code(m, ref, na, nb, n, n, 3, derivative, limit);
     };
     // doubles and triples: the spin-orbital engine while it fits
-    check("H2O/6-31G MP2, CISD, QCISDT: spin-orbital engine",
-          choice("MP2", "RHF", 5, 5, 13, 0, 4096).code == MethodCode::SpinOrbital && choice("CISD", "RHF", 5, 5, 13, 2, 4096).code == MethodCode::SpinOrbital &&
+    check("H2O/6-31G MP2: energies from the integrals (ia|jb), derivatives with the spin-orbital engine",
+          choice("MP2", "RHF", 5, 5, 13, 0, 4096).code == MethodCode::OccupiedIntegrals &&
+              choice("MP2", "RHF", 5, 5, 13, 1, 4096).code == MethodCode::SpinOrbital && choice("MP2", "RHF", 5, 5, 13, 2, 4096).code == MethodCode::SpinOrbital);
+    check("H2O/6-31G MP3, CISD, QCISDT: spin-orbital engine",
+          choice("MP3", "RHF", 5, 5, 13, 0, 4096).code == MethodCode::SpinOrbital && choice("CISD", "RHF", 5, 5, 13, 2, 4096).code == MethodCode::SpinOrbital &&
               choice("QCISDT", "RHF", 5, 5, 13, 0, 4096).code == MethodCode::SpinOrbital);
     for (int d = 0; d < 3; ++d)
         for (const char* m : {"MP5", "CISDTQ", "QCISDTQ"}) {

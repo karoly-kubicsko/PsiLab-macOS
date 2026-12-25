@@ -99,7 +99,7 @@ static ElectronicOptions tight() {
 static void test_library() {
     std::printf("-- the basis-set library\n");
     const auto& lib = basis_set_library();
-    CHECK(lib.size() == 44 && supported_basis_sets().size() == 44);  // 15.0: with STO-1G/2G/3G, cc-pVXZ, cc-pCVXZ
+    CHECK(lib.size() == 48 && supported_basis_sets().size() == 48);  // 15.0: with STO-1G/2G/3G, cc-pVXZ, cc-pCVXZ; 29.0: 6Z
     std::vector<std::string> families;
     for (const auto& b : lib)
         if (families.empty() || families.back() != b.family) families.push_back(b.family);

@@ -13,9 +13,9 @@
 
 namespace psilab {
 
-// Highest angular momentum the integral engine supports (h functions, l = 5;
-// the tables are sized for one more).
-constexpr int kMaxAngularMomentum = 6;
+// One more than the highest angular momentum of a basis function (29.0: i functions, l = 6; until 28.0 h functions). The
+// tables of the integrals are sized for shell pairs up to 2 kMaxAngularMomentum: second derivatives raise l by two.
+constexpr int kMaxAngularMomentum = 7;
 
 // One contracted shell as written in a basis-set file (before normalisation).
 struct ShellData {
@@ -50,10 +50,11 @@ struct BasisSetInfo {
     const char* family;  // "Pople STO-nG", "Pople 6-31G", "Pople 6-311G", "Dunning cc-pVXZ", "Dunning aug-cc-pVXZ",
                          // "Dunning cc-pCVXZ", "Dunning aug-cc-pCVXZ", "Karlsruhe def2"
     bool cartesian_d;    // d shells as six Cartesian functions (6D): the 6-31G family
+    const char* source = "basissetexchange.org";  // for reports; 29.0: the core-valence 6Z sets come from elsewhere
 };
 
-// The library in display order (44 sets): STO-nG (3), the 6-31G family (7), the 6-311G family (9), cc-pVXZ (4),
-// aug-cc-pVXZ (4), cc-pCVXZ (4), aug-cc-pCVXZ (4) and def2 (9).
+// The library in display order (48 sets): STO-nG (3), the 6-31G family (7), the 6-311G family (9), cc-pVXZ (5),
+// aug-cc-pVXZ (5), cc-pCVXZ (5), aug-cc-pCVXZ (5; 29.0: X = 6) and def2 (9).
 const std::vector<BasisSetInfo>& basis_set_library();
 
 // The names of the basis sets offered by ΨLab, in display order.
@@ -74,6 +75,9 @@ std::string basis_file_name(const std::string& canonical_name);
 // The kind of functions of a basis set for reports: "Cartesian d functions (6D), spherical f
 // functions (7F)" for the 6-31G family, else "spherical harmonics (5D, 7F)".
 std::string basis_function_types(const std::string& name);
+
+// Where the functions of a basis set come from, for reports ("basissetexchange.org" also for sets built by hand).
+std::string basis_set_source(const std::string& name);
 
 // Default basis directory: $PSILAB_BASIS_DIR if set, else the compile-time default
 // (PSILAB_DEFAULT_BASIS_DIR, the repository's basis/ folder), else "basis".

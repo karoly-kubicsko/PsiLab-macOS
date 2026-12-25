@@ -122,6 +122,8 @@ struct SOResult {
     std::shared_ptr<StringMethodState> strings;  // 29.0: instead of `state` after run_string_method()
     std::string restart_note;  // 29.0: why and how the equations were solved a second time (empty: they were not)
     bool string_based = false;                   // 29.0: computed by the string-based code (string_methods.h)
+    bool occupied_integrals = false;             // 29.0: MP2 energy from the integrals (ia|jb), without iterations (mp2_energy.h)
+    int passes = 0;                              // over the two-electron integrals (mp2_energy.h)
 };
 
 // Size of a method: stored amplitudes (dense spin blocks) and memory estimate (bytes).

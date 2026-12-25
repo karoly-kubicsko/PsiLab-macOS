@@ -1,4 +1,4 @@
-// Integrals over contracted spherical-harmonic or (14.0) Cartesian Gaussian shells (l <= 5):
+// Integrals over contracted spherical-harmonic or (14.0) Cartesian Gaussian shells (l <= 6):
 //   overlap, kinetic energy, nuclear attraction (Obara-Saika recurrences) and
 //   electron repulsion (Head-Gordon-Pople: Obara-Saika vertical recurrence per
 //   primitive quartet, contraction, then horizontal recurrence and the
@@ -16,7 +16,7 @@
 
 namespace psilab {
 
-// Boys function F_m(T) for m = 0 .. mmax (mmax <= 4 * kMaxAngularMomentum + 2).
+// Boys function F_m(T) for m = 0 .. mmax (mmax <= 4 * (kMaxAngularMomentum - 1) + 2 = 26).
 // Tabulated Taylor expansion (7 terms, grid 0.05) with downward recursion for
 // T < 45, asymptotic F_0 with upward recursion above. Relative error ~1e-14.
 void boys_function(int mmax, double T, double* F);

@@ -130,7 +130,9 @@ double gradient_seconds(const MolecularResult& p, bool* analytic, std::string* h
             }
             *how = "analytic gradient (" + label + ": Lambda equations of the automatically differentiated "
                    "Lagrangian, relaxed densities, Z-vector)";
-            return 2.5 * e.total_seconds + 3.0 * e.rhf_seconds + n5 + 0.2;
+            // MP2: the amplitudes of the engine, not the faster code of the energy
+            const double energy = e.so ? e.total_seconds - e.so->seconds + e.so->engine_seconds : e.total_seconds;
+            return 2.5 * energy + 3.0 * e.rhf_seconds + n5 + 0.2;
         }
         *how = strprintf("numerical gradient (%d %s energies; the analytic gradient would need %s)",
                          numerical_energies, m.c_str(), estimate_memory_mb(choice.memory_mb).c_str());
@@ -730,8 +732,9 @@ void write_estimate(OutputWriter& w, const MolecularResult& p, const JobEstimate
                          e.cc->occupied, e.cc->virtuals, count(e.cc->amplitudes).c_str(), bytes(e.cc->memory_bytes).c_str()));
     if (e.so)
         w.line(strprintf("    %s: %s amplitudes %s, about %s", e.so->method.c_str(), count(e.so->amplitudes).c_str(),
-                         e.so->strings ? ("and vectors of " + count(e.so->determinants) + " determinants (string-based code)").c_str()
-                                       : "in dense spin blocks (spin-orbital engine)",
+                         e.so->passes    ? mp2_energy_text(e.so->passes).c_str()
+                         : e.so->strings ? ("and vectors of " + count(e.so->determinants) + " determinants (string-based code)").c_str()
+                                         : "in dense spin blocks (spin-orbital engine)",
                          bytes(e.so->memory_bytes).c_str()));
     for (const auto& n : est.notes) w.line("    " + n);
     if (est.memory_mb > 0) w.line(strprintf("    memory of the derivative steps: about %s", estimate_memory_mb(est.memory_mb).c_str()));
@@ -805,6 +808,13 @@ ElectronicCallbacks stream_callbacks(Streams& s) {
         report_progress_text(s.context + strprintf("SCF iteration %d · E = %.10f E_h", it.iteration, it.energy));
     };
     cb.cc = [&s](const CCIteration& it) {
+        if (it.iteration == 0) {  // 29.0: MP2 energies are computed without iterations
+            s.scf_done_line();
+            s.w->line(strprintf("    %s energy from the integrals (ia|jb): %.10f E_h (correlation energy %.10f E_h)",
+                                job_label(s.method, s.reference).c_str(), it.energy, it.correlation));
+            report_progress_text(s.context + strprintf("%s · E = %.10f E_h", s.method.c_str(), it.energy));
+            return;
+        }
         if (!s.cc_started) {
             s.scf_done_line();
             s.w->line();

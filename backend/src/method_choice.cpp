@@ -7,6 +7,8 @@
 #include "psilab/correlated_gradient.h"
 #include "psilab/gradient.h"
 #include "psilab/hessian.h"
+#include "psilab/mo_integrals.h"
+#include "psilab/mp2_energy.h"
 #include "psilab/string_methods.h"
 
 namespace psilab {
@@ -27,9 +29,16 @@ bool lagrangian_method(const std::string& m, const std::string& reference) {
 }
 
 MethodChoice choose_method_code(const std::string& m, const std::string& reference, int n_alpha, int n_beta, int n_mo,
-                                int n_basis, int n_atoms, int derivative, double limit_mb) {
+                                int n_basis, int n_atoms, int derivative, double limit_mb, int largest_pair, int threads) {
     const bool closed = reference.empty() || reference == "RHF";
     const int occ[2] = {n_alpha, n_beta}, vir[2] = {n_mo - n_alpha, n_mo - n_beta};
+    if (m == "MP2" && derivative == 0) {  // 29.0: always the fastest code, and the one with the least memory
+        MethodChoice c;
+        c.code = MethodCode::OccupiedIntegrals;
+        c.memory_mb = estimate_mp2_energy(occ, vir, closed, n_basis, largest_pair, threads, limit_mb).memory_bytes / 1048576.0;
+        c.fits = c.memory_mb <= limit_mb;
+        return c;
+    }
     const double none = std::numeric_limits<double>::infinity();
     double dense = none, strings = none, dense_seconds = 0.0;
     const double densities = correlated_gradient_bytes(static_cast<std::size_t>(n_mo), static_cast<std::size_t>(n_basis)) *
@@ -41,6 +50,11 @@ MethodChoice choose_method_code(const std::string& m, const std::string& referen
                 : derivative == 1 ? 1.6 * s.memory_bytes + densities
                                   : lagrangian_hessian_bytes(2.0 * s.memory_bytes, s.amplitudes, closed, n_mo, n_basis, n_atoms);
     }
+    // 29.0: the molecular integrals, which are kept beside both codes' own arrays (derivatives: contained in `densities`)
+    const double integrals = derivative == 0
+                                 ? (reference == "UHF" ? 3.0 : 1.0) * mo_transform_bytes(static_cast<std::size_t>(n_basis), static_cast<std::size_t>(n_mo))
+                                 : 0.0;
+    dense += integrals;
     const bool dense_fits = dense / 1048576.0 <= limit_mb;
     bool preferred = quadruples(m);
     if (string_method(m) && (preferred || !dense_fits || dense_seconds > kSlowDenseSeconds)) {
@@ -50,7 +64,7 @@ MethodChoice choose_method_code(const std::string& m, const std::string& referen
         // lagrangian_hessian_bytes() contains them for open shells only
         const double n = n_mo, responses = std::max(1, 3 * n_atoms - 5) + 3.0;
         const double full = closed ? 24.0 * responses * n * n * n * n : 0.0;
-        strings = derivative == 0 ? s.memory_bytes[0]
+        strings = derivative == 0 ? s.memory_bytes[0] + integrals
                   : derivative == 1 ? s.memory_bytes[1] + densities
                                     : lagrangian_hessian_bytes(s.memory_bytes[2] + full, s.amplitudes, closed, n_mo, n_basis, n_atoms);
     }
