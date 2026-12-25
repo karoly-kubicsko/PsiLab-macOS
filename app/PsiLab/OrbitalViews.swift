@@ -407,9 +407,11 @@ struct OrbitalLevelDiagram: View {
 
     private var window: (lo: Double, hi: Double) {
         let energies = orbitalSet.orbitals.compactMap { $0.energy }
-        guard let homo = orbitalSet.orbitals.last(where: { $0.occupation > 0 })?.energy,
-              let minE = energies.min(), let maxE = energies.max() else { return (-1, 1) }
-        let lumo = orbitalSet.orbitals.first(where: { $0.occupation == 0 })?.energy ?? homo + 0.5
+        // 29.0: by the energies; until 28.0 by the numbers, which is the same if the energies are in order
+        let occupied = orbitalSet.orbitals.filter { $0.occupation > 0 }.compactMap { $0.energy }
+        let empty = orbitalSet.orbitals.filter { $0.occupation == 0 }.compactMap { $0.energy }
+        guard let homo = occupied.max(), let minE = energies.min(), let maxE = energies.max() else { return (-1, 1) }
+        let lumo = empty.min() ?? homo + 0.5
         return (max(minE, homo - 1.2) - 0.05, min(maxE, lumo + 0.8) + 0.05)
     }
 
