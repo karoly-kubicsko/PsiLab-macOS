@@ -101,12 +101,13 @@ cat > "$WORK/h2o-mp2-ccpvtz-100mb.in.json" <<'EOF'
 EOF
 psilab_json h2o-mp2-ccpvtz-100mb
 
-#     29.0: the switch to the quadratically convergent SCF (CO at 2.26 angstrom, where DIIS does not converge), and EDIIS
-cat > "$WORK/co-rhf-switch-sto3g.in.json" <<'EOF'
-{"molecule":"custom","atoms":[{"symbol":"C","x":0,"y":0,"z":0},{"symbol":"O","x":0,"y":0,"z":2.26}],"charge":0,
- "multiplicity":1,"basis":"STO-3G","method":"HF","basisDirectory":"basis","job":"energy","printLevel":2,"threads":1}
+#     29.0: the switch to the quadratically convergent SCF, and EDIIS. The switch is forced after 4 iterations (scfMaxIter): the
+#     iterations of a DIIS that does not converge depend on the last bits of the arithmetic
+cat > "$WORK/h2o-rhf-switch-ccpvdz.in.json" <<'EOF'
+{"molecule":"H2O","R":1.8088,"angle":104.52,"basis":"cc-pVDZ","method":"HF","scfMaxIter":4,"basisDirectory":"basis",
+ "job":"energy","printLevel":2,"threads":1}
 EOF
-psilab_json co-rhf-switch-sto3g
+psilab_json h2o-rhf-switch-ccpvdz
 cat > "$WORK/co-rhf-ediis-sto3g.in.json" <<'EOF'
 {"molecule":"custom","atoms":[{"symbol":"C","x":0,"y":0,"z":0},{"symbol":"O","x":0,"y":0,"z":2.26}],"charge":0,
  "multiplicity":1,"basis":"STO-3G","method":"HF","scfAlgorithm":"ediis","scfFallback":"none","basisDirectory":"basis",

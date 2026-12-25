@@ -2730,7 +2730,8 @@ In the output file (OH, UHF/6-31G at 1.37 Å; `psilab` and the app show the same
 | `ediis` | 743 | 11.0 | 26.3 | 27 | 32 (22 lower, 10 higher) |
 | `qc` | 743 | 19.0 | 35.4 | – | 49 (43 lower, 6 higher) |
 
-Cases with several solutions, all of them also found with PySCF (`reference/pyscf_scf_reference.py`; iterations / Fock builds):
+Difficult cases, with the SCF converged to a gradient of 10⁻⁹ (iterations / Fock builds). Every energy is a solution that PySCF finds, too
+(`reference/pyscf_scf_reference.py`):
 
 | Case | `diis` | `ediis` | `qc` | Energy (E_h) |
 |---|---|---|---|---|
@@ -3686,7 +3687,7 @@ the orbitals:
 
 ### List of algorithms (version 29.0)
 
-Every numerical algorithm of the backend. The files are in `backend/src/`. The last column says what the code is, compared with the source:
+Every numerical algorithm of the backend. The files are in `backend/src/` (`ci_davidson.h` in `backend/include/psilab/`, `tools/` in `backend/`). The last column says what the code is, compared with the source:
 
 - **original**: the published algorithm, without a change that matters; **variant**: it differs as described;
 - **standard**: a textbook method without one particular source; **own**: developed for ΨLab.
@@ -4848,7 +4849,7 @@ Versions 15.0 and 28.0 add the open shells and the methods of the spin-orbital e
           // 29.0, only if EDIIS or QC was chosen or used ("switchToQC" and "qcFailure" only if they happened):
           "algorithm","fockBuilds","qcSteps","qcFailure",
           "switchToQC":{"iteration","reason":"stall"|"limit","startIteration","startEnergy"},
-          "scfHistory":[{...,"step":"DIIS"|"EDIIS"|"EDIIS+DIIS"|"QC, linear search"|"QC, Newton"|...,"fockBuilds"}],
+          "scfHistory":[{...,"step":"EDIIS"|"EDIIS+DIIS"|"QC, linear search"|"QC, Newton"|...,"fockBuilds"}],   // not in DIIS iterations
           "aufbau":false},                                     // 29.0, only if an empty orbital lies below an occupied one
   "estimate": {..., "stabilitySeconds","scfSwitchSeconds",      // the second one: 29.0, only with estimateOnly and if at least 10 s
           "correlated": {"method","engine","amplitudes","determinants","integralPasses","memoryMB","seconds","feasible","reason"} | null},

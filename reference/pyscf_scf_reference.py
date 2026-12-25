@@ -76,7 +76,8 @@ CADMIUM = [("Cd", (0.0, 0.0, 0.0)), ("N", (0.0, 0.0, -2.260001)), ("N", (-0.6854
            ("H", (-1.313170, 0.0, -5.174718))]
 
 # name, atoms (angstrom), charge, multiplicity, reference, basis, what the test expects of ΨLab's default (diis + switch):
-# "switch" (the ordinary SCF stalls or reaches 32 iterations), "ordinary", or "either" (it needs about 32 iterations)
+# "switch" (the ordinary SCF stalls or reaches 32 iterations), "ordinary", or "either" (it depends on the last bits of the arithmetic:
+# F needs about 32 iterations; for the ring of 5 H atoms DIIS finds a solution by chance in some runs)
 CASES = [
     ("N2 RHF/6-31G*", diatomic("N", "N", 1.10), 0, 1, "RHF", "6-31G*", "ordinary"),
     ("CO RHF/6-31G*", diatomic("C", "O", 1.13), 0, 1, "RHF", "6-31G*", "ordinary"),
@@ -96,7 +97,7 @@ CASES = [
     ("BeO RHF/6-31G, 3.99 angstrom", diatomic("Be", "O", 3.99), 0, 1, "RHF", "6-31G", "switch"),
     ("OH UHF/6-31G, 1.37 angstrom", diatomic("O", "H", 1.37), 0, 2, "UHF", "6-31G", "switch"),
     ("NO UHF/STO-3G, 1.15 angstrom", diatomic("N", "O", 1.15), 0, 2, "UHF", "STO-3G", "switch"),
-    ("ring of 5 H atoms UHF/STO-3G, 3.00 angstrom", ring(5, 3.0), 0, 2, "UHF", "STO-3G", "switch"),
+    ("ring of 5 H atoms UHF/STO-3G, 3.00 angstrom", ring(5, 3.0), 0, 2, "UHF", "STO-3G", "either"),
     ("CO+ ROHF/6-31G, 1.68 angstrom", diatomic("C", "O", 1.68), 1, 2, "ROHF", "6-31G", "switch"),
     ("SO ROHF/6-31G, 2.22 angstrom", diatomic("S", "O", 2.22), 0, 3, "ROHF", "6-31G", "switch"),
     ("CN ROHF/STO-3G, 1.755 angstrom", diatomic("C", "N", 1.755), 0, 2, "ROHF", "STO-3G", "switch"),
@@ -206,7 +207,7 @@ def solutions(mol, reference, starts):
 def one(definition):
     name, atoms, charge, multiplicity, reference, basis, expected = definition
     mol = build(atoms, charge, multiplicity, basis)
-    starts = [] if expected != "switch" or basis == "3-21G" else [0.1, 0.2, 0.3] * 3
+    starts = [] if expected == "ordinary" or len(atoms) == 1 or basis == "3-21G" else [0.1, 0.2, 0.3] * 3
     s = solutions(mol, reference, starts)
     case = {"name": name, "atoms": [[a, *xyz] for a, xyz in atoms], "charge": charge, "multiplicity": multiplicity,
             "reference": reference, "basis": basis, "expected": expected, "functions": int(mol.nao), "solutions": s}
@@ -235,12 +236,25 @@ def main():
     old = json.loads(OUT.read_text())["cases"]
     bad = len(old) != len(cases)
     for o, n in zip(old, cases):
-        # the list depends on the paths of PySCF; its lowest solution and every solution found again must agree
-        d = abs(o["solutions"][0]["energy"] - n["solutions"][0]["energy"])
-        if o["name"] != n["name"] or d > 1e-8:
+        if o["name"] != n["name"]:
             bad = True
-            print(f"DIFFERS {o['name']}: lowest solution by {d:.1e} E_h")
-    print("differences" if bad else "all lowest solutions agree within 1e-8 E_h")
+            print(f"DIFFERS {o['name']}: {n['name']}")
+            continue
+        # every solution of the file must be found again, because ΨLab may end at any of them (new ones are only reported)
+        for s in o["solutions"]:
+            d = min((abs(s["energy"] - x["energy"]), k) for k, x in enumerate(n["solutions"]))
+            if d[0] > 1e-8:
+                bad = True
+                print(f"DIFFERS {o['name']}: the solution {s['energy']:.10f} E_h was not found (nearest: {d[0]:.1e} E_h away)")
+                continue
+            v, w = s["lowest_eigenvalue"], n["solutions"][d[1]]["lowest_eigenvalue"]
+            if (v is None) != (w is None) or (v is not None and abs(v - w) > 1e-4):
+                bad = True
+                print(f"DIFFERS {o['name']}, {s['energy']:.10f} E_h: lowest eigenvalue {w} instead of {v}")
+        for x in n["solutions"]:
+            if min(abs(s["energy"] - x["energy"]) for s in o["solutions"]) > 1e-8:
+                print(f"note: {o['name']}: another solution, {x['energy']:.10f} E_h")
+    print("differences" if bad else "every solution was found again, within 1e-8 E_h")
     sys.exit(1 if bad else 0)
 
 

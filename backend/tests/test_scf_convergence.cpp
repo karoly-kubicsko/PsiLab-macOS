@@ -32,6 +32,7 @@
 #include "psilab/gto_integrals.h"
 #include "psilab/helpers.h"
 #include "psilab/hessian.h"
+#include "psilab/job.h"
 #include "psilab/molecular.h"
 #include "psilab/orbital_hessian.h"
 #include "psilab/psilab_api.h"
@@ -391,6 +392,8 @@ static void test_reference_cases() {
         const bool difficult = c["expected"] == "switch";
         std::string line = strprintf("     %-46s", name.c_str());
         std::vector<double> energies;
+        std::vector<RHFResult> results;
+        std::vector<RHFOptions> options;
         int diis_iterations = 0;
         FockSlot fock;
         for (const std::string algorithm : {"diis", "ediis", "qc"}) {
@@ -437,30 +440,55 @@ static void test_reference_cases() {
                 for (const auto& it : r.history) ediis = ediis || it.step == "EDIIS" || it.step == "EDIIS+DIIS";
                 check(ediis || r.iterations < 6, what + ": EDIIS was used");
                 // the start density without orbitals must not hold EDIIS back
-                if (!difficult && mol.atoms.size() > 1) check(r.iterations <= diis_iterations + 3, what + ": iterations " + std::to_string(r.iterations));
+                if (!difficult && mol.atoms.size() > 1) check(r.iterations <= diis_iterations + 2, what + ": iterations " + std::to_string(r.iterations));
             } else {
                 check(r.switch_iteration == 0 && r.qc_steps > 0 && r.history[1].step == "QC, start", what + ": QC from the first orbitals");
             }
             energies.push_back(r.total_energy);
             line += strprintf(" %3d /%4d %17.9f", r.iterations, r.fock_builds, r.total_energy);
+            results.push_back(r);
+            options.push_back(o);
         }
         std::printf("%s\n", line.c_str());
         // the same state: the same energy
         for (std::size_t k = 1; k < 3; ++k)
             if (std::fabs(energies[k] - energies[0]) < 1e-6) check_max(name + ": diis against " + (k == 1 ? "ediis" : "qc") + " (E_h)", std::fabs(energies[k] - energies[0]), 1e-9);
             else std::printf("     %s: %s ends in another solution (%+.6f E_h)\n", name.c_str(), k == 1 ? "ediis" : "qc", energies[k] - energies[0]);
+        // different states: the stability analysis of each. It finds a saddle point exactly where PySCF does; if both are minima, it
+        // cannot tell which one is lower.
+        if (*std::max_element(energies.begin(), energies.end()) - *std::min_element(energies.begin(), energies.end()) > 1e-6)
+            for (std::size_t k = 0; k < results.size(); ++k) {
+                const json* nearest = nullptr;
+                for (const auto& s : c["solutions"])
+                    if (std::fabs(s["energy"].get<double>() - energies[k]) < 1e-7) nearest = &s;
+                if (!nearest) continue;  // reported above
+                const bool saddle = (*nearest)["lowest_eigenvalue"].get<double>() < kStabilityThreshold;
+                const StabilityAnalysis s = analyze_scf_stability(mol, basis, results[k], options[k], fock.get());
+                double lowest = 0.0;
+                bool found = false;
+                for (const auto& e : s.eigenvalues)
+                    if (e.internal) {
+                        lowest = e.eigenvalue;
+                        found = true;
+                        check(e.converged && e.unstable == saddle, name + ", " + options[k].algorithm + ": saddle point or minimum as in PySCF");
+                    }
+                check(found, name + ", " + options[k].algorithm + ": internal eigenvalue");
+                std::printf("     %s, %s: %.9f E_h is a %s (lowest eigenvalue %.6f E_h)\n", name.c_str(), options[k].algorithm.c_str(), energies[k],
+                            saddle ? "saddle point" : "minimum", lowest);
+            }
         // integral-direct Fock builds
         if (name == "CO+ ROHF/6-31G, 1.68 angstrom" || name == "CO RHF/STO-3G, 2.26 angstrom" || name == "OH UHF/6-31G, 1.37 angstrom") {
             RHFOptions o = options_of(ref, c["multiplicity"], 2);
             o.memory_limit_mb = 0.0;
             const RHFResult r = run_scf(mol, basis, o);
-            check(r.converged && !r.eri_stored && r.switch_iteration > 0 && largest_rise(r) <= 1e-13, name + ", integral-direct");
+            check(r.converged && !r.eri_stored && r.switch_iteration > 0, name + ", integral-direct");
+            check_max(name + ", integral-direct: largest relative rise of the energy in QC", largest_rise(r), 1e-14);
             check_max(name + ", integral-direct: energy (E_h)", std::fabs(r.total_energy - energies[0]), 1e-9);
         }
     }
 }
 
-// The solutions of diis, ediis and qc differ: the stability analysis tells whether the higher one is a minimum.
+// A solution after a switch that is not the lowest one: the stability analysis warns and finds a lower one.
 static void test_stability_of_solutions() {
     // CO+ ROHF/6-31G at 1.68 angstrom: all three end at a saddle point; the analysis finds the lower solution
     const Molecule mol = molecule_of(diatomic("C", "O", 1.68), 1, "CO+");
@@ -481,9 +509,10 @@ struct Run {
     Output output;
     std::string text, error;
 };
-static Run run_text(const std::string& input, int threads = 1) {
+static Run run_text(const std::string& input, int threads = 1, int scf_max_iter = 100) {
     psilab::Settings s = parse_input_text(input);
     s.input.threads = threads;
+    s.input.scfMaxIter = scf_max_iter;
     const RunResult r = run_to_text(s);
     Run out;
     if (r.output) out.output = *r.output;
@@ -514,18 +543,29 @@ static void test_jobs() {
         jobs.push_back({ref + " opt+freq", m + "job = opt+freq\n"});
         jobs.push_back({ref + " scan", m + "job = scan\nscan = 1 2 S 2 0.05\n"});
         jobs.push_back({ref + " numerical Hessian", m + "job = freq\nhessian = numerical\n"});
+        jobs.push_back({ref + " opt", m + "job = opt\n"});
+        jobs.push_back({ref + " opt+freq+sp", m + "job = opt+freq+sp\nsp_method = MP2\nsp_basis = 6-31G\n"});
+    }
+    // transition states: NH3 (RHF) and H + H2 (UHF, ROHF)
+    const std::string h3 = "* xyz 0 2\nH 0 0 -0.95\nH 0 0 0\nH 0 0 0.95\n*\nbasis = 6-31G\nmethod = HF\n";
+    const std::string nh3 = "molecule = NH3\nbasis = STO-3G\nmethod = HF\nangle = 119\n";
+    jobs.push_back({"RHF ts", nh3 + "job = ts\n"});
+    jobs.push_back({"RHF ts+freq+sp", nh3 + "job = ts+freq+sp\nsp_method = MP2\nsp_basis = 6-31G\n"});
+    for (const std::string ref : {"UHF", "ROHF"}) {
+        jobs.push_back({ref + " ts", h3 + "reference = " + ref + "\njob = ts\n"});
+        jobs.push_back({ref + " ts+freq+sp", h3 + "reference = " + ref + "\njob = ts+freq+sp\nsp_method = MP2\nsp_basis = cc-pVDZ\n"});
     }
     jobs.push_back({"RHF energy", water() + "basis = 6-31G*\nmethod = HF\n"});
-    jobs.push_back({"opt+freq+sp", water() + "basis = STO-3G\nmethod = HF\njob = opt+freq+sp\nsp_method = MP2\nsp_basis = 6-31G\n"});
-    jobs.push_back({"ts+freq", "molecule = NH3\nbasis = STO-3G\nmethod = HF\njob = ts+freq\nangle = 119\n"});
+    jobs.push_back({"RHF ts+freq", nh3 + "job = ts+freq\n"});
     jobs.push_back({"MP2 opt+freq", water() + "basis = STO-3G\nmethod = MP2\njob = opt+freq\n"});
     jobs.push_back({"UMP2 opt+freq", amidogen() + "basis = STO-3G\nmethod = MP2\nreference = UHF\njob = opt+freq\n"});
     jobs.push_back({"CCSD opt+freq", water() + "basis = STO-3G\nmethod = CCSD\njob = opt+freq\n"});
     jobs.push_back({"ROHF Full-CI freq", amidogen() + "basis = STO-3G\nmethod = FCI\nreference = ROHF\njob = freq\n"});
     for (const Job& j : jobs) {
         double energy = 0.0, wavenumber = 0.0;
-        for (const std::string a : {"diis", "ediis", "qc"}) {
-            const Run r = run_text(j.input + "scf_algorithm = " + a + "\nscf_convergence = tight\n");
+        // switch: the ordinary SCF ends after 4 iterations, so every SCF from the start density goes through the switch to QC
+        for (const std::string a : {"diis", "ediis", "qc", "switch"}) {
+            const Run r = run_text(j.input + "scf_algorithm = " + (a == "switch" ? "diis" : a) + "\nscf_convergence = tight\n", 1, a == "switch" ? 4 : 100);
             const std::string what = j.name + ", " + a;
             check(r.error.empty() && r.output.job, what + ": " + r.error);
             if (!r.error.empty() || !r.output.job) continue;
@@ -537,7 +577,10 @@ static void test_jobs() {
                 wavenumber = w;
                 continue;
             }
-            check(contains(r.text, a == "qc" ? "QC, " : "EDIIS"), what + ": the output names the steps");
+            // the iteration table, not the echo of the input: "...  EDIIS+DIIS", "...  QC, Newton (3 Fock builds)"
+            const char* mark = a == "ediis" ? "  EDIIS+DIIS\n" : "  QC, Newton (";
+            check(contains(r.text, mark), what + ": the output names the steps");
+            if (a == "switch") check(contains(r.text, "The SCF has not converged after 4 iterations.\n    Switch to the quadratically convergent SCF (QC)"), what + ": the switch");
             check_max(what + ": final energy against diis (E_h)", std::fabs(r.output.job->final_energy - energy), 5e-9);
             if (w > 0.0) check_max(what + ": highest wavenumber against diis (cm-1)", std::fabs(w - wavenumber), 0.05);
         }
@@ -564,10 +607,36 @@ static void test_jobs() {
             const Run r = run_text("* xyz 1 2\nC 0 0 0\nO 0 0 1.68\n*\nbasis = STO-3G\nreference = ROHF\nscf_stability = off\nmethod = " + method + "\nscf_algorithm = " + a + "\nscf_convergence = tight\n");
             check(r.error.empty() && r.output.job, "CO+ " + method + ", " + a + ": " + r.error);
             if (r.output.job) e.push_back(r.output.job->final_energy);
-            if (r.output.molecular && r.output.molecular->rhf && e.size() > 1 &&
-                std::fabs(r.output.molecular->rhf->total_energy) < 1.0) e.pop_back();
         }
+        check(e.size() == 3, "CO+ " + method + ": three energies");
         if (e.size() == 3) check_max("CO+ RO" + method + "/STO-3G: diis, ediis and qc (E_h)", std::max(std::fabs(e[1] - e[0]), std::fabs(e[2] - e[0])), 1e-8);
+    }
+}
+
+// ---- cancellation inside of QC
+
+static void test_cancel() {
+    // CO at 2.26 angstrom switches to QC after 32 iterations. The calculation is cancelled during a step of QC: in the linear searches
+    // or Newton steps after the switch, and in QC from the first iteration.
+    const Molecule mol = molecule_of(diatomic("C", "O", 2.26), 0, "CO");
+    const BasisSet basis = build_basis(mol, "STO-3G", default_basis_directory());
+    for (const std::string algorithm : {"diis", "qc"}) {
+        Job job;
+        JobScope scope(&job);
+        RHFOptions o = options_of("RHF", 1);
+        o.algorithm = algorithm;
+        const int last = algorithm == "qc" ? 3 : 34;
+        int seen = 0;
+        std::string message;
+        try {
+            run_scf(mol, basis, o, [&](const RHFIteration& it) {
+                seen = it.iteration;
+                if (it.iteration == last) job.cancelled = true;
+            });
+        } catch (const Cancelled& x) {
+            message = x.what();
+        }
+        check(message == "calculation cancelled" && seen == last, algorithm + ": cancelled in QC at iteration " + std::to_string(seen) + ", " + message);
     }
 }
 
@@ -833,7 +902,7 @@ static void test_survey() {
                     t.switches_difficult, t.other, t.lower, t.higher, t.rise, t.seconds_ordinary, t.seconds_difficult);
     }
     CHECK(ordinary >= 600);
-    for (std::size_t k = 1; k < 4; ++k) check_max("survey, " + name[k] + ": largest relative rise of the energy in QC", total[k].rise, 1e-13);
+    for (std::size_t k = 1; k < 4; ++k) check_max("survey, " + name[k] + ": largest relative rise of the energy in QC", total[k].rise, 1e-14);
     CHECK(total[1].switches_ordinary == 0);
 }
 
@@ -853,7 +922,10 @@ int main(int argc, char** argv) {
                 test_reference_cases();
                 test_stability_of_solutions();
             }
-            if (group.empty() || group == "jobs") test_jobs();
+            if (group.empty() || group == "jobs") {
+                test_jobs();
+                test_cancel();
+            }
             if (group.empty() || group == "occupation") {
                 test_occupation();
                 test_watch();

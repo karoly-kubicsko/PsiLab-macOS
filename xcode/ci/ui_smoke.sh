@@ -1772,13 +1772,12 @@ shard_4() {
     dump_tab "v14-ne-mp2-ccpv6z-page-dark" ""
     print_shot "v14-ne-mp2-ccpv6z-page-dark"
     expect "v14-ne-mp2-ccpv6z-page-dark" "MP2 correlation energy" "from the integrals"
-    # 29.0: the SCF of the Cl atom with UHF/cc-pVDZ needs more than 32 iterations with DIIS: the switch to the quadratically
-    # convergent SCF; EDIIS
-    relaunch -appearanceChoice light -psilabMolecule Cl -psilabBasis cc-pVDZ -psilabMethod HF -psilabReference UHF -psilabAutoRun YES -psilabTab hf
+    # 29.0: DIIS does not converge for CO at 2.26 Å (RHF/STO-3G): the switch to the quadratically convergent SCF; EDIIS
+    relaunch -appearanceChoice light -psilabStructure $'2\nCO\nC 0 0 0\nO 0 0 2.26\n' -psilabStructureName co-stretched.xyz -psilabBasis STO-3G -psilabMethod HF -psilabAutoRun YES -psilabTab hf
     sleep 6
-    dump_tab "v15-cl-scf-switch" ""
-    print_shot "v15-cl-scf-switch"
-    expect "v15-cl-scf-switch" "quadratically convergent SCF (QC) continued" "QC, Newton"
+    dump_tab "v15-co-scf-switch" ""
+    print_shot "v15-co-scf-switch"
+    expect "v15-co-scf-switch" "quadratically convergent SCF (QC) continued" "QC, Newton" "-110.7809775"
     relaunch -appearanceChoice dark -psilabMolecule NO -psilabBasis STO-3G -psilabMethod HF -psilabReference UHF -psilabSCFAlgorithm ediis -psilabAutoRun YES -psilabTab hf
     sleep 6
     dump_tab "v16-no-ediis-dark" ""

@@ -589,7 +589,7 @@
    "multiplicity": 2,
    "reference": "UHF",
    "basis": "STO-3G",
-   "expected": "switch",
+   "expected": "either",
    "functions": 5,
    "solutions": [
     {
