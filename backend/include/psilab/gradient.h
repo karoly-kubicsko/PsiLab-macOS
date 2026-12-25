@@ -56,26 +56,32 @@ struct ElectronicOptions {
     std::string scf_algorithm = "diis";
     std::string scf_fallback = "qc";
     bool scf_keep_occupation = false;
-    // 29.0: called after every SCF of run_single_point and run_gradient; the finite differences follow the SCF of their
-    // displaced geometries with it (SCFWatch below)
-    std::function<void(const RHFResult&)> after_scf;
+    // 29.0: follows every SCF of run_single_point and run_gradient at the displaced geometries of finite differences
+    class SCFWatch* scf_watch = nullptr;
 };
 
 // 29.0: follows the SCF calculations of the displaced geometries of finite differences, which print nothing: how many
 // switched to the quadratically convergent SCF, and whether one ended in another solution than the calculation at the
-// geometry itself (the smallest singular value of the overlap of the occupied orbitals is below 0.5), which makes the
-// derivatives meaningless.
+// geometry itself, which makes the derivatives meaningless. An example is a linear molecule with one hole in a pair of pi
+// orbitals: the hole turns at a bent geometry, almost without a change of the energy.
 class SCFWatch {
 public:
+    // the smallest singular value of the overlap of the occupied orbitals below which a solution is another one. The
+    // displacements (0.005 bohr) change the orbitals of the same solution much less: above 0.9999 for ordinary molecules,
+    // 0.993 for NO2 with UHF/6-31G*, which is close to an instability.
+    static constexpr double kSameSolution = 0.98;
+
     SCFWatch(const RHFResult& reference, std::string what) : reference_(reference), what_(std::move(what)) {}
     void at(const std::string& where) { where_ = where; }  // the displacement of the next SCF
-    void check(const RHFResult& scf);
+    double overlap(const RHFResult& scf) const;            // that singular value; 1 if it cannot be computed
+    // the SCF of a displaced geometry; `repeated`: it left the solution and was repeated with DIIS alone, which kept it
+    void check(const RHFResult& scf, bool repeated = false);
     std::vector<std::string> warnings() const;  // empty if nothing of this happened
 
 private:
     const RHFResult& reference_;
     std::string what_, where_;
-    int count_ = 0, switched_ = 0, other_ = 0;
+    int count_ = 0, switched_ = 0, repeated_ = 0, other_ = 0;
     std::string first_switch_, first_other_;
 };
 

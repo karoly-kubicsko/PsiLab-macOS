@@ -156,13 +156,14 @@ private:
         }
     }
 
-    // E(n) - E(s_) without the difference of two large numbers
-    double change(const State& n) const {
+    // E(n) - E(s_), or E(n) - E(from), without the difference of two large numbers
+    double change(const State& n) const { return change(n, s_); }
+    double change(const State& n, const State& from) const {
         double e = 0.0;
         for (std::size_t q = 0; q < (closed_ ? 1u : 2u); ++q)
             for (std::size_t i = 0; i < n.P[q].rows(); ++i)
                 for (std::size_t j = 0; j < n.P[q].cols(); ++j)
-                    e += (n.P[q](i, j) - s_.P[q](i, j)) * (n.F[q](i, j) + s_.F[q](i, j));
+                    e += (n.P[q](i, j) - from.P[q](i, j)) * (n.F[q](i, j) + from.F[q](i, j));
         return closed_ ? e : 0.5 * e;
     }
 
@@ -264,9 +265,17 @@ private:
         return m < 1.0e-6;
     }
 
-    bool exchange();
+    bool exchange(bool converged);
     bool linear_search(double* change_of_energy);
+    // The step of the Newton-Raphson equations: H x = -g by conjugate gradients within the limit of the rotations.
+    struct Newton {
+        Vec x;
+        bool at_limit = false;
+        double slope = 0.0, predicted = 0.0;  // g.x and the energy change of the quadratic model
+    };
+    Newton solve();
     bool newton_step(double* change_of_energy);
+    bool relaxed_step(const Newton& step, State first, double* change_of_energy);
     double rounding() const { return 1.0e-14 * std::fabs(s_.energy + p_.nuclear_repulsion); }
 
     const QCProblem& p_;
@@ -284,8 +293,10 @@ private:
 };
 
 // Exchanges the highest occupied with the lowest empty orbital of a pair of blocks if the empty one is lower and the energy
-// falls. The pairs are tried in the order of the orbital-energy difference.
-bool OrbitalOptimiser::exchange() {
+// falls. The pairs are tried in the order of the orbital-energy difference. `converged`: a UHF singlet with equal alpha and beta
+// orbitals tries both spins first and then one of them, which lowers the energy of every UHF solution with such a pair (Bach et
+// al. 1994) but gives up the equal orbitals.
+bool OrbitalOptimiser::exchange(bool converged) {
     struct Pair {
         double difference;
         int spins;  // 0: alpha, 1: beta, 2: both (one set of orbitals, or equal alpha and beta orbitals)
@@ -306,6 +317,7 @@ bool OrbitalOptimiser::exchange() {
     auto mean = [&](std::size_t k) { return 0.5 * (a_.F(k, k) + b_.F(k, k)); };
     if (closed_ || same_spins()) {
         look(2, 0, na_, na_, nmo_, alpha);
+        if (uhf_ && converged) look(0, 0, na_, na_, nmo_, alpha);
     } else if (uhf_) {
         look(0, 0, na_, na_, nmo_, alpha);
         look(1, 0, nb_, nb_, nmo_, beta);
@@ -382,8 +394,7 @@ bool OrbitalOptimiser::linear_search(double* change_of_energy) {
     return true;
 }
 
-// A Newton-Raphson step: H x = -g by conjugate gradients within the limit of the rotations, then the energy.
-bool OrbitalOptimiser::newton_step(double* change_of_energy) {
+OrbitalOptimiser::Newton OrbitalOptimiser::solve() {
     const std::size_t n = g_.size();
     const double least = largest_ > 1.0e-2 ? 0.2 : 0.05;
     Vec M(n), x(n, 0.0), Hx(n, 0.0), r(n), z(n), p(n);
@@ -427,12 +438,60 @@ bool OrbitalOptimiser::newton_step(double* change_of_energy) {
         for (std::size_t i = 0; i < n; ++i) p[i] = z[i] + next / rz * p[i];
         rz = next;
     }
-    const double slope = dotv(g_, x), predicted = slope + 0.5 * dotv(x, Hx), noise = rounding();
+    Newton s;
+    s.at_limit = at_limit;
+    s.slope = dotv(g_, x);
+    s.predicted = s.slope + 0.5 * dotv(x, Hx);
+    s.x = std::move(x);
+    return s;
+}
+
+// A step along a flat, curved valley of the energy. Example: a linear molecule with a hole in a pair of pi orbitals, slightly bent;
+// the hole turns about the axis almost without a change of the energy, and the other orbitals must follow it. A straight step of
+// useful length raises the energy, because they do not follow. So they are relaxed by up to three Newton steps from its end `first`,
+// and the whole counts as one step if the energy is lower than at the start. Otherwise nothing is changed.
+bool OrbitalOptimiser::relaxed_step(const Newton& step, State first, double* change_of_energy) {
+    const State s = s_;
+    const OrbitalSpace a = a_, b = b_;
+    const OrbitalRotations kind = kind_;
+    const Vec g = g_, d = d_;
+    const double largest = largest_, limit = limit_;
+    accept(std::move(first));
+    for (int k = 0; k < 3; ++k) {
+        const double before = largest_;
+        const Newton relax = solve();
+        State q = rotated(relax.x, 1.0);
+        const double e = change(q, s);
+        accept(std::move(q));
+        if (e < 0.0 && e <= 0.1 * step.predicted) {
+            limit_ = step.at_limit ? std::min(2.0 * std::max(limit, max_element_abs(step.x)), 1.5) : limit;
+            *change_of_energy = e;
+            return true;
+        }
+        if (largest_ > 0.5 * before) break;
+    }
+    s_ = s;
+    a_ = a;
+    b_ = b;
+    kind_ = kind;
+    g_ = g;
+    d_ = d;
+    largest_ = largest;
+    limit_ = limit;
+    return false;
+}
+
+// A Newton-Raphson step, shortened until the energy does not rise.
+bool OrbitalOptimiser::newton_step(double* change_of_energy) {
+    const Newton step = solve();
+    const Vec& x = step.x;
+    const bool at_limit = step.at_limit;
+    const double slope = step.slope, predicted = step.predicted, noise = rounding();
     double t = 1.0;
     for (int k = 0; k < 12; ++k) {
         State q = rotated(x, t);
         const double e = change(q);
-        if (e <= noise || (std::fabs(predicted) < 100.0 * noise && e <= 100.0 * noise)) {
+        if (e <= noise) {
             const double largest = max_element_abs(x);
             if (t < 1.0) limit_ = std::max(t * largest, 1.0e-3);
             else if (predicted < -100.0 * noise && e > 0.25 * predicted) limit_ = std::max(0.5 * largest, 1.0e-3);
@@ -441,6 +500,7 @@ bool OrbitalOptimiser::newton_step(double* change_of_energy) {
             accept(std::move(q));
             return true;
         }
+        if (k == 0 && largest_ < kQCValley && relaxed_step(step, std::move(q), change_of_energy)) return true;
         const double curved = e - slope * t;
         const double shorter = curved > 0.0 ? -slope * t * t / (2.0 * curved) : 0.25 * t;
         t = std::min(std::max(shorter, 0.1 * t), 0.5 * t);
@@ -475,7 +535,7 @@ QCResult OrbitalOptimiser::run(const Matrix& a, const Matrix& b, const RHFProgre
         check_cancelled();
         if (largest_ < p_.gradient_tol && (!have_change || std::fabs(last) < p_.energy_tol)) {
             const double before = s_.energy;
-            if (exchanges < most_exchanges && r.steps < p_.max_steps && exchange()) {
+            if (exchanges < most_exchanges && r.steps < p_.max_steps && exchange(true)) {
                 ++exchanges;
                 ++r.steps;
                 record("QC, exchange of orbitals", s_.energy - before);
@@ -492,7 +552,7 @@ QCResult OrbitalOptimiser::run(const Matrix& a, const Matrix& b, const RHFProgre
         }
         if (p_.exchange_at_start && only_exchanges && exchanges < most_exchanges) {
             const double before = s_.energy;
-            if (exchange()) {
+            if (exchange(false)) {
                 ++exchanges;
                 ++r.steps;
                 record("QC, exchange of orbitals", s_.energy - before);

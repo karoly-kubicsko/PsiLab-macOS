@@ -847,7 +847,19 @@ RHFResult run_scf(const Molecule& mol, const BasisSet& basis, const RHFOptions& 
     o.max_iter = std::min(opt.max_iter, kScfOrdinaryLimit);
     o.stall_window = kScfStallWindow;
     RHFResult first = ordinary(o);
-    if (first.converged || first.start_iteration == 0) return first;
+    if (first.converged) return first;
+    if (first.start_iteration == 0) {
+        // a limit of one iteration from the superposition of atomic densities, which has no orbitals: QC starts from the orbitals
+        // that this iteration gives, and lists them
+        RHFResult r = run_quadratic(mol, basis, opt, ref, first, columns(first.C, 0, static_cast<std::size_t>(first.n_alpha)),
+                                    ref == "UHF" ? columns(first.Cb, 0, static_cast<std::size_t>(first.n_beta)) : Matrix(), false,
+                                    "    The SCF has not converged after 1 iteration.\n    Switch to the quadratically convergent SCF (QC) from "
+                                    "the orbitals of this iteration.\n", progress, s, shared);
+        r.switch_iteration = r.start_iteration = first.iterations;
+        r.switch_reason = "limit";
+        r.start_energy = r.history[static_cast<std::size_t>(first.iterations)].energy;
+        return r;
+    }
     const bool stalled = first.stalled;
     const bool lowest = first.start_iteration != first.iterations;
     const std::string note =
@@ -889,9 +901,9 @@ std::vector<std::string> scf_warnings(const RHFResult& r) {
 std::string scf_algorithm_note(const RHFResult& r) {
     std::string t;
     if (r.switch_iteration)
-        t += strprintf("    %s %s %d iterations; switch to the quadratically convergent SCF (QC): %s in %d steps (%d Fock builds)\n",
+        t += strprintf("    %s %s %d iteration%s; switch to the quadratically convergent SCF (QC): %s in %d steps (%d Fock builds)\n",
                        algorithm_name(r.algorithm), r.switch_reason == "stall" ? "stalled after" : "did not converge in",
-                       r.switch_iteration, r.converged ? "converged" : "NOT converged", r.qc_steps,
+                       r.switch_iteration, r.switch_iteration == 1 ? "" : "s", r.converged ? "converged" : "NOT converged", r.qc_steps,
                        r.fock_builds - r.switch_iteration);
     else if (r.algorithm == "qc" || r.qc_steps || !r.qc_failure.empty())
         t += strprintf("    quadratically convergent SCF (QC): %d steps, %d Fock builds\n", r.qc_steps, r.fock_builds);

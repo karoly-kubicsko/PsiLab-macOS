@@ -28,6 +28,7 @@ namespace psilab {
 
 constexpr int kQCMaxSteps = 100;
 constexpr double kQCFar = 0.1;  // largest orbital-gradient element (as printed) above which the linear searches are used
+constexpr double kQCValley = 1.0e-3;  // below it a Newton step that raises the energy is first relaxed before it is shortened
 
 struct QCProblem {
     std::string reference = "RHF";

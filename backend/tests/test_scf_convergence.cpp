@@ -679,6 +679,42 @@ static void test_occupation() {
     check(scan.error.empty(), "AlO scan: " + scan.error);
 }
 
+// UHF has no solution with an empty orbital below an occupied one of the same spin (Bach et al. 1994): Li+ and F- at a distance of
+// 60 angstrom, from the orbitals of the ions. RHF keeps this solution, although the empty Li 2s orbital lies below the occupied F 2p
+// orbitals, because both electrons on Li are higher in energy; in UHF one electron moves, which gives the atoms.
+static void test_unrestricted_occupation() {
+    auto one = [](const char* a, int charge, int multiplicity, const std::string& ref) {
+        const Molecule m = molecule_of({{a, {0, 0, 0}}}, charge, a);
+        return run_scf(m, build_basis(m, "6-31G", default_basis_directory()), options_of(ref, multiplicity));
+    };
+    const RHFResult li = one("Li", 1, 1, "RHF"), f = one("F", -1, 1, "RHF");
+    // the occupied orbitals of both ions: 1s of Li+, 1s, 2s and 2p of F-
+    const std::size_t n1 = li.C.rows(), n2 = f.C.rows();
+    Matrix ions(n1 + n2, 6);
+    for (std::size_t m = 0; m < n1; ++m) ions(m, 0) = li.C(m, 0);
+    for (std::size_t m = 0; m < n2; ++m)
+        for (std::size_t k = 0; k < 5; ++k) ions(n1 + m, k + 1) = f.C(m, k);
+    const Molecule mol = molecule_of(diatomic("Li", "F", 60.0), 0, "LiF");
+    const BasisSet basis = build_basis(mol, "6-31G", default_basis_directory());
+    std::array<RHFResult, 2> r;
+    for (int k = 0; k < 2; ++k) {
+        RHFOptions o = options_of(k == 0 ? "RHF" : "UHF", 1);
+        o.algorithm = "qc";
+        o.guess_orbitals = &ions;
+        r[static_cast<std::size_t>(k)] = run_scf(mol, basis, o);
+    }
+    std::printf("     Li+ F- at 60 angstrom: RHF %.9f E_h (%s order), UHF %.9f E_h (%s order), <S^2> %.4f\n", r[0].total_energy,
+                r[0].aufbau ? "usual" : "not the usual", r[1].total_energy, r[1].aufbau ? "usual" : "not the usual", r[1].s2);
+    CHECK(r[0].converged && r[1].converged);
+    CHECK(!r[0].aufbau && scf_warnings(r[0]).size() == 1);
+    CHECK(r[1].aufbau && scf_warnings(r[1]).empty() && std::fabs(r[1].s2 - 1.0) < 0.01);
+    CHECK(largest_rise(r[1]) <= 1e-14);
+    check_max("Li+ F- at 60 angstrom, RHF: energy against the ions (E_h)",
+              std::fabs(r[0].total_energy - li.total_energy - f.total_energy + codata2018::kBohrRadiusInAngstrom / 60.0), 1e-6);
+    check_max("LiF at 60 angstrom, UHF: energy against the atoms (E_h)",
+              std::fabs(r[1].total_energy - one("Li", 0, 2, "UHF").total_energy - one("F", 0, 2, "UHF").total_energy), 1e-6);
+}
+
 // ---- finite differences that end in another solution
 
 static void test_watch() {
@@ -707,6 +743,10 @@ static void test_watch() {
         CHECK(contains(w[0], "1 of the 2 SCF calculations switched to the quadratically convergent SCF (the first: displacement 2 after 32 iterations"));
         CHECK(contains(w[1], "1 of the 2 SCF calculations ended in another solution") && contains(w[1], "displacement 2, overlap 0.00"));
     }
+    // a solution that switched and was repeated with DIIS alone
+    SCFWatch again(a, "Numerical Hessian");
+    again.check(a, true);
+    CHECK(again.warnings().size() == 1 && contains(again.warnings()[0], "1 of the 1 SCF calculations were repeated with DIIS alone"));
     // an ordinary numerical Hessian and gradient give no such warning
     ElectronicOptions e;
     e.threads = 1;
@@ -716,6 +756,62 @@ static void test_watch() {
     ho.force_numerical = true;
     CHECK(run_hessian(mol, basis, "RHF", e, ho).scf_warnings.empty());
     CHECK(run_gradient(mol, basis, "RHF", e, nullptr, ElectronicCallbacks(), true).point.warnings.empty());
+}
+
+// ---- a linear molecule with a hole in a pair of pi orbitals
+
+// CO2+, slightly bent: the hole turns about the axis with a change of the energy of only 4e-7 E_h, and the other orbitals must
+// follow it. QC converges along this flat, curved valley, to a lower energy than DIIS, which stops at a saddle point. The numerical
+// Hessian of the linear molecule stays in the solution of the linear geometry.
+static void test_flat_valley() {
+    auto at = [](double bend) { return molecule_of({{"O", {0, 0, -1.18}}, {"C", {0, bend, 0}}, {"O", {0, 0, 1.18}}}, 1, "CO2+"); };
+    const Molecule linear = at(0.0), bent_molecule = at(0.00265);
+    const BasisSet b0 = build_basis(linear, "STO-3G", default_basis_directory()), b1 = build_basis(bent_molecule, "STO-3G", default_basis_directory());
+    for (const std::string ref : {"UHF", "ROHF"}) {
+        RHFOptions o = options_of(ref, 2);
+        o.gradient_tol = 1.0e-9;
+        const RHFResult r0 = run_scf(linear, b0, o);
+        o.guess_orbitals = &r0.C;
+        if (ref == "UHF") o.guess_orbitals_b = &r0.Cb;
+        RHFOptions alone = o;
+        alone.fallback = "none";
+        const RHFResult n = run_scf(bent_molecule, b1, alone);
+        for (const std::string algorithm : {"diis", "ediis", "qc"}) {
+            RHFOptions a = o;
+            a.algorithm = algorithm;
+            const RHFResult r = run_scf(bent_molecule, b1, a);
+            const std::string what = "CO2+ bent, " + ref + ", " + algorithm;
+            check(r.converged && r.qc_steps > 0 && r.qc_steps <= 50, what + ": converged in " + std::to_string(r.qc_steps) + " steps of QC " + r.qc_failure);
+            check(n.converged && r.total_energy < n.total_energy - 1.0e-7, what + strprintf(": %.10f E_h, DIIS alone %.10f E_h", r.total_energy, n.total_energy));
+            check_max(what + ": largest relative rise of the energy in QC", largest_rise(r), 1e-14);
+        }
+        ElectronicOptions e;
+        e.threads = 1;
+        e.reference = ref;
+        e.multiplicity = 2;
+        HessianOptions numerical;
+        numerical.force_numerical = true;
+        ElectronicOptions diis = e;
+        diis.scf_fallback = "none";
+        const HessianResult x = run_hessian(linear, b0, "RHF", e, HessianOptions()), y = run_hessian(linear, b0, "RHF", e, numerical),
+                            z = run_hessian(linear, b0, "RHF", diis, numerical);
+        double d = 0.0, same = 0.0, largest = 0.0;
+        for (std::size_t i = 0; i < 9; ++i)
+            for (std::size_t j = 0; j < 9; ++j) {
+                d = std::max(d, std::fabs(x.hessian(i, j) - y.hessian(i, j)));
+                same = std::max(same, std::fabs(z.hessian(i, j) - y.hessian(i, j)));
+                largest = std::max(largest, std::fabs(x.hessian(i, j)));
+            }
+        check(x.analytic && !y.analytic && !z.analytic, "CO2+ " + ref + ": analytic and numerical Hessian");
+        check_max("CO2+ " + ref + ": numerical Hessian against that of DIIS alone (E_h/bohr^2)", same, 1e-6);
+        check_max("CO2+ " + ref + ": numerical against analytic Hessian, relative", d / largest, 1e-2);  // the error of the step
+        bool repeated = false, other = false;
+        for (const auto& w : y.scf_warnings) {
+            repeated = repeated || contains(w, "were repeated with DIIS alone");
+            other = other || contains(w, "ended in another solution");
+        }
+        check(repeated && !other, "CO2+ " + ref + ": the displaced geometries stay in the solution");
+    }
 }
 
 // ---- settings and messages
@@ -757,9 +853,14 @@ static void test_settings() {
               std::max(std::fabs(d["rhf"]["totalEnergy"].get<double>() - e["rhf"]["totalEnergy"].get<double>()),
                        std::fabs(d["rhf"]["totalEnergy"].get<double>() - q["rhf"]["totalEnergy"].get<double>())), 1e-9);
     // scfMaxIter: with the switch the ordinary SCF ends after min(32, scfMaxIter) iterations
-    for (int most : {4, 32, 50, 1000}) {
+    for (int most : {1, 4, 32, 50, 1000}) {
         const json m = with({{"scfMaxIter", most}});
         CHECK(m["rhf"]["converged"] == true && m["rhf"]["switchToQC"]["iteration"] == std::min(32, most));
+        if (most == 1) {  // from the superposition of atomic densities QC starts from the orbitals of this iteration and lists them
+            CHECK(m["rhf"]["scfHistory"][1]["step"] == "QC, start" && m["rhf"]["switchToQC"]["startEnergy"] == m["rhf"]["scfHistory"][1]["totalEnergy"]);
+            CHECK(contains(m["output"], "The SCF has not converged after 1 iteration.\n    Switch to the quadratically convergent SCF (QC) from the orbitals of this iteration."));
+            CHECK(contains(m["output"], "DIIS did not converge in 1 iteration; switch"));
+        }
         if (most > 200) continue;
         const json alone = with({{"scfMaxIter", most}, {"scfFallback", "none"}});
         CHECK(alone["rhf"]["converged"] == false && alone["rhf"]["iterations"] == most);
@@ -928,7 +1029,9 @@ int main(int argc, char** argv) {
             }
             if (group.empty() || group == "occupation") {
                 test_occupation();
+                test_unrestricted_occupation();
                 test_watch();
+                test_flat_valley();
             }
             if (group.empty() || group == "settings") test_settings();
         }

@@ -2698,7 +2698,7 @@ H takes the aug-cc-pVXZ functions)
 - **QC** follows Gaussian's description of SCF=QC. Gradient above 0.1: linear searches along the gradient divided by the
   orbital-energy differences. Below: Newton–Raphson steps with a limited rotation, solved with conjugate gradients. A step that raises the energy
   is shortened. At the start after a switch, and at the end, an occupied orbital above an empty one is exchanged with it if this
-  lowers the energy. At most 100 steps. Two differences: Gaussian changes to Newton steps at 0.01, and it has no QC for ROHF.
+  lowers the energy. In UHF this always works (Bach 1994), so no UHF solution keeps such an order; RHF and ROHF can, and a warning appears. At most 100 steps. Two differences: Gaussian changes to Newton steps at 0.01, and it has no QC for ROHF.
 - **Which solution?** A difficult case has several SCF solutions, and no algorithm finds the lowest one with certainty. The stability
   analysis warns if the solution is a saddle point; it cannot tell which of two minima is lower.
 

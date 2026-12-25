@@ -431,7 +431,7 @@ nonisolated struct PsiLabRHF: Codable, Sendable, Equatable {
         let steps = qcSteps.map { "\($0) step\($0 == 1 ? "" : "s")" } ?? "no steps"
         let end = converged ? "converged in \(steps)" : "did not converge either (\(qcFailure ?? "no reason given"))"
         if let s = switchToQC {
-            let why = s.reason == "stall" ? "stalled after \(s.iteration) iterations" : "did not converge in \(s.iteration) iterations"
+            let why = (s.reason == "stall" ? "stalled after " : "did not converge in ") + "\(s.iteration) iteration" + (s.iteration == 1 ? "" : "s")
             return "\(name) \(why); the quadratically convergent SCF (QC) continued from iteration \(s.startIteration) and \(end)"
         }
         if algorithm == "qc" || qcSteps != nil || qcFailure != nil {

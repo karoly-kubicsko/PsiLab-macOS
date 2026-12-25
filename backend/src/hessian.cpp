@@ -778,7 +778,7 @@ HessianResult run_hessian(const Molecule& mol, const BasisSet& basis, const std:
     // 29.0: the SCF at the displaced geometries
     SCFWatch watch(ref.point.rhf, "Numerical Hessian");
     eod.scf_keep_occupation = !ref.point.rhf.aufbau;
-    eod.after_scf = [&watch](const RHFResult& scf) { watch.check(scf); };
+    eod.scf_watch = &watch;
     const DisplacementProgress progress = [&](int i, int n, const std::string& what) {
         watch.at(what);
         if (shown) shown(i, n, what);

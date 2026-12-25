@@ -29,10 +29,14 @@ import argparse
 import json
 import math
 import multiprocessing
+import os
 import pathlib
 import sys
 
-import numpy
+# four processes (compute) with one thread each: faster than threads for these small molecules
+os.environ["OMP_NUM_THREADS"] = os.environ["OPENBLAS_NUM_THREADS"] = "1"
+
+import numpy  # noqa: E402
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import pyscf_rhf_reference as rr  # noqa: E402
