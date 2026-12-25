@@ -248,7 +248,16 @@ int main() {
             for (const std::string mode : {"", "scf_stability = follow\n"}) {
                 const std::string what = "OH UHF/6-31G at 1.37 angstrom from the SAD guess, " + std::to_string(threads) +
                                          " threads" + (mode.empty() ? "" : ", follow");
-                const Run r = run_text(oh["input"].get<std::string>() + mode, threads);
+                Run r = run_text(oh["input"].get<std::string>() + mode, threads);
+                // 29.0: the oscillation depends on the last bits (threads, matrix library), and in about 3 of 1000 runs DIIS
+                // converges by chance after 94 to 100 iterations, to the same solution (macOS, 4 threads: 98). Such a run must
+                // give the right energy, and it is repeated: the second attempt is required for every number of threads.
+                for (int again = 0; again < 5 && r.output.molecular && r.output.molecular->rhf && !r.output.molecular->rhf->restarted; ++again) {
+                    const psilab::RHFResult& h = *r.output.molecular->rhf;
+                    CHECK(r.error.empty() && h.converged && h.iterations <= 100 && !contains(r.text, "second attempt"));
+                    check_max(what + ": DIIS converged by chance, energy (E_h) vs PySCF", std::fabs(h.total_energy - e_oh), 1e-8);
+                    r = run_text(oh["input"].get<std::string>() + mode, threads);
+                }
                 CHECK(r.error.empty());
                 if (!r.output.molecular || !r.output.molecular->rhf || !r.output.molecular->stability) {
                     CHECK(false);
