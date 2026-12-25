@@ -466,7 +466,8 @@ same calculations run in the terminal on Linux and macOS
   [Sextuple-zeta basis sets](#sextuple-zeta-basis-sets-and-mp2-energies-version-290).
 - **MP2 energies are faster and need little memory.** They are now computed from the integrals (ia|jb) alone, without iterations, for RHF,
   UHF and ROHF: CO₂/def2-TZVP 1.0 s instead of 16 s, H₂O/cc-pV5Z, refused until 28.0 with 15.7 GB, 42 s and 229 MB. The energies
-  change by less than 10⁻⁹ E_h (14 molecules; 3 · 10⁻¹¹ E_h with a tightly converged SCF). The gradients and Hessians of MP2 are computed as before.
+  change by at most 2.4 · 10⁻⁹ E_h (58 cases). That is the error which the default SCF convergence leaves in both codes, because MP2 is
+  linear in the error of the orbitals; with a tightly converged SCF they agree within 3 · 10⁻¹¹ E_h. The gradients and Hessians of MP2 are computed as before.
 - **Estimates of time and memory** count two parts that were missing until 28.0: the atomic start density of the SCF, and, for MP3 and
   higher, CI, QCI and open-shell coupled cluster, the matrix products and the memory of the integral transformation. They also no longer
   assume that the spin-orbital engine gains a factor of four from four threads (measured: 1.05 to 1.5). Until 28.0 the announced time was up to 5 times

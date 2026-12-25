@@ -8,7 +8,8 @@
 // The energies are those of the other two codes (so_methods.h: H0 = f_oo + f_vv of each spin):
 //   E(2) = sum_ia |f_ia|^2 / D_ia + 1/4 sum_ijab |<ij||ab>|^2 / D_ijab,  D = sum of occupied - sum of virtual energies,
 // in semicanonical orbitals, which diagonalise f_oo and f_vv. The first term vanishes for RHF and UHF; with ROHF orbitals it
-// is the contribution of the single excitations (ROMP2).
+// is the contribution of the single excitations (ROMP2). The energy is linear in the remaining error of the orbitals: the default
+// convergence of the SCF (1e-7) leaves 1e-10 to 2e-9 E_h, in this code as in the other two.
 #pragma once
 
 #include "psilab/basis.h"
