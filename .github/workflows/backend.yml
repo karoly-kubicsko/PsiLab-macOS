@@ -287,13 +287,13 @@ jobs:
           if ./build/psilab kh.inp > kh.out 2>&1; then echo "cc-pCVDZ for K must be refused"; exit 1; fi
           grep -q "Li–Ar and Ca" kh.out
 
-      - name: Terminal version, 29.0 (sextuple-zeta basis sets, MP2 with little memory)
+      - name: Terminal version, 29.0 (sextuple-zeta basis sets, MP2 energies)
         run: |
           python3 backend/tools/basis_identity.py && git diff --exit-code app/PsiLab/BasisIdentity.swift
           printf 'molecule = Ne\nbasis = cc-pV6Z\nmethod = MP2\nfci_memory = 1 GB\n' > ne-v6z.inp
           ./build/psilab ne-v6z.inp > ne-v6z.out
           grep -q "140 basis functions" ne-v6z.out
-          grep -q "with little memory" ne-v6z.out
+          grep -q "from the integrals (ia|jb), without iterations" ne-v6z.out
           grep -q -- "-128.5470611" ne-v6z.out
           printf 'molecule = H2O\nbasis = aug-cc-pCV6Z\nmethod = HF\n' > h2o-acv6z.inp
           ./build/psilab --estimate h2o-acv6z.inp > h2o-acv6z.out

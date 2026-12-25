@@ -317,10 +317,12 @@ final class Version29Tests: XCTestCase {
         XCTAssertGreaterThan(try XCTUnwrap(e.determinants), 0)
         XCTAssertGreaterThan(e.memoryMB, 0)
         XCTAssertTrue(e.feasible)
-        // the estimate of the spin-orbital engine has no determinants
+        // MP2 energies have neither determinants nor iterations
         let mp2 = try XCTUnwrap(try Fixtures.output("o2-ump2-sto3g.json").estimate?.correlated)
         XCTAssertEqual(mp2.method, "UMP2")
         XCTAssertNil(mp2.determinants)
+        XCTAssertEqual(mp2.integralPasses, 1)
+        XCTAssertEqual(mp2.engine, "integrals (ia|jb)")
     }
 
     /// Open shell; the page of coupled cluster shows it as one energy, not as a (T) method.
@@ -362,8 +364,8 @@ final class Version29Tests: XCTestCase {
         XCTAssertNotEqual(BasisIdentity.groups["cc-pCV6Z"]?["O"], BasisIdentity.groups["cc-pV6Z"]?["O"])
     }
 
-    /// 29.0: MP2 with little memory
-    func testMP2WithLittleMemory() throws {
+    /// 29.0: an MP2 energy, computed without iterations, with a memory limit of 100 MB
+    func testMP2Energy() throws {
         let out = try Fixtures.output("h2o-mp2-ccpvtz-100mb.json")
         XCTAssertEqual(out.basis?.functions, 58)
         let c = try XCTUnwrap(out.correlated)

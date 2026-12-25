@@ -81,7 +81,7 @@ struct CorrelatedResultPage: View {
                     SectionTitle(c.page == .configurationInteraction ? "CI coefficients" : "Amplitudes")
                     amplitudeTable(amplitudes)
                 }
-                // 29.0: MP2 with little memory has no iterations: the first-order amplitudes follow directly
+                // 29.0: MP2 energies have no iterations: the first-order amplitudes follow directly
                 if let history = c.history, !history.isEmpty, c.integralPasses == nil {
                     SectionTitle("Iterations")
                     convergenceChart(history)
@@ -115,7 +115,7 @@ struct CorrelatedResultPage: View {
                 InfoRow("T₁ diagnostic", String(format: "%.6f", t1))
             }
             if let passes = c.integralPasses {
-                InfoRow("Computation", "from the integrals (ia|jb) alone, with little memory (\(passes) \(passes == 1 ? "pass" : "passes") over the integrals)")
+                InfoRow("Computation", "from the integrals (ia|jb), \(passes) \(passes == 1 ? "pass" : "passes") over the two-electron integrals")
             }
         }
         .dataPanel()

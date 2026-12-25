@@ -1762,7 +1762,7 @@ shard_4() {
     dump_tab "v12-h2o-ccsdtq5-page-dark" ""
     print_shot "v12-h2o-ccsdtq5-page-dark"
     expect "v12-h2o-ccsdtq5-page-dark" "CCSDTQ5 correlation energy" "quintuple"
-    # 29.0: a sextuple-zeta set (i functions) and the MP2 code with little memory; Ne has the core functions of the EMSL library
+    # 29.0: a sextuple-zeta set (i functions) and an MP2 energy with it; Ne has the core functions of the EMSL library
     relaunch -appearanceChoice light -psilabMolecule Ne -psilabBasis cc-pCV6Z -psilabMethod HF
     dump_tab "v13-ne-ccpcv6z-estimate" ""
     print_shot "v13-ne-ccpcv6z-estimate"
@@ -1771,7 +1771,7 @@ shard_4() {
     sleep 25
     dump_tab "v14-ne-mp2-ccpv6z-page-dark" ""
     print_shot "v14-ne-mp2-ccpv6z-page-dark"
-    expect "v14-ne-mp2-ccpv6z-page-dark" "MP2 correlation energy" "with little memory"
+    expect "v14-ne-mp2-ccpv6z-page-dark" "MP2 correlation energy" "from the integrals"
     # 29.0: the View menu
     osascript -e 'tell application "System Events" to tell process "ΨLab" to click menu bar item "View" of menu bar 1' > /dev/null 2>&1 || true
     sleep 2

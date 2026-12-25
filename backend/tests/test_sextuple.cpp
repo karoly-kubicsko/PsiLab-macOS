@@ -1,10 +1,10 @@
-// Tests of the sextuple-zeta basis sets and of the MP2 energies with little memory (ΨLab 29.0, CTest):
+// Tests of the sextuple-zeta basis sets and of the MP2 energy code (ΨLab 29.0, CTest):
 //  - the files: cc-pV6Z, aug-cc-pV6Z, cc-pCV6Z and aug-cc-pCV6Z (elements, contractions, numbers of functions, the rule
 //    for the diffuse functions, H and He in the core-valence sets), Sc-Zn in the 5Z sets; sources, notes and refusals;
 //  - energies (HF, MP2, CCSD; RHF, UHF, ROHF), gradients, Hessians and basis-function values with i functions against
 //    PySCF (backend/tests/data/sextuple_reference.json from reference/pyscf_sextuple_reference.py);
 //  - Hartree-Fock energies fall from 5Z to 6Z;
-//  - MP2 with little memory (mp2_energy.h) against the other two codes, in one and in several passes over the integrals;
+//  - MP2 energies (mp2_energy.h) against the two other codes, in one and in several passes over the integrals;
 //  - jobs with 6Z sets, time and memory estimates.
 // "psilab_sextuple_tests long" runs the larger cases (CTest label long); by hand, "psilab_sextuple_tests long Zn" only those whose
 // key in the reference file contains "Zn" ("series", "jobs": these groups).
@@ -27,11 +27,14 @@
 #include "psilab/helpers.h"
 #include "psilab/hessian.h"
 #include "psilab/method_choice.h"
+#include "psilab/mo_integrals.h"
 #include "psilab/molecule.h"
 #include "psilab/mp2_energy.h"
 #include "psilab/orbitals.h"
 #include "psilab/psilab_api.h"
 #include "psilab/rhf.h"
+#include "psilab/so_methods.h"
+#include "psilab/string_methods.h"
 #include "nlohmann/json.hpp"
 
 using nlohmann::json;
@@ -389,8 +392,33 @@ static void test_series(const json& cases, bool long_cases) {
 
 // ---------------------------------------------------------------------------------------------
 
+// The MP2 energies of the two codes that keep all molecular integrals: the spin-orbital engine and the string-based code
+static std::array<SOResult, 2> other_codes(const BasisSet& b, const RHFResult& scf) {
+    const MOIntegrals aa = transform_to_mo(b, scf.H, scf.C, 0);
+    MOIntegrals bb, ab;
+    SpatialHamiltonian H;
+    H.aa = H.bb = H.ab = &aa;
+    H.n[0] = H.n[1] = aa.n;
+    H.nocc[0] = scf.n_alpha;
+    H.nocc[1] = scf.n_beta;
+    H.h[0] = H.h[1] = aa.h;
+    H.nuclear_repulsion = scf.nuclear_repulsion;
+    if (scf.reference == "UHF") {
+        bb = transform_to_mo(b, scf.H, scf.Cb, 0);
+        ab = transform_to_mo_mixed(b, scf.C, scf.Cb, 0);
+        H.h[1] = bb.h;
+        H.bb = &bb;
+        H.ab = &ab;
+        H.restricted = false;
+    }
+    SOOptions o;
+    o.amplitude_tol = 1e-11;
+    o.energy_tol = 1e-13;
+    return {run_so_method("MP2", H, scf.reference, o), run_string_method("MP2", H, scf.reference, o)};
+}
+
 static void test_mp2_code() {
-    std::printf("-- MP2 with little memory against the other codes\n");
+    std::printf("-- the MP2 energy code against the two other codes\n");
     double worst = 0.0, worst_norm = 0.0;
     struct Case {
         const char* system;
@@ -406,7 +434,8 @@ static void test_mp2_code() {
         const BasisSet b = build_basis(m, c.basis, "");
         ElectronicOptions o = tight(s, c.reference);
         const SinglePoint p = run_single_point(m, b, "MP2", o);
-        CHECK(!p.so->occupied_integrals && p.so->converged);
+        CHECK(p.so->occupied_integrals && p.so->converged && p.so->passes == 1);  // the default
+        const std::array<SOResult, 2> others = other_codes(b, p.rhf);
         SOOptions so;
         so.memory_mb = 6000;
         const SOResult one = run_mp2_energy(b, p.rhf, so);
@@ -415,25 +444,29 @@ static void test_mp2_code() {
         so.threads = 1;
         const SOResult single = run_mp2_energy(b, p.rhf, so);
         CHECK(one.passes == 1 && one.occupied_integrals && many.passes >= (c.system[0] == 'H' && std::strcmp(c.system, "H2O") != 0 ? 1 : 3));
-        CHECK(one.amplitudes.size() == p.so->amplitudes.size() && one.terms.size() == 1 && one.terms[0].label == p.so->terms[0].label);
-        for (const SOResult* r : {&one, &many, &single}) {
-            worst = std::max(worst, std::fabs(r->total_energy - p.so->total_energy));
-            for (std::size_t k = 0; k < r->amplitudes.size(); ++k) {
-                worst_norm = std::max(worst_norm, std::fabs(r->amplitudes[k].norm - p.so->amplitudes[k].norm));
-                CHECK(r->amplitudes[k].count == p.so->amplitudes[k].count && r->amplitudes[k].name == p.so->amplitudes[k].name);
+        for (const SOResult& other : others) {
+            CHECK(other.converged && !other.occupied_integrals);
+            CHECK(one.amplitudes.size() == other.amplitudes.size() && one.terms.size() == 1 && one.terms[0].label == other.terms[0].label);
+            for (const SOResult* r : {&one, &many, &single, &*p.so}) {
+                worst = std::max(worst, std::fabs(r->total_energy - other.total_energy));
+                for (std::size_t k = 0; k < r->amplitudes.size(); ++k) {
+                    worst_norm = std::max(worst_norm, std::fabs(r->amplitudes[k].norm - other.amplitudes[k].norm));
+                    CHECK(r->amplitudes[k].count == other.amplitudes[k].count && r->amplitudes[k].name == other.amplitudes[k].name);
+                }
             }
         }
     }
-    check_max("MP2 energies: 9 cases, RHF, UHF, ROHF; one pass, several passes, one thread", worst, 1e-10);
+    check_max("MP2 energies: 9 cases, RHF, UHF, ROHF; one pass, several passes, one thread; two other codes", worst, 1e-10);
     check_max("norms of the first-order amplitudes", worst_norm, 1e-8);
 
-    // the choice: only where neither of the other codes fits; the present choices stay
-    const int occ_big = 5;
-    for (double limit : {1000.0, 6000.0}) {
-        const MethodChoice c = choose_method_code("MP2", "RHF", occ_big, occ_big, 322, 322, 3, 0, limit, 169, 4);
-        CHECK(c.code == MethodCode::OccupiedIntegrals && c.fits && c.memory_mb <= limit);
-    }
-    CHECK(choose_method_code("MP2", "RHF", 5, 5, 24, 24, 3, 0, 4096, 25, 4).code == MethodCode::SpinOrbital);
+    // the choice: every MP2 energy; its gradients and Hessians, and the other methods, use the two other codes
+    for (int n : {7, 24, 322})
+        for (double limit : {1000.0, 6000.0}) {
+            const MethodChoice c = choose_method_code("MP2", "RHF", 5, 5, n, n, 3, 0, limit, 169, 4);
+            CHECK(c.code == MethodCode::OccupiedIntegrals && c.fits && c.memory_mb <= limit);
+        }
+    CHECK(choose_method_code("MP2", "RHF", 5, 5, 24, 24, 3, 1, 4096, 25, 4).code == MethodCode::SpinOrbital);
+    CHECK(choose_method_code("MP3", "RHF", 5, 5, 24, 24, 3, 0, 4096, 25, 4).code == MethodCode::SpinOrbital);
     CHECK(choose_method_code("MP2", "RHF", 5, 5, 322, 322, 3, 1, 6000, 169, 4).code != MethodCode::OccupiedIntegrals);  // gradients
     CHECK(choose_method_code("MP3", "RHF", 5, 5, 322, 322, 3, 0, 6000, 169, 4).code != MethodCode::OccupiedIntegrals);
     CHECK(!choose_method_code("MP2", "RHF", 5, 5, 322, 322, 3, 0, 40, 169, 4).fits);
@@ -444,18 +477,19 @@ static void test_mp2_code() {
     const json low = run(in);
     CHECK(low["error"].is_null() && low["correlated"]["integralPasses"] == 1 && low["estimate"]["correlated"]["integralPasses"] == 1);
     CHECK(low["estimate"]["correlated"]["feasible"] == true && low["estimate"]["correlated"]["memoryMB"].get<double>() < 100);
-    CHECK(contains(low["report"], "with little memory"));
+    CHECK(contains(low["report"], "from the integrals (ia|jb), without iterations") && low["estimate"]["correlated"]["engine"] == "integrals (ia|jb)");
     CHECK(!low["correlated"].is_null() && low["correlated"]["method"] == "MP2");
     in["fciMemoryMB"] = 6000;
     const json full = run(in);
-    CHECK(!full["correlated"].contains("integralPasses") && !full["estimate"]["correlated"].contains("integralPasses"));
+    CHECK(full["correlated"]["integralPasses"] == 1);
     check_max("NH2 ROMP2/cc-pVTZ with 100 MB and with 6 GB", std::fabs(final_energy(low) - final_energy(full)), 1e-10);
+    const std::string how_full = "analytic gradient", how_low = "numerical gradient";
     in = input_of("NH", "cc-pVTZ", "MP2", "ROHF");
     in["job"] = "opt";
     const json opt_full = run(in);
     in["fciMemoryMB"] = 100;
     const json opt_low = run(in);
-    CHECK(opt_low["estimate"]["correlated"]["integralPasses"] == 1 && !opt_full["estimate"]["correlated"].contains("integralPasses"));
+    CHECK(contains(opt_low["job"]["estimate"]["steps"][0]["how"], how_low) && contains(opt_full["job"]["estimate"]["steps"][0]["how"], how_full));
     CHECK(opt_full["error"].is_null() && opt_low["error"].is_null());
     if (opt_low["error"].is_null() && opt_full["error"].is_null())
         check_max("NH ROMP2/cc-pVTZ optimised with numerical gradients (100 MB) and analytic ones",

@@ -161,7 +161,14 @@ void correlated_energy(SinglePoint& sp, const BasisSet& basis, const ElectronicO
                                                        basis.n_functions, static_cast<int>(sp.molecule.atoms.size()), 0, o.fci_memory_mb,
                                                        largest_shell_pair(basis), resolve_threads(o.threads));
         if (choice.code == MethodCode::OccupiedIntegrals) {
-            sp.so = run_mp2_energy(basis, sp.rhf, so_options(o), prog);  // 29.0: without all molecular integrals
+            sp.so = run_mp2_energy(basis, sp.rhf, so_options(o));  // 29.0: every MP2 energy
+            if (cb.cc) {
+                CCIteration c;  // iteration 0: computed directly
+                c.iteration = 0;
+                c.energy = sp.so->total_energy;
+                c.correlation = sp.so->correlation_energy;
+                cb.cc(c);
+            }
         } else {
             const SOSetup setup(sp.rhf, basis, o.threads);
             sp.so = run_lagrangian_method(choice.code, m, setup.H, sp.rhf.reference, so_options(o), prog);

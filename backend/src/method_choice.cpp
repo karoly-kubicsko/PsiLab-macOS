@@ -32,6 +32,13 @@ MethodChoice choose_method_code(const std::string& m, const std::string& referen
                                 int n_basis, int n_atoms, int derivative, double limit_mb, int largest_pair, int threads) {
     const bool closed = reference.empty() || reference == "RHF";
     const int occ[2] = {n_alpha, n_beta}, vir[2] = {n_mo - n_alpha, n_mo - n_beta};
+    if (m == "MP2" && derivative == 0) {  // 29.0: always the fastest code, and the one with the least memory
+        MethodChoice c;
+        c.code = MethodCode::OccupiedIntegrals;
+        c.memory_mb = estimate_mp2_energy(occ, vir, closed, n_basis, largest_pair, threads, limit_mb).memory_bytes / 1048576.0;
+        c.fits = c.memory_mb <= limit_mb;
+        return c;
+    }
     const double none = std::numeric_limits<double>::infinity();
     double dense = none, strings = none, dense_seconds = 0.0;
     const double densities = correlated_gradient_bytes(static_cast<std::size_t>(n_mo), static_cast<std::size_t>(n_basis)) *
@@ -43,9 +50,8 @@ MethodChoice choose_method_code(const std::string& m, const std::string& referen
                 : derivative == 1 ? 1.6 * s.memory_bytes + densities
                                   : lagrangian_hessian_bytes(2.0 * s.memory_bytes, s.amplitudes, closed, n_mo, n_basis, n_atoms);
     }
-    // 29.0: the molecular integrals, which are kept beside both codes' own arrays: counted for basis sets with i functions only
-    // (largest_pair 169); the choices and estimates of all other sets are unchanged
-    const double integrals = derivative == 0 && largest_pair >= 169
+    // 29.0: the molecular integrals, which are kept beside both codes' own arrays (derivatives: contained in `densities`)
+    const double integrals = derivative == 0
                                  ? (reference == "UHF" ? 3.0 : 1.0) * mo_transform_bytes(static_cast<std::size_t>(n_basis), static_cast<std::size_t>(n_mo))
                                  : 0.0;
     dense += integrals;
@@ -67,14 +73,6 @@ MethodChoice choose_method_code(const std::string& m, const std::string& referen
     c.code = use_strings ? MethodCode::Strings : MethodCode::SpinOrbital;
     c.memory_mb = (use_strings ? strings : dense) / 1048576.0;
     c.fits = c.memory_mb <= limit_mb;
-    if (m == "MP2" && derivative == 0 && !c.fits && largest_pair > 0) {
-        const double mb = estimate_mp2_energy(occ, vir, closed, n_basis, largest_pair, threads, limit_mb).memory_bytes / 1048576.0;
-        if (mb < c.memory_mb) {
-            c.code = MethodCode::OccupiedIntegrals;
-            c.memory_mb = mb;
-            c.fits = mb <= limit_mb;
-        }
-    }
     return c;
 }
 

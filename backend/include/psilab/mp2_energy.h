@@ -1,7 +1,7 @@
-// ΨLab 29.0: MP2 energies with little memory, for large basis sets (the sextuple-zeta sets).
+// ΨLab 29.0: MP2 energies without iterations and with little memory.
 //
-// The codes for MPn (so_methods.h, string_methods.h) keep all molecular integrals (pq|rs); H2O in cc-pV6Z would need about
-// 100 GB. The MP2 energy needs only (ia|jb), i, j occupied, a, b virtual. Here (ia|mu nu) is computed for a batch of occupied
+// The codes for MPn (so_methods.h, string_methods.h), which compute the gradients and Hessians of MP2, keep all molecular
+// integrals (pq|rs); H2O in cc-pV6Z would need about 100 GB. The MP2 energy needs only (ia|jb), i, j occupied, a, b virtual. Here (ia|mu nu) is computed for a batch of occupied
 // orbitals i from the AO integrals (one pass over the shell quartets), and transformed to (ia|jb). If one batch of all
 // occupied orbitals does not fit into the memory limit, there are several batches, each with a pass of its own.
 //
@@ -30,7 +30,6 @@ int largest_shell_pair(const BasisSet& basis);
 
 // The MP2 energy with the orbitals of a converged SCF (RHF, UHF or ROHF). No amplitudes are kept, so there are no
 // analytic derivatives. SOResult::occupied_integrals is set.
-SOResult run_mp2_energy(const BasisSet& basis, const RHFResult& scf, const SOOptions& options,
-                        const SOProgress& progress = SOProgress());
+SOResult run_mp2_energy(const BasisSet& basis, const RHFResult& scf, const SOOptions& options);
 
 }  // namespace psilab

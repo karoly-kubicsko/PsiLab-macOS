@@ -1,4 +1,4 @@
-// ΨLab 29.0: MP2 energies with little memory (see mp2_energy.h).
+// ΨLab 29.0: MP2 energies without iterations and with little memory (see mp2_energy.h).
 #include "psilab/mp2_energy.h"
 
 #include <algorithm>
@@ -274,7 +274,7 @@ MP2Size estimate_mp2_energy(const int occ[2], const int vir[2], bool closed, int
     return make_plan(o, v, static_cast<std::size_t>(n_basis), static_cast<std::size_t>(largest_pair), threads, limit_mb).size;
 }
 
-SOResult run_mp2_energy(const BasisSet& basis, const RHFResult& scf, const SOOptions& opt, const SOProgress& progress) {
+SOResult run_mp2_energy(const BasisSet& basis, const RHFResult& scf, const SOOptions& opt) {
     const auto start = std::chrono::steady_clock::now();
     const int threads = resolve_threads(opt.threads);
     const std::size_t N = static_cast<std::size_t>(basis.n_functions);
@@ -354,7 +354,6 @@ SOResult run_mp2_energy(const BasisSet& basis, const RHFResult& scf, const SOOpt
     it.energy = r.total_energy;
     it.stage = "MP order 1 amplitudes";
     r.history.push_back(it);
-    if (progress) progress(it);
     r.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
     return r;
 }

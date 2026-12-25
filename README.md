@@ -463,9 +463,14 @@ same calculations run in the terminal on Linux and macOS
 - **Sextuple-zeta basis sets**: cc-pV6Z, aug-cc-pV6Z, cc-pCV6Z and aug-cc-pCV6Z with i functions (l = 6), for H, He, B–Ne and Al–Ar
   (cc-pV6Z also Be), and Sc–Zn in cc-pV5Z and aug-cc-pV5Z; for every method and job type. The core functions of B–Ne come from the
   EMSL library and have not been printed in a journal; the output says so. No such sets are published for Li, Na and Mg. See
-  [Sextuple-zeta basis sets](#sextuple-zeta-basis-sets-and-mp2-with-little-memory-version-290).
-- **MP2 energies with little memory**, where the other codes do not fit into the memory limit: H₂O/cc-pV5Z, refused until 28.0 with
-  15.7 GB, takes 42 s and 229 MB. All other calculations are computed as before.
+  [Sextuple-zeta basis sets](#sextuple-zeta-basis-sets-and-mp2-energies-version-290).
+- **MP2 energies are faster and need little memory.** They are now computed from the integrals (ia|jb) alone, without iterations, for RHF,
+  UHF and ROHF: CO₂/def2-TZVP 1.0 s instead of 16 s, H₂O/cc-pV5Z, refused until 28.0 with 15.7 GB, 42 s and 229 MB. The energies
+  change by less than 10⁻⁹ E_h (14 molecules; 3 · 10⁻¹¹ E_h with a tightly converged SCF). The gradients and Hessians of MP2 are computed as before.
+- **Estimates of time and memory** count two parts that were missing until 28.0: the atomic start density of the SCF, and, for MP3 and
+  higher, CI, QCI and open-shell coupled cluster, the matrix products and the memory of the integral transformation. They also no longer
+  assume that the spin-orbital engine gains a factor of four from four threads (measured: 1.05 to 1.5). Until 28.0 the announced time was up to 5 times
+  too short (H₂O MP3/cc-pVQZ: 2.4 s announced, 9.9 s needed; now 6.6 s announced).
 - **MP6, and CI, QCI and CC with all five- and six-fold excitations**: MP6, CISDTQ5, CISDTQ56, QCISDTQ5, QCISDTQ56,
   CCSDTQ5 and CCSDTQ56, for RHF, UHF and ROHF references, in every job type, with analytic gradients, Hessians and
   IR intensities. A new [string-based code](#string-based-methods-version-290) computes them; H₂O/6-31G (1.66 × 10⁶
@@ -479,7 +484,7 @@ same calculations run in the terminal on Linux and macOS
   of an estimated quarter of an hour) and needs far less memory (H₂O/6-31G CISDTQ, refused until 28.0 with 27 GB: 0.2 GB and
   2 s). The spin-orbital engine is used only where the string-based code (at least about 130 MB) does not fit into the memory
   limit.
-- **MP2–MP4, CISD, CISDT, QCISD, QCISDT and open-shell CCSD and CCSDT** use the string-based code where the spin-orbital
+- **MP3, MP4, CISD, CISDT, QCISD, QCISDT and open-shell CCSD and CCSDT, and the derivatives of MP2,** use the string-based code where the spin-orbital
   engine does not fit into the memory limit, or would need more than ten minutes per energy while the string-based code is at
   least ten times faster. Until 28.0 such energies were refused, and the derivatives were numerical or not possible. All
   other calculations are computed as before.
@@ -2498,7 +2503,7 @@ and aug-cc-pCVXZ (X = D, T, Q, 5), up to h functions (l = 5) and up to 341 basis
 aug-cc-pCV5Z), with restricted Hartree–Fock and Full-CI, in the app and in `psilab`. Later versions
 extended both to other molecules (7.0, 9.0, 15.0), basis sets (14.0–16.0) and open shells (15.0: UHF and
 ROHF, `scf_open.cpp`; 28.0: the stability analysis of the SCF solution, `scf_stability.cpp`); 29.0: up to i functions
-([sextuple-zeta sets](#sextuple-zeta-basis-sets-and-mp2-with-little-memory-version-290)).
+([sextuple-zeta sets](#sextuple-zeta-basis-sets-and-mp2-energies-version-290)).
 
 - **Basis sets**: the Gaussian94 files in [`basis/`](basis/README.md), downloaded from the Basis
   Set Exchange and read at run time (`basis.cpp`, G94 parser with `D` exponents, SP shells, scale
@@ -2926,7 +2931,8 @@ Phys. Lett.* 321, 216 (2000); Kállay and Surján, *J. Chem. Phys.* 113, 1359 (2
   operations gives the multipliers, the one- and two-electron densities, the amplitude responses and the second-order
   terms exactly. The orbital response and the dipole derivatives are those of the [other
   methods](#analytic-derivatives-version-50).
-- **Which code runs** (`method_choice.cpp`, the same decision in the estimate and in the calculation): MP5, MP6 and the
+- **Which code runs** (`method_choice.cpp`, the same decision in the estimate and in the calculation): MP2 energies have
+  [a code of their own](#sextuple-zeta-basis-sets-and-mp2-energies-version-290); MP5, MP6 and the
   methods with quadruple and higher excitations use this code (MP5, CISDTQ, QCISDTQ and open-shell CCSDTQ fall back to the
   spin-orbital engine if only that fits into memory); closed-shell CCSDT and CCSDTQ use it for gradients and
   Hessians; the other methods of the spin-orbital engine use it where that engine needs more than the memory limit
@@ -3495,7 +3501,7 @@ backend/src/             HeH+ in STO-nG: linalg, integrals, scf, fci, report
                            so_derivatives, uhf_correlated, open_shell_correlated
                          string-based methods (29.0; MP2-MP6, CI, QCI, CC up to six-fold excitations):
                            string_vectors, string_methods; method_choice (which code computes what)
-                         mp2_energy (29.0; MP2 energies with little memory for large basis sets)
+                         mp2_energy (29.0; MP2 energies without iterations and with little memory)
                          derivatives in general: gradient, correlated_gradient, correlated_hessian, hessian
                          internal_coordinates, optimizer (RFO, BFGS, GEDIIS, transition states), frequencies
                          orbitals (orbital sets, grids, isosurfaces)
@@ -3849,7 +3855,7 @@ Versions 15.0 and 28.0 add the open shells and the methods of the spin-orbital e
           "correlated": {"method","engine","amplitudes","determinants","integralPasses","memoryMB","seconds","feasible","reason"} | null},
   "correlated": {"method","label","reference","referenceEnergy","converged","iterations",   // MPn, CI, QCI, open-shell
           "stringBased",                                                                   // CC, CCSDTQ5, CCSDTQ56
-          "integralPasses",                                                                // 29.0: MP2 with little memory
+          "integralPasses",                                                                // 29.0: MP2 energies
           "terms":[{"label","value"}],
           "correlationEnergy","totalEnergy","t1Diagnostic",
           "amplitudes":[{"name","rank","count","norm"}],
@@ -3986,7 +3992,7 @@ use the relaxed scan for custom molecules.
 | H₂O (H, O, H) CCSD/aug-cc-pVDZ opt+freq against the built-in H₂O | energy identical to 10⁻¹⁰ Eₕ; wavenumbers within 0.1 cm⁻¹, IR intensities within 10⁻⁴ km/mol |
 | Point groups and symmetry numbers of 18 molecules (C1, Cs, C2v, C2, C3v, D3h, Td, D2h, D2d, D3d, C3h, D4h, D6h, Oh, D∞h, C∞v) | all correct |
 
-### Sextuple-zeta basis sets and MP2 with little memory (version 29.0)
+### Sextuple-zeta basis sets and MP2 energies (version 29.0)
 
 ΨLab 29.0 adds cc-pV6Z, aug-cc-pV6Z, cc-pCV6Z and aug-cc-pCV6Z, whose heavier elements have i functions (l = 6).
 
@@ -4007,11 +4013,12 @@ use the relaxed scan for custom molecules.
   of two pairs of i shells can deviate by 10⁻⁹ (h: 6 · 10⁻¹¹, g: 2 · 10⁻¹²; found with extended precision). Energies and gradients are
   not affected: N₂/cc-pV6Z (Hartree–Fock) agrees with PySCF within 10⁻¹² E_h and 6 · 10⁻¹¹ E_h/bohr, its MP2 energy within 2 · 10⁻¹⁰ E_h (SCF
   converged to 10⁻⁹).
-- **MP2 with little memory** (`mp2_energy.cpp`). The other codes keep all molecular integrals; H₂O would need 15.7 GB in cc-pV5Z and
-  about 100 GB in cc-pV6Z. This code computes only (ia|μν) with one occupied orbital i, for as many i as fit into the memory limit, and
+- **MP2 energies** (`mp2_energy.cpp`). The spin-orbital engine and the string-based code keep all molecular integrals; H₂O would need
+  15.7 GB in cc-pV5Z and about 100 GB in cc-pV6Z. The MP2 energy code computes only (ia|μν) with one occupied orbital i, for as many i as fit into the memory limit, and
   repeats the pass over the integrals for the others. The energy is E⁽²⁾ = Σ |f_ia|² / D_ia + ¼ Σ |⟨ij||ab⟩|² / D_ijab in
-  semicanonical orbitals, the same as in the other codes, for RHF, UHF and ROHF (there with the single excitations). It runs only where neither
-  of the other codes fits into `fci_memory`; the output names it. Gradients and Hessians of such calculations are numerical.
+  semicanonical orbitals, the same as in the other codes, for RHF, UHF and ROHF (there with the single excitations). There are no
+  iterations. The analytic gradients and Hessians of MP2 use the two other codes; where these do not fit into `fci_memory`, the derivatives
+  are numerical, from the energies.
 
 Time and memory (4 threads, 2.1 GHz x86-64, integrals recomputed in every iteration, without the stability check):
 
@@ -4025,11 +4032,8 @@ Time and memory (4 threads, 2.1 GHz x86-64, integrals recomputed in every iterat
 - The stability check of the SCF solution (`scf_stability = check`, the default) is estimated to take about twice as long as the
   Hartree–Fock calculation itself in such large sets; `scf_stability = off` leaves it out.
 - Sc–Zn have long contractions: Hartree–Fock of a Zn atom takes 13 min in cc-pV5Z (cc-pVQZ: 3.4 min).
-- **Estimates.** For sets with i functions the estimate also counts the calculation of the atomic start density and, for MPn, CI, QCI
-  and open-shell coupled cluster, the matrix products and the memory of the integral transformation. The estimates of all other
-  sets are as before: there these parts are still missing, so the time announced for a single atom or for MPn with more than
-  about 100 basis functions can be 2 to 6 times too short, and the memory of these methods too low by the transformed integrals
-  (for UHF three sets of them).
+- **Estimates** (4 threads): the announced time of these calculations is 1.2 to 1.8 times the real one for H₂O and 0.7 times for Zn/cc-pV5Z; the
+  announced memory is within 12 % for MP2 and a third too high for CCSD.
 
 **Verification** (`psilab_sextuple_tests`, and `psilab_sextuple_long_tests` with the label `long`; `reference/pyscf_sextuple_reference.py`):
 
@@ -4037,12 +4041,12 @@ Time and memory (4 threads, 2.1 GHz x86-64, integrals recomputed in every iterat
 |---|---|
 | Integrals with every l up to 6 against PySCF; first and second derivatives with s to i functions on three atoms against finite differences | ≤ 10⁻⁹ |
 | Values of the basis functions of N/aug-cc-pV6Z against PySCF | 7 · 10⁻¹⁶ |
-| 27 energies against PySCF with the same files: He, Be, B, N, Ne, S, Ar, Sc³⁺, Zn, H₂, BH, HF, HCl, N₂, H₂O (RHF, UHF, ROHF) | HF ≤ 5 · 10⁻¹¹ E_h, MP2 ≤ 2 · 10⁻⁹ E_h, CCSD ≤ 2 · 10⁻¹⁰ E_h |
+| 27 energies against PySCF with the same files: He, Be, B, N, Ne, S, Ar, Sc³⁺, Zn, H₂, BH, HF, HCl, N₂, H₂O (RHF, UHF, ROHF) | HF ≤ 5 · 10⁻¹¹ E_h, MP2 and CCSD ≤ 2 · 10⁻¹⁰ E_h |
 | Analytic gradients of BH and N₂ (HF) and H₂ (HF, CCSD) against PySCF | ≤ 5 · 10⁻¹⁰ E_h/bohr |
 | Hartree–Fock Hessians of BH and H₂ against PySCF | ≤ 3 · 10⁻¹⁰ E_h/bohr² |
 | Hartree–Fock energies from 5Z to 6Z: H, He, B–Ne and Al–Ar in cc-pVXZ and aug-cc-pVXZ, B and Ne in the core-valence sets | fall by 4 to 291 · 10⁻⁶ E_h |
 | Exact energy of H₂ at 1.4 bohr (two electrons: Full-CI = CCSD) in cc-pVQZ, cc-pV5Z, cc-pV6Z | 6.8, 2.5 and 1.3 · 10⁻⁴ E_h above it |
-| MP2 with little memory against the other codes (nine cases, one and several passes) | 2 · 10⁻¹² E_h |
+| MP2 energies against the spin-orbital engine and the string-based code (nine cases, one and several passes) | 5 · 10⁻¹² E_h |
 | The files: elements, contractions, the rule for the diffuse functions, the valence functions of cc-pV6Z in cc-pCV6Z | exact |
 
 References (every DOI checked at Crossref; the abstract of Wilson and Dunning read in the original):

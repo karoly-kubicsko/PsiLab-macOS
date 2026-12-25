@@ -94,7 +94,7 @@ cat > "$WORK/nh2-uccsdtq56-sto3g.in.json" <<'EOF'
 EOF
 psilab_json nh2-uccsdtq56-sto3g
 
-# 4c. 29.0: the MP2 code with little memory (neither of the other codes fits into 100 MB)
+# 4c. 29.0: an MP2 energy with a memory limit of 100 MB
 cat > "$WORK/h2o-mp2-ccpvtz-100mb.in.json" <<'EOF'
 {"molecule":"H2O","basis":"cc-pVTZ","method":"MP2","basisDirectory":"basis","job":"energy","printLevel":2,"threads":1,
  "fciMemoryMB":100}
