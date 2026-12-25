@@ -2731,9 +2731,9 @@ In the output file (OH, UHF/6-31G at 1.37 Å; `psilab` and the app show the same
 | | Converged | Fock builds, ordinary (610) | Fock builds, difficult (133) | Change to QC | Another solution in ordinary cases |
 |---|---|---|---|---|---|
 | `diis`, `scf_fallback = none` | 652 | 11.0 | 84.8 | – | – |
-| `diis` | 743 | 11.0 | 68.3 | 133 | 0 |
+| `diis` | 743 | 11.0 | 66.5 | 133 | 0 |
 | `ediis` | 743 | 10.9 | 25.3 | 27 | 32 (22 lower, 10 higher) |
-| `qc` | 743 | 19.0 | 31.8 | – | 49 (43 lower, 6 higher) |
+| `qc` | 743 | 18.7 | 32.4 | – | 49 (43 lower, 6 higher) |
 
 Difficult cases, with the SCF converged to a gradient of 10⁻⁹ (iterations / Fock builds). Every energy is a solution that PySCF finds, too
 (`reference/pyscf_scf_reference.py`):
@@ -2746,7 +2746,7 @@ Difficult cases, with the SCF converged to a gradient of 10⁻⁹ (iterations / 
 | CO⁺, ROHF/6-31G, 1.68 Å | 27 / 63 | 18 / 18 | 9 / 38 | −111.963309862 |
 | SO, ROHF/6-31G, 2.22 Å | 24 / 48 | 36 / 52 | 9 / 32 | −472.187858388 |
 | CN, ROHF/STO-3G, 1.755 Å | 26 / 54 | 20 / 20 | 9 / 27 | `diis` −90.785319155, others −90.803521278 |
-| Cd²⁺–imidazole, RHF/3-21G (Hu and Yang 2010) | 42 / 67 | 23 / 23 | 58 / 100 | −5663.143380989 |
+| Cd²⁺–imidazole, RHF/3-21G (Hu and Yang 2010) | 42 / 67 | 23 / 23 | about 60 / 110 | −5663.143380989 |
 
 References (every DOI checked at Crossref). Read for this work: Kudin 2002, Garza 2012, Hu 2010 (it compares EDIIS with ADIIS, which ΨLab does
 not have) and the pages of Gaussian ([SCF](https://gaussian.com/scf/)). Not read: Pulay 1980 and 1982, Bacskay 1981 (named by Gaussian as the
@@ -3740,7 +3740,7 @@ the program of the MSc thesis cited at [20.0](#200).
 | Detecting a stall | 15 iterations without lower energy or gradient, at most 32 iterations | `scf_convergence` | the 32: Gaussian, SCF=XQC | own |
 | Difficult cases | quadratically convergent SCF (QC) | `scf_qc` | Gaussian, SCF=QC; Bacskay_1981 | variant: details of the steps are own; also for ROHF |
 | QC, far from convergence | line search with a cubic polynomial | `scf_qc` | – | own; direction: gradient divided by orbital-energy differences |
-| QC, close to convergence | Newton–Raphson, preconditioned conjugate gradients, limited rotation | `scf_qc` | – | own; negative curvature: step to the limit; flat, curved valleys: up to three more Newton steps before the energy is judged |
+| QC, close to convergence | Newton–Raphson, preconditioned conjugate gradients, limited rotation | `scf_qc` | – | own; negative curvature: step to the limit; flat, curved valleys: up to three more Newton steps before the energy is judged; the last step is reused as the first direction where the Hessian is almost singular |
 | QC, order of the orbitals | exchange of an occupied and an empty orbital if this lowers the energy | `scf_qc` | Bach_1994 (theorem for UHF) | own |
 | Rotation C exp(κ) | exponential of an antisymmetric matrix from the eigenvectors of κᵀκ | `orbital_hessian` | – | standard |
 

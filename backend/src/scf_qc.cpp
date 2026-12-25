@@ -274,6 +274,8 @@ private:
         double slope = 0.0, predicted = 0.0;  // g.x and the energy change of the quadratic model
     };
     Newton solve();
+    void remember(const Vec& x);
+    Vec recall() const;
     bool newton_step(double* change_of_energy);
     bool relaxed_step(const Newton& step, State first, double* change_of_energy);
     double rounding() const { return 1.0e-14 * std::fabs(s_.energy + p_.nuclear_repulsion); }
@@ -289,6 +291,8 @@ private:
     double largest_ = 0.0;     // the printed gradient
     double step_ = 1.0;        // of the last linear search
     double limit_ = 0.5;       // largest rotation of a Newton step
+    int inner_ = 0;            // Hessian products of the last solve()
+    std::array<Matrix, 2> soft_;  // the last Newton step in the AO basis (C kappa C'), if it needed many products; else empty
     int builds_ = 0;
 };
 
@@ -394,6 +398,43 @@ bool OrbitalOptimiser::linear_search(double* change_of_energy) {
     return true;
 }
 
+// The rotation x of the present orbitals in the AO basis, for the next step.
+void OrbitalOptimiser::remember(const Vec& x) {
+    auto ao = [&](const Matrix& C, const Matrix& k) { return mul(C, false, mul(k, false, C, true, threads_), false, threads_); };
+    soft_ = {};
+    if (kind_.shared) {
+        soft_[0] = ao(s_.C[0], shared_kappa(kind_, x, nmo_));
+        return;
+    }
+    soft_[0] = ao(s_.C[0], kappa(x, 1.0, 0, a_));
+    if (uhf_) soft_[1] = ao(s_.C[1], kappa(x, 1.0, a_.no * a_.nv, b_));
+}
+
+// The remembered rotation in the parameters of the present orbitals; empty if there is none.
+Vec OrbitalOptimiser::recall() const {
+    if (soft_[0].rows() == 0) return Vec();
+    auto mo = [&](const Matrix& C, const Matrix& k) {
+        const Matrix SC = mul(*p_.S, false, C, false, threads_);
+        return mul(SC, true, mul(k, false, SC, false, threads_), false, threads_);
+    };
+    Vec x(g_.size(), 0.0);
+    const Matrix a = mo(s_.C[0], soft_[0]);
+    if (kind_.shared) {
+        for (std::size_t p = 0; p < x.size(); ++p) x[p] = a(kind_.pairs[p].first, kind_.pairs[p].second);
+        return x;
+    }
+    auto fill = [&](const Matrix& k, std::size_t first, const OrbitalSpace& s) {
+        for (std::size_t v = 0; v < s.nv; ++v)
+            for (std::size_t i = 0; i < s.no; ++i) x[first + v * s.no + i] = k(s.no + v, i);
+    };
+    fill(a, 0, a_);
+    if (uhf_) fill(mo(s_.C[1], soft_[1]), a_.no * a_.nv, b_);
+    return x;
+}
+
+// Where an eigenvalue of the Hessian is close to zero, step after step goes mainly along the same soft direction, which the
+// conjugate gradients find only after many products. So the last step is remembered if it needed many: the next one starts with
+// the minimum along it and keeps the other directions conjugate to it.
 OrbitalOptimiser::Newton OrbitalOptimiser::solve() {
     const std::size_t n = g_.size();
     const double least = largest_ > 1.0e-2 ? 0.2 : 0.05;
@@ -403,10 +444,37 @@ OrbitalOptimiser::Newton OrbitalOptimiser::solve() {
         r[i] = -g_[i];
         z[i] = r[i] / M[i];
     }
-    p = z;
     double rz = dotv(r, z);
     const double r0 = std::sqrt(rz), stop = std::min(0.1, std::sqrt(r0)) * r0;
     bool at_limit = false;
+    inner_ = 0;
+    Vec w = recall(), Hw;
+    double ww = 0.0;  // w.H w
+    if (!w.empty()) {
+        Hw = hessian_times(w);
+        ++inner_;
+        ww = dotv(w, Hw);
+        const double t = ww > 1.0e-12 * dotv(w, w) ? dotv(r, w) / ww : std::numeric_limits<double>::infinity();
+        if (std::fabs(t) * max_element_abs(w) < limit_) {
+            for (std::size_t i = 0; i < n; ++i) {
+                x[i] = t * w[i];
+                Hx[i] = t * Hw[i];
+                r[i] -= t * Hw[i];
+                z[i] = r[i] / M[i];
+            }
+            rz = dotv(r, z);
+        } else {
+            w.clear();
+        }
+    }
+    // z without its part along w: conjugate to w
+    auto conjugate = [&]() {
+        if (w.empty()) return;
+        const double c = dotv(z, Hw) / ww;
+        for (std::size_t i = 0; i < n; ++i) z[i] -= c * w[i];
+    };
+    conjugate();
+    p = z;
     // the largest t with |x + t p| <= limit in every element
     auto to_limit = [&]() {
         double t = std::numeric_limits<double>::infinity();
@@ -416,8 +484,9 @@ OrbitalOptimiser::Newton OrbitalOptimiser::solve() {
         }
         return std::isfinite(t) ? std::max(t, 0.0) : 0.0;
     };
-    for (int k = 0; k < 25; ++k) {
+    for (int k = 0; k < 25 && rz > 0.0; ++k) {
         const Vec Hp = hessian_times(p);
+        ++inner_;
         const double curvature = dotv(p, Hp);
         double alpha = curvature > 1.0e-12 * dotv(p, p) ? rz / curvature : std::numeric_limits<double>::infinity();
         const double limit = to_limit();
@@ -435,6 +504,7 @@ OrbitalOptimiser::Newton OrbitalOptimiser::solve() {
         const double next = dotv(r, z);
         // small enough for the next step, or for the end of the iterations
         if (std::sqrt(next) <= stop || max_element_abs(r) <= 0.1 * p_.gradient_tol) break;
+        conjugate();
         for (std::size_t i = 0; i < n; ++i) p[i] = z[i] + next / rz * p[i];
         rz = next;
     }
@@ -484,6 +554,7 @@ bool OrbitalOptimiser::relaxed_step(const Newton& step, State first, double* cha
 // A Newton-Raphson step, shortened until the energy does not rise.
 bool OrbitalOptimiser::newton_step(double* change_of_energy) {
     const Newton step = solve();
+    if (inner_ >= 10 || soft_[0].rows()) remember(step.x);
     const Vec& x = step.x;
     const bool at_limit = step.at_limit;
     const double slope = step.slope, predicted = step.predicted, noise = rounding();
