@@ -44,6 +44,8 @@ ElectronicOptions electronic_options(const MolecularResult& p) {
     o.scf_energy_tol = std::min(in.energy_tol, 1.0e-10);
     o.scf_gradient_tol = std::min(in.gradient_tol, 1.0e-9);
     o.full_ci = p.full_ci;
+    if (!in.scf_algorithm.empty()) o.scf_algorithm = in.scf_algorithm;
+    if (!in.scf_fallback.empty()) o.scf_fallback = in.scf_fallback;
     return o;
 }
 
@@ -105,6 +107,7 @@ DisplacedFCI displaced_fci(const MolecularResult& p) {
 double gradient_seconds(const MolecularResult& p, bool* analytic, std::string* how, int* energies) {
     const std::string& m = p.input.method;
     const CostEstimate& e = p.estimate;
+    const double scf = e.rhf_seconds - e.qc_seconds;  // 29.0: the ordinary SCF, the unit of the derivative integrals
     const int nbf = p.basis.n_functions;
     const bool c2v_or_diatomic = true;  // the sidebar geometries are C2v (H2O2: C2)
     const std::size_t nat = p.molecule.atoms.size();
@@ -126,13 +129,13 @@ double gradient_seconds(const MolecularResult& p, bool* analytic, std::string* h
                 *how = "analytic gradient (" + label + ": Lambda equations of the exactly differentiated Lagrangian "
                        "(string-based code), relaxed densities, Z-vector)";
                 const StringSize z = string_size(p);
-                return (z.seconds[0] + z.seconds[1]) / std::max(1, e.threads) + 3.0 * e.rhf_seconds + n5 + 0.2;
+                return (z.seconds[0] + z.seconds[1]) / std::max(1, e.threads) + 3.0 * scf + n5 + 0.2;
             }
             *how = "analytic gradient (" + label + ": Lambda equations of the automatically differentiated "
                    "Lagrangian, relaxed densities, Z-vector)";
             // MP2: the amplitudes of the engine, not the faster code of the energy
             const double energy = e.so ? e.total_seconds - e.so->seconds + e.so->engine_seconds : e.total_seconds;
-            return 2.5 * energy + 3.0 * e.rhf_seconds + n5 + 0.2;
+            return 2.5 * energy + 3.0 * scf + n5 + 0.2;
         }
         *how = strprintf("numerical gradient (%d %s energies; the analytic gradient would need %s)",
                          numerical_energies, m.c_str(), estimate_memory_mb(choice.memory_mb).c_str());
@@ -142,7 +145,7 @@ double gradient_seconds(const MolecularResult& p, bool* analytic, std::string* h
             *analytic = true;
             if (m == "RHF") {
                 *how = "analytic gradient (derivative integrals)";
-                return 4.0 * e.rhf_seconds;
+                return 4.0 * scf + e.qc_seconds;
             }
             const double n = nbf;
             const double n5 = 6.0 * std::pow(n, 5) / (4.0e9 * std::max(1, e.threads));
@@ -150,10 +153,10 @@ double gradient_seconds(const MolecularResult& p, bool* analytic, std::string* h
                 *how = p.reference.empty() || p.reference == "RHF"
                            ? "analytic gradient (Full-CI densities, Z-vector)"
                            : "analytic gradient (Full-CI spin densities; orbital-invariant energy, no Z-vector)";
-                return 1.3 * (e.total_seconds * 1.3 + 2.5 * e.rhf_seconds + n5) + 0.2;
+                return 1.3 * (e.total_seconds * 1.3 + 2.5 * scf + n5) + 0.2;
             }
             *how = "analytic gradient (" + m + " Lambda equations, relaxed densities, Z-vector)";
-            double t = e.total_seconds + 2.5 * e.rhf_seconds + n5;
+            double t = e.total_seconds + 2.5 * scf + n5;
             if (e.cc) t += e.cc->iterations * e.cc->iteration_seconds + 6.0 * e.cc->triples_seconds;
             return 1.3 * t + 0.2;
         }
@@ -781,6 +784,7 @@ struct Streams {
     std::string context;  // progress-text prefix, e.g. "Optimisation step 3 · "
     std::string method;
     std::string reference = "RHF";
+    std::string scf_algorithm = "diis";  // 29.0
     bool scf_started = false, cc_started = false, fci_started = false, lambda_started = false, cphf_started = false;
     std::string representation;  // 29.0: of the last Full-CI iteration
     double scf_energy = 0.0;
@@ -796,9 +800,10 @@ ElectronicCallbacks stream_callbacks(Streams& s) {
     ElectronicCallbacks cb;
     cb.scf = [&s](const RHFIteration& it) {
         if (!s.scf_started) {
-            s.w->line(s.reference == "UHF"    ? "\n    SCF (unrestricted Hartree–Fock, DIIS)"
-                      : s.reference == "ROHF" ? "\n    SCF (restricted open-shell Hartree–Fock, Roothaan effective Fock matrix, DIIS)"
-                                              : "\n    SCF (restricted Hartree–Fock, DIIS)");
+            s.w->line(std::string(s.reference == "UHF"    ? "\n    SCF (unrestricted Hartree–Fock, "
+                                  : s.reference == "ROHF" ? "\n    SCF (restricted open-shell Hartree–Fock, Roothaan effective Fock matrix, "
+                                                          : "\n    SCF (restricted Hartree–Fock, ") +
+                      (s.scf_algorithm == "ediis" ? "EDIIS and DIIS)" : s.scf_algorithm == "qc" ? "quadratically convergent)" : "DIIS)"));
             s.w->write(scf_header());
             s.scf_started = true;
         }
@@ -1009,6 +1014,7 @@ JobResult run_energy_job(MolecularResult& p, const JobSettings& s, const OutputS
     st.w = &w;
     st.method = p.input.method;
     st.reference = p.reference;
+    if (!p.input.scf_algorithm.empty()) st.scf_algorithm = p.input.scf_algorithm;
     w.section("Energy: " + job_label(p.input.method, p.reference) + "/" + p.input.basis);
     const ElectronicCallbacks cb = stream_callbacks(st);
     try {
@@ -1180,6 +1186,7 @@ static void run_scan(OutputWriter& w, Streams& st, ElectronicCallbacks& cb, cons
     std::vector<int> failed;
     ElectronicOptions eo_point = eo;  // 28.0: the energies of the points are checked
     eo_point.scf_stability = stability == "off" ? "off" : "check";
+    ElectronicOptions eo_relaxed = eo;  // 29.0: scf_keep_occupation for the orbitals of the previous point
     auto stability_warnings = [&](const SinglePoint& sp, ScanPoint& pt, int k) {
         if (!sp.stability) return;
         for (const auto& x : sp.stability->warnings) {
@@ -1218,6 +1225,7 @@ static void run_scan(OutputWriter& w, Streams& st, ElectronicCallbacks& cb, cons
             stability_warnings(sp, pt, k);
             orbitals = sp.rhf.C;
             orbitals_b = sp.rhf.Cb;
+            eo_point.scf_keep_occupation = !sp.rhf.aufbau;  // 29.0
             pt.energy = sp.energy;
             pt.converged = true;
             pt.geometry = geom;
@@ -1243,7 +1251,7 @@ static void run_scan(OutputWriter& w, Streams& st, ElectronicCallbacks& cb, cons
                 w.write(geometry_table(g));
                 report_progress_text(st.context + "energy and gradient");
             };
-            const OptimizationResult opt = optimize_geometry(geom, p.basis, method, eo, oo, cb, [&](const OptimizationStep& stp) {
+            const OptimizationResult opt = optimize_geometry(geom, p.basis, method, eo_relaxed, oo, cb, [&](const OptimizationStep& stp) {
                 w.line(stp.step == 1 ? strprintf("\n    Energy %.10f E_h", stp.energy)
                                      : strprintf("\n    Energy %.10f E_h (change %+.3e E_h)", stp.energy, stp.delta_e));
                 w.write(gradient_block(stp.geometry, stp.cartesian_gradient, stp.gradient_description));
@@ -1255,6 +1263,7 @@ static void run_scan(OutputWriter& w, Streams& st, ElectronicCallbacks& cb, cons
                 throw std::runtime_error(strprintf("the %s calculation at scan point %d did not converge", method.c_str(), k + 1));
             orbitals = opt.final_point.point.rhf.C;
             orbitals_b = opt.final_point.point.rhf.Cb;
+            eo_relaxed.scf_keep_occupation = !opt.final_point.point.rhf.aufbau;
             hessian = opt.final_hessian;
             hessian_coords = opt.final_coordinates;
             pt.energy = opt.final_energy;
@@ -1370,6 +1379,7 @@ JobResult run_job(const MolecularInput& input, const JobSettings& s, const Outpu
     st.w = &w;
     st.method = method;
     st.reference = p.reference;
+    if (!p.input.scf_algorithm.empty()) st.scf_algorithm = p.input.scf_algorithm;
     ElectronicCallbacks cb = stream_callbacks(st);
     Matrix orbitals, orbitals_b;  // 28.0 (R-01): orbitals_b, the UHF beta orbitals (empty otherwise)
     const Matrix* guess = nullptr;
@@ -1398,6 +1408,7 @@ JobResult run_job(const MolecularInput& input, const JobSettings& s, const Outpu
             if (s0.stability && s0.stability->followed) {
                 orbitals = s0.rhf.C;
                 orbitals_b = s0.rhf.Cb;
+                eo.scf_keep_occupation = !s0.rhf.aufbau;  // 29.0
                 guess = &orbitals;
                 guess_b = &orbitals_b;
                 if (s0.rhf.reference != p.reference) {
@@ -1487,6 +1498,7 @@ JobResult run_job(const MolecularInput& input, const JobSettings& s, const Outpu
             r.final_energy_label = job_label(method, p.reference) + "/" + p.input.basis;
             orbitals = opt.final_point.point.rhf.C;
             orbitals_b = opt.final_point.point.rhf.Cb;
+            eo.scf_keep_occupation = !opt.final_point.point.rhf.aufbau;  // 29.0
             guess = &orbitals;
             guess_b = &orbitals_b;
             {
@@ -1576,6 +1588,10 @@ JobResult run_job(const MolecularInput& input, const JobSettings& s, const Outpu
                     w.line("    Warning: " + warn);
                     r.warnings.push_back(warn);
                 }
+            }
+            for (const auto& x2 : h.scf_warnings) {  // 29.0
+                w.line("    Warning: " + x2);
+                r.warnings.push_back(x2);
             }
             HarmonicAnalysis a = harmonic_analysis(x, h.hessian, h.has_dipole_derivatives ? &h.dipole_derivatives : nullptr);
             w.line();

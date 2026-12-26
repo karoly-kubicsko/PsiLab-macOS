@@ -57,6 +57,7 @@ struct HessianResult {
     int cphf_iterations = 0;
     bool cphf_converged = true;
     double seconds = 0.0;
+    std::vector<std::string> scf_warnings;  // 29.0: about the SCF at the displaced geometries (SCFWatch in gradient.h)
 };
 
 // Called before each displaced calculation: (index, total, text).

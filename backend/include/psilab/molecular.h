@@ -53,6 +53,11 @@ struct MolecularInput {
     // lowering if a lower solution exists, results unchanged), "follow" (continue from the lowest
     // solution found) or "off"
     std::string scf_stability = "check";
+    // 29.0: the algorithm of the SCF ("diis", the default, "ediis" or "qc") and what follows when it stalls or does not
+    // converge ("qc", the default, or "none"); "": not given
+    std::string scf_algorithm;
+    std::string scf_fallback;
+    bool estimate_only = false;  // 29.0: Input::estimateOnly
     // 29.0, Full-CI (full_ci.h): fci_algorithm ("csf", the default, or "determinants"), fci_irrep (a representation, or
     // "auto", the default: the lowest state of all); "": not given
     std::string fci_algorithm;
@@ -94,6 +99,11 @@ struct CostEstimate {
     // 28.0 (batch B7, OI-31): the same where no FockBuilder of the SCF is at hand (check_scf_stability); with stored
     // integrals it includes their computation. Used by the job estimate; not part of the JSON.
     double stability_new_builder_seconds = 0.0;
+    // 29.0: scf_algorithm = qc: the time of its Fock builds beyond those of the ordinary SCF (part of rhf_seconds and
+    // total_seconds); and what one SCF needs in addition if it stalls or has not converged after 32 iterations and the
+    // quadratically convergent SCF continues (not part of them; shown by --estimate and for estimateOnly)
+    double qc_seconds = 0.0;
+    double switch_seconds = 0.0;
 };
 
 struct MolecularResult {
@@ -190,5 +200,7 @@ std::string molecular_report(const MolecularResult& result);
 
 // Estimated-time threshold above which a warning is issued (seconds).
 constexpr double kLongCalculationSeconds = 30.0;
+// 29.0: from this time on an estimate names what a switch to the quadratically convergent SCF adds.
+constexpr double kSwitchNoteSeconds = 10.0;
 
 }  // namespace psilab

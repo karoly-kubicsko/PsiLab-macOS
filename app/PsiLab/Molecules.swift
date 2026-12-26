@@ -431,6 +431,31 @@ nonisolated struct MethodFamily: Identifiable, Sendable {
     var id: String { title }
 }
 
+/// ΨLab 29.0: the algorithm of the SCF.
+nonisolated enum SCFAlgorithm: String, CaseIterable, Identifiable, Sendable {
+    case diis
+    case ediis
+    case qc
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .diis: return "DIIS"
+        case .ediis: return "EDIIS and DIIS"
+        case .qc: return "Quadratically convergent"
+        }
+    }
+
+    var explanation: String {
+        switch self {
+        case .diis: return "Pulay's DIIS, the default."
+        case .ediis: return "EDIIS far from convergence, DIIS close to it, as in Gaussian. Often better for stretched molecules."
+        case .qc: return "Second-order steps from the first orbitals on: reliable, but about twice as expensive as DIIS."
+        }
+    }
+}
+
 /// ΨLab 15.0: the reference of the SCF and of the correlated methods.
 nonisolated enum ReferenceChoice: String, CaseIterable, Identifiable, Sendable {
     case automatic = ""

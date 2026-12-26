@@ -98,6 +98,9 @@ struct Input {
     // geometry, scan points, the single point of opt+freq+sp and ts+freq+sp): "check" (default; a warning
     // with the energy lowering, results unchanged), "follow" (continue from the lower solution) or "off"
     std::string scfStability = "check";
+    // 29.0: scf_algorithm = diis | ediis | qc and scf_fallback = qc | none (rhf.h, scf_convergence.h, scf_qc.h); "": not given
+    std::string scfAlgorithm;
+    std::string scfFallback;
     // 29.0, Full-CI as method or single-point method: fciAlgorithm "csf" (default) or "determinants"; fciIrrep: the irreducible
     // representation of the state ("A1", "B1u" ...) or "auto" (default), the lowest state of all; "": not given
     std::string fciAlgorithm;

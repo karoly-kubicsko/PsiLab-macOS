@@ -501,6 +501,102 @@ final class Version29Tests: XCTestCase {
         XCTAssertGreaterThan(f.largestDeterminants ?? 0, 2.0e7, "more than the limit of one representation")
     }
 
+    // MARK: SCF
+
+    /// 29.0: the switch from DIIS to the quadratically convergent SCF: the steps, the reason and the text of the pages.
+    func testSwitchToTheQuadraticallyConvergentSCF() throws {
+        let out = try Fixtures.output("h2o-rhf-switch-ccpvdz.json")
+        let rhf = try XCTUnwrap(out.rhf)
+        XCTAssertTrue(rhf.converged)
+        XCTAssertEqual(rhf.algorithm, "diis")
+        let change = try XCTUnwrap(rhf.switchToQC)
+        XCTAssertEqual(change.iteration, 4, "scfMaxIter of the fixture; 32 without it")
+        XCTAssertEqual(change.reason, "limit")
+        XCTAssertLessThan(rhf.totalEnergy, change.startEnergy)
+        let usual = try XCTUnwrap(try Fixtures.output("h2o-rhf-ccpvdz.json").rhf)
+        XCTAssertEqual(rhf.totalEnergy, usual.totalEnergy, accuracy: 1e-8, "the same solution as without the switch")
+        let steps = try XCTUnwrap(rhf.qcSteps)
+        XCTAssertEqual(rhf.scfHistory.count, change.iteration + steps)
+        XCTAssertEqual(rhf.scfHistory[3].stepText, "DIIS")
+        XCTAssertEqual(rhf.scfHistory[0].stepText, "", "no DIIS in the first iteration")
+        let last = try XCTUnwrap(rhf.scfHistory.last)
+        XCTAssertEqual(last.step, "QC, Newton")
+        XCTAssertEqual(last.stepText, "QC, Newton (\(last.fockBuilds ?? 0) Fock builds)")
+        XCTAssertEqual(rhf.scfHistory.map { $0.fockBuilds ?? 1 }.reduce(0, +), rhf.fockBuilds)
+        XCTAssertEqual(rhf.algorithmText, "DIIS did not converge in 4 iterations; the quadratically convergent SCF (QC) continued from "
+                       + "iteration \(change.startIteration) and converged in \(steps) steps")
+        let m = TestModels.fresh()
+        m.result = out
+        let lines = try XCTUnwrap(m.summaryText()).components(separatedBy: "\n")
+        XCTAssertTrue(lines.contains { $0.hasPrefix("  SCF algorithm:        DIIS did not converge in 4 iterations; ") })
+    }
+
+    func testEDIIS() throws {
+        let out = try Fixtures.output("co-rhf-ediis-sto3g.json")
+        let rhf = try XCTUnwrap(out.rhf)
+        XCTAssertTrue(rhf.converged)
+        XCTAssertEqual(rhf.algorithm, "ediis")
+        XCTAssertNil(rhf.switchToQC)
+        XCTAssertNil(rhf.qcSteps)
+        XCTAssertEqual(rhf.algorithmText, "EDIIS and DIIS")
+        XCTAssertTrue(rhf.scfHistory.contains { $0.stepText == "EDIIS" })
+        XCTAssertTrue(rhf.scfHistory.contains { $0.stepText == "EDIIS+DIIS" })
+        XCTAssertEqual(out.input.scfAlgorithm, "ediis")
+        XCTAssertEqual(out.input.scfFallback, "none")
+    }
+
+    /// The ordinary SCF, also in results of earlier versions, has none of the new entries.
+    func testOrdinarySCFIsUnchanged() throws {
+        let rhf = try XCTUnwrap(try Fixtures.output("h2o-rhf-ccpvdz.json").rhf)
+        XCTAssertNil(rhf.algorithm)
+        XCTAssertNil(rhf.algorithmText)
+        XCTAssertNil(rhf.switchToQC)
+        XCTAssertNil(rhf.aufbau)
+        XCTAssertEqual(rhf.scfHistory.last { $0.diis }?.stepText, "DIIS")
+    }
+
+    func testTextsOfTheQuadraticallyConvergentSCF() throws {
+        var rhf = try XCTUnwrap(try Fixtures.output("h2o-rhf-switch-ccpvdz.json").rhf)
+        rhf.converged = false
+        rhf.qcFailure = "not converged after 100 steps"
+        XCTAssertEqual(rhf.algorithmText?.hasSuffix("and did not converge either (not converged after 100 steps)"), true)
+        rhf.switchToQC = PsiLabSCFSwitch(iteration: 18, reason: "stall", startIteration: 3, startEnergy: -111.7)
+        XCTAssertEqual(rhf.algorithmText?.hasPrefix("DIIS stalled after 18 iterations; "), true)
+        rhf.converged = true
+        rhf.switchToQC = nil
+        rhf.algorithm = "qc"
+        rhf.qcSteps = 1
+        XCTAssertEqual(rhf.algorithmText, "Quadratically convergent (QC), 1 step")
+        XCTAssertEqual(PsiLabRHFIteration(iteration: 2, totalEnergy: -1, deltaE: 0, gradient: 0.1, diis: false, step: "QC, start", fockBuilds: 1).stepText,
+                       "QC, start (1 Fock build)")
+    }
+
+    /// The settings are sent only if they are not the defaults, with every method.
+    func testRequestOfTheSCFAlgorithm() throws {
+        let m = TestModels.fresh()
+        m.molecule = .h2o
+        for method in [MethodChoice.hf, .ccsd] {
+            m.method = method
+            m.scfAlgorithm = .diis
+            m.scfSwitchesToQC = true
+            var json = try requestJSON(m)
+            XCTAssertNil(json["scfAlgorithm"])
+            XCTAssertNil(json["scfFallback"])
+            let key = m.estimateKey
+            m.scfAlgorithm = .ediis
+            XCTAssertNotEqual(m.estimateKey, key, "a new estimate")
+            m.scfSwitchesToQC = false
+            json = try requestJSON(m)
+            XCTAssertEqual(json["scfAlgorithm"] as? String, "ediis")
+            XCTAssertEqual(json["scfFallback"] as? String, "none")
+            m.scfAlgorithm = .qc
+            json = try requestJSON(m)
+            XCTAssertEqual(json["scfAlgorithm"] as? String, "qc")
+            XCTAssertNil(json["scfFallback"], "QC from the start has nothing to switch to")
+        }
+        XCTAssertEqual(SCFAlgorithm.allCases.map(\.title), ["DIIS", "EDIIS and DIIS", "Quadratically convergent"])
+    }
+
     // MARK: Shell overview
 
     func testColumnsOfTheShellOverview() {

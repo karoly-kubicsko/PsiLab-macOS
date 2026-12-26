@@ -161,9 +161,15 @@ std::string scf_header() {
     return "    iter        total energy (E_h)        dE (E_h)   orbital gradient\n";
 }
 
+std::string scf_step_mark(const RHFIteration& it) {
+    if (it.step.empty()) return it.diis ? "  DIIS" : "";
+    if (it.step.compare(0, 2, "QC") != 0) return "  " + it.step;
+    return strprintf("  %s (%d Fock build%s)", it.step.c_str(), it.fock_builds, it.fock_builds == 1 ? "" : "s");
+}
+
 std::string scf_iteration_line(const RHFIteration& it) {
-    return strprintf("    %4d  %24.12f  %14.3e  %12.3e%s\n", it.iteration, it.energy, it.delta_e, it.gradient,
-                     it.diis ? "  DIIS" : "");
+    return it.note + strprintf("    %4d  %24.12f  %14.3e  %12.3e%s\n", it.iteration, it.energy, it.delta_e, it.gradient,
+                               scf_step_mark(it).c_str());
 }
 
 std::vector<double> mulliken_charges(const Molecule& mol, const BasisSet& b, const Matrix& P, const Matrix& S) {
@@ -210,7 +216,7 @@ std::string scf_result_block(const RHFResult& h, const Molecule& mol, const Basi
                                  ref == "RHF" ? "" : (" (" + ref + ")").c_str(), h.iterations, h.integral_seconds,
                                  h.scf_seconds, h.threads)
                      : strprintf("    SCF NOT converged after %d iterations\n", h.iterations);
-    s += scf_restart_note(h);
+    s += scf_algorithm_note(h);
     s += strprintf("    overlap matrix: smallest eigenvalue %.3e; %s\n", h.smallest_overlap_eigenvalue,
                    h.removed_functions ? strprintf("%d near-linear dependencies removed", h.removed_functions).c_str()
                                        : "no functions removed");
@@ -238,11 +244,9 @@ std::string scf_result_block(const RHFResult& h, const Molecule& mol, const Basi
             if (k % 4 == 3 || k + 1 == nshow) t += "\n";
         }
         if (nocc >= 1 && nocc < nall)
-            t += strprintf("    HOMO %.8f E_h, LUMO %.8f E_h, gap %.8f E_h (%.4f eV)\n", eps[static_cast<std::size_t>(nocc - 1)],
-                           eps[static_cast<std::size_t>(nocc)],
-                           eps[static_cast<std::size_t>(nocc)] - eps[static_cast<std::size_t>(nocc - 1)],
-                           (eps[static_cast<std::size_t>(nocc)] - eps[static_cast<std::size_t>(nocc - 1)]) *
-                               codata2018::kHartree / codata2018::kElementaryCharge);
+            t += strprintf("    HOMO %.8f E_h, LUMO %.8f E_h, gap %.8f E_h (%.4f eV)\n", homo_energy(eps, nocc), lumo_energy(eps, nocc),
+                           lumo_energy(eps, nocc) - homo_energy(eps, nocc),
+                           (lumo_energy(eps, nocc) - homo_energy(eps, nocc)) * codata2018::kHartree / codata2018::kElementaryCharge);
         return t;
     };
     if (ref == "UHF") {

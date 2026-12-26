@@ -534,6 +534,9 @@ struct SidebarView: View {
         }
         .disabled(model.isRunning || model.isScanning)
 
+        if !model.showsExactSolution {
+            scfSection
+        }
         if model.usesFullCI && !model.showsExactSolution {
             fullCISection
         }
@@ -709,6 +712,36 @@ struct SidebarView: View {
 
     private func valueText(_ v: Double, unit: String) -> String {
         unit == "Å" ? String(format: "%.4f Å", v) : String(format: "%.2f°", v)
+    }
+
+    /// ΨLab 29.0: the algorithm of the SCF and the automatic switch to the quadratically convergent SCF.
+    private var scfSection: some View {
+        Section("SCF") {
+            Picker("Algorithm", selection: $model.scfAlgorithm) {
+                ForEach(SCFAlgorithm.allCases) { a in
+                    Text(a.title).tag(a)
+                }
+            }
+            .pickerStyle(.menu)
+            .accessibilityLabel("SCF algorithm")
+            Text(model.scfAlgorithm.explanation)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            if model.scfAlgorithm != .qc {
+                Picker("If it fails", selection: $model.scfSwitchesToQC) {
+                    Text("Switch to QC").tag(true)
+                    Text("Stop").tag(false)
+                }
+                .pickerStyle(.menu)
+                .accessibilityLabel("If the SCF does not converge")
+                Text(model.scfSwitchesToQC
+                     ? "If the SCF stalls or needs more than 32 iterations, the quadratically convergent SCF (QC) continues."
+                     : "The SCF stops after 100 iterations without convergence.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .disabled(model.isRunning || model.isScanning)
     }
 
     /// ΨLab 29.0: the representation of the Full-CI state and the code.
@@ -1108,6 +1141,10 @@ struct EstimatePanel: View {
                         } else {
                             InfoRow(impossible ? "Estimated time (not possible)" : "Estimated time",
                                     Fmt.duration(e.totalSeconds) + " (\(e.threads) threads)")
+                        }
+                        // 29.0: only for long calculations
+                        if let extra = e.scfSwitchSeconds {
+                            InfoRow("If an SCF switches to QC", "about " + Fmt.duration(extra) + " more")
                         }
                     }
                     ForEach(out.notes ?? [], id: \.self) { note in

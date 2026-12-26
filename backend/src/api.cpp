@@ -113,6 +113,8 @@ json input_json_general(const Input& in) {
         // 29.0: repeated only if they are given
         if (!in.fciIrrep.empty()) j["fciIrrep"] = in.fciIrrep;
         if (!in.fciAlgorithm.empty()) j["fciAlgorithm"] = in.fciAlgorithm;
+        if (!in.scfAlgorithm.empty()) j["scfAlgorithm"] = in.scfAlgorithm;
+        if (!in.scfFallback.empty()) j["scfFallback"] = in.scfFallback;
         return j;
     }
 }
@@ -228,6 +230,8 @@ json molecular_json(const MolecularResult& m) {
                 {"totalSeconds", e.total_seconds},
                 {"stabilitySeconds", e.stability_seconds},  // 28.0 (R-16): one SCF stability analysis
                 {"longCalculation", e.total_seconds > kLongCalculationSeconds}};
+    // 29.0: only for estimates, and only if it matters
+    if (m.input.estimate_only && e.switch_seconds >= kSwitchNoteSeconds) est["scfSwitchSeconds"] = e.switch_seconds;
     if (e.fci) {
         const FCISize& f = *e.fci;
         est["fci"] = {{"orbitals", f.orbitals},
@@ -420,8 +424,8 @@ json molecular_json(const MolecularResult& m) {
         r["orbitalEnergies"] = h.orbital_energies;
         r["occupiedOrbitals"] = h.n_occupied;
         const int no = h.n_occupied, nmo = static_cast<int>(h.orbital_energies.size());
-        r["homo"] = no >= 1 ? json(h.orbital_energies[no - 1]) : json(nullptr);
-        r["lumo"] = no < nmo ? json(h.orbital_energies[no]) : json(nullptr);
+        r["homo"] = no >= 1 ? json(homo_energy(h.orbital_energies, no)) : json(nullptr);
+        r["lumo"] = no < nmo ? json(lumo_energy(h.orbital_energies, no)) : json(nullptr);
         r["smallestOverlapEigenvalue"] = h.smallest_overlap_eigenvalue;
         r["removedFunctions"] = h.removed_functions;
         r["integralsStored"] = h.eri_stored;
@@ -430,13 +434,31 @@ json molecular_json(const MolecularResult& m) {
         r["integralSeconds"] = h.integral_seconds;
         r["scfSeconds"] = h.scf_seconds;
         json hist = json::array();
-        for (const auto& it : h.history)
+        for (const auto& it : h.history) {
             hist.push_back({{"iteration", it.iteration},
                             {"totalEnergy", it.energy},
                             {"deltaE", it.delta_e},
                             {"gradient", it.gradient},
                             {"diis", it.diis}});
+            if (!it.step.empty()) {  // 29.0: EDIIS and the quadratically convergent SCF
+                hist.back()["step"] = it.step;
+                hist.back()["fockBuilds"] = it.fock_builds;
+            }
+        }
         r["scfHistory"] = hist;
+        // 29.0: only if EDIIS or QC was asked for or used
+        if (h.algorithm != "diis" || h.switch_iteration || h.qc_steps || !h.qc_failure.empty()) {
+            r["algorithm"] = h.algorithm;
+            r["fockBuilds"] = h.fock_builds;
+            if (h.qc_steps || !h.qc_failure.empty()) r["qcSteps"] = h.qc_steps;
+            if (!h.qc_failure.empty()) r["qcFailure"] = h.qc_failure;
+            if (h.switch_iteration)
+                r["switchToQC"] = {{"iteration", h.switch_iteration},
+                                   {"reason", h.switch_reason},
+                                   {"startIteration", h.start_iteration},
+                                   {"startEnergy", h.start_energy}};
+        }
+        if (!h.aufbau) r["aufbau"] = false;
         // 15.0: the reference and the spin
         r["reference"] = h.reference;
         r["multiplicity"] = h.multiplicity;
@@ -447,8 +469,8 @@ json molecular_json(const MolecularResult& m) {
         r["orbitalEnergiesBeta"] = h.reference == "UHF" ? json(h.orbital_energies_b) : json(nullptr);
         if (h.reference == "UHF") {
             const int nb = h.n_beta, nmb = static_cast<int>(h.orbital_energies_b.size());
-            r["homoBeta"] = nb >= 1 ? json(h.orbital_energies_b[nb - 1]) : json(nullptr);
-            r["lumoBeta"] = nb < nmb ? json(h.orbital_energies_b[nb]) : json(nullptr);
+            r["homoBeta"] = nb >= 1 ? json(homo_energy(h.orbital_energies_b, nb)) : json(nullptr);
+            r["lumoBeta"] = nb < nmb ? json(lumo_energy(h.orbital_energies_b, nb)) : json(nullptr);
         }
         out["rhf"] = r;
     } else {
@@ -1174,6 +1196,15 @@ Input parse_input_json(const std::string& text) {
     if (const std::string given = get_string(j, "fciAlgorithm", in.fciAlgorithm); !given.empty()) {
         const std::string algorithm = canonical_fci_algorithm(given);
         in.fciAlgorithm = algorithm.empty() ? given : algorithm;
+    }
+    // 29.0: an unknown value is refused by validate()
+    if (const std::string given = get_string(j, "scfAlgorithm", in.scfAlgorithm); !given.empty()) {
+        const std::string algorithm = canonical_scf_algorithm(given);
+        in.scfAlgorithm = algorithm.empty() ? given : algorithm;
+    }
+    if (const std::string given = get_string(j, "scfFallback", in.scfFallback); !given.empty()) {
+        const std::string fallback = canonical_scf_fallback(given);
+        in.scfFallback = fallback.empty() ? given : fallback;
     }
     if (j.contains("recalcFC") && j["recalcFC"].is_number_integer()) in.recalcFC = j["recalcFC"].get<int>();
     for (char& c : in.hessian) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));

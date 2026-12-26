@@ -27,7 +27,7 @@
 // and every other mode -F_i / (b_i - lambda_n) with lambda_n the lowest eigenvalue of their
 // augmented Hessian (a minimisation); the step is scaled down to the trust radius, which stays
 // fixed (0.3 bohr/rad, as in Gaussian for transition states). Between computed Hessians the
-// Hessian is updated by Bofill's formula (Int. J. Quantum Chem. 52, 1257 (1994)): the
+// Hessian is updated by Bofill's formula (J. Comput. Chem. 15, 1 (1994)): the
 // Murtagh-Sargent (SR1) and Powell (PSB) updates mixed with phi = (xi.s)^2 / ((xi.xi)(s.s)),
 // xi = y - H s. 15.0: also RecalcFC=N (Gaussian: the Hessian computed at the first step and every
 // N-th step thereafter, updated in between). The eigenvalue test (on by default, Gaussian's EigenTest) stops the search when

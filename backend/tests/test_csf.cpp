@@ -578,11 +578,10 @@ static void test_near_symmetry() {
     for (const json& c : rings) {
         const Molecule ring = molecule_of(c[1], c[0][0], "ring");
         ElectronicOptions r = options_of(c[0][2], c[0][1]);
-        // The UHF iterations of the ring of H5 depend on the last bits of the Fock matrices (threads, matrix library): they find one of
-        // several solutions, often after more than 100 iterations (at most 749 in 2100 runs with atoms moved by 1e-13 bohr). Full-CI
-        // gives the same energy from each of them.
+        // The UHF iterations of the ring of H5 depend on the last bits of the Fock matrices (threads, matrix library) and find one of
+        // several solutions (with DIIS alone often after more than 100 iterations, at most 749 in 2100 runs with atoms moved by 1e-13
+        // bohr; since 29.0 run_scf switches to the quadratically convergent SCF). Full-CI gives the same energy from each of them.
         r.threads = 1;
-        r.scf_max_iter = 1000;
         const SinglePoint csf = run_single_point(ring, basis_of(ring, "STO-3G"), "FCI", r);
         r.full_ci.algorithm = "determinants";
         const SinglePoint determinants = run_single_point(ring, basis_of(ring, "STO-3G"), "FCI", r);

@@ -210,7 +210,11 @@ CPHFSolution solve_cphf(const FockBuilder& fock, const Matrix& C, const std::vec
     auto precondition = [&](const Matrix& R) {
         Matrix Z(v, o);
         for (std::size_t a = 0; a < v; ++a)
-            for (std::size_t i = 0; i < o; ++i) Z(a, i) = R(a, i) / Dg(a, i);
+            for (std::size_t i = 0; i < o; ++i) {
+                // 29.0: a solution of QC can have an empty orbital close to or below an occupied one
+                const double d = std::fabs(Dg(a, i)) < 1.0e-3 ? (Dg(a, i) < 0.0 ? -1.0e-3 : 1.0e-3) : Dg(a, i);
+                Z(a, i) = R(a, i) / d;
+            }
         return Z;
     };
 

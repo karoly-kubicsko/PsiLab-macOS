@@ -74,6 +74,10 @@ nonisolated struct PsiLabInput: Codable, Sendable, Equatable {
     // ("determinants"; nil: configuration state functions)
     var fciIrrep: String? = nil
     var fciAlgorithm: String? = nil
+    // ΨLab 29.0: the algorithm of the SCF ("ediis", "qc"; nil: DIIS), and "none" if it must not switch to the
+    // quadratically convergent SCF when it stalls or does not converge (nil: it switches)
+    var scfAlgorithm: String? = nil
+    var scfFallback: String? = nil
 
     init() {}
 
@@ -85,6 +89,7 @@ nonisolated struct PsiLabInput: Codable, Sendable, Equatable {
         case atoms, charge, multiplicity, title
         case reference, szaboOstlund, optHessian, recalcFC, optAlgorithm
         case fciIrrep, fciAlgorithm
+        case scfAlgorithm, scfFallback
     }
 
     init(from decoder: Decoder) throws {
@@ -135,6 +140,8 @@ nonisolated struct PsiLabInput: Codable, Sendable, Equatable {
         optAlgorithm = try c.decodeIfPresent(String.self, forKey: .optAlgorithm) ?? d.optAlgorithm
         fciIrrep = try c.decodeIfPresent(String.self, forKey: .fciIrrep)
         fciAlgorithm = try c.decodeIfPresent(String.self, forKey: .fciAlgorithm)
+        scfAlgorithm = try c.decodeIfPresent(String.self, forKey: .scfAlgorithm)
+        scfFallback = try c.decodeIfPresent(String.self, forKey: .scfFallback)
         // The echo of the Szabo–Ostlund calculation has no "molecule" and no "basis".
         if !c.contains(.molecule) {
             basis = "STO-\(nGaussians)G"
@@ -317,6 +324,7 @@ nonisolated struct PsiLabEstimate: Codable, Sendable, Equatable {
     var fci: PsiLabFCIEstimate?
     var coupledCluster: PsiLabCCEstimate?
     var correlated: PsiLabCorrelatedEstimate?   // 29.0
+    var scfSwitchSeconds: Double?               // 29.0: what a switch of an SCF to QC adds, if it is long
 }
 
 /// 29.0: size of a method of the spin-orbital engine or of the string-based code (MPn, CI, QCI, open-shell and
@@ -355,8 +363,27 @@ nonisolated struct PsiLabRHFIteration: Codable, Sendable, Equatable, Identifiabl
     var deltaE: Double
     var gradient: Double
     var diis: Bool
+    // ΨLab 29.0: "EDIIS", "EDIIS+DIIS", "QC, linear search", "QC, Newton", …; nil for the ordinary iterations with or
+    // without DIIS. The Fock matrices computed in the step (more than one in the steps of QC).
+    var step: String?
+    var fockBuilds: Int?
 
     var id: Int { iteration }
+
+    /// 29.0: the last column of the iteration table, e.g. "DIIS", "EDIIS+DIIS", "QC, Newton (7 Fock builds)".
+    var stepText: String {
+        guard let step else { return diis ? "DIIS" : "" }
+        guard step.hasPrefix("QC"), let n = fockBuilds else { return step }
+        return "\(step) (\(n) Fock build\(n == 1 ? "" : "s"))"
+    }
+}
+
+/// ΨLab 29.0: the switch from the ordinary SCF to the quadratically convergent SCF (QC).
+nonisolated struct PsiLabSCFSwitch: Codable, Sendable, Equatable {
+    var iteration: Int           // ordinary iterations before it
+    var reason: String           // "stall" or "limit"
+    var startIteration: Int      // the iteration whose orbitals QC starts from
+    var startEnergy: Double
 }
 
 nonisolated struct PsiLabRHF: Codable, Sendable, Equatable {
@@ -388,6 +415,30 @@ nonisolated struct PsiLabRHF: Codable, Sendable, Equatable {
     var betaElectrons: Int?
     var S2: Double?
     var S2Exact: Double?
+    // ΨLab 29.0: only if EDIIS or the quadratically convergent SCF (QC) was chosen or used
+    var algorithm: String?       // "diis", "ediis" or "qc"
+    var fockBuilds: Int?
+    var qcSteps: Int?
+    var qcFailure: String?
+    var switchToQC: PsiLabSCFSwitch?
+    // ΨLab 29.0: false if an empty orbital lies below an occupied one; otherwise not given
+    var aufbau: Bool?
+
+    /// 29.0: how the SCF was done, for the result pages; nil for the ordinary SCF with DIIS.
+    var algorithmText: String? {
+        guard let algorithm else { return nil }
+        let name = algorithm == "ediis" ? "EDIIS and DIIS" : "DIIS"
+        let steps = qcSteps.map { "\($0) step\($0 == 1 ? "" : "s")" } ?? "no steps"
+        let end = converged ? "converged in \(steps)" : "did not converge either (\(qcFailure ?? "no reason given"))"
+        if let s = switchToQC {
+            let why = (s.reason == "stall" ? "stalled after " : "did not converge in ") + "\(s.iteration) iteration" + (s.iteration == 1 ? "" : "s")
+            return "\(name) \(why); the quadratically convergent SCF (QC) continued from iteration \(s.startIteration) and \(end)"
+        }
+        if algorithm == "qc" || qcSteps != nil || qcFailure != nil {
+            return "Quadratically convergent (QC), " + (converged ? steps : "not converged (\(qcFailure ?? "no reason given"))")
+        }
+        return name
+    }
 }
 
 /// ΨLab 15.0: a method of the spin-orbital engine (MP2–MP5, CISD … CISDTQ, QCISD … QCISDTQ, and

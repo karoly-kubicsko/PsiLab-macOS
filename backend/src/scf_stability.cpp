@@ -13,6 +13,7 @@
 
 #include "psilab/helpers.h"
 #include "psilab/linalg.h"
+#include "psilab/orbital_hessian.h"
 
 namespace psilab {
 
@@ -21,217 +22,13 @@ namespace {
 using Clock = std::chrono::steady_clock;
 
 using Vec = std::vector<double>;
-using Block = std::vector<Vec>;
-
-// op(A) op(B) through the blocked GEMM.
-Matrix mul(const Matrix& a, bool ta, const Matrix& b, bool tb, int threads) {
-    const std::size_t m = ta ? a.cols() : a.rows(), k = ta ? a.rows() : a.cols();
-    const std::size_t n = tb ? b.rows() : b.cols();
-    Matrix c(m, n);
-    if (m && n && k) gemm(ta, tb, m, n, k, 1.0, a.data(), a.cols(), b.data(), b.cols(), 0.0, c.data(), n, threads);
-    return c;
-}
-
-Matrix columns(const Matrix& C, std::size_t first, std::size_t count) {
-    Matrix r(C.rows(), count);
-    for (std::size_t i = 0; i < C.rows(); ++i)
-        for (std::size_t k = 0; k < count; ++k) r(i, k) = C(i, first + k);
-    return r;
-}
+using Block = TrialVectors;
 
 double dotv(const Vec& a, const Vec& b) {
     double s = 0.0;
     for (std::size_t i = 0; i < a.size(); ++i) s += a[i] * b[i];
     return s;
 }
-
-// One spin block of the orbital rotations: occupied and virtual orbitals, MO Fock blocks. A trial
-// vector of the block is a vir x occ matrix stored row by row, x[a * no + i].
-struct Space {
-    Matrix Co, Cv, Foo, Fvv;
-    Matrix F;  // the whole MO Fock matrix (ROHF -> ROHF)
-    std::size_t no = 0, nv = 0;
-};
-
-Space make_space(const Matrix& C, std::size_t nocc, const Matrix& F_ao, int threads) {
-    Space s;
-    s.no = nocc;
-    s.nv = C.cols() - nocc;
-    s.Co = columns(C, 0, s.no);
-    s.Cv = columns(C, s.no, s.nv);
-    s.Foo = mul(s.Co, true, mul(F_ao, false, s.Co, false, threads), false, threads);
-    s.Fvv = mul(s.Cv, true, mul(F_ao, false, s.Cv, false, threads), false, threads);
-    s.F = mul(C, true, mul(F_ao, false, C, false, threads), false, threads);
-    return s;
-}
-
-// A rotation parameter of a kind is a combination of alpha (spin 0) and beta (spin 1) vir-occ elements.
-struct Entry {
-    int spin = 0;
-    std::size_t index = 0;
-    double sign = 1.0;
-};
-
-struct Kind {
-    std::string name;
-    bool internal = true;
-    // RHF kinds: the beta trial density is restricted_sign times the alpha one (+1 singlet, -1
-    // triplet), so that only the alpha density is built.
-    int restricted_sign = 0;
-    bool rotate_beta = true;  // following: also rotate the beta orbitals (RHF -> UHF: alpha only, as PySCF)
-    std::vector<std::vector<Entry>> params;
-    // ROHF -> ROHF: one rotation kappa of the one set of orbitals for both spins. Parameter p is the
-    // element pairs[p] = (row, column) of kappa (row > column). The Hessian contains the Fock
-    // commutators [F_s, kappa] of the whole kappa (its closed-open part is an occupied-occupied
-    // rotation for alpha, its open-virtual part a virtual-virtual one for beta, and both couple to
-    // the nonzero alpha and beta gradients) and the transport term (kappa g - g kappa)/2 of the
-    // ROHF gradient g (zero at convergence), as in PySCF 2.15 (newton_ah.gen_g_hop_rohf).
-    bool shared = false;
-    std::vector<std::pair<std::size_t, std::size_t>> pairs;
-    Matrix gradient;  // antisymmetric ROHF gradient matrix g
-};
-
-Matrix shared_kappa(const Kind& k, const Vec& x, std::size_t nmo) {
-    Matrix K(nmo, nmo);
-    for (std::size_t p = 0; p < k.pairs.size(); ++p) {
-        K(k.pairs[p].first, k.pairs[p].second) += x[p];
-        K(k.pairs[p].second, k.pairs[p].first) -= x[p];
-    }
-    return K;
-}
-
-// The Hessian-vector products of the two-spin (UHF) form,
-//   y_s = 2 [F_vv x_s - x_s F_oo + C_v' (J(D_a) + J(D_b) - K(D_s)) C_o],  D_s = C_v x_s C_o' + transpose,
-// for a block of trial vectors at once (one pass over the integrals).
-class HessianOperator {
-public:
-    HessianOperator(const FockBuilder& fock, const Space& a, const Space& b, int threads)
-        : fock_(fock), sp_{&a, &b}, threads_(threads) {}
-
-    // Products for several kinds at once: one integral pass (build_jk) for all their trial vectors.
-    std::vector<Block> apply_many(const std::vector<const Kind*>& kinds, const std::vector<Block>& X) {
-        std::vector<Matrix> D, J, K;
-        std::vector<std::vector<std::array<Matrix, 2>>> x(kinds.size());
-        std::vector<std::size_t> first(kinds.size());
-        for (std::size_t k = 0; k < kinds.size(); ++k) {
-            first[k] = D.size();
-            x[k] = densities(*kinds[k], X[k], D);
-        }
-        if (!D.empty()) fock_.build_jk(D, J, K);
-        std::vector<Block> Y(kinds.size());
-        for (std::size_t k = 0; k < kinds.size(); ++k) {
-            if (X[k].empty()) continue;
-            Y[k] = finish(*kinds[k], X[k], x[k], J, K, first[k]);
-            products_ += static_cast<int>(X[k].size());
-        }
-        return Y;
-    }
-
-    Block apply(const Kind& kind, const Block& X) { return apply_many({&kind}, {X})[0]; }
-
-private:
-    // the transition densities D_s = C_v x_s C_o' + transpose of the trial vectors (appended to D)
-    std::vector<std::array<Matrix, 2>> densities(const Kind& kind, const Block& X, std::vector<Matrix>& D) const {
-        const std::size_t nt = X.size();
-        std::vector<std::array<Matrix, 2>> x(nt);
-        for (std::size_t t = 0; t < nt; ++t) {
-            for (int s = 0; s < 2; ++s) x[t][s] = Matrix(sp_[s]->nv, sp_[s]->no);
-            for (std::size_t p = 0; p < kind.params.size(); ++p)
-                for (const Entry& e : kind.params[p]) {
-                    const Space& S = *sp_[e.spin];
-                    x[t][e.spin](e.index / S.no, e.index % S.no) += e.sign * X[t][p];
-                }
-            for (int s = 0; s < 2; ++s) {
-                if (s == 1 && kind.restricted_sign) break;
-                const Space& S = *sp_[s];
-                Matrix d = S.no && S.nv ? mul(S.Cv, false, mul(x[t][s], false, S.Co, true, threads_), false, threads_)
-                                        : Matrix(S.Co.rows(), S.Co.rows());
-                Matrix ds(d.rows(), d.cols());
-                for (std::size_t i = 0; i < d.rows(); ++i)
-                    for (std::size_t j = 0; j < d.cols(); ++j) ds(i, j) = d(i, j) + d(j, i);
-                D.push_back(std::move(ds));
-            }
-        }
-        return x;
-    }
-
-    Block finish(const Kind& kind, const Block& X, const std::vector<std::array<Matrix, 2>>& x, const std::vector<Matrix>& J,
-                 const std::vector<Matrix>& K, std::size_t first) const {
-        const std::size_t nt = X.size();
-        Block Y(nt, Vec(kind.params.size(), 0.0));
-        const std::size_t per = kind.restricted_sign ? 1 : 2;
-        for (std::size_t t = 0; t < nt; ++t) {
-            const double rs = kind.restricted_sign;
-            const Matrix& Ja = J[first + t * per];
-            const Matrix& Ka = K[first + t * per];
-            std::array<Matrix, 2> y;
-            for (int s = 0; s < 2; ++s) {
-                const Space& S = *sp_[s];
-                y[s] = Matrix(S.nv, S.no);
-                if (!S.no || !S.nv) continue;
-                Matrix V(Ja.rows(), Ja.cols());
-                for (std::size_t i = 0; i < V.rows(); ++i)
-                    for (std::size_t j = 0; j < V.cols(); ++j) {
-                        const double jb = kind.restricted_sign ? rs * Ja(i, j) : J[first + t * per + 1](i, j);
-                        const double ks = s == 0 ? Ka(i, j) : (kind.restricted_sign ? rs * Ka(i, j) : K[first + t * per + 1](i, j));
-                        V(i, j) = Ja(i, j) + jb - ks;
-                    }
-                const Matrix two = mul(S.Cv, true, mul(V, false, S.Co, false, threads_), false, threads_);
-                const Matrix fx = mul(S.Fvv, false, x[t][s], false, threads_);
-                const Matrix xf = mul(x[t][s], false, S.Foo, false, threads_);
-                for (std::size_t a = 0; a < S.nv; ++a)
-                    for (std::size_t i = 0; i < S.no; ++i) y[s](a, i) = 2.0 * (fx(a, i) - xf(a, i) + two(a, i));
-            }
-            if (kind.shared) {
-                // replace F_vv x - x F_oo by the vir-occ block of the commutator [F_s, kappa] of the whole kappa
-                const std::size_t nmo = sp_[0]->F.rows();
-                const Matrix Kp = shared_kappa(kind, X[t], nmo);
-                Matrix full(nmo, nmo);
-                for (int s = 0; s < 2; ++s) {
-                    const Space& S = *sp_[s];
-                    const Matrix FK = mul(S.F, false, Kp, false, threads_), KF = mul(Kp, false, S.F, false, threads_);
-                    const Matrix fx = mul(S.Fvv, false, x[t][s], false, threads_);
-                    const Matrix xf = mul(x[t][s], false, S.Foo, false, threads_);
-                    for (std::size_t a = 0; a < S.nv; ++a)
-                        for (std::size_t i = 0; i < S.no; ++i)
-                            full(S.no + a, i) += y[s](a, i) + 2.0 * ((FK(S.no + a, i) - KF(S.no + a, i)) - (fx(a, i) - xf(a, i)));
-                }
-                const Matrix KG = mul(Kp, false, kind.gradient, false, threads_), GK = mul(kind.gradient, false, Kp, false, threads_);
-                for (std::size_t p = 0; p < kind.pairs.size(); ++p) {
-                    const std::size_t r = kind.pairs[p].first, c = kind.pairs[p].second;
-                    Y[t][p] = full(r, c) + (KG(r, c) - GK(r, c));
-                }
-                continue;
-            }
-            for (std::size_t p = 0; p < kind.params.size(); ++p)
-                for (const Entry& e : kind.params[p]) {
-                    const Space& S = *sp_[e.spin];
-                    Y[t][p] += e.sign * y[e.spin](e.index / S.no, e.index % S.no);
-                }
-        }
-        return Y;
-    }
-
-public:
-    Vec diagonal(const Kind& kind) const {
-        Vec d(kind.params.size(), 0.0);
-        for (std::size_t p = 0; p < kind.params.size(); ++p)
-            for (const Entry& e : kind.params[p]) {
-                const Space& S = *sp_[e.spin];
-                const std::size_t a = e.index / S.no, i = e.index % S.no;
-                d[p] += 2.0 * e.sign * e.sign * (S.Fvv(a, a) - S.Foo(i, i));
-            }
-        return d;
-    }
-
-    int products() const { return products_; }
-
-private:
-    const FockBuilder& fock_;
-    std::array<const Space*, 2> sp_;
-    int threads_ = 1;
-    int products_ = 0;
-};
 
 struct DavidsonResult {
     double value = std::numeric_limits<double>::infinity();
@@ -375,46 +172,6 @@ private:
     DavidsonResult res_;
 };
 
-// All vir-occ elements of one spin as single parameters.
-void add_spin_params(Kind& k, int spin, const Space& S) {
-    for (std::size_t a = 0; a < S.nv; ++a)
-        for (std::size_t i = 0; i < S.no; ++i) k.params.push_back({Entry{spin, a * S.no + i, 1.0}});
-}
-
-// exp(K) of an antisymmetric matrix: with K'K = V diag(t^2) V', exp(K) = V cos(t) V' + V (sin t / t) V' K.
-Matrix exp_antisymmetric(const Matrix& K) {
-    const std::size_t n = K.rows();
-    Matrix M(n, n);
-    for (std::size_t i = 0; i < n; ++i)
-        for (std::size_t j = 0; j < n; ++j) {
-            double s = 0.0;
-            for (std::size_t k = 0; k < n; ++k) s += K(k, i) * K(k, j);
-            M(i, j) = s;
-        }
-    const EigenResult e = symmetric_eigen(M);
-    Matrix A(n, n), B(n, n);
-    for (std::size_t i = 0; i < n; ++i)
-        for (std::size_t j = 0; j < n; ++j) {
-            double a = 0.0, b = 0.0;
-            for (std::size_t k = 0; k < n; ++k) {
-                const double t = std::sqrt(std::max(0.0, e.values[k]));
-                const double sinc = t < 1.0e-8 ? 1.0 - t * t / 6.0 : std::sin(t) / t;
-                a += e.vectors(i, k) * std::cos(t) * e.vectors(j, k);
-                b += e.vectors(i, k) * sinc * e.vectors(j, k);
-            }
-            A(i, j) = a;
-            B(i, j) = b;
-        }
-    Matrix U = A;
-    for (std::size_t i = 0; i < n; ++i)
-        for (std::size_t j = 0; j < n; ++j) {
-            double s = 0.0;
-            for (std::size_t k = 0; k < n; ++k) s += B(i, k) * K(k, j);
-            U(i, j) += s;
-        }
-    return U;
-}
-
 // The antisymmetric MO rotation of one spin from its vir-occ trial matrix.
 Matrix kappa_of(const Matrix& x, std::size_t nmo, std::size_t no) {
     Matrix k(nmo, nmo);
@@ -462,83 +219,39 @@ StabilityAnalysis analyze_scf_stability(const Molecule& mol, const BasisSet& bas
     out.integral_seconds = built ? fock.setup_seconds() : 0.0;
     const int threads = fock.threads();
     const std::size_t nmo = scf.C.cols();
-    Space a, b;
-    std::vector<Kind> kinds;
+    OrbitalSpace a, b;
+    std::vector<OrbitalRotations> kinds;
     if (scf.reference == "RHF") {
         // the Fock matrix of the converged density: F = H + G(P)
         Matrix F = fock.build(scf.P);
         for (std::size_t i = 0; i < F.rows(); ++i)
             for (std::size_t j = 0; j < F.cols(); ++j) F(i, j) += scf.H(i, j);
-        a = make_space(scf.C, static_cast<std::size_t>(scf.n_occupied), F, threads);
+        a = orbital_space(scf.C, static_cast<std::size_t>(scf.n_occupied), F, threads);
         b = a;
-        for (int sign : {1, -1}) {
-            Kind k;
-            k.name = sign > 0 ? "RHF -> RHF" : "RHF -> UHF";
-            k.internal = sign > 0;
-            k.restricted_sign = sign;
-            k.rotate_beta = sign > 0;
-            for (std::size_t v = 0; v < a.nv; ++v)
-                for (std::size_t i = 0; i < a.no; ++i)
-                    k.params.push_back({Entry{0, v * a.no + i, 1.0}, Entry{1, v * a.no + i, static_cast<double>(sign)}});
-            kinds.push_back(std::move(k));
-        }
+        kinds.push_back(rhf_rotations(a, 1));
+        kinds.push_back(rhf_rotations(a, -1));
     } else if (scf.reference == "UHF") {
-        a = make_space(scf.C, static_cast<std::size_t>(scf.n_alpha), scf.Fa, threads);
-        b = make_space(scf.Cb, static_cast<std::size_t>(scf.n_beta), scf.Fb, threads);
-        Kind k;
-        k.name = "UHF -> UHF";
-        add_spin_params(k, 0, a);
-        add_spin_params(k, 1, b);
-        kinds.push_back(std::move(k));
+        a = orbital_space(scf.C, static_cast<std::size_t>(scf.n_alpha), scf.Fa, threads);
+        b = orbital_space(scf.Cb, static_cast<std::size_t>(scf.n_beta), scf.Fb, threads);
+        kinds.push_back(uhf_rotations(a, b));
     } else if (scf.reference == "ROHF") {
         const std::size_t na = static_cast<std::size_t>(scf.n_alpha), nb = static_cast<std::size_t>(scf.n_beta);
-        a = make_space(scf.C, na, scf.Fa, threads);
-        b = make_space(scf.C, nb, scf.Fb, threads);
-        Kind k;
-        k.name = "ROHF -> ROHF";
-        // closed -> virtual (both spins), open -> virtual (alpha), closed -> open (beta)
-        k.shared = true;
-        for (std::size_t v = na; v < nmo; ++v)
-            for (std::size_t c = 0; c < nb; ++c) {
-                k.params.push_back({Entry{0, (v - na) * na + c, 1.0}, Entry{1, (v - nb) * nb + c, 1.0}});
-                k.pairs.emplace_back(v, c);
-            }
-        for (std::size_t v = na; v < nmo; ++v)
-            for (std::size_t o = nb; o < na; ++o) {
-                k.params.push_back({Entry{0, (v - na) * na + o, 1.0}});
-                k.pairs.emplace_back(v, o);
-            }
-        for (std::size_t o = nb; o < na; ++o)
-            for (std::size_t c = 0; c < nb; ++c) {
-                k.params.push_back({Entry{1, (o - nb) * nb + c, 1.0}});
-                k.pairs.emplace_back(o, c);
-            }
-        // g(p, q) = F_a(p, q) [p alpha-virtual, q alpha-occupied] + F_b(p, q) [beta], antisymmetric
-        k.gradient = Matrix(nmo, nmo);
-        for (std::size_t p = 0; p < nmo; ++p)
-            for (std::size_t q = 0; q < p; ++q) {
-                double g = 0.0;
-                if (p >= na && q < na) g += a.F(p, q);
-                if (p >= nb && q < nb) g += b.F(p, q);
-                k.gradient(p, q) = g;
-                k.gradient(q, p) = -g;
-            }
-        kinds.push_back(std::move(k));
-        Kind u;
+        a = orbital_space(scf.C, na, scf.Fa, threads);
+        b = orbital_space(scf.C, nb, scf.Fb, threads);
+        kinds.push_back(rohf_rotations(a, b));
+        OrbitalRotations u = uhf_rotations(a, b);
         u.name = "ROHF -> UHF";
         u.internal = false;
-        add_spin_params(u, 0, a);
-        add_spin_params(u, 1, b);
         kinds.push_back(std::move(u));
     } else {
         throw std::runtime_error("stability analysis: unknown reference " + scf.reference);
     }
-    HessianOperator H(fock, a, b, threads);
+    OrbitalHessian H(fock, a, b, threads);
     // the kinds advance together: one integral pass per iteration for all of them
     std::vector<Davidson> dav;
-    for (const Kind& k : kinds) dav.emplace_back(H.diagonal(k), 1.0e-5, 100);
+    for (const OrbitalRotations& k : kinds) dav.emplace_back(H.diagonal(k), 1.0e-5, 100);
     for (;;) {
-        std::vector<const Kind*> active;
+        std::vector<const OrbitalRotations*> active;
         std::vector<Block> X;
         std::vector<std::size_t> which;
         for (std::size_t k = 0; k < kinds.size(); ++k)
@@ -552,7 +265,7 @@ StabilityAnalysis analyze_scf_stability(const Molecule& mol, const BasisSet& bas
         for (std::size_t q = 0; q < which.size(); ++q) dav[which[q]].advance(Y[q]);
     }
     for (std::size_t kk = 0; kk < kinds.size(); ++kk) {
-        const Kind& k = kinds[kk];
+        const OrbitalRotations& k = kinds[kk];
         StabilityEigenvalue ev;
         ev.kind = k.name;
         ev.internal = k.internal;
@@ -565,8 +278,8 @@ StabilityAnalysis analyze_scf_stability(const Molecule& mol, const BasisSet& bas
         if (!d.vector.empty()) {
             std::array<Matrix, 2> x{Matrix(a.nv, a.no), Matrix(b.nv, b.no)};
             for (std::size_t p = 0; p < k.params.size(); ++p)
-                for (const Entry& e : k.params[p]) {
-                    const Space& S = e.spin == 0 ? a : b;
+                for (const OrbitalRotations::Entry& e : k.params[p]) {
+                    const OrbitalSpace& S = e.spin == 0 ? a : b;
                     x[e.spin](e.index / S.no, e.index % S.no) += e.sign * d.vector[p];
                 }
             ev.kappa_a = k.shared ? shared_kappa(k, d.vector, nmo) : kappa_of(x[0], nmo, a.no);
@@ -659,10 +372,12 @@ SCFStability scf_stability(const Molecule& mol, const BasisSet& basis, RHFResult
         s.other_ran = ok[1 - keep];
         if (s.other_ran) {
             s.energy_other = tried[1 - keep].total_energy;
+            s.switch_iteration_other = tried[1 - keep].switch_iteration;
             s.converged_other = tried[1 - keep].converged;
         }
         s.converged = next.converged;
         s.energy_after = next.total_energy;
+        s.switch_iteration = next.switch_iteration;
         st.steps.push_back(s);
         if (!s.lowered) break;
         current = std::move(next);
@@ -730,6 +445,9 @@ SCFStability scf_stability(const Molecule& mol, const BasisSet& basis, RHFResult
         if (s.other_ran)
             t += strprintf("        the other sign: %s %.10f E_h%s\n", s.reference_after.c_str(), s.energy_other,
                         s.converged_other ? "" : " (SCF not converged)");
+        for (const auto& [sign, after] : {std::make_pair(s.sign, s.switch_iteration), std::make_pair(-s.sign, s.switch_iteration_other)})
+            if (after)
+                t += strprintf("        %s sign: switch to the quadratically convergent SCF (QC) after %d iterations\n", sign > 0 ? "+" : "-", after);
         if (s.lowered && k + 1 < st.analyses.size()) table(st.analyses[k + 1], "        ");
     }
     if (st.stable) {

@@ -61,6 +61,8 @@ std::string basis_block(const BasisSet& b, const std::vector<std::string>& notes
 
 std::string scf_header();
 std::string scf_iteration_line(const RHFIteration& it);
+// 29.0: the mark at the end of the line: "  DIIS", "  EDIIS", "  EDIIS+DIIS", "  QC, Newton (7 Fock builds)", or "".
+std::string scf_step_mark(const RHFIteration& it);
 // SCF result: convergence, energy components, orbital energies, Mulliken charges, dipole moment.
 std::string scf_result_block(const RHFResult& r, const Molecule& mol, const BasisSet& b, bool full_orbitals);
 std::string cc_header(const std::string& method);

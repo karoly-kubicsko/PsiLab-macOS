@@ -228,6 +228,8 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
         if (k == "optalgorithm" || k == "algorithm" || k == "optstep") return "opt_algorithm";
         if (k == "scfstability" || k == "stability") return "scf_stability";  // 28.0 (R-16)
         if (k == "scfconvergence") return "scf_convergence";                 // 28.0 (B9, OI-40)
+        if (k == "scfalgorithm") return "scf_algorithm";                     // 29.0
+        if (k == "scffallback") return "scf_fallback";
         if (k == "fciirrep" || k == "irrep" || k == "representation") return "fci_irrep";  // 29.0
         if (k == "fcialgorithm") return "fci_algorithm";
         return "";
@@ -310,7 +312,7 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
                            "pressure, opt_convergence, max_steps, scan, scan_start, ts_hessian, opt_hessian, recalc_fc, opt_algorithm, eigen_test, "
                            "hessian, initial_hessian, zeta_He, zeta_H, exact_erf, scan_step, szabo_ostlund, threads, memory, "
                            "fci_memory, basis_dir, geometry, charge, multiplicity, reference, title, scf_stability, scf_convergence, "
-                           "fci_irrep, fci_algorithm)");
+                           "fci_irrep, fci_algorithm, scf_algorithm, scf_fallback)");
         if (entries.count(k) && inlineLine && (k == "geometry" || k == "charge" || k == "multiplicity"))
             fail(line, "'" + key + "' is already set by the geometry block on line " + std::to_string(inlineLine));
         if (entries.count(k)) fail(line, "'" + key + "' is given twice");
@@ -435,6 +437,8 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
     only("basis_dir", !heh, general);
     only("scf_stability", !heh, general);
     only("scf_convergence", !heh, general);
+    only("scf_algorithm", !heh, general);
+    only("scf_fallback", !heh, general);
     only("fci_irrep", !heh, general);
     only("fci_algorithm", !heh, general);
     for (const char* k : {"job", "sp_method", "sp_basis", "temperature", "pressure", "opt_convergence", "max_steps",
@@ -663,6 +667,12 @@ Settings parse_input_text(const std::string& text, const std::string& base_direc
         } else if (k == "fci_algorithm") {
             s.input.fciAlgorithm = psilab::canonical_fci_algorithm(value);
             if (s.input.fciAlgorithm.empty()) fail(ln, "fci_algorithm must be csf or determinants, got '" + value + "'");
+        } else if (k == "scf_algorithm") {  // 29.0
+            s.input.scfAlgorithm = psilab::canonical_scf_algorithm(value);
+            if (s.input.scfAlgorithm.empty()) fail(ln, "scf_algorithm must be diis, ediis or qc, got '" + value + "'");
+        } else if (k == "scf_fallback") {
+            s.input.scfFallback = psilab::canonical_scf_fallback(value);
+            if (s.input.scfFallback.empty()) fail(ln, "scf_fallback must be qc or none, got '" + value + "'");
         } else if (k == "scf_convergence") {
             // 28.0 (B9, OI-40): normal (default: |dE| < 1e-10 E_h, max |X'(FPS - SPF)X| < 1e-7) or tight (orbital
             // gradient 1e-9, as the SCF of the derivative jobs, jobs.cpp, and of the RHF tests)
@@ -780,6 +790,13 @@ static std::string wall_time(double s) {
     return s < 86400.0 ? psilab::strprintf("%.0f s", s) : psilab::estimate_duration(s);
 }
 
+// 29.0: what one SCF needs in addition if it stalls or does not converge ("" if that is short)
+static std::string switch_text(const psilab::CostEstimate& e) {
+    if (e.switch_seconds < psilab::kSwitchNoteSeconds) return "";
+    return psilab::strprintf("If an SCF stalls or needs more than 32 iterations, the quadratically convergent SCF continues (scf_fallback = none "
+                             "turns this off): about %s more for each\n", wall_time(e.switch_seconds).c_str());
+}
+
 std::string estimate_text(const Settings& settings) {
     if (psilab::is_heh_input(settings.input)) return "";
     psilab::Input in = settings.input;
@@ -795,12 +812,14 @@ std::string estimate_text(const Settings& settings) {
         if (e.stability_seconds > 0.0)
             t += psilab::strprintf("SCF stability check (scf_stability = %s; off skips it): about %s\n",
                         psilab::canonical_stability_mode(in.scfStability).c_str(), wall_time(e.stability_seconds).c_str());
+        t += switch_text(e);
         t += psilab::strprintf("Estimated wall time: %s on %d threads (rough estimate)\n",
                     wall_time(e.total_seconds + e.stability_seconds).c_str(), e.threads);
         return t;
     }
     t += "\nJob: " + psilab::job_title(job) + " (" + job + ")\n";
     t += psilab::job_estimate_text(*out.molecular, out.job->estimate);
+    t += switch_text(e);
     t += psilab::strprintf("Estimated wall time: %s on %d threads (rough estimate)\n", wall_time(out.job->estimate.total_seconds).c_str(),
                 e.threads);
     if (!out.job->estimate.refusal.empty()) t = "Error: " + out.job->estimate.refusal + "\n\n" + t;
