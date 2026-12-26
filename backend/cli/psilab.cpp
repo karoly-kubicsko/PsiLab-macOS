@@ -71,7 +71,7 @@ void usage(const char* prog) {
                  "             default: RHF for closed-shell singlets, UHF for open shells, ROHF for open-shell Full-CI)\n"
                  "  scf_stability = check | follow | off   (28.0; default check: a warning with the energy lowering\n"
                  "             if a lower SCF solution exists; follow: continue from the lower solution)\n"
-                 "  scf_algorithm = diis | ediis | qc   (29.0; default diis; ediis: EDIIS far from convergence, then DIIS;\n"
+                 "  scf_algorithm = ediis | diis | qc   (29.0; default ediis: EDIIS far from convergence, then DIIS;\n"
                  "             qc: quadratically convergent SCF from the first orbitals on)\n"
                  "  scf_fallback = qc | none   (29.0; default qc: if the SCF stalls or has not converged after 32\n"
                  "             iterations, the quadratically convergent SCF continues; none: never)\n"

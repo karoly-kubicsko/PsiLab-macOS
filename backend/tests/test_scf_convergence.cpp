@@ -90,6 +90,7 @@ static RHFOptions options_of(const std::string& reference, int multiplicity, int
     o.reference = reference;
     o.multiplicity = multiplicity;
     o.threads = threads;
+    o.algorithm = "diis";  // the tests name the algorithm where it is another one; test_settings checks the default (EDIIS)
     return o;
 }
 
@@ -586,7 +587,7 @@ static void test_jobs() {
         }
     }
     // the switch inside of jobs: an optimisation, a scan and wavenumbers that start with a difficult SCF
-    const std::string oh = "* xyz 0 2\nO 0 0 0\nH 0 0 1.37\n*\nbasis = 6-31G\nreference = UHF\nmethod = HF\n";
+    const std::string oh = "* xyz 0 2\nO 0 0 0\nH 0 0 1.37\n*\nbasis = 6-31G\nreference = UHF\nmethod = HF\nscf_algorithm = diis\n";
     const Run opt = run_text(oh + "job = opt+freq\n");
     check(opt.error.empty(), "OH opt+freq: " + opt.error);
     CHECK(contains(opt.text, "Switch to the quadratically convergent SCF (QC)"));
@@ -596,7 +597,7 @@ static void test_jobs() {
     const Run scan = run_text(oh + "job = scan\nscan = 1 2 S 2 0.05\n");
     check(scan.error.empty(), "OH scan: " + scan.error);
     CHECK(contains(scan.text, "Switch to the quadratically convergent SCF (QC)"));
-    const Run follow = run_text("* xyz 1 2\nC 0 0 0\nO 0 0 1.68\n*\nbasis = 6-31G\nreference = ROHF\nmethod = HF\nscf_stability = follow\n");
+    const Run follow = run_text("* xyz 1 2\nC 0 0 0\nO 0 0 1.68\n*\nbasis = 6-31G\nreference = ROHF\nmethod = HF\nscf_algorithm = diis\nscf_stability = follow\n");
     check(follow.error.empty() && follow.output.molecular && follow.output.molecular->stability && follow.output.molecular->stability->followed,
           "CO+ with scf_stability = follow after a switch");
     // correlated energies and derivatives from the orbitals of QC (CO+ ROHF, a switch): the energy of ROMP2 and UCCSD does not
@@ -644,7 +645,7 @@ static void test_cancel() {
 
 static void test_occupation() {
     // AlO ROHF/STO-3G at 4.86 angstrom: the effective Fock matrix is not in the order closed, open, empty
-    const std::string alo = "* xyz 0 2\nAl 0 0 0\nO 0 0 4.86\n*\nbasis = STO-3G\nreference = ROHF\nmethod = HF\nscf_stability = off\n";
+    const std::string alo = "* xyz 0 2\nAl 0 0 0\nO 0 0 4.86\n*\nbasis = STO-3G\nreference = ROHF\nmethod = HF\nscf_algorithm = diis\nscf_stability = off\n";
     const Run r = run_text(alo);
     check(r.error.empty() && r.output.molecular && r.output.molecular->rhf, "AlO: " + r.error);
     if (!r.output.molecular || !r.output.molecular->rhf) return;
@@ -817,6 +818,7 @@ static void test_flat_valley(double noise = 0.0) {
         e.threads = 1;
         e.reference = ref;
         e.multiplicity = 2;
+        e.scf_algorithm = "diis";
         HessianOptions numerical;
         numerical.force_numerical = true;
         ElectronicOptions diis = e;
@@ -856,7 +858,7 @@ static json run_json(const json& input) {
 
 static void test_settings() {
     const json co = {{"molecule", "custom"}, {"atoms", {{{"symbol", "C"}, {"x", 0}, {"y", 0}, {"z", 0}}, {{"symbol", "O"}, {"x", 0}, {"y", 0}, {"z", 2.26}}}},
-                     {"basis", "STO-3G"}, {"method", "HF"}, {"threads", 1}, {"scfStability", "off"}};
+                     {"basis", "STO-3G"}, {"method", "HF"}, {"threads", 1}, {"scfStability", "off"}, {"scfAlgorithm", "diis"}};
     auto with = [&](const json& extra) {
         json j = co;
         j.update(extra);
@@ -867,7 +869,7 @@ static void test_settings() {
     CHECK(d["error"].is_null() && d["rhf"]["converged"] == true);
     CHECK(d["rhf"]["algorithm"] == "diis" && d["rhf"]["switchToQC"]["iteration"] == 32 && d["rhf"]["switchToQC"]["reason"] == "limit");
     CHECK(d["rhf"]["qcSteps"].get<int>() > 0 && d["rhf"]["fockBuilds"].get<int>() > d["rhf"]["iterations"].get<int>());
-    CHECK(!d["input"].contains("scfAlgorithm") && !d["input"].contains("scfFallback"));
+    CHECK(d["input"]["scfAlgorithm"] == "diis" && !d["input"].contains("scfFallback"));
     CHECK(d["rhf"]["scfHistory"].back()["step"] == "QC, Newton" && d["rhf"]["scfHistory"].back()["fockBuilds"].get<int>() > 0);
     CHECK(d["rhf"]["scfHistory"][5]["diis"] == true && !d["rhf"]["scfHistory"][5].contains("step"));
     // scf_fallback = none: the ordinary SCF alone, 100 iterations, no convergence
@@ -913,13 +915,25 @@ static void test_settings() {
     CHECK(canonical_scf_algorithm("EDIIS+DIIS") == "ediis" && canonical_scf_algorithm("QC") == "qc" && canonical_scf_algorithm("x").empty());
     CHECK(canonical_scf_fallback("off") == "none" && canonical_scf_fallback("QC") == "qc" && canonical_scf_fallback("x").empty());
     // the text input, the output file and the default output without any new line
-    const std::string input = "* xyz 0 1\nC 0 0 0\nO 0 0 2.26\n*\nbasis = STO-3G\nmethod = HF\nscf_stability = off\n";
+    const std::string input = "* xyz 0 1\nC 0 0 0\nO 0 0 2.26\n*\nbasis = STO-3G\nmethod = HF\nscf_algorithm = diis\nscf_stability = off\n";
     const Run s = run_text(input);
     CHECK(contains(s.text, "    The SCF has not converged after 32 iterations.\n    Switch to the quadratically convergent SCF (QC) from the orbitals of iteration"));
     CHECK(contains(s.text, "QC, Newton (") && contains(s.text, "DIIS did not converge in 32 iterations; switch to the quadratically convergent SCF (QC): converged in"));
-    const Run u = run_text(water() + "basis = STO-3G\nmethod = HF\n");
-    CHECK(!contains(u.text, "QC,") && !contains(u.text, "(QC)") && !contains(u.text, "quadratic") && !contains(u.text, "EDIIS") && !contains(u.text, "scf_algorithm"));
+    // DIIS alone, without a switch: the iterations, lines and keys of 28.0
+    const Run u = run_text(water() + "basis = STO-3G\nmethod = HF\nscf_algorithm = diis\n");
+    CHECK(!contains(u.text, "QC,") && !contains(u.text, "(QC)") && !contains(u.text, "quadratic") && !contains(u.text, "EDIIS"));
     const json uj = json::parse(output_to_json(u.output));
+    // the default: EDIIS with DIIS, the same energy; the echo of the input names only what is given
+    const Run v = run_text(water() + "basis = STO-3G\nmethod = HF\n");
+    CHECK(contains(v.text, "SCF (restricted Hartree–Fock, EDIIS and DIIS)") && contains(v.text, "  EDIIS+DIIS\n") && !contains(v.text, "scf_algorithm") && !contains(v.text, "QC,"));
+    const json vj = json::parse(output_to_json(v.output));
+    CHECK(vj["rhf"]["algorithm"] == "ediis" && vj["rhf"]["fockBuilds"] == vj["rhf"]["iterations"] && !vj["input"].contains("scfAlgorithm"));
+    check_max("H2O: the default against DIIS alone (E_h)", std::fabs(vj["rhf"]["totalEnergy"].get<double>() - uj["rhf"]["totalEnergy"].get<double>()), 1e-10);
+    CHECK(RHFOptions().algorithm == "ediis" && ElectronicOptions().scf_algorithm == "ediis");
+    json plain = co;
+    plain.erase("scfAlgorithm");
+    const json w = run_json(plain);
+    CHECK(w["rhf"]["algorithm"] == "ediis" && w["rhf"]["totalEnergy"] == e["rhf"]["totalEnergy"] && !w["rhf"].contains("switchToQC"));
     for (const char* key : {"algorithm", "fockBuilds", "qcSteps", "switchToQC", "qcFailure", "aufbau"}) check(!uj["rhf"].contains(key), std::string("no new key ") + key);
     // nothing converges: QC cannot reach a gradient below rounding
     const Molecule mol = molecule_of(diatomic("C", "O", 2.26), 0, "CO");

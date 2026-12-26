@@ -699,10 +699,11 @@ MolecularResult prepare_molecular(const MolecularInput& input) {
     } else if (r.input.scf_fallback != "none") {
         e.switch_seconds = estimate_rhf_seconds(r.basis, e.eri_stored, e.threads, kScfOrdinaryLimit + 30 - usual) - pass;
     }
-    if (r.input.scf_algorithm == "ediis") {
+    if ((r.input.scf_algorithm.empty() ? kDefaultScfAlgorithm : r.input.scf_algorithm) == "ediis") {
         const double n2 = static_cast<double>(e.basis_functions) * e.basis_functions * 8.0 / 1048576.0;
-        r.notes.push_back(strprintf("EDIIS keeps up to 8 density and Fock matrices in addition to those of DIIS (%.0f MB).",
-                                    std::ceil(8.0 * n2 * (r.reference == "RHF" ? 2.0 : r.reference == "UHF" ? 4.0 : 5.0))));
+        const double mb = 8.0 * n2 * (r.reference == "RHF" ? 2.0 : r.reference == "UHF" ? 4.0 : 5.0);
+        if (mb >= 100.0)
+            r.notes.push_back(strprintf("EDIIS keeps up to 8 density and Fock matrices in addition to those of DIIS (%.0f MB).", std::ceil(mb)));
     }
     e.total_seconds = e.rhf_seconds;
     // 28.0 (R-16): the stability analysis of a stable solution costs about as much as kStabilityFockBuilds SCF

@@ -53,7 +53,7 @@ struct ElectronicOptions {
     std::string scf_stability = "off";
     FCISettings full_ci;  // 29.0: code and representation of Full-CI (full_ci.h)
     // 29.0: RHFOptions::algorithm, fallback and keep_occupation (rhf.h)
-    std::string scf_algorithm = "diis";
+    std::string scf_algorithm = kDefaultScfAlgorithm;
     std::string scf_fallback = "qc";
     bool scf_keep_occupation = false;
     // 29.0: follows every SCF of run_single_point and run_gradient at the displaced geometries of finite differences

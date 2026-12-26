@@ -74,8 +74,8 @@ VERSION = re.compile(r"ΨLab \d+\.\d+")
 TIMING = re.compile(r"[-+]?\d+(?:\.\d+)? s\b")
 NAN = re.compile(r" *-?nan\b")
 ARCHIVE = re.compile(r"@@PSILAB-ARCHIVE-BEGIN[^\n]*\n(.*?)\n@@PSILAB-ARCHIVE-END", re.S)
-# a row of an SCF iteration table: iteration, total energy, dE, orbital gradient, DIIS
-SCF_ROW = re.compile(r"^\s*\d+\s+-?\d+\.\d{9,}\s+[-+]?\d\.\d+e[-+]\d+\s+\d\.\d+e[-+]\d+(\s+\w+)?\s*$")
+# a row of an SCF iteration table: iteration, total energy, dE, orbital gradient, the kind of the step
+SCF_ROW = re.compile(r"^\s*\d+\s+-?\d+\.\d{9,}\s+[-+]?\d\.\d+e[-+]\d+\s+\d\.\d+e[-+]\d+(\s+(\w+|EDIIS\+DIIS|QC, [\w ]+ \(\d+ Fock builds?\)))?\s*$")
 
 
 def ignored(key):
