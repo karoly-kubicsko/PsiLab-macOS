@@ -79,7 +79,7 @@ CADMIUM = [("Cd", (0.0, 0.0, 0.0)), ("N", (0.0, 0.0, -2.260001)), ("N", (-0.6854
            ("H", (1.231530, 0.0, -5.300759)), ("H", (2.088641, 0.0, -2.711077)), ("H", (-2.068750, 0.0, -2.726515)),
            ("H", (-1.313170, 0.0, -5.174718))]
 
-# name, atoms (angstrom), charge, multiplicity, reference, basis, what the test expects of ΨLab's default (diis + switch):
+# name, atoms (angstrom), charge, multiplicity, reference, basis, what the test expects of diis with the switch to QC:
 # "switch" (the ordinary SCF stalls or reaches 32 iterations), "ordinary", or "either" (it depends on the last bits of the arithmetic:
 # F needs about 32 iterations; for the ring of 5 H atoms DIIS finds a solution by chance in some runs)
 CASES = [
