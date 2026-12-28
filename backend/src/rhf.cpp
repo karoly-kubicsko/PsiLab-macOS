@@ -803,8 +803,9 @@ RHFResult run_rhf(const Molecule& mol, const BasisSet& basis, const RHFOptions& 
         }
         double weight = 0.0;  // of EDIIS
         if (ediis && determinant) {
-            stored.add(e_tot, gmax, {P}, {}, {F});
-            weight = ediis_weight(gmax, stored.smallest_error());
+            const double error = ediis_error(X, err);
+            stored.add(e_tot, error, {P}, {}, {F});
+            weight = ediis_weight(error, stored.smallest_error());
         }
 
         // DIIS extrapolation.

@@ -490,8 +490,8 @@ jobs:
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
           # 28.0 (review of 27.0, R-10): psilab_job_tests too; 27.0 ran it in the last step without building it
-          # 29.0: also psilab_string_tests and psilab_scf_tests, whose long groups the last step runs
-          cmake --build build --parallel --target psilab_rhf_tests psilab_fci_tests psilab_csf_tests psilab_gradient_tests psilab_correlated_gradient_tests psilab_job_tests psilab_so_tests psilab_string_tests psilab_scf_tests
+          # 29.0: also psilab_scf_tests; psilab_so_tests runs the long tests of the string-based methods, too
+          cmake --build build --parallel --target psilab_rhf_tests psilab_fci_tests psilab_csf_tests psilab_gradient_tests psilab_correlated_gradient_tests psilab_job_tests psilab_so_tests psilab_scf_tests
 
       - name: All RHF cases against PySCF
         env:

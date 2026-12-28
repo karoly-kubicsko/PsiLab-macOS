@@ -453,10 +453,6 @@
     {
      "energy": -110.7809775933,
      "lowest_eigenvalue": 0.034814
-    },
-    {
-     "energy": -110.7625516199,
-     "lowest_eigenvalue": -0.000404
     }
    ]
   },
@@ -599,14 +595,6 @@
     {
      "energy": -2.3324698703,
      "lowest_eigenvalue": 1.187083
-    },
-    {
-     "energy": -1.7184196951,
-     "lowest_eigenvalue": -1.06524
-    },
-    {
-     "energy": -1.662741825,
-     "lowest_eigenvalue": -0.904154
     }
    ]
   },

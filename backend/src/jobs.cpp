@@ -784,7 +784,7 @@ struct Streams {
     std::string context;  // progress-text prefix, e.g. "Optimisation step 3 · "
     std::string method;
     std::string reference = "RHF";
-    std::string scf_algorithm = "diis";  // 29.0
+    std::string scf_algorithm = kDefaultScfAlgorithm;  // 29.0
     bool scf_started = false, cc_started = false, fci_started = false, lambda_started = false, cphf_started = false;
     std::string representation;  // 29.0: of the last Full-CI iteration
     double scf_energy = 0.0;

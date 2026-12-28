@@ -545,14 +545,30 @@ final class Version29Tests: XCTestCase {
         XCTAssertEqual(out.input.scfFallback, "none")
     }
 
-    /// The ordinary SCF, also in results of earlier versions, has none of the new entries.
-    func testOrdinarySCFIsUnchanged() throws {
+    /// The default is EDIIS with DIIS; results of earlier versions, without the new entries, still open.
+    func testDefaultSCFAndResultsOfEarlierVersions() throws {
         let rhf = try XCTUnwrap(try Fixtures.output("h2o-rhf-ccpvdz.json").rhf)
-        XCTAssertNil(rhf.algorithm)
-        XCTAssertNil(rhf.algorithmText)
+        XCTAssertEqual(rhf.algorithm, "ediis")
+        XCTAssertEqual(rhf.algorithmText, "EDIIS and DIIS")
         XCTAssertNil(rhf.switchToQC)
         XCTAssertNil(rhf.aufbau)
-        XCTAssertEqual(rhf.scfHistory.last { $0.diis }?.stepText, "DIIS")
+        XCTAssertTrue(rhf.scfHistory.contains { $0.stepText == "EDIIS+DIIS" })
+        // the same result without the entries of 29.0
+        let text = try Fixtures.text("h2o-rhf-ccpvdz.json")
+        var object = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+        var entries = try XCTUnwrap(object["rhf"] as? [String: Any])
+        entries["algorithm"] = nil
+        entries["fockBuilds"] = nil
+        entries["scfHistory"] = try XCTUnwrap(entries["scfHistory"] as? [[String: Any]]).map { step in
+            step.filter { $0.key != "step" && $0.key != "fockBuilds" }
+        }
+        object["rhf"] = entries
+        let earlier = try JSONDecoder().decode(PsiLabOutput.self, from: try JSONSerialization.data(withJSONObject: object))
+        let old = try XCTUnwrap(earlier.rhf)
+        XCTAssertNil(old.algorithm)
+        XCTAssertNil(old.algorithmText)
+        XCTAssertEqual(old.totalEnergy, rhf.totalEnergy)
+        XCTAssertEqual(old.scfHistory.last { $0.diis }?.stepText, "DIIS")
     }
 
     func testTextsOfTheQuadraticallyConvergentSCF() throws {
@@ -577,24 +593,24 @@ final class Version29Tests: XCTestCase {
         m.molecule = .h2o
         for method in [MethodChoice.hf, .ccsd] {
             m.method = method
-            m.scfAlgorithm = .diis
+            m.scfAlgorithm = .ediis
             m.scfSwitchesToQC = true
             var json = try requestJSON(m)
             XCTAssertNil(json["scfAlgorithm"])
             XCTAssertNil(json["scfFallback"])
             let key = m.estimateKey
-            m.scfAlgorithm = .ediis
+            m.scfAlgorithm = .diis
             XCTAssertNotEqual(m.estimateKey, key, "a new estimate")
             m.scfSwitchesToQC = false
             json = try requestJSON(m)
-            XCTAssertEqual(json["scfAlgorithm"] as? String, "ediis")
+            XCTAssertEqual(json["scfAlgorithm"] as? String, "diis")
             XCTAssertEqual(json["scfFallback"] as? String, "none")
             m.scfAlgorithm = .qc
             json = try requestJSON(m)
             XCTAssertEqual(json["scfAlgorithm"] as? String, "qc")
             XCTAssertNil(json["scfFallback"], "QC from the start has nothing to switch to")
         }
-        XCTAssertEqual(SCFAlgorithm.allCases.map(\.title), ["DIIS", "EDIIS and DIIS", "Quadratically convergent"])
+        XCTAssertEqual(SCFAlgorithm.allCases.map(\.title), ["EDIIS and DIIS", "DIIS", "Quadratically convergent"])
     }
 
     // MARK: Shell overview

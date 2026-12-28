@@ -83,10 +83,10 @@
     "integralMemoryMB": 69.8301773071289,
     "integralsStored": true,
     "longCalculation": true,
-    "rhfSeconds": 0.86820076953,
+    "rhfSeconds": 0.9530433702300001,
     "stabilitySeconds": 0.9610420049999999,
     "threads": 1,
-    "totalSeconds": 72029020134173.67,
+    "totalSeconds": 72029020134173.75,
     "uniqueIntegrals": 9152781
   },
   "fci": null,
@@ -156,10 +156,10 @@
           "memoryMB": 0.0,
           "method": "FCI",
           "name": "Energy",
-          "seconds": 72029020134173.67
+          "seconds": 72029020134173.75
         }
       ],
-      "totalSeconds": 72029020134174.64,
+      "totalSeconds": 72029020134174.72,
       "warnings": []
     },
     "finalEnergy": null,

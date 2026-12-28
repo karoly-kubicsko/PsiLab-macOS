@@ -135,7 +135,7 @@ same calculations run in the terminal on Linux and macOS
   singlets, UHF for open shells, ROHF for open-shell Full-CI), RHF, UHF or ROHF. For **Full-CI** (29.0) also the *State*: the lowest
   of all irreducible representations, or the lowest one of a chosen representation (the menu lists those of the molecule), and the
   *Vectors* (CSFs, or the determinants of earlier versions).
-- **SCF** (29.0): the algorithm (DIIS, *EDIIS and DIIS*, *Quadratically convergent*) and what happens if it fails (*Switch to QC*, *Stop*).
+- **SCF** (29.0): the algorithm (*EDIIS and DIIS*, the default, *DIIS*, *Quadratically convergent*) and what happens if it fails (*Switch to QC*, *Stop*).
 - **Basis set** (a menu by family, 48 sets): STO-nG, 6-31G, 6-311G, the Dunning sets cc-pVXZ, aug-cc-pVXZ,
   cc-pCVXZ and aug-cc-pCVXZ, and the def2 sets.
 - **Settings of the job**:
@@ -194,8 +194,7 @@ same calculations run in the terminal on Linux and macOS
     m (29.0; click a name to draw the function in the large viewer). H₂⁺: R and the state, the
     potential-energy curves, the separated functions X(ξ) and Y(η), Φ along the axis and in the plane
     of the nuclei, and the surface |Φ|²;
-  - *Hartree–Fock* (energy components and virial ratio, orbital energies, SCF iterations, 29.0: with the kind of each step if EDIIS
-    or QC was used, and the reason of the switch to QC; for the
+  - *Hartree–Fock* (energy components and virial ratio, orbital energies, SCF iterations, 29.0: with the kind of each step, and the reason of the switch to QC; for the
     Szabo–Ostlund calculation also the integrals and the S/H/F/C/P matrices);
   - (29.0) *Møller–Plesset* (the energy of each order E⁽ⁿ⁾ and the energies of MP2 up to the chosen order),
     *Configuration interaction* (energies, the weight |C₀|² of the reference determinant) and
@@ -467,16 +466,17 @@ switches to a quadratically convergent algorithm where DIIS fails, EDIIS, and a 
   (cc-pV6Z also Be), and Sc–Zn in cc-pV5Z and aug-cc-pV5Z; for every method and job type. The core functions of B–Ne come from the
   EMSL library and have not been printed in a journal; the output says so. No such sets are published for Li, Na and Mg. See
   [Sextuple-zeta basis sets](#sextuple-zeta-basis-sets-and-mp2-energies-version-290).
-- **The SCF converges where DIIS fails.** If the ordinary SCF stalls or needs more than 32 iterations, the program changes to the
-  quadratically convergent SCF (QC) by itself and continues from the best orbitals found so far, in every job type. In a survey of 743
-  calculations (atoms and stretched molecules; RHF, UHF, ROHF) 28.0 did not converge in 38 cases; now all converge. A
-  calculation that converges within 32 iterations without stalling is unchanged, bit for bit. See
-  [SCF algorithms](#scf-algorithms-diis-ediis-and-qc-version-290).
-  - *Results that change*: calculations that need more than 32 iterations. In the survey 133 do; 95 of them converged in 28.0, and QC
-    gives the same energy in 43, a lower one in 41 and a higher one in 11 of these.
-  - QC replaces the second attempt with a level shift of 28.0.
-- **EDIIS combined with DIIS** (`scf_algorithm = ediis`) and QC from the start (`qc`). The default stays `diis`; `scf_fallback = none`
-  turns the switch off. The output, the JSON and the app show the kind of every step, where the program changed, and why.
+- **EDIIS combined with DIIS is the new default of the SCF**, as in Gaussian: EDIIS far from convergence, DIIS close to it. In a survey of 743
+  calculations (atoms, molecules at normal geometry, stretched molecules; RHF, UHF, ROHF) it needs 13 Fock builds
+  on average instead of 30 in 28.0. `scf_algorithm = diis` gives the iterations of 28.0. See [SCF algorithms](#scf-algorithms-diis-ediis-and-qc-version-290).
+- **The SCF converges where it failed before.** If it stalls or needs more than 32 iterations, the program changes to the
+  quadratically convergent SCF (QC) by itself and continues from the best orbitals found so far, in every job type. In the survey
+  28.0 did not converge in 38 cases; now all converge. QC replaces the second attempt with a level shift of 28.0. `scf_algorithm = qc` uses
+  QC from the start; `scf_fallback = none` turns the switch off.
+  - *Results that change*: the number of iterations and the last digits (within the convergence limits) of most calculations. Of the 705 cases
+    of the survey that converged in 28.0, 65 end in another solution: 42 in a lower and 23 in a higher one. These are stretched molecules and
+    two atoms (Mn and Fe, UHF, lower); no molecule at normal geometry is among them. The stability analysis checks every solution.
+  - The output, the JSON and the app show the kind of every step, where the program changed, and why.
 - **A list of all numerical algorithms** of the backend with their sources: [List of algorithms](#list-of-algorithms-version-290).
 - **New warnings of the SCF**: an empty orbital below an occupied one (possible with QC for RHF and ROHF; HOMO and LUMO are then the highest
   occupied and the lowest empty orbital), and displaced geometries of a numerical derivative whose SCF went to another solution.
@@ -534,7 +534,7 @@ switches to a quadratically convergent algorithm where DIIS fails, EDIIS, and a 
   doubles, 556 instead of 200 triples). A test compares the sum with the number of determinants of Full-CI. No
   energy changes.
 - The two example outputs that `psilab` writes from an input of `examples/outputs` (H₂O CCSD, H₂ Full-CI) are
-  recomputed with 29.0; every reported result is unchanged.
+  recomputed with 29.0; every reported result is unchanged within the convergence limits (R(H–H) by 4·10⁻⁸ Å).
 - `psilab --help` lists all basis sets; cc-pVXZ and cc-pCVXZ, available since 16.0, were missing.
 - `-psilabTab` opens every page of Methods (`analytic`, `hf`, `mp`, `ci`, `qci`, `cc`, `fci`, `orbitals`).
 - **This README** is revised: the electronic structure comes before the nuclear motion in the introduction, *Using
@@ -2365,7 +2365,7 @@ pressure = 101325 Pa         # and pressure (Pa, kPa, MPa, bar, atm or Torr)
 opt_convergence = normal     # normal | tight (optimisation criteria, see below)
 scf_convergence = normal     # normal | tight (28.0: SCF orbital gradient 1e-7 or 1e-9; |dE| < 1e-10 E_h)
 scf_stability = check        # 28.0: check (warns if a lower SCF solution exists) | follow (continues from it) | off
-scf_algorithm = diis         # 29.0: diis | ediis (EDIIS far from convergence, DIIS close to it) | qc (quadratically convergent)
+scf_algorithm = ediis        # 29.0: ediis (EDIIS far from convergence, DIIS close to it) | diis | qc (quadratically convergent)
 scf_fallback = qc            # 29.0: qc (change to QC if the SCF stalls or needs more than 32 iterations) | none (never)
 max_steps = 50               # optimisation steps
 ```
@@ -2678,14 +2678,15 @@ H takes the aug-cc-pVXZ functions)
 
 | `scf_algorithm` | What it does | When to use it |
 |---|---|---|
-| `diis` (default) | DIIS with the commutator FPS − SPF (Pulay 1982), up to 8 Fock matrices. Open shells start with a level shift of 0.3 E_h until the gradient is below 10⁻² | ordinary molecules |
-| `ediis` | EDIIS far from convergence, DIIS close to it, as in Gaussian | stretched molecules, open-shell atoms |
+| `diis` | DIIS with the commutator FPS − SPF (Pulay 1982), up to 8 Fock matrices. Open shells start with a level shift of 0.3 E_h until the gradient is below 10⁻² | to repeat calculations of 28.0 |
+| `ediis` (default) | EDIIS far from convergence, DIIS close to it, as in Gaussian | always |
 | `qc` | second-order steps from the first orbitals on | if the others fail, or for a check |
 
 - **EDIIS** (Kudin, Scuseria and Cancès 2002). The next Fock matrix is Σ c_i F_i with c_i ≥ 0 and Σ c_i = 1. The coefficients minimise
   E(c) = Σ c_i E_i − ¼ Σ c_i c_j Tr[(F_i − F_j)(P_i − P_j)], for open shells with the trace summed over α and β. E(c) is exactly the
   Hartree–Fock energy of the density Σ c_i P_i. ΨLab finds the exact minimum from the linear equations of every subset of the matrices.
-  - *EDIIS or DIIS?* The rule of Garza and Scuseria (2012), Gaussian's default. *e* is the largest element of the orbital gradient:
+  - *EDIIS or DIIS?* The rule of Garza and Scuseria (2012), Gaussian's default. *e* is the largest element of the orbital gradient, taken in
+    the symmetric (Löwdin) basis, which is unique, so that rounding does not change the path of the SCF:
     *e* > 0.1 EDIIS; *e* < 10⁻⁴ DIIS; between them 10*e* parts of EDIIS and 1 − 10*e* of DIIS; EDIIS also if *e* is more than 10 % above its smallest
     value. Below 10⁻⁴ always DIIS.
   - The start density (a sum of atomic densities) stays out of EDIIS: it has no orbitals, and its energy is often too low.
@@ -2704,10 +2705,12 @@ H takes the aug-cc-pVXZ functions)
 - **Finite differences** (numerical gradients and Hessians) need the same solution at every displaced geometry. If EDIIS or QC ends in another one
   (overlap of the occupied orbitals below 0.98), the SCF is repeated with DIIS alone from the orbitals of the undisplaced geometry. If that does not
   help, a warning says that the derivatives are not reliable. Example: with DIIS alone the numerical Hessian of N₂O⁺ or N₃ (UHF/6-31G) cannot be computed.
-- **Which solution?** A difficult case has several SCF solutions, and no algorithm finds the lowest one with certainty. The stability
+- **Which solution?** A difficult case has several SCF solutions, and no algorithm finds the lowest one with certainty. In some of them the last
+  bits of the arithmetic decide: with four sets of tiny shifts of the atoms (10⁻¹³ Å), 12 of the 743 calculations ended in different solutions with
+  `ediis`, 19 with `diis`. The stability
   analysis warns if the solution is a saddle point; it cannot tell which of two minima is lower.
 
-In the output file (OH, UHF/6-31G at 1.37 Å; `psilab` and the app show the same):
+In the output file (OH, UHF/6-31G at 1.37 Å with `scf_algorithm = diis`; `psilab` and the app show the same):
 
 ```text
       23          -75.283789446854      -6.891e-04     1.239e-02  DIIS
@@ -2732,7 +2735,7 @@ In the output file (OH, UHF/6-31G at 1.37 Å; `psilab` and the app show the same
 |---|---|---|---|---|---|
 | `diis`, `scf_fallback = none` | 652 | 11.0 | 84.8 | – | – |
 | `diis` | 743 | 11.0 | 66.5 | 133 | 0 |
-| `ediis` | 743 | 10.9 | 25.3 | 27 | 32 (22 lower, 10 higher) |
+| `ediis` | 743 | 10.9 | 24.9 | 24 | 28 (19 lower, 9 higher) |
 | `qc` | 743 | 18.7 | 32.4 | – | 49 (43 lower, 6 higher) |
 
 Difficult cases, with the SCF converged to a gradient of 10⁻⁹ (iterations / Fock builds). Every energy is a solution that PySCF finds, too
@@ -2741,11 +2744,11 @@ Difficult cases, with the SCF converged to a gradient of 10⁻⁹ (iterations / 
 | Case | `diis` | `ediis` | `qc` | Energy (E_h) |
 |---|---|---|---|---|
 | CO, RHF/STO-3G, 2.26 Å (28.0: not converged) | 39 / 55 | 21 / 21 | 10 / 24 | −110.780977593 |
-| OH, UHF/6-31G, 1.37 Å | 31 / 56 | 24 / 24 | 7 / 30 | −75.303431299 |
-| Ring of 5 H atoms, UHF/STO-3G, 3.00 Å | 37 / 43 | 15 / 15 | 9 / 15 | −2.333165576 |
-| CO⁺, ROHF/6-31G, 1.68 Å | 27 / 63 | 18 / 18 | 9 / 38 | −111.963309862 |
+| OH, UHF/6-31G, 1.37 Å | 31 / 56 | 28 / 28 | 7 / 30 | −75.303431299 |
+| Ring of 5 H atoms, UHF/STO-3G, 3.00 Å | 37 / 43 | 14 / 14 | 9 / 15 | −2.333165576 |
+| CO⁺, ROHF/6-31G, 1.68 Å | 27 / 63 | 19 / 19 | 9 / 38 | −111.963309862 |
 | SO, ROHF/6-31G, 2.22 Å | 24 / 48 | 36 / 52 | 9 / 32 | −472.187858388 |
-| CN, ROHF/STO-3G, 1.755 Å | 26 / 54 | 20 / 20 | 9 / 27 | `diis` −90.785319155, others −90.803521278 |
+| CN, ROHF/STO-3G, 1.755 Å | 26 / 54 | 22 / 22 | 9 / 27 | `diis` −90.785319155, others −90.803521278 |
 | Cd²⁺–imidazole, RHF/3-21G (Hu and Yang 2010) | 42 / 67 | 23 / 23 | about 60 / 110 | −5663.143380989 |
 
 References (every DOI checked at Crossref). Read for this work: Kudin 2002, Garza 2012, Hu 2010 (it compares EDIIS with ADIIS, which ΨLab does
@@ -3733,9 +3736,9 @@ the program of the MSc thesis cited at [20.0](#200).
 | Fock matrix | unique integrals (8-fold symmetry), stored or direct | `rhf` | – | standard; direct RHF adds the change of the density, with a full build after 8 iterations |
 | UHF | Pople–Nesbet equations | `scf_open` | Pople_1954 | original |
 | ROHF | one effective Fock matrix (Roothaan) | `scf_open` | PySCF, `get_roothaan_fock` | original; blocks: F_β closed–open, F_α open–empty, the mean for all others |
-| Convergence (default) | DIIS, commutator form | `rhf`, `scf_open` | Pulay_1982, Garza_2012 ✓ | original; 8 matrices; UHF: one set of coefficients; the form of Pulay_1980 is not used |
-| Convergence (option) | EDIIS | `scf_convergence` | Kudin_2002 ✓ | original; exact minimum over all subsets; ROHF is an own extension |
-| Change from EDIIS to DIIS | weights by the size of the error | `scf_convergence` | Garza_2012 ✓, p. 054110-3 | variant: *e* is the printed gradient, for RHF and ROHF twice the value of the paper |
+| Convergence close to the solution | DIIS, commutator form | `rhf`, `scf_open` | Pulay_1982, Garza_2012 ✓ | original; 8 matrices; UHF: one set of coefficients; the form of Pulay_1980 is not used |
+| Convergence far from the solution | EDIIS | `scf_convergence` | Kudin_2002 ✓ | original; exact minimum over all subsets; ROHF is an own extension |
+| Change from EDIIS to DIIS | weights by the size of the error | `scf_convergence` | Garza_2012 ✓, p. 054110-3 | variant: *e* is taken in the symmetric (Löwdin) basis; for RHF and ROHF it is twice the value of the paper |
 | First iterations of open shells | level shift 0.3 E_h until the gradient is below 10⁻² | `scf_open` | – | standard; not in UHF with EDIIS |
 | Detecting a stall | 15 iterations without lower energy or gradient, at most 32 iterations | `scf_convergence` | the 32: Gaussian, SCF=XQC | own |
 | Difficult cases | quadratically convergent SCF (QC) | `scf_qc` | Gaussian, SCF=QC; Bacskay_1981 | variant: details of the steps are own; also for ROHF |
@@ -4680,7 +4683,7 @@ Later versions add:
           {"symbol":"H","x":0,"y":-0.7572,"z":-0.4692}],
  "basis":"6-31G*","method":"QCISD(T)","reference":"RHF","job":"opt+freq",
  "hessian":"analytic","initialHessian":"auto","optHessian":"recalcfc","recalcFC":3,
- "optAlgorithm":"rfo","scfStability":"check","scfAlgorithm":"diis","scfFallback":"qc"}
+ "optAlgorithm":"rfo","scfStability":"check","scfAlgorithm":"ediis","scfFallback":"qc"}
 ```
 
 `atoms` (Å) and `title` describe a custom molecule (9.0); `charge` and `multiplicity` (15.0) apply to every
@@ -4690,7 +4693,7 @@ and `initialHessian` (`"auto"`, `"analytic"` or `"model"`) are those of 10.0. `o
 `"auto"`, `"calcfc"`, `"calcall"` or `"recalcfc"`, `recalcFC` the N of `"recalcfc"`, also for `tsHessian`;
 `optAlgorithm` `"rfo"` or `"gediis"`. `scfStability` (28.0) is `"check"`, `"follow"` or `"off"`. For Full-CI (29.0) `fciIrrep` is
 `"auto"` (default) or a representation (`"A1"`, `"B1u"`, `"A'"` …) and `fciAlgorithm` `"csf"` (default) or `"determinants"`; the
-result repeats them only if they are given. The same holds for the SCF (29.0): `scfAlgorithm` is `"diis"` (default), `"ediis"` or `"qc"`, and
+result repeats them only if they are given. The same holds for the SCF (29.0): `scfAlgorithm` is `"ediis"` (default), `"diis"` or `"qc"`, and
 `scfFallback` `"qc"` (default) or `"none"`. `scfMaxIter` (default 100): with `"qc"` as fallback the ordinary SCF ends after
 min(32, `scfMaxIter`) iterations, and QC has its own limit of 100 steps; with `"none"` it is the limit of the ordinary SCF.
 
@@ -4851,7 +4854,7 @@ Versions 15.0 and 28.0 add the open shells and the methods of the spin-orbital e
   "reference": "RHF" | "UHF" | "ROHF",
   "rhf": {..., "reference","multiplicity","alphaElectrons","betaElectrons","S2","S2Exact",   // the SCF of
           "orbitalEnergiesBeta","homoBeta","lumoBeta",                                     // any reference
-          // 29.0, only if EDIIS or QC was chosen or used ("switchToQC" and "qcFailure" only if they happened):
+          // 29.0, not for "diis" if QC was not needed ("switchToQC" and "qcFailure" only if they happened):
           "algorithm","fockBuilds","qcSteps","qcFailure",
           "switchToQC":{"iteration","reason":"stall"|"limit","startIteration","startEnergy"},
           "scfHistory":[{...,"step":"EDIIS"|"EDIIS+DIIS"|"QC, linear search"|"QC, Newton"|...,"fockBuilds"}],   // not in DIIS iterations

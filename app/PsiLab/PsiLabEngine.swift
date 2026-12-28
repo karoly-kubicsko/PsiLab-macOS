@@ -74,7 +74,7 @@ nonisolated struct PsiLabInput: Codable, Sendable, Equatable {
     // ("determinants"; nil: configuration state functions)
     var fciIrrep: String? = nil
     var fciAlgorithm: String? = nil
-    // ΨLab 29.0: the algorithm of the SCF ("ediis", "qc"; nil: DIIS), and "none" if it must not switch to the
+    // ΨLab 29.0: the algorithm of the SCF ("diis", "qc"; nil: EDIIS and DIIS), and "none" if it must not switch to the
     // quadratically convergent SCF when it stalls or does not converge (nil: it switches)
     var scfAlgorithm: String? = nil
     var scfFallback: String? = nil
@@ -415,7 +415,7 @@ nonisolated struct PsiLabRHF: Codable, Sendable, Equatable {
     var betaElectrons: Int?
     var S2: Double?
     var S2Exact: Double?
-    // ΨLab 29.0: only if EDIIS or the quadratically convergent SCF (QC) was chosen or used
+    // ΨLab 29.0; nil in results of earlier versions, and if DIIS alone was chosen and QC was not needed
     var algorithm: String?       // "diis", "ediis" or "qc"
     var fockBuilds: Int?
     var qcSteps: Int?
@@ -424,7 +424,7 @@ nonisolated struct PsiLabRHF: Codable, Sendable, Equatable {
     // ΨLab 29.0: false if an empty orbital lies below an occupied one; otherwise not given
     var aufbau: Bool?
 
-    /// 29.0: how the SCF was done, for the result pages; nil for the ordinary SCF with DIIS.
+    /// 29.0: how the SCF was done, for the result pages; nil for DIIS alone.
     var algorithmText: String? {
         guard let algorithm else { return nil }
         let name = algorithm == "ediis" ? "EDIIS and DIIS" : "DIIS"

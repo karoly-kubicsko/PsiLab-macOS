@@ -101,10 +101,10 @@ cat > "$WORK/h2o-mp2-ccpvtz-100mb.in.json" <<'EOF'
 EOF
 psilab_json h2o-mp2-ccpvtz-100mb
 
-#     29.0: the switch to the quadratically convergent SCF, and EDIIS. The switch is forced after 4 iterations (scfMaxIter): the
+#     29.0: DIIS with the switch to the quadratically convergent SCF, and EDIIS for a stretched molecule. The switch is forced after 4 iterations (scfMaxIter): the
 #     iterations of a DIIS that does not converge depend on the last bits of the arithmetic
 cat > "$WORK/h2o-rhf-switch-ccpvdz.in.json" <<'EOF'
-{"molecule":"H2O","R":1.8088,"angle":104.52,"basis":"cc-pVDZ","method":"HF","scfMaxIter":4,"basisDirectory":"basis",
+{"molecule":"H2O","R":1.8088,"angle":104.52,"basis":"cc-pVDZ","method":"HF","scfAlgorithm":"diis","scfMaxIter":4,"basisDirectory":"basis",
  "job":"energy","printLevel":2,"threads":1}
 EOF
 psilab_json h2o-rhf-switch-ccpvdz

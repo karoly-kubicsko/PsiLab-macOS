@@ -66,6 +66,9 @@ private:
 // Number of unique two-electron integrals for n basis functions, n^4/8 asymptotically.
 std::size_t unique_eri_count(std::size_t n);
 
+// 29.0: the algorithm of every SCF for which none is given
+constexpr const char* kDefaultScfAlgorithm = "ediis";
+
 struct RHFOptions {
     int max_iter = 100;
     double energy_tol = 1.0e-10;    // |E_n - E_(n-1)| (E_h)
@@ -98,9 +101,9 @@ struct RHFOptions {
     // stabilises the aufbau of atoms with degenerate open shells; 0: automatic.
     // The shift is applied (without DIIS) until the largest orbital-gradient element falls below 1e-2.
     double level_shift = 0.0;
-    // 29.0: the algorithm. "diis" (default); "ediis": EDIIS + DIIS (scf_convergence.h; UHF: in place of the level shift,
+    // 29.0: the algorithm. "diis"; "ediis" (default, as in Gaussian): EDIIS + DIIS (scf_convergence.h; UHF: in place of the level shift,
     // ROHF: together with it); "qc": quadratically convergent (scf_qc.h) from the first orbitals on, in run_scf only.
-    std::string algorithm = "diis";
+    std::string algorithm = kDefaultScfAlgorithm;
     // 29.0: what run_scf does when the ordinary SCF stalls or has not converged after 32 iterations: "qc", the switch to the
     // quadratically convergent SCF, or "none": the ordinary SCF alone, up to max_iter iterations.
     std::string fallback = "qc";

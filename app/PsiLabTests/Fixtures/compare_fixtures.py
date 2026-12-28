@@ -14,7 +14,8 @@ structure and texts and invariant for what is defined only up to a convention:
   - eigenvectors are defined up to sign, and within a degenerate level up to a rotation: the
     coefficients of an orbital set are compared through the projector C_g C_g^T of each group g of
     orbitals with the same energy (within DEGENERATE_E), the displacements of the normal modes
-    through the projector of each group with the same wavenumber (within DEGENERATE_CM), element by
+    through the projector of each group with the same wavenumber (within DEGENERATE_CM), the followed
+    Hessian eigenvector of a transition-state step (29.0) through its own projector, element by
     element within PROJECTOR_TOL; the energies, occupations, wavenumbers and the other properties of
     orbitals and modes are compared as numbers;
   - dihedral angles modulo 360 degrees (-180 and 180 are the same geometry): the keys "dihedral"
@@ -74,8 +75,8 @@ VERSION = re.compile(r"ΨLab \d+\.\d+")
 TIMING = re.compile(r"[-+]?\d+(?:\.\d+)? s\b")
 NAN = re.compile(r" *-?nan\b")
 ARCHIVE = re.compile(r"@@PSILAB-ARCHIVE-BEGIN[^\n]*\n(.*?)\n@@PSILAB-ARCHIVE-END", re.S)
-# a row of an SCF iteration table: iteration, total energy, dE, orbital gradient, DIIS
-SCF_ROW = re.compile(r"^\s*\d+\s+-?\d+\.\d{9,}\s+[-+]?\d\.\d+e[-+]\d+\s+\d\.\d+e[-+]\d+(\s+\w+)?\s*$")
+# a row of an SCF iteration table: iteration, total energy, dE, orbital gradient, the kind of the step
+SCF_ROW = re.compile(r"^\s*\d+\s+-?\d+\.\d{9,}\s+[-+]?\d\.\d+e[-+]\d+\s+\d\.\d+e[-+]\d+(\s+(\w+|EDIIS\+DIIS|QC, [\w ]+ \(\d+ Fock builds?\)))?\s*$")
 
 
 def ignored(key):
@@ -220,6 +221,11 @@ class Comparison:
                 self.object({p: q for p, q in x.items() if p != "displacement"},
                             {p: q for p, q in y.items() if p != "displacement"}, f"{path}/modes/{k}")
             skip.add("modes")
+        # a transition-state step: the followed Hessian eigenvector, a single vector
+        fa, fb = a.get("followedMode"), b.get("followedMode")
+        if isinstance(fa, list) and isinstance(fb, list) and fa and fb:
+            self.vectors([fa], [fb], [0.0], 0.0, f"{path}/followedMode", "followed modes")
+            skip.add("followedMode")
         # a scan parameter that is an angle: its value modulo 360 degrees
         if a.get("angle") is True and b.get("angle") is True and isinstance(a.get("value"), (int, float)) \
                 and isinstance(b.get("value"), (int, float)):

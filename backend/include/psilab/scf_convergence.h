@@ -15,7 +15,8 @@
 // the error e, the largest element of the orbital gradient,
 //     e > 0.1: EDIIS;  e < 1e-4: DIIS;  between: 10 e (EDIIS) + (1 - 10 e) (DIIS);  e more than 10 % above the smallest
 //     error so far (and not below 1e-4): EDIIS.
-// ΨLab takes the orbital gradient that it prints; for RHF and ROHF this is twice the element of [F, D] of the paper.
+// ΨLab takes the orbital gradient in the symmetric orthonormal basis (ediis_error); for RHF and ROHF this is twice the element of
+// [F, D] of the paper.
 #pragma once
 
 #include <cstddef>
@@ -44,6 +45,12 @@ std::vector<double> ediis_coefficients(const std::vector<double>& E, const Matri
 // The weight of EDIIS in EDIIS + DIIS (0: DIIS alone, 1: EDIIS alone) for the error of the last iteration and the smallest
 // error of the stored iterations.
 double ediis_weight(double error, double smallest_error);
+
+// The error for this weight: the largest element of the orbital gradient in the basis of the symmetric (Loewdin)
+// orthonormalisation, S^-1/2. `gradient` is X'(FPS - SPF)X with X = U s^-1/2 (canonical orthogonalisation). The orientation of X
+// is arbitrary where S has equal eigenvalues, so the largest element in that basis (the printed gradient) can depend on the last
+// bits of the arithmetic, and the path of the SCF would depend on them too; S^-1/2 is unique.
+double ediis_error(const Matrix& X, const Matrix& gradient);
 
 // The stored iterations of EDIIS: energies, errors, spin densities and spin Fock matrices (one of each for a closed shell:
 // the total density) and the matrices F that are combined.

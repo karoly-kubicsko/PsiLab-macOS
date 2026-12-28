@@ -249,7 +249,7 @@ int main() {
             for (const std::string mode : {"", "scf_stability = follow\n"}) {
                 const std::string what = "OH UHF/6-31G at 1.37 angstrom from the SAD guess, " + std::to_string(threads) +
                                          " threads" + (mode.empty() ? "" : ", follow");
-                const Run r = run_text(oh["input"].get<std::string>() + mode, threads);
+                const Run r = run_text(oh["input"].get<std::string>() + "scf_algorithm = diis\n" + mode, threads);
                 CHECK(r.error.empty());
                 if (!r.output.molecular || !r.output.molecular->rhf || !r.output.molecular->stability) {
                     CHECK(false);
@@ -270,6 +270,15 @@ int main() {
                 std::printf("     %s: %d SCF iterations and %d QC steps, %d Fock builds\n", what.c_str(), h.switch_iteration, h.qc_steps,
                             h.fock_builds);
             }
+        // 29.0: the default, EDIIS with DIIS, converges to the same solution without the switch
+        const Run d = run_text(oh["input"].get<std::string>(), 1);
+        CHECK(d.error.empty() && d.output.molecular && d.output.molecular->rhf && d.output.molecular->stability);
+        if (d.output.molecular && d.output.molecular->rhf && d.output.molecular->stability) {
+            CHECK(d.output.molecular->rhf->converged && d.output.molecular->rhf->switch_iteration == 0);
+            check_max("OH UHF/6-31G at 1.37 angstrom with the default algorithm: energy (E_h) vs PySCF",
+                      std::fabs(d.output.molecular->rhf->total_energy - e_oh), 1e-8);
+            CHECK(d.output.molecular->stability->stable);
+        }
         // the stable solution, reached by the rigid scan from 0.97 angstrom (each point from the orbitals of the
         // previous one): every point is checked and stable, the last one is the PySCF solution
         const Run s = run_text(oh["scan_input"].get<std::string>());

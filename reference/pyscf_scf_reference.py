@@ -7,7 +7,8 @@ is the list of the solutions that PySCF finds: from its four start densities, fr
 shorter or longer bonds and from randomly rotated orbitals (fixed seed), with DIIS, EDIIS (scf.EDIIS) and the second-order
 solver (mf.newton()). Each solution is polished with the second-order solver to an orbital gradient of 1e-8, and its lowest
 eigenvalue of the orbital Hessian inside the same kind of determinant is given (RHF, UHF or ROHF; pyscf.soscf.newton_ah, exact
-diagonalisation). ΨLab must end at one of them (backend/tests/test_scf_convergence.cpp).
+diagonalisation). Only solutions that six searches with
+tiny shifts of the atoms all find are kept. ΨLab must end at one of them (backend/tests/test_scf_convergence.cpp).
 
 Published energies of the papers that the algorithms come from, for comparison:
   acetaldehyde, RHF/6-31G(d): -152.914325877 E_h (K. N. Kudin, G. E. Scuseria, E. Cances, J. Chem. Phys. 116, 8255 (2002),
@@ -79,7 +80,7 @@ CADMIUM = [("Cd", (0.0, 0.0, 0.0)), ("N", (0.0, 0.0, -2.260001)), ("N", (-0.6854
            ("H", (1.231530, 0.0, -5.300759)), ("H", (2.088641, 0.0, -2.711077)), ("H", (-2.068750, 0.0, -2.726515)),
            ("H", (-1.313170, 0.0, -5.174718))]
 
-# name, atoms (angstrom), charge, multiplicity, reference, basis, what the test expects of ΨLab's default (diis + switch):
+# name, atoms (angstrom), charge, multiplicity, reference, basis, what the test expects of diis with the switch to QC:
 # "switch" (the ordinary SCF stalls or reaches 32 iterations), "ordinary", or "either" (it depends on the last bits of the arithmetic:
 # F needs about 32 iterations; for the ring of 5 H atoms DIIS finds a solution by chance in some runs)
 CASES = [
@@ -208,11 +209,19 @@ def solutions(mol, reference, starts):
     return [{"energy": round(e, 10), "lowest_eigenvalue": None if found[e] is None else round(found[e], 6)} for e in sorted(found)]
 
 
-def one(definition):
+def one(definition, repeat=False):
+    """repeat: the search is repeated with the atoms moved by up to 1e-13 angstrom, and only the solutions that every run finds
+    are kept. High saddle points are found only by chance, depending on the last bits of the arithmetic."""
     name, atoms, charge, multiplicity, reference, basis, expected = definition
     mol = build(atoms, charge, multiplicity, basis)
     starts = [] if expected == "ordinary" or len(atoms) == 1 or basis == "3-21G" else [0.1, 0.2, 0.3] * 3
     s = solutions(mol, reference, starts)
+    if repeat and len(s) > 1:
+        for seed in range(1, 6):
+            rng = numpy.random.default_rng(seed)
+            moved = [(a, tuple(x + 1e-13 * rng.uniform(-1.0, 1.0) for x in xyz)) for a, xyz in atoms]
+            again = [x["energy"] for x in solutions(build(moved, charge, multiplicity, basis), reference, starts)]
+            s = [x for x in s if min(abs(x["energy"] - y) for y in again) < 1e-8]
     case = {"name": name, "atoms": [[a, *xyz] for a, xyz in atoms], "charge": charge, "multiplicity": multiplicity,
             "reference": reference, "basis": basis, "expected": expected, "functions": int(mol.nao), "solutions": s}
     if name in CORE_GUESS:
@@ -223,16 +232,16 @@ def one(definition):
     return case
 
 
-def compute():
+def compute(repeat):
     with multiprocessing.Pool(4) as pool:
-        return pool.map(one, CASES, chunksize=1)
+        return pool.starmap(one, [(c, repeat) for c in CASES], chunksize=1)
 
 
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--check", action="store_true")
     a = p.parse_args()
-    cases = compute()
+    cases = compute(repeat=not a.check)
     if not a.check:
         OUT.write_text(json.dumps({"program": f"PySCF {pyscf.__version__}", "cases": cases}, indent=1) + "\n")
         print("wrote", OUT)
