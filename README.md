@@ -467,14 +467,14 @@ switches to a quadratically convergent algorithm where DIIS fails, EDIIS, and a 
   EMSL library and have not been printed in a journal; the output says so. No such sets are published for Li, Na and Mg. See
   [Sextuple-zeta basis sets](#sextuple-zeta-basis-sets-and-mp2-energies-version-290).
 - **EDIIS combined with DIIS is the new default of the SCF**, as in Gaussian: EDIIS far from convergence, DIIS close to it. In a survey of 743
-  calculations (atoms, molecules at normal geometry, stretched molecules; RHF, UHF, ROHF) it needs 14 Fock builds
+  calculations (atoms, molecules at normal geometry, stretched molecules; RHF, UHF, ROHF) it needs 13 Fock builds
   on average instead of 30 in 28.0. `scf_algorithm = diis` gives the iterations of 28.0. See [SCF algorithms](#scf-algorithms-diis-ediis-and-qc-version-290).
 - **The SCF converges where it failed before.** If it stalls or needs more than 32 iterations, the program changes to the
   quadratically convergent SCF (QC) by itself and continues from the best orbitals found so far, in every job type. In the survey
   28.0 did not converge in 38 cases; now all converge. QC replaces the second attempt with a level shift of 28.0. `scf_algorithm = qc` uses
   QC from the start; `scf_fallback = none` turns the switch off.
   - *Results that change*: the number of iterations and the last digits (within the convergence limits) of most calculations. Of the 705 cases
-    of the survey that converged in 28.0, 68 end in another solution: 45 in a lower and 23 in a higher one. These are stretched molecules and
+    of the survey that converged in 28.0, 65 end in another solution: 42 in a lower and 23 in a higher one. These are stretched molecules and
     two atoms (Mn and Fe, UHF, lower); no molecule at normal geometry is among them. The stability analysis checks every solution.
   - The output, the JSON and the app show the kind of every step, where the program changed, and why.
 - **A list of all numerical algorithms** of the backend with their sources: [List of algorithms](#list-of-algorithms-version-290).
@@ -2685,7 +2685,8 @@ H takes the aug-cc-pVXZ functions)
 - **EDIIS** (Kudin, Scuseria and Cancès 2002). The next Fock matrix is Σ c_i F_i with c_i ≥ 0 and Σ c_i = 1. The coefficients minimise
   E(c) = Σ c_i E_i − ¼ Σ c_i c_j Tr[(F_i − F_j)(P_i − P_j)], for open shells with the trace summed over α and β. E(c) is exactly the
   Hartree–Fock energy of the density Σ c_i P_i. ΨLab finds the exact minimum from the linear equations of every subset of the matrices.
-  - *EDIIS or DIIS?* The rule of Garza and Scuseria (2012), Gaussian's default. *e* is the largest element of the orbital gradient:
+  - *EDIIS or DIIS?* The rule of Garza and Scuseria (2012), Gaussian's default. *e* is the largest element of the orbital gradient, taken in
+    the symmetric (Löwdin) basis, which is unique, so that rounding does not change the path of the SCF:
     *e* > 0.1 EDIIS; *e* < 10⁻⁴ DIIS; between them 10*e* parts of EDIIS and 1 − 10*e* of DIIS; EDIIS also if *e* is more than 10 % above its smallest
     value. Below 10⁻⁴ always DIIS.
   - The start density (a sum of atomic densities) stays out of EDIIS: it has no orbitals, and its energy is often too low.
@@ -2704,7 +2705,9 @@ H takes the aug-cc-pVXZ functions)
 - **Finite differences** (numerical gradients and Hessians) need the same solution at every displaced geometry. If EDIIS or QC ends in another one
   (overlap of the occupied orbitals below 0.98), the SCF is repeated with DIIS alone from the orbitals of the undisplaced geometry. If that does not
   help, a warning says that the derivatives are not reliable. Example: with DIIS alone the numerical Hessian of N₂O⁺ or N₃ (UHF/6-31G) cannot be computed.
-- **Which solution?** A difficult case has several SCF solutions, and no algorithm finds the lowest one with certainty. The stability
+- **Which solution?** A difficult case has several SCF solutions, and no algorithm finds the lowest one with certainty. In some of them the last
+  bits of the arithmetic decide: with four sets of tiny shifts of the atoms (10⁻¹³ Å), 12 of the 743 calculations ended in different solutions with
+  `ediis`, 19 with `diis`. The stability
   analysis warns if the solution is a saddle point; it cannot tell which of two minima is lower.
 
 In the output file (OH, UHF/6-31G at 1.37 Å with `scf_algorithm = diis`; `psilab` and the app show the same):
@@ -2732,7 +2735,7 @@ In the output file (OH, UHF/6-31G at 1.37 Å with `scf_algorithm = diis`; `psila
 |---|---|---|---|---|---|
 | `diis`, `scf_fallback = none` | 652 | 11.0 | 84.8 | – | – |
 | `diis` | 743 | 11.0 | 66.5 | 133 | 0 |
-| `ediis` | 743 | 10.9 | 25.3 | 27 | 32 (22 lower, 10 higher) |
+| `ediis` | 743 | 10.9 | 24.9 | 24 | 28 (19 lower, 9 higher) |
 | `qc` | 743 | 18.7 | 32.4 | – | 49 (43 lower, 6 higher) |
 
 Difficult cases, with the SCF converged to a gradient of 10⁻⁹ (iterations / Fock builds). Every energy is a solution that PySCF finds, too
@@ -2741,11 +2744,11 @@ Difficult cases, with the SCF converged to a gradient of 10⁻⁹ (iterations / 
 | Case | `diis` | `ediis` | `qc` | Energy (E_h) |
 |---|---|---|---|---|
 | CO, RHF/STO-3G, 2.26 Å (28.0: not converged) | 39 / 55 | 21 / 21 | 10 / 24 | −110.780977593 |
-| OH, UHF/6-31G, 1.37 Å | 31 / 56 | 24 / 24 | 7 / 30 | −75.303431299 |
-| Ring of 5 H atoms, UHF/STO-3G, 3.00 Å | 37 / 43 | 15 / 15 | 9 / 15 | −2.333165576 |
-| CO⁺, ROHF/6-31G, 1.68 Å | 27 / 63 | 18 / 18 | 9 / 38 | −111.963309862 |
+| OH, UHF/6-31G, 1.37 Å | 31 / 56 | 28 / 28 | 7 / 30 | −75.303431299 |
+| Ring of 5 H atoms, UHF/STO-3G, 3.00 Å | 37 / 43 | 14 / 14 | 9 / 15 | −2.333165576 |
+| CO⁺, ROHF/6-31G, 1.68 Å | 27 / 63 | 19 / 19 | 9 / 38 | −111.963309862 |
 | SO, ROHF/6-31G, 2.22 Å | 24 / 48 | 36 / 52 | 9 / 32 | −472.187858388 |
-| CN, ROHF/STO-3G, 1.755 Å | 26 / 54 | 20 / 20 | 9 / 27 | `diis` −90.785319155, others −90.803521278 |
+| CN, ROHF/STO-3G, 1.755 Å | 26 / 54 | 22 / 22 | 9 / 27 | `diis` −90.785319155, others −90.803521278 |
 | Cd²⁺–imidazole, RHF/3-21G (Hu and Yang 2010) | 42 / 67 | 23 / 23 | about 60 / 110 | −5663.143380989 |
 
 References (every DOI checked at Crossref). Read for this work: Kudin 2002, Garza 2012, Hu 2010 (it compares EDIIS with ADIIS, which ΨLab does
@@ -3735,7 +3738,7 @@ the program of the MSc thesis cited at [20.0](#200).
 | ROHF | one effective Fock matrix (Roothaan) | `scf_open` | PySCF, `get_roothaan_fock` | original; blocks: F_β closed–open, F_α open–empty, the mean for all others |
 | Convergence close to the solution | DIIS, commutator form | `rhf`, `scf_open` | Pulay_1982, Garza_2012 ✓ | original; 8 matrices; UHF: one set of coefficients; the form of Pulay_1980 is not used |
 | Convergence far from the solution | EDIIS | `scf_convergence` | Kudin_2002 ✓ | original; exact minimum over all subsets; ROHF is an own extension |
-| Change from EDIIS to DIIS | weights by the size of the error | `scf_convergence` | Garza_2012 ✓, p. 054110-3 | variant: *e* is the printed gradient, for RHF and ROHF twice the value of the paper |
+| Change from EDIIS to DIIS | weights by the size of the error | `scf_convergence` | Garza_2012 ✓, p. 054110-3 | variant: *e* is taken in the symmetric (Löwdin) basis; for RHF and ROHF it is twice the value of the paper |
 | First iterations of open shells | level shift 0.3 E_h until the gradient is below 10⁻² | `scf_open` | – | standard; not in UHF with EDIIS |
 | Detecting a stall | 15 iterations without lower energy or gradient, at most 32 iterations | `scf_convergence` | the 32: Gaussian, SCF=XQC | own |
 | Difficult cases | quadratically convergent SCF (QC) | `scf_qc` | Gaussian, SCF=QC; Bacskay_1981 | variant: details of the steps are own; also for ROHF |

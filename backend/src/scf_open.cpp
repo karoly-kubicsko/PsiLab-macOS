@@ -409,8 +409,9 @@ RHFResult run_uhf(const Molecule& mol, const BasisSet& basis, const RHFOptions& 
         }
         double weight = 0.0;  // of EDIIS
         if (ediis && determinant) {
-            stored.add(e_tot, gmax, {Pa, Pb}, {}, {Fa, Fb});
-            weight = ediis_weight(gmax, stored.smallest_error());
+            const double error = std::max(ediis_error(s.X, erra), ediis_error(s.X, errb));
+            stored.add(e_tot, error, {Pa, Pb}, {}, {Fa, Fb});
+            weight = ediis_weight(error, stored.smallest_error());
         }
         Matrix Fxa = Fa, Fxb = Fb;
         hist_fa.push_back(Fa);
@@ -633,8 +634,9 @@ RHFResult run_rohf(const Molecule& mol, const BasisSet& basis, const RHFOptions&
         }
         double weight = 0.0;  // of EDIIS
         if (ediis) {
-            stored.add(e_tot, gmax, {Pa, Pb}, {Fa, Fb}, {Feff});
-            weight = ediis_weight(gmax, stored.smallest_error());
+            const double error = ediis_error(s.X, err);
+            stored.add(e_tot, error, {Pa, Pb}, {Fa, Fb}, {Feff});
+            weight = ediis_weight(error, stored.smallest_error());
         }
         Matrix Fx = Feff;
         hist_f.push_back(Feff);

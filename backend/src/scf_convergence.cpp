@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <utility>
 
+
 namespace psilab {
 
 namespace {
@@ -109,6 +110,26 @@ double ediis_weight(double error, double smallest_error) {
     if (error < kDiisBelow) return 0.0;
     if (error > kEdiisAbove || error > 1.1 * smallest_error) return 1.0;
     return error / kEdiisAbove;
+}
+
+double ediis_error(const Matrix& X, const Matrix& gradient) {
+    const std::size_t n = X.rows(), m = X.cols();
+    if (gradient.rows() != m || gradient.cols() != m) throw std::invalid_argument("EDIIS: wrong size of the orbital gradient");
+    if (m == 0) return 0.0;
+    Matrix U = X;  // the eigenvectors of S: the columns of X normalised
+    for (std::size_t k = 0; k < m; ++k) {
+        double s = 0.0;
+        for (std::size_t i = 0; i < n; ++i) s += X(i, k) * X(i, k);
+        const double f = 1.0 / std::sqrt(s);
+        for (std::size_t i = 0; i < n; ++i) U(i, k) *= f;
+    }
+    Matrix T(n, m), G(n, n);  // U g, U g U'
+    gemm(false, false, n, m, m, 1.0, U.data(), m, gradient.data(), m, 0.0, T.data(), m, 1);
+    gemm(false, true, n, n, m, 1.0, T.data(), m, U.data(), m, 0.0, G.data(), n, 1);
+    double largest = 0.0;
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < n; ++j) largest = std::max(largest, std::fabs(G(i, j)));
+    return largest;
 }
 
 void EdiisHistory::add(double energy, double error, std::vector<Matrix> densities, std::vector<Matrix> focks,

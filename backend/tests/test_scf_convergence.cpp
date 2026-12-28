@@ -251,6 +251,70 @@ static void test_ediis_minimum() {
     CHECK(negative >= 0.0);
 }
 
+// The error that decides between EDIIS and DIIS does not depend on the orientation of basis functions with equal eigenvalues of S,
+// which rounding decides. If it did (as in the first version), a shift of 1e-14 angstrom would change the energies of the iterations
+// of HI (degenerate pi functions) by 1e-6 E_h.
+static void test_unique_error() {
+    // X = U s^-1/2 with s = (0.4, 0.9, 0.9, 1.8); the second and third columns turned by an angle, the gradient with them
+    std::mt19937 rng(7);
+    std::normal_distribution<double> normal;
+    const std::size_t n = 4;
+    Matrix A(n, n), G(n, n);
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < i; ++j) {
+            A(i, j) = A(j, i) = normal(rng);
+            G(i, j) = normal(rng);
+            G(j, i) = -G(i, j);
+        }
+    const Matrix U = symmetric_eigen(A).vectors;
+    const std::array<double, 4> s = {0.4, 0.9, 0.9, 1.8};
+    double spread = 0.0, printed = 0.0, first = 0.0, first_printed = 0.0;
+    for (int k = 0; k < 12; ++k) {
+        const double c = std::cos(0.13 * k), d = std::sin(0.13 * k);
+        Matrix R(n, n);
+        R(0, 0) = R(3, 3) = 1.0;
+        R(1, 1) = R(2, 2) = c;
+        R(1, 2) = -d;
+        R(2, 1) = d;
+        Matrix X(n, n), g(n, n);
+        for (std::size_t i = 0; i < n; ++i)
+            for (std::size_t j = 0; j < n; ++j)
+                for (std::size_t p = 0; p < n; ++p) {
+                    X(i, j) += U(i, p) * R(p, j) / std::sqrt(s[j]);
+                    for (std::size_t q = 0; q < n; ++q) g(i, j) += R(p, i) * G(p, q) * R(q, j);
+                }
+        double largest = 0.0;
+        for (std::size_t i = 0; i < n; ++i)
+            for (std::size_t j = 0; j < n; ++j) largest = std::max(largest, std::fabs(g(i, j)));
+        const double e = ediis_error(X, g);
+        if (k == 0) {
+            first = e;
+            first_printed = largest;
+        }
+        spread = std::max(spread, std::fabs(e - first));
+        printed = std::max(printed, std::fabs(largest - first_printed));
+    }
+    CHECK(first > 0.1 && printed > 1e-2);
+    check_max("error of EDIIS for turned degenerate functions", spread, 1e-14);
+    std::vector<std::vector<double>> energies;
+    for (double shift : {0.0, 1e-14, -3e-14, 7e-14, 2e-13, -5e-13}) {
+        const Molecule plain = molecule_of(diatomic("H", "I", 1.609 + shift), 0, "HI");
+        const BasisSet basis = build_basis(plain, "def2-SVP", default_basis_directory());
+        RHFOptions o = options_of("RHF", 1);
+        o.algorithm = "ediis";
+        const RHFResult r = run_scf(attach_ecps(plain, basis), basis, o);
+        CHECK(r.converged);
+        energies.emplace_back();
+        for (const auto& it : r.history) energies.back().push_back(it.energy);
+    }
+    double worst = 0.0;
+    for (const auto& e : energies) {
+        CHECK(e.size() == energies[0].size());
+        for (std::size_t k = 0; k < std::min(e.size(), energies[0].size()); ++k) worst = std::max(worst, std::fabs(e[k] - energies[0][k]));
+    }
+    check_max("HI with shifts up to 5e-13 angstrom: energies of all iterations (E_h)", worst, 1e-10);
+}
+
 static void test_rules() {
     // Garza and Scuseria 2012, p. 054110-3
     CHECK(ediis_weight(0.5, 0.5) == 1.0 && ediis_weight(0.1001, 0.1001) == 1.0);
@@ -1064,6 +1128,7 @@ int main(int argc, char** argv) {
                 test_ediis_function();
                 test_ediis_minimum();
                 test_rules();
+                test_unique_error();
             }
             if (group.empty() || group == "qc") test_qc_derivatives();
             if (group.empty() || group == "reference") {

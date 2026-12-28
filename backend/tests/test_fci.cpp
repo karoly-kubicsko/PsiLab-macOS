@@ -843,7 +843,14 @@ static void test_lowest_states_api(const json& ref) {
             const json old = run_json(determinants.dump());
             check_near(std::string("api ") + name + " " + reference + " E_FCI, determinants", old["fullCI"]["totalEnergy"].get<double>(),
                        c["fci_energy"].get<double>(), 1e-9);
-            CHECK(old["report"].get<std::string>().find("note: this state has another spatial symmetry") != std::string::npos);
+            // The start determinant has another symmetry, so the report has a note. Exception: in the square H4 the two highest
+            // electrons sit in a degenerate pair of orbitals, whose orientation in the first SCF iteration depends on the last bits
+            // of the arithmetic. About 1 UHF calculation in 50 (tiny shifts of the atoms, DIIS or EDIIS) ends in another solution,
+            // 76 mE_h higher, whose determinant has the symmetry of the ground state: then there must be no note.
+            const double e_scf = old["rhf"]["totalEnergy"];
+            const bool other = name == std::string("H4, square") && std::fabs(e_scf + 1.70593124) < 1e-6;
+            if (name == std::string("H4, square")) check_near(std::string("api H4, square ") + reference + " E_SCF", e_scf, other ? -1.70593124 : -1.78236132, 1e-6);
+            CHECK((old["report"].get<std::string>().find("note: this state has another spatial symmetry") != std::string::npos) == !other);
             CHECK(!old["fullCI"].contains("representation"));
         }
     }
