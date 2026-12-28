@@ -255,16 +255,17 @@ static void test_ediis_minimum() {
 // which rounding decides. If it did (as in the first version), a shift of 1e-14 angstrom would change the energies of the iterations
 // of HI (degenerate pi functions) by 1e-6 E_h.
 static void test_unique_error() {
-    // X = U s^-1/2 with s = (0.4, 0.9, 0.9, 1.8); the second and third columns turned by an angle, the gradient with them
-    std::mt19937 rng(7);
-    std::normal_distribution<double> normal;
+    // X = U s^-1/2 with s = (0.4, 0.9, 0.9, 1.8); the second and third columns turned by an angle, the gradient with them. The largest
+    // element of the gradient G is between the first and the second function, so turning changes the largest element of the matrix.
+    // (Fixed numbers: std::normal_distribution gives others in every standard library.)
     const std::size_t n = 4;
+    const std::array<double, 6> a = {0.31, -0.74, 0.55, 0.12, 0.88, -0.43}, g0 = {0.92, 0.17, -0.38, 0.21, 0.46, -0.13};
     Matrix A(n, n), G(n, n);
-    for (std::size_t i = 0; i < n; ++i)
-        for (std::size_t j = 0; j < i; ++j) {
-            A(i, j) = A(j, i) = normal(rng);
-            G(i, j) = normal(rng);
-            G(j, i) = -G(i, j);
+    for (std::size_t i = 0, k = 0; i < n; ++i)
+        for (std::size_t j = 0; j < i; ++j, ++k) {
+            A(i, j) = A(j, i) = a[k];
+            G(i, j) = g0[k];
+            G(j, i) = -g0[k];
         }
     const Matrix U = symmetric_eigen(A).vectors;
     const std::array<double, 4> s = {0.4, 0.9, 0.9, 1.8};
