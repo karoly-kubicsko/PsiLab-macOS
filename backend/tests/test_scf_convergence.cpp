@@ -421,12 +421,13 @@ static void test_qc_derivatives() {
 
 // The energy never rises in the steps of QC. The program computes the change of the energy in a step directly (delta_e), without the
 // difference of two energies, so this change is tested with a limit of 5e-15 |E|. The energies of the history are sums over all pairs of
-// basis functions, and their rounding error grows with the number of functions: the difference of two of them deviates from
-// delta_e by up to 3e-14 |E| with 53 and 92 functions (standard deviation 6e-15 |E|). They must agree within 5e-14 |E|.
-constexpr double kRiseLimit = 5e-15, kDifferenceLimit = 5e-14;
+// basis functions, and the difference of two of them has a rounding error of its own. It grows with the number of functions (standard
+// deviation 8e-15 |E| with 92 functions), and it is larger in the first steps, far from convergence, in which the energy falls by
+// several E_h (up to 5e-14 |E|, but only 2e-12 of the change). So it must agree with delta_e within 5e-14 |E| + 1e-11 |delta_e|.
+constexpr double kRiseLimit = 5e-15;
 struct QCEnergies {
     double rise = 0.0;        // the largest delta_e, relative to |E|; 0 if the energy falls in every step
-    double difference = 0.0;  // the largest deviation of the difference of two energies from delta_e, relative to |E|
+    double difference = 0.0;  // the largest deviation of the difference of two energies from delta_e, as a fraction of its limit
 };
 static QCEnergies energies_of_qc(const RHFResult& r) {
     QCEnergies q;
@@ -436,7 +437,8 @@ static QCEnergies energies_of_qc(const RHFResult& r) {
         if (it.step.compare(0, 2, "QC") != 0) continue;
         if (!std::isfinite(it.energy) || !std::isfinite(it.delta_e)) return {HUGE_VAL, HUGE_VAL};
         q.rise = std::max(q.rise, it.delta_e / std::fabs(it.energy));
-        if (known) q.difference = std::max(q.difference, std::fabs(it.energy - before - it.delta_e) / std::fabs(it.energy));
+        const double limit = 5e-14 * std::fabs(it.energy) + 1e-11 * std::fabs(it.delta_e);
+        if (known) q.difference = std::max(q.difference, std::fabs(it.energy - before - it.delta_e) / limit);
         before = it.energy;
         known = true;
     }
@@ -445,7 +447,7 @@ static QCEnergies energies_of_qc(const RHFResult& r) {
 static void check_energies_of_qc(const RHFResult& r, const std::string& what) {
     const QCEnergies q = energies_of_qc(r);
     check(q.rise <= kRiseLimit, what + ": the energy of QC never rises, " + strprintf("%.1e", q.rise));
-    check(q.difference <= kDifferenceLimit, what + ": the energies of QC agree with the changes in its steps, " + strprintf("%.1e", q.difference));
+    check(q.difference <= 1.0, what + ": the energies of QC agree with the changes in its steps, " + strprintf("%.2f of the limit", q.difference));
 }
 
 static bool same_history(const RHFResult& a, const RHFResult& b) {
@@ -1138,7 +1140,7 @@ static void test_survey() {
     CHECK(ordinary >= 600);
     for (std::size_t k = 1; k < 4; ++k) {
         check_max("survey, " + name[k] + ": largest relative rise of the energy in QC", total[k].qc.rise, kRiseLimit);
-        check_max("survey, " + name[k] + ": energies of QC against the changes in its steps, relative", total[k].qc.difference, kDifferenceLimit);
+        check_max("survey, " + name[k] + ": energies of QC against the changes in its steps, fraction of the limit", total[k].qc.difference, 1.0);
     }
     CHECK(total[1].switches_ordinary == 0);
 }
