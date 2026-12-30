@@ -900,6 +900,10 @@ static void test_flat_valley(double noise = 0.0) {
         e.reference = ref;
         e.multiplicity = 2;
         e.scf_algorithm = "diis";
+        // The valley is so flat that DIIS alone needs 50 to more than 100 iterations, and that the numerical Hessians agree only as well
+        // as the SCF converges: with the default 1e-10 their difference reached 9e-7 for atoms moved by 1e-13 angstrom, with 1e-11 4e-8.
+        e.scf_max_iter = 1000;
+        e.scf_gradient_tol = 1.0e-11;
         HessianOptions numerical;
         numerical.force_numerical = true;
         ElectronicOptions diis = e;
