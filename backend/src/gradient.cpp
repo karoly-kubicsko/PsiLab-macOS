@@ -208,7 +208,10 @@ void correlated_energy(SinglePoint& sp, const BasisSet& basis, const ElectronicO
         return;
     }
     if (m == "FCI") {  // every reference: orbitals of one set (full_ci.h)
-        sp.fci = run_full_ci(sp.molecule, basis, sp.rhf, o.full_ci, fci_options(o, false), o.field, false, cb.fci).result;
+        FCIOptions fo = fci_options(o, false);
+        fo.known_energy = known_determinant_energy(sp.rhf, sp.stability);
+        sp.fci = run_full_ci(sp.molecule, basis, sp.rhf, o.full_ci, fo, o.field, false, cb.fci).result;
+        for (const auto& w : full_ci_warnings(*sp.fci, sp.rhf, sp.stability)) sp.warnings.push_back(w);
         sp.energy = sp.fci->total_energy;
         sp.converged = sp.fci->converged;
         if (!sp.fci->converged)
@@ -681,7 +684,9 @@ GradientResult run_gradient(const Molecule& mol, const BasisSet& basis, const st
             // UHF and ROHF (15.0): the energy is invariant to the orbital rotations, so there is no Z-vector
             FCIOptions fo = fci_options(o, true);
             if (sp.rhf.open_shell()) fo.residual_tol = std::min(fo.residual_tol, 1.0e-9);
+            fo.known_energy = known_determinant_energy(sp.rhf, sp.stability);
             FullCI ci = run_full_ci(mol, basis, sp.rhf, o.full_ci, fo, {}, true, cb.fci);
+            for (const auto& w : full_ci_warnings(ci.result, sp.rhf, sp.stability)) sp.warnings.push_back(w);
             sp.energy = ci.result.total_energy;
             sp.converged = ci.result.converged;
             if (!sp.converged)

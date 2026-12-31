@@ -8,6 +8,7 @@
 #include <numeric>
 #include <stdexcept>
 
+#include "psilab/ci_davidson.h"
 #include "psilab/gto_derivatives.h"
 #include "psilab/helpers.h"
 #include "psilab/hessian.h"
@@ -326,6 +327,26 @@ FullCI run_full_ci(const Molecule& mol, const BasisSet& basis, const RHFResult& 
         }
     }
     return r;
+}
+
+double known_determinant_energy(const RHFResult& scf, const std::optional<SCFStability>& stability) {
+    return stability && stability->lower_found ? std::min(scf.total_energy, stability->lowest_energy) : scf.total_energy;
+}
+
+std::vector<std::string> full_ci_warnings(const FCIResultGeneral& f, const RHFResult& scf, const std::optional<SCFStability>& stability) {
+    std::vector<std::string> w;
+    if (!f.converged) return w;
+    if (!f.check_complete)
+        w.push_back(strprintf("Full-CI: the search for lower states did not end in %d iterations, so a state of lower energy is possible. The "
+                              "molecule has several broken bonds or many states of nearly the same energy.", f.iterations));
+    if (f.above_known > ci::kAboveKnown) {
+        const bool other = stability && stability->lower_found && stability->lowest_energy < scf.total_energy;
+        w.push_back(strprintf("The Full-CI energy lies %.6f E_h above that of the %s solution%s (%.10f E_h), which has the same M_S = %g: a state of "
+                              "higher spin than S = %g lies lower. Calculate it with a higher multiplicity.",
+                              f.above_known, (other ? stability->lowest_reference : scf.reference).c_str(), other ? " found by the SCF stability analysis" : "",
+                              known_determinant_energy(scf, stability), f.spin, f.spin));
+    }
+    return w;
 }
 
 FCISettings settings_for_displacements(const Molecule& mol, const BasisSet& basis, const RHFResult& scf, const FCISettings& settings,

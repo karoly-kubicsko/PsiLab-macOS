@@ -4,6 +4,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -11,6 +12,7 @@
 #include "psilab/correlated_gradient.h"
 #include "psilab/correlated_hessian.h"
 #include "psilab/csf_ci.h"
+#include "psilab/scf_stability.h"
 
 namespace psilab {
 
@@ -79,6 +81,11 @@ struct FullCI {
 FullCI run_full_ci(const Molecule& mol, const BasisSet& basis, const RHFResult& scf, const FCISettings& settings,
                    const FCIOptions& options, const std::array<double, 3>& field = {}, bool derivatives = false,
                    const FCIProgress& progress = FCIProgress());
+// The lowest total energy of a determinant with the M_S of the Full-CI that is known: of the SCF, or of a solution that its stability
+// analysis found. The lowest energy of this M_S cannot lie above it (FCIOptions::known_energy).
+double known_determinant_energy(const RHFResult& scf, const std::optional<SCFStability>& stability);
+// Warnings about the state found: a search for lower states that did not end, or an energy above that of a known determinant.
+std::vector<std::string> full_ci_warnings(const FCIResultGeneral& result, const RHFResult& scf, const std::optional<SCFStability>& stability);
 // Numerical derivatives: displaced geometries (and electric fields) have less symmetry, so they are possible for the lowest
 // state only. The settings for them: those given, or, with a chosen representation, "auto" if the state chosen (its energy:
 // `energy`) is the lowest of all; otherwise a std::runtime_error. `symmetry_kept`: the displacements keep the group.

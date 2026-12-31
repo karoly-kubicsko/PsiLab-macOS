@@ -412,6 +412,7 @@ static void test_states(const json& ref, bool larger) {
         const int multiplicity = c["multiplicity"];
         const std::string name = c["name"].get<std::string>() + " (multiplicity " + std::to_string(multiplicity) + ")";
         const Molecule mol = molecule_of(c["atoms_angstrom"], c["charge"], c["name"]);
+        const bool stretched = contains(name, "stretched");
         double lowest = 0.0;
         for (const auto& [irrep, e] : c["energies"].items())
             if (!e.is_null()) lowest = std::min(lowest, e.get<double>());
@@ -427,6 +428,17 @@ static void test_states(const json& ref, bool larger) {
             check_near(name + " " + references[k] + ", lowest state", sp.energy, lowest, 1e-9);
             worst = std::max(worst, std::fabs(sp.energy - lowest));
             ++energies;
+            // several stretched bonds (F29-01, F29-05): both codes also with the threshold of a single point of psilab. Their
+            // representations can be only 1e-8 E_h apart.
+            for (const char* algorithm : {"csf", "determinants"}) {
+                if (!stretched) break;
+                ElectronicOptions s = o;
+                s.fci_residual_tol = 1e-6;
+                s.full_ci.algorithm = algorithm;
+                const SinglePoint one = run_single_point(m, b, "FCI", s);
+                CHECK(one.converged);
+                check_near(name + " " + references[k] + ", lowest state, residual 1e-6, " + algorithm, one.energy, lowest, 1e-9);
+            }
             CHECK(std::fabs(c["energies"][sp.fci->representation].get<double>() - lowest) < 1e-7);  // also of a degenerate level
             double csfs = 0.0;
             for (const FCIRepresentation& r : sp.fci->representations) {
@@ -437,7 +449,7 @@ static void test_states(const json& ref, bool larger) {
                 if (e.is_null()) continue;
                 CHECK(r.searched && (r.converged || r.excluded));
                 if (r.converged) check_near(name + " " + r.name, r.energy, e.get<double>(), 1e-8);
-                else CHECK(r.energy > e.get<double>() - 1e-9 && e.get<double>() > lowest + 1e-7);  // from above; really higher
+                else CHECK(r.energy > e.get<double>() - 1e-9 && e.get<double>() > lowest + (stretched ? 1e-9 : 1e-7));  // from above; really higher
             }
             check_near(name + ": Weyl-Paldus", csfs, csf_count(sp.fci->orbitals, sp.fci->alpha + sp.fci->beta, sp.fci->spin), 1e-10 * csfs);
             CHECK(sp.fci->history.size() == static_cast<std::size_t>(sp.fci->iterations));
@@ -467,6 +479,13 @@ static void test_states(const json& ref, bool larger) {
                     const SinglePoint det = run_single_point(m, b, "FCI", d);
                     CHECK(!det.fci->csf_vectors && det.fci->representation == irrep);
                     check_near(name + " " + irrep + ", determinants", det.energy, e.get<double>(), 1e-9);
+                }
+                if (stretched) {
+                    ElectronicOptions s = o;
+                    s.fci_residual_tol = 1e-6;
+                    const SinglePoint rough = run_single_point(m, b, "FCI", s);
+                    CHECK(rough.converged);
+                    check_near(name + " " + references[k] + " " + irrep + ", residual 1e-6", rough.energy, e.get<double>(), 1e-9);
                 }
             }
         }

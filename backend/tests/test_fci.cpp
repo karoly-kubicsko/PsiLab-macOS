@@ -9,8 +9,12 @@
 //    converge reports it as a warning, as the closed-shell one does;
 //  - 29.0: the lowest state of a spin over all spatial symmetries, with RHF, UHF and ROHF orbitals (PySCF), in any
 //    orientation, for nearly symmetric molecules and in arbitrarily turned orbitals; its gradient and Hessian;
-//    the names of the reference in the report.
-// Argument "long": only the larger cases of 29.0 (HCN+, derivatives of CO+, CO and BN; ctest psilab_fci_long_tests).
+//    the names of the reference in the report;
+//  - 29.0 (review of 29.0, F29-01, F29-05, F29-07): the lowest state with several stretched or broken bonds, and of nearly free atoms
+//    (up to 14 states within 1e-5 E_h), with both codes and every reference, against complete diagonalisations (PySCF, and
+//    the Slater-Condon matrix of this file for random clusters); the warning if a lower energy is known.
+// Argument "long": only the larger cases of 29.0 (HCN+, derivatives of CO+, CO and BN, stretched N2 with determinants, H10; ctest
+// psilab_fci_long_tests).
 // PSILAB_TEST_MAX_DET (default 500000) limits the PySCF comparison; larger cases take minutes.
 // 28.0 (R-11): a value that does not parse is an error, and the program fails if the limit skips
 // every PySCF case or every exact energy.
@@ -28,6 +32,7 @@
 #include <vector>
 
 #include "psilab/ci.h"
+#include "psilab/full_ci.h"
 #include "psilab/gto_integrals.h"
 #include "psilab/gradient.h"
 #include "psilab/hessian.h"
@@ -127,7 +132,8 @@ static bool excite(unsigned long long det, int a, int i, unsigned long long& out
     return true;
 }
 
-static double brute_force_ground_state(const MOIntegrals& mo, int na, int nb) {
+// `singlets`: only states of the spin 0 (n_alpha = n_beta): S^2, whose lowest eigenvalue for the other states is 2, is added to H.
+static double brute_force_ground_state(const MOIntegrals& mo, int na, int nb, bool singlets = false) {
     const int n = mo.n, nso = 2 * n;
     auto h1 = [&](int s, int t) { return (s < n) == (t < n) ? mo.h(static_cast<std::size_t>(s % n), static_cast<std::size_t>(t % n)) : 0.0; };
     // <st|uv> physicists'
@@ -181,6 +187,16 @@ static double brute_force_ground_state(const MOIntegrals& mo, int na, int nb) {
                 excite(ket, to[0], from[0], d1, s1);
                 excite(d1, to[1], from[1], d2, s2);
                 v = s1 * s2 * anti(to[0], to[1], from[0], from[1]);
+            }
+            if (singlets) {  // S^2 = n_beta + sum_pq a+_p,beta a_p,alpha a+_q,alpha a_q,beta (M_S = 0), p = q: -(alpha and beta in p)
+                if (nd2 == 0) v += popcount((ket >> n) & ~ket & ((1ULL << n) - 1ULL));
+                const bool exchange = nd2 == 4 && ((diff ^ (diff >> n)) & ((1ULL << n) - 1ULL)) == 0;  // alpha and beta differ in the same orbitals
+                for (int p = 0; p < n && exchange; ++p)
+                    for (int q = 0; q < n; ++q) {
+                        unsigned long long d1 = 0, d2 = 0;
+                        int s1 = 1, s2 = 1;
+                        if (p != q && excite(ket, q, n + q, d1, s1) && excite(d1, n + p, p, d2, s2) && d2 == bra) v += s1 * s2;
+                    }
             }
             H(x, y) = v;
         }
@@ -759,6 +775,245 @@ static void test_spin_of_the_trial_vectors() {
     }
 }
 
+// ---------------------------------------------------------------- 29.0 (F29-01, F29-05, F29-07): several stretched or broken bonds
+
+static ElectronicOptions with_code(ElectronicOptions o, const char* algorithm) {
+    o.full_ci.algorithm = algorithm;
+    return o;
+}
+
+// The Full-CI as psilab and the app run it. Closed shells have their own path there, with a residual threshold of 1e-6 (derivative jobs
+// and run_single_point(): 1e-8), and a search that ends too early does so there most often.
+static json run_as_psilab(const Molecule& m, const std::string& basis, int multiplicity, const std::string& reference, const char* algorithm) {
+    json atoms = json::array();
+    for (const Atom& a : m.atoms)
+        atoms.push_back({{"symbol", a.symbol}, {"Z", a.Z}, {"x", a.position[0] * kBohrInAngstrom}, {"y", a.position[1] * kBohrInAngstrom}, {"z", a.position[2] * kBohrInAngstrom}});
+    return run_json(json({{"molecule", "custom"}, {"atoms", atoms}, {"charge", m.charge}, {"multiplicity", multiplicity}, {"basis", basis},
+                          {"method", "FCI"}, {"reference", reference}, {"fciAlgorithm", algorithm}, {"threads", 1}}).dump());
+}
+static bool warns_about_full_ci(const json& out) {
+    for (const auto& w : out["warnings"])
+        if (w.get<std::string>().find("Full-CI") != std::string::npos) return true;
+    return false;
+}
+
+// "stretched_states" in fci_reference.json. Before the correction 29 of the 60 energies of psilab were wrong (up to 68 mE_h too high) or not
+// converged. The ground state of such molecules has no part in common with the determinants of lowest energy, in which bonds are coupled
+// to triplets, and nearly free atoms have many states of almost the same energy.
+static void test_stretched_states(const json& ref, bool larger) {
+    int run = 0, corrected = 0;
+    double worst = 0.0;
+    for (json c : ref["stretched_states"]) {
+        c["wrong_in_28"] = c["wrong_before_correction"];
+        const LowestCase l = lowest_case(c);
+        corrected += static_cast<int>(l.wrong.size());
+        for (const std::string& reference : l.references())
+            for (const char* algorithm : {"csf", "determinants"}) {
+                if ((l.determinants > 10000.0 && algorithm == std::string("determinants")) != larger) continue;
+                const std::string label = l.name + " " + reference + " " + algorithm;
+                const json out = run_as_psilab(l.mol, "STO-3G", l.multiplicity, reference, algorithm);
+                CHECK(out["error"].is_null() && out["fullCI"].is_object());
+                if (!out["fullCI"].is_object()) continue;
+                const json& f = out["fullCI"];
+                const double e = f["totalEnergy"];
+                std::printf("  %-58s %-4s %-12s E_FCI = %.10f (PySCF %.10f, %2d states within 1e-5)  %3d it, %.2f s\n", l.name.c_str(), reference.c_str(),
+                            algorithm, e, l.energy, c["states_within_1e_5"].get<int>(), f["iterations"].get<int>(), f["ciSeconds"].get<double>());
+                std::fflush(stdout);
+                CHECK(f["converged"].get<bool>() && !warns_about_full_ci(out));
+                check_near(label, e, l.energy, 1e-9);
+                check_near(label + " <S^2>", f["S2"], 0.25 * (l.multiplicity * l.multiplicity - 1), 1e-8);
+                CHECK(f["history"].size() == f["iterations"].get<std::size_t>());
+                if (!f["history"].empty()) check_near(label + " last line of the table", f["history"].back()["totalEnergy"], e, 1e-11);
+                worst = std::max(worst, std::fabs(e - l.energy));
+                ++run;
+                if (reference == "UHF") continue;
+                const SinglePoint sp = run_single_point(l.mol, l.basis, "FCI", with_code(l.options(reference), algorithm));  // residual 1e-8
+                CHECK(sp.converged);
+                check_near(label + ", residual 1e-8", sp.energy, l.energy, 1e-9);
+            }
+    }
+    std::printf("Stretched molecules against PySCF: %d energies, largest deviation %.1e E_h (before the correction %d were wrong)\n", run, worst, corrected);
+    CHECK(run == (larger ? 2 : 58) && corrected == 29);
+}
+
+// Clusters of `pairs` H2 molecules without symmetry: bonds of low to high (angstrom), distances between them of 3.5 to 6.
+static Molecule random_cluster(std::uint64_t& seed, int pairs, double low, double high) {
+    auto random = [&](double a, double b) {
+        seed = seed * 6364136223846793005ull + 1442695040888963407ull;
+        return a + (b - a) * (static_cast<double>(seed >> 11) / 9007199254740992.0);
+    };
+    std::vector<Atom> atoms;
+    double z = 0.0;
+    for (int k = 0; k < pairs; ++k) {
+        const double r = random(low, high), x = random(-0.5, 0.5), y = random(-0.5, 0.5), angle = random(-3.0, 3.0);
+        for (int i = 0; i < 2; ++i) {
+            Atom a;
+            a.symbol = "H";
+            a.Z = 1;
+            a.position = {(x + i * r * std::cos(angle)) / kBohrInAngstrom, (y + i * r * std::sin(angle)) / kBohrInAngstrom, z / kBohrInAngstrom};
+            atoms.push_back(a);
+        }
+        z += random(3.5, 6.0);
+    }
+    return make_custom_molecule(atoms, 0, "H" + std::to_string(2 * pairs));
+}
+
+// The lowest singlet of an H cluster with 400 determinants: the whole matrix, in the orbitals of the one-electron Hamiltonian.
+static double exact_singlet(const Molecule& m) {
+    LowestCase l;
+    l.mol = m;
+    l.basis = build_basis(m, "STO-3G", default_basis_directory());
+    Matrix H;
+    const EigenResult core = core_orbitals(l, H);
+    return brute_force_ground_state(transform_to_mo(l.basis, H, core.vectors, 0), 3, 3, true) + m.nuclear_repulsion();
+}
+
+static void test_random_clusters(bool larger) {
+    std::uint64_t seed = 2901;
+    double worst = 0.0;
+    int run = 0;
+    auto energies = [&](const Molecule& m) {
+        std::vector<double> e;
+        for (const char* algorithm : {"csf", "determinants"}) {
+            const json out = run_as_psilab(m, "STO-3G", 1, "RHF", algorithm);
+            CHECK(out["error"].is_null() && out["fullCI"]["converged"].get<bool>() && !warns_about_full_ci(out));
+            e.push_back(out["fullCI"]["totalEnergy"]);
+            ++run;
+        }
+        return e;
+    };
+    // H6: the whole matrix of 400 determinants
+    for (int i = 0; i < 40 && !larger; ++i) {
+        const Molecule m = random_cluster(seed, 3, 1.4, 3.6);
+        const double exact = exact_singlet(m);
+        for (double e : energies(m)) {
+            check_near("random H6 cluster " + std::to_string(i), e, exact, 1e-9);
+            worst = std::max(worst, std::fabs(e - exact));
+        }
+    }
+    // H8 (4,900 determinants) and H10 (63,504): both codes, whose orbitals, vectors and searches differ
+    for (int i = 0; i < (larger ? 3 : 12); ++i) {
+        const std::vector<double> e = energies(random_cluster(seed, larger ? 5 : 4, 1.5, 3.2));
+        const std::string name = std::string("random ") + (larger ? "H10" : "H8") + " cluster " + std::to_string(i);
+        check_near(name + ", CSFs - determinants", e[0], e[1], 1e-9);
+        worst = std::max(worst, std::fabs(e[0] - e[1]));
+        std::printf("  %s: %.10f, %.10f\n", name.c_str(), e[0], e[1]);
+        std::fflush(stdout);
+    }
+    std::printf("Random clusters: %d energies, largest deviation %.1e E_h\n", run, worst);
+}
+
+// Three stretched H2, or six nearly free atoms, with rounded coordinates: the search uses a group that holds only approximately, and the last iterations all
+// integrals. States that the exact symmetry would separate then mix, and hidden ones can lie below them in the smaller group.
+static void test_nearly_symmetric_clusters() {
+    std::uint64_t seed = 77;
+    auto random = [&](double a, double b) {
+        seed = seed * 6364136223846793005ull + 1442695040888963407ull;
+        return a + (b - a) * (static_cast<double>(seed >> 11) / 9007199254740992.0);
+    };
+    double worst = 0.0;
+    for (int i = 0; i < 18; ++i) {
+        const bool atoms_only = i % 3 == 2;
+        const double noise = std::pow(10.0, -3.5 - (i % 4)), bond = atoms_only ? random(4.2, 5.2) : random(1.9, 3.0),
+                     distance = atoms_only ? random(4.6, 6.0) : random(3.4, 5.0);
+        std::vector<Atom> atoms;
+        for (int k = -1; k <= 1; ++k)
+            for (int s : {-1, 1}) {
+                Atom a;
+                a.symbol = "H";
+                a.Z = 1;
+                a.position = {(0.5 * s * bond + noise * random(-1.0, 1.0)) / kBohrInAngstrom, noise * random(-1.0, 1.0) / kBohrInAngstrom,
+                              (k * distance + noise * random(-1.0, 1.0)) / kBohrInAngstrom};
+                atoms.push_back(a);
+            }
+        const Molecule m = make_custom_molecule(atoms, 0, "H6");
+        const double exact = exact_singlet(m);
+        const std::string name = "nearly symmetric H6 " + std::to_string(i);
+        for (const char* algorithm : {"csf", "determinants"}) {
+            const json out = run_as_psilab(m, "STO-3G", 1, "RHF", algorithm);
+            CHECK(out["fullCI"]["converged"].get<bool>() && !warns_about_full_ci(out));
+            check_near(name + ", " + algorithm, out["fullCI"]["totalEnergy"], exact, 1e-9);
+            worst = std::max(worst, std::fabs(out["fullCI"]["totalEnergy"].get<double>() - exact));
+        }
+        // derivatives need the group that holds exactly
+        const GradientResult g = run_gradient(m, build_basis(m, "STO-3G", default_basis_directory()), "FCI", ElectronicOptions());
+        check_near(name + ", energy of the gradient", g.point.energy, exact, 1e-9);
+    }
+    std::printf("Nearly symmetric clusters: largest deviation %.1e E_h\n", worst);
+}
+
+// If the search for several states does not end within the iterations allowed, a converged state stays converged, with a warning.
+static void test_incomplete_check(const json& ref) {
+    for (json c : ref["stretched_states"]) {
+        if (c["name"] != "H8, nearly free atoms") continue;
+        c["wrong_in_28"] = json::array();
+        const LowestCase l = lowest_case(c);
+        const RHFResult scf = run_scf(l.mol, l.basis, RHFOptions());
+        for (const char* algorithm : {"csf", "determinants"}) {
+            FCISettings settings;
+            settings.algorithm = algorithm;
+            FCIOptions o;
+            int warned = 0;
+            for (o.max_iter = 10; o.max_iter <= 22; ++o.max_iter) {  // the first search needs up to 10 iterations, the group about 40
+                const FCIResultGeneral f = run_full_ci(l.mol, l.basis, scf, settings, o).result;
+                const std::vector<std::string> w = full_ci_warnings(f, scf, std::nullopt);
+                CHECK(f.total_energy > l.energy - 1e-9);
+                if (!f.converged) continue;
+                CHECK(f.total_energy < l.energy + (f.check_complete ? 1e-9 : 1e-5));
+                CHECK(w.size() == (f.check_complete ? 0 : 1));
+                if (f.check_complete || w.empty()) continue;
+                CHECK(w[0].find("did not end") != std::string::npos);
+                CHECK(fci_report_section(f, scf.total_energy, "RHF", 1).find("; the search did not end") != std::string::npos);
+                ++warned;
+            }
+            CHECK(warned > 0);
+            o.max_iter = 100;
+            const FCIResultGeneral all = run_full_ci(l.mol, l.basis, scf, settings, o).result;
+            CHECK(all.converged && all.check_complete && all.group_states >= 14 && full_ci_warnings(all, scf, std::nullopt).empty());
+        }
+    }
+}
+
+// The gradient belongs to the lower state too: both codes against differences of energies.
+static void test_stretched_gradient(const json& ref) {
+    for (json c : ref["stretched_states"]) {
+        if (c["name"] != "H6, three stretched H2") continue;
+        c["wrong_in_28"] = json::array();
+        const LowestCase l = lowest_case(c);
+        ElectronicOptions o = l.options("RHF");
+        o.fci_residual_tol = 1.0e-10;
+        const std::vector<double> n = run_gradient(l.mol, l.basis, "FCI", o, nullptr, ElectronicCallbacks(), true).gradient;
+        for (const char* algorithm : {"csf", "determinants"}) {
+            const GradientResult g = run_gradient(l.mol, l.basis, "FCI", with_code(o, algorithm));
+            CHECK(g.analytic);
+            check_near(std::string("stretched H6, energy of the gradient, ") + algorithm, g.point.energy, l.energy, 1e-9);
+            check_near(std::string("stretched H6, gradient - differences of energies, ") + algorithm, largest_difference(g.gradient, n), 0.0, 1e-6);
+        }
+    }
+}
+
+// The energy of a UHF determinant is an upper bound of the lowest energy of its M_S. Singlet C atom: the UHF solution of the stability
+// analysis is half a triplet, and the 3P state lies lower than 1D, so there is a warning; none for ordinary molecules.
+static void test_lower_energy_known() {
+    auto warning = [](const Molecule& m, const char* algorithm) {
+        const json out = run_as_psilab(m, "STO-3G", 1, "RHF", algorithm);
+        CHECK(out["error"].is_null() && out["fullCI"]["converged"].get<bool>());
+        for (const auto& w : out["warnings"])
+            if (w.get<std::string>().find("The Full-CI energy lies") == 0) return w.get<std::string>();
+        return std::string();
+    };
+    Atom c;
+    c.symbol = "C";
+    c.Z = 6;
+    const Molecule carbon = make_custom_molecule({c}, 0, "C"), water = make_molecule("H2O", 0.9572 / kBohrInAngstrom, 104.52);
+    for (const char* algorithm : {"csf", "determinants"}) {
+        const std::string w = warning(carbon, algorithm);
+        CHECK(w.find("a state of higher spin") != std::string::npos && w.find("UHF") != std::string::npos);
+        CHECK(warning(water, algorithm).empty());
+        if (algorithm == std::string("csf")) std::printf("  C atom, singlet: %s\n", w.c_str());
+    }
+}
+
 // Gradient, Hessian, dipole moment and natural occupations are the same with both references, and the gradient equals
 // the central differences of the energies. 28.0: another state with one of them, or "Full-CI response: H - E is
 // not positive in the complement of the ground state". A spatially degenerate state (CO, 3Pi) can be another
@@ -910,7 +1165,13 @@ int main(int argc, char** argv) {
             test_spin_of_the_trial_vectors();
             test_report_of_the_reference(ref);
             test_lowest_states_api(ref);
+            test_stretched_gradient(ref);
+            test_nearly_symmetric_clusters();
+            test_incomplete_check(ref);
+            test_lower_energy_known();
         }
+        test_stretched_states(ref, larger);
+        test_random_clusters(larger);
         test_lowest_states(ref, larger);
         test_lowest_state_derivatives(ref, larger);
     } catch (const std::exception& e) {
