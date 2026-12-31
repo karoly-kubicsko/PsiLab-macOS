@@ -419,17 +419,35 @@ static void test_qc_derivatives() {
 
 // ---- the solutions of PySCF
 
-// the energy of a history never rises in the steps of QC (more than by rounding); returns the largest rise relative to |E|
-static double largest_rise(const RHFResult& r) {
-    double rise = 0.0, before = r.switch_iteration ? r.start_energy : 0.0;
+// The energy never rises in the steps of QC. The program computes the change of the energy in a step directly (delta_e), without the
+// difference of two energies, so this change is tested with a limit of 5e-15 |E|. The energies of the history are sums over all pairs of
+// basis functions, and the difference of two of them has a rounding error of its own. It grows with the number of functions (standard
+// deviation 8e-15 |E| with 92 functions), and it is larger in the first steps, far from convergence, in which the energy falls by
+// several E_h (up to 5e-14 |E|, but only 2e-12 of the change). So it must agree with delta_e within 5e-14 |E| + 1e-11 |delta_e|.
+constexpr double kRiseLimit = 5e-15;
+struct QCEnergies {
+    double rise = 0.0;        // the largest delta_e, relative to |E|; 0 if the energy falls in every step
+    double difference = 0.0;  // the largest deviation of the difference of two energies from delta_e, as a fraction of its limit
+};
+static QCEnergies energies_of_qc(const RHFResult& r) {
+    QCEnergies q;
+    double before = r.switch_iteration ? r.start_energy : 0.0;
     bool known = r.switch_iteration > 0;
     for (const RHFIteration& it : r.history) {
         if (it.step.compare(0, 2, "QC") != 0) continue;
-        if (known) rise = std::max(rise, (it.energy - before) / std::fabs(it.energy));
+        if (!std::isfinite(it.energy) || !std::isfinite(it.delta_e)) return {HUGE_VAL, HUGE_VAL};
+        q.rise = std::max(q.rise, it.delta_e / std::fabs(it.energy));
+        const double limit = 5e-14 * std::fabs(it.energy) + 1e-11 * std::fabs(it.delta_e);
+        if (known) q.difference = std::max(q.difference, std::fabs(it.energy - before - it.delta_e) / limit);
         before = it.energy;
         known = true;
     }
-    return rise;
+    return q;
+}
+static void check_energies_of_qc(const RHFResult& r, const std::string& what) {
+    const QCEnergies q = energies_of_qc(r);
+    check(q.rise <= kRiseLimit, what + ": the energy of QC never rises, " + strprintf("%.1e", q.rise));
+    check(q.difference <= 1.0, what + ": the energies of QC agree with the changes in its steps, " + strprintf("%.2f of the limit", q.difference));
 }
 
 static bool same_history(const RHFResult& a, const RHFResult& b) {
@@ -481,7 +499,7 @@ static void test_reference_cases() {
                 const double tol = own ? 5e-6 : 2e-6;
                 check_max(what + ": published energy (E_h)", std::fabs(c["published"].get<double>() - r.total_energy), tol);
             }
-            check(largest_rise(r) <= 1e-14, what + ": the energy of QC never rises, " + strprintf("%.1e", largest_rise(r)));
+            check_energies_of_qc(r, what);
             int builds = 0;
             for (const auto& it : r.history) builds += it.fock_builds;
             check(builds == r.fock_builds, what + ": number of Fock builds");
@@ -548,7 +566,7 @@ static void test_reference_cases() {
             o.memory_limit_mb = 0.0;
             const RHFResult r = run_scf(mol, basis, o);
             check(r.converged && !r.eri_stored && r.switch_iteration > 0, name + ", integral-direct");
-            check_max(name + ", integral-direct: largest relative rise of the energy in QC", largest_rise(r), 1e-14);
+            check_energies_of_qc(r, name + ", integral-direct");
             check_max(name + ", integral-direct: energy (E_h)", std::fabs(r.total_energy - energies[0]), 1e-9);
         }
     }
@@ -774,7 +792,7 @@ static void test_unrestricted_occupation() {
     CHECK(r[0].converged && r[1].converged);
     CHECK(!r[0].aufbau && scf_warnings(r[0]).size() == 1);
     CHECK(r[1].aufbau && scf_warnings(r[1]).empty() && std::fabs(r[1].s2 - 1.0) < 0.01);
-    CHECK(largest_rise(r[1]) <= 1e-14);
+    check_energies_of_qc(r[1], "LiF at 60 angstrom, UHF");
     check_max("Li+ F- at 60 angstrom, RHF: energy against the ions (E_h)",
               std::fabs(r[0].total_energy - li.total_energy - f.total_energy + codata2018::kBohrRadiusInAngstrom / 60.0), 1e-6);
     check_max("LiF at 60 angstrom, UHF: energy against the atoms (E_h)",
@@ -867,7 +885,7 @@ static void test_flat_valley(double noise = 0.0) {
                 const RHFResult r = run_scf(m, b, a);
                 const std::string what = "CO2+ " + ref + ", bent at " + strprintf("%.0f", degrees) + " degrees to the hole, " + algorithm;
                 check(r.converged && r.qc_steps <= 60, what + ": converged, " + std::to_string(r.qc_steps) + " steps of QC " + r.qc_failure);
-                check(largest_rise(r) <= 1e-14, what + ": the energy of QC never rises, " + strprintf("%.1e", largest_rise(r)));
+                check_energies_of_qc(r, what);
                 if (algorithm == "diis" && n.converged && n.total_energy > r.total_energy + 1.0e-7) ++alone_higher;
                 if (algorithm == "qc" && degrees > 0.0 && degrees < 90.0) {
                     lowest = std::min(lowest, r.total_energy);
@@ -884,6 +902,10 @@ static void test_flat_valley(double noise = 0.0) {
         e.reference = ref;
         e.multiplicity = 2;
         e.scf_algorithm = "diis";
+        // The valley is so flat that DIIS alone needs 50 to more than 100 iterations, and that the numerical Hessians agree only as well
+        // as the SCF converges: for atoms moved by 1e-13 angstrom their difference reached 9e-7 with the default 1e-10, and 1e-7 with 1e-11.
+        e.scf_max_iter = 1000;
+        e.scf_gradient_tol = 1.0e-11;
         HessianOptions numerical;
         numerical.force_numerical = true;
         ElectronicOptions diis = e;
@@ -1069,7 +1091,8 @@ static void test_survey() {
     struct Total {
         long builds_ordinary = 0, builds_difficult = 0;
         int converged = 0, switches_ordinary = 0, switches_difficult = 0, lower = 0, higher = 0, other = 0;
-        double rise = 0.0, seconds_ordinary = 0.0, seconds_difficult = 0.0;
+        QCEnergies qc;
+        double seconds_ordinary = 0.0, seconds_difficult = 0.0;
     };
     std::array<Total, 4> total;
     const std::array<std::string, 4> name = {"none", "diis", "ediis", "qc"};
@@ -1094,7 +1117,9 @@ static void test_survey() {
             (easy ? t.builds_ordinary : t.builds_difficult) += r[k].fock_builds;
             (easy ? t.seconds_ordinary : t.seconds_difficult) += r[k].scf_seconds;
             if (r[k].switch_iteration) ++(easy ? t.switches_ordinary : t.switches_difficult);
-            t.rise = std::max(t.rise, largest_rise(r[k]));
+            const QCEnergies q = energies_of_qc(r[k]);
+            t.qc.rise = std::max(t.qc.rise, q.rise);
+            t.qc.difference = std::max(t.qc.difference, q.difference);
             if (k) check(r[k].converged, what + ", " + name[k] + ": converged " + r[k].qc_failure);
             if (easy && k > 1 && std::fabs(r[k].total_energy - r[0].total_energy) > 1e-7) {
                 ++t.other;
@@ -1110,10 +1135,13 @@ static void test_survey() {
         std::printf("  %-6s converged %3d; Fock builds: ordinary %5.1f, difficult %6.1f; switches %d + %d; other solution in ordinary cases %d (%d lower, %d higher); "
                     "largest relative rise in QC %.1e; SCF time %.1f + %.1f s\n",
                     name[k].c_str(), t.converged, double(t.builds_ordinary) / ordinary, double(t.builds_difficult) / (double(cases.size()) - ordinary), t.switches_ordinary,
-                    t.switches_difficult, t.other, t.lower, t.higher, t.rise, t.seconds_ordinary, t.seconds_difficult);
+                    t.switches_difficult, t.other, t.lower, t.higher, t.qc.rise, t.seconds_ordinary, t.seconds_difficult);
     }
     CHECK(ordinary >= 600);
-    for (std::size_t k = 1; k < 4; ++k) check_max("survey, " + name[k] + ": largest relative rise of the energy in QC", total[k].rise, 1e-14);
+    for (std::size_t k = 1; k < 4; ++k) {
+        check_max("survey, " + name[k] + ": largest relative rise of the energy in QC", total[k].qc.rise, kRiseLimit);
+        check_max("survey, " + name[k] + ": energies of QC against the changes in its steps, fraction of the limit", total[k].qc.difference, 1.0);
+    }
     CHECK(total[1].switches_ordinary == 0);
 }
 
