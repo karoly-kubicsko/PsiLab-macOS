@@ -17,6 +17,7 @@
 #include <stdexcept>
 
 #include "psilab/cc.h"
+#include "psilab/ci_davidson.h"
 #include "psilab/gto_integrals.h"
 #include "psilab/mo_integrals.h"
 
@@ -178,9 +179,15 @@ std::string fci_section_impl(const FCIResultGeneral& f, double scf_energy, const
     s += f.converged ? strprintf("    Davidson converged in %d iterations (%.2f s)\n", f.iterations, f.ci_seconds)
                      : strprintf("    Davidson NOT converged after %d iterations\n", f.iterations);
     if (f.csf_vectors) s += strprintf("    %d products H c in all representations\n", f.products);
-    if (f.search_first > 0)  // 29.0
+    if (f.search_first > 0 && f.group_first == 0)  // 29.0
         s += strprintf("    iterations %d to %d looked for a lower state and %s\n", f.search_first,
                     f.search_last, f.converged || f.search_last < f.iterations ? "found none" : "did not converge");
+    if (f.group_first > 0)  // 29.0
+        s += strprintf("    iterations %d to %d searched for the %d lowest states together, because of %s%s\n", f.group_first, f.group_last, f.group_states,
+                    ci::several_broken_bonds(f.unpaired, f.alpha - f.beta)
+                        ? strprintf("several broken bonds\n    (%.1f effectively unpaired electrons%s)", f.unpaired, f.alpha == f.beta ? "" : " beyond 2S").c_str()
+                        : "states of nearly the same energy",
+                    f.check_complete ? "" : "; the search did not end");
     if (f.other_symmetry)  // 29.0
         s += f.csf_vectors ? "    note: this state has another representation than the " + reference + " determinant\n"
                            : "    note: this state has another spatial symmetry than the determinant of lowest energy\n";
@@ -905,7 +912,9 @@ void run_molecular(MolecularResult& r, const RHFProgress& progress, const FCIPro
         FCIOptions fo;
         fo.threads = r.input.threads;
         fo.memory_limit_mb = r.input.fci_memory_mb;
+        fo.known_energy = known_determinant_energy(*r.rhf, r.stability);
         r.fci = run_full_ci(r.molecule, r.basis, *r.rhf, r.full_ci, fo, {}, false, fci_progress).result;
+        for (const auto& w : full_ci_warnings(*r.fci, *r.rhf, r.stability)) r.warnings.push_back(w);
         if (!r.fci->converged)
             r.warnings.push_back(strprintf("The Full-CI (Davidson) did not converge in %d iterations.", r.fci->iterations));
     }

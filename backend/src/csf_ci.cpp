@@ -1202,6 +1202,25 @@ std::vector<double> string_minors(const StringSpace& strings, const Matrix& U, i
     return m;
 }
 
+namespace {
+
+// The part of the SCF determinant (occupied orbitals: `minors` of all strings, string_minors()) in the CSFs of a representation.
+std::vector<double> scf_part(const CSFBasis& basis, const std::vector<double> (&minors)[2]) {
+    if (minors[0].empty()) return {};
+    const SymmetricStrings& S = basis.strings();
+    std::vector<double> d(basis.determinants(), 0.0), c;
+    for (int a = 0; a < S.order; ++a) {
+        const auto &rows = S.full[0]->strings[static_cast<std::size_t>(a)], &cols = S.full[1]->strings[static_cast<std::size_t>(a ^ basis.irrep())];
+        double* block = d.data() + S.block(basis.irrep(), a);
+        for (std::size_t i = 0; i < rows.size(); ++i)
+            for (std::size_t j = 0; j < cols.size(); ++j) block[i * cols.size() + j] = minors[0][rows[i]] * minors[1][cols[j]];
+    }
+    basis.from_determinants(d, c);
+    return dot(c, c) > 1.0e-4 ? c : std::vector<double>();
+}
+
+}  // namespace
+
 CSFResult run_fci_csf(const MOIntegrals& mo, const CSFSymmetry& symmetry, int na, int nb, double nuclear_repulsion, double scf_energy,
                       const Matrix* occupied, const FCIOptions& opt, const FCIProgress& progress) {
     const auto t0 = Clock::now();
@@ -1292,13 +1311,19 @@ CSFResult run_fci_csf(const MOIntegrals& mo, const CSFSymmetry& symmetry, int na
     struct Found {
         int irrep = 0;
         double energy = kInfinity, model = kInfinity;
-        bool repeated = false;
+        bool repeated = false, group = false;
         std::vector<double> c;
         FCIResultGeneral r;
     };
+    std::vector<char> checked(static_cast<std::size_t>(h), 1);  // the search for several states ended (or was not needed)
     std::vector<Found> best;  // the lowest state and its partners in other representations
     std::vector<double> bound(static_cast<std::size_t>(h), kInfinity);  // no state of the representation lies below
-    for (int g : wanted) {
+    std::vector<double> minors[2];  // of the occupied SCF orbitals in all strings: the SCF determinant
+    if (occupied)
+        for (std::size_t s = 0; s < 2; ++s) minors[s] = string_minors(strings->full[s]->space, occupied[s], threads);
+    const double known = symmetry.chosen < 0 ? opt.known_energy - nuclear_repulsion : kInfinity;
+    // The search in one representation, compared with the lowest state so far. `group`: for several states at once.
+    auto search = [&](int g, bool group) {
         const std::size_t ig = static_cast<std::size_t>(g);
         FCIRepresentation& line = r.representations[ig];
         const CSFBasis basis(strings, g, threads);
@@ -1306,9 +1331,9 @@ CSFResult run_fci_csf(const MOIntegrals& mo, const CSFSymmetry& symmetry, int na
         const CSFBlocks blocks(basis, parity, coupling, threads);
         const std::vector<ModelSpace> models = csf_model_spaces(basis, blocks, mo, diagonal);
         const double fixed = fixed_csf_bytes(per_irrep, n_basis, na, nb, limit_bytes, line.determinants, line.csfs);
-        const int subspace = davidson_subspace(line.csfs, fixed, limit_bytes);
         Found f;
         f.irrep = g;
+        f.group = group;
         FCIProgress named;
         if (progress)
             named = [&](const FCIIteration& it) {
@@ -1322,13 +1347,17 @@ CSFResult run_fci_csf(const MOIntegrals& mo, const CSFSymmetry& symmetry, int na
             ceiling.model_energy = best[0].model;
         }
         auto matrix = std::make_unique<CSFHamiltonian>(basis, hamiltonian(false), diagonal, &r.products);
-        const std::function<double(const std::vector<double>&)> neglected = [&](const std::vector<double>& c) {
-            return parity.empty() ? 0.0 : neglected_norm(mo, parity, basis.occupations(c));
-        };
-        const std::function<std::unique_ptr<CSFHamiltonian>()> complete = [&] {
-            return std::make_unique<CSFHamiltonian>(basis, hamiltonian(true), diagonal, &r.products);
-        };
-        f.c = lowest_state(matrix, blocks, models, NoProjector(), static_cast<std::size_t>(subspace), nuclear_repulsion, opt, named, f.r, neglected, complete, &ceiling);
+        SearchSpace<CSFHamiltonian> space;
+        space.occupations = [&](const std::vector<double>& c) { return basis.occupations(c); };
+        space.neglected = [&](const std::vector<double>& c) { return parity.empty() ? 0.0 : neglected_norm(mo, parity, basis.occupations(c)); };
+        space.complete = [&] { return std::make_unique<CSFHamiltonian>(basis, hamiltonian(true), diagonal, &r.products); };
+        space.scf = [&] { return scf_part(basis, minors); };
+        space.open = na - nb;
+        space.subspace = static_cast<std::size_t>(davidson_subspace(line.csfs, fixed, limit_bytes));
+        space.group_subspace = group_subspace(line.csfs, fixed, limit_bytes);
+        space.group = group;
+        f.c = lowest_state(matrix, blocks, models, NoProjector(), space, nuclear_repulsion, opt, named, f.r, &ceiling);
+        f.group = f.r.group_last > 0;
         line.searched = true;
         line.iterations = f.r.iterations;
         line.excluded = ceiling.excluded;
@@ -1336,14 +1365,46 @@ CSFResult run_fci_csf(const MOIntegrals& mo, const CSFSymmetry& symmetry, int na
         line.residual = ceiling.residual_here;
         line.energy = (ceiling.excluded ? ceiling.energy_here : f.r.electronic_energy) + nuclear_repulsion;
         bound[ig] = ceiling.excluded ? std::max(ceiling.energy_here - 5.0 * ceiling.residual_here, ceiling.energy) : f.r.electronic_energy;
-        if (ceiling.excluded) continue;
+        if (f.group) checked[ig] = f.r.check_complete;
+        if (ceiling.excluded) return true;
         f.energy = f.r.electronic_energy;
         f.model = ceiling.model_here;
         f.repeated = ceiling.repeated;
         if (!best.empty() && f.energy < best[0].energy - kDegenerate) best.clear();
         best.push_back(std::move(f));
-        if (!best.back().r.converged) break;  // reported as not converged
+        return best.back().r.converged;  // false: reported as not converged
+    };
+    // Ordinary molecules: one search per representation, which ends as soon as its model space and its residual exclude a lower state.
+    // This does not hold if the lowest state has several broken bonds, or if a determinant of lower energy is known: then every
+    // representation is searched for several states at once, from the first such state on, and those before it once more.
+    std::vector<int> ordinary;  // searched without the group
+    bool group = false, converged = true;
+    for (std::size_t i = 0; i < wanted.size() && converged; ++i) {
+        converged = search(wanted[i], group);
+        if (group) continue;
+        group = converged && several_broken_bonds(best[0].r.unpaired, na - nb);
+        if (!group || !best.back().group || best.back().irrep != wanted[i]) ordinary.push_back(wanted[i]);
     }
+    if (converged && !group && best[0].energy > known + kAboveKnown) group = true;
+    for (std::size_t i = 0; group && i < ordinary.size() && converged; ++i) {
+        const int g = ordinary[i];
+        // a state of this representation that is already known is the ceiling of its own search
+        std::vector<Found> own, others;
+        for (Found& f : best) (f.irrep == g ? own : others).push_back(std::move(f));
+        best = std::move(others);
+        const Found before = own.empty() ? Found() : std::move(own[0]);
+        converged = search(g, true);
+        const bool again = !best.empty() && best.back().irrep == g;
+        if (before.r.converged && (!again || !converged || best.back().energy > before.energy + kDegenerate)) {
+            // the search for several states ended without the state that is known: this one stays
+            if (again) best.pop_back();
+            best.push_back(before);
+            checked[static_cast<std::size_t>(g)] = false;
+            converged = true;
+        }
+    }
+    r.above_known = best.empty() ? 0.0 : std::max(0.0, best[0].energy - known);
+    for (std::size_t g = 0; g < checked.size(); ++g) r.check_complete = r.check_complete && checked[g];
     // The state reported among degenerate ones: that of the reference determinant, else the first of the table; one that occurs
     // once in its representation before one that occurs more often (there the vector is an arbitrary mixture).
     std::size_t chosen = 0;
@@ -1359,6 +1420,10 @@ CSFResult run_fci_csf(const MOIntegrals& mo, const CSFSymmetry& symmetry, int na
     r.symmetry_blocks = state.r.symmetry_blocks;
     r.search_first = state.r.search_first;
     r.search_last = state.r.search_last;
+    r.unpaired = state.r.unpaired;
+    r.group_first = state.r.group_first;
+    r.group_last = state.r.group_last;
+    r.group_states = state.r.group_states;
     r.electronic_energy = state.energy;
     r.representation = symmetry.names[static_cast<std::size_t>(state.irrep)];
     r.chosen = symmetry.chosen >= 0;
@@ -1446,6 +1511,9 @@ CSFResult run_fci_csf(const MOIntegrals& mo, const CSFSymmetry& symmetry, int na
                     r.symmetry_blocks = other.symmetry_blocks;
                     r.search_first = other.search_first;
                     r.search_last = other.search_last;
+                    r.group_first = other.group_first;
+                    r.group_last = other.group_last;
+                    r.group_states = other.group_states;
                     chosen = first;
                 }
                 r.converged = converged;
@@ -1507,7 +1575,7 @@ CSFResult run_fci_csf(const MOIntegrals& mo, const CSFSymmetry& symmetry, int na
         }
         if (occupied) {
             // <SCF|Full-CI> = sum C(I, J) det U_alpha(I) det U_beta(J): the rows of the occupied orbitals of every string
-            const std::vector<double> ma = string_minors(A.space, occupied[0], threads), mb = string_minors(B.space, occupied[1], threads);
+            const std::vector<double> &ma = minors[0], &mb = minors[1];
             double overlap = 0.0;
             for (int a = 0; a < S.order; ++a) {
                 const auto &rows = A.strings[static_cast<std::size_t>(a)], &cols = B.strings[static_cast<std::size_t>(a ^ out.state.irrep)];

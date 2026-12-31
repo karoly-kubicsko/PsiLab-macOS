@@ -42,6 +42,12 @@ inline int davidson_subspace(double length, double fixed_bytes, double memory_li
     const double fit = std::floor((memory_limit_bytes - fixed_bytes) / pair);
     return static_cast<int>(std::clamp(fit, 3.0, 10.0));
 }
+// The same for a search of several states together (GroupDavidson): short vectors may take up to 64 MB.
+inline std::size_t group_subspace(double length, double fixed_bytes, double memory_limit_bytes) {
+    const double pair = 2.0 * 8.0 * length;
+    const double fit = std::floor((memory_limit_bytes - fixed_bytes) / pair), usual = davidson_subspace(length, fixed_bytes, memory_limit_bytes);
+    return static_cast<std::size_t>(std::clamp(std::max(usual, std::min(fit, std::floor(64.0 * 1048576.0 / pair))), 3.0, 250.0));
+}
 
 // ---- the symmetry of the integrals (ci.cpp)
 
@@ -70,6 +76,17 @@ inline constexpr double kClose = 0.01;        // E_h, kAmplitude: see missed_sta
 inline constexpr double kAmplitude = 0.01;
 inline constexpr double kDegenerate = 1.0e-9;  // E_h: two energies closer than this belong to one degenerate level
 inline constexpr int kSlow = 30;               // iterations of a search, after which the restarts keep more vectors
+// The search for the states of a group (GroupDavidson), see lowest_state()
+// Effectively unpaired electrons beyond 2S, from which on the local spins of the state found may not be those of the ground state. In
+// such a state at least one bond is a triplet: with a second one in a singlet (4 unpaired electrons), or with one unpaired
+// electron more in an open shell (2 beyond 2S).
+inline constexpr double kUnpairedSinglet = 3.0, kUnpairedOpen = 1.8;
+inline constexpr double kNearLevel = 1.0e-5;   // E_h: a second state this close is separated from the lowest one
+inline constexpr double kAboveKnown = 1.0e-6;  // E_h: a state this far above the energy of a determinant is not the lowest one
+inline constexpr double kGroup = 1.0e-4;       // E_h: the group is complete if one of its states is certainly this much higher
+inline constexpr double kGroupResidual = 1.0e-7;  // of the lowest state of a group; the others: ten times as much
+inline constexpr std::size_t kGroupStates = 4, kGroupLimit = 64;  // number of states at the start, and at most
+inline constexpr double kHidden = 30.0;        // see GroupDavidson
 struct ModelSpace {
     std::vector<std::size_t> determinants;  // I_alpha * n + I_beta, ascending diagonal elements
     std::vector<double> energies;           // ascending
@@ -100,6 +117,17 @@ struct ModelSpace {
     }
 };
 
+// Loewdin's projector in every block; a part of which less than 1e-8 remains has no component of the requested spin
+template <class Blocks, class Projector>
+void project_spin(const Projector& projector, const Blocks& blocks, std::vector<double>& v) {
+    if (projector.contaminants.empty()) return;
+    const std::vector<double> before = blocks.dots(v, v);
+    projector.apply(v);
+    std::vector<double> keep = blocks.dots(v, v);
+    for (std::size_t k = 0; k < keep.size(); ++k) keep[k] = keep[k] > 1.0e-16 * before[k] ? 1.0 : 0.0;
+    blocks.divide(v, keep);
+}
+
 // Davidson's method for the lowest state of the requested spin over all symmetry blocks. H does not leave a block, so an
 // iteration that starts from one determinant finds the lowest state of the block of this determinant only (until
 // 28.0: an excited state if the ground state has another symmetry, e.g. CO+ in UHF orbitals or BN in RHF orbitals).
@@ -127,6 +155,9 @@ public:
         // CSF code (csf_ci.cpp): the energy of the lowest state of the other representations, and of its counterpart in a
         // model space. The search ends as soon as no state below or at this energy is possible (excluded()).
         double ceiling = kInfinity, ceiling_model = kInfinity;
+        // Asked once, after kSlow iterations, with the lowest states of all blocks and the number of the lowest block: whether to
+        // end this search, because another one follows that converges better
+        std::function<bool(const std::vector<double>&, std::size_t)> give_up;
     };
 
     // Iterates until the lowest state has converged and no other block can contain a lower one. Returns whether this
@@ -316,7 +347,7 @@ public:
             check_cancelled();
             if (progress_) progress_(line);
             if (done) return finish(true);
-            if (it >= limit) return finish(false);
+            if (it >= limit || (it - first == kSlow && s.give_up && s.give_up(x_, best_))) return finish(false);
 
             if (m >= s.subspace) {
                 // Thick restart: the trial vectors are replaced by the current and the previous Ritz vectors, in slow
@@ -406,15 +437,7 @@ public:
     const std::vector<double>& states() const { return x_; }         // the sum of the lowest states of all blocks
 
 private:
-    // Loewdin's projector; a part of which less than 1e-8 remains has no component of the requested spin
-    void project(const Blocks& blocks, std::vector<double>& v) const {
-        if (projector_.contaminants.empty()) return;
-        const std::vector<double> before = blocks.dots(v, v);
-        projector_.apply(v);
-        std::vector<double> keep = blocks.dots(v, v);
-        for (std::size_t k = 0; k < keep.size(); ++k) keep[k] = keep[k] > 1.0e-16 * before[k] ? 1.0 : 0.0;
-        blocks.divide(v, keep);
-    }
+    void project(const Blocks& blocks, std::vector<double>& v) const { project_spin(projector_, blocks, v); }
 
     const Projector& projector_;
     const FCIOptions& opt_;
@@ -425,6 +448,343 @@ private:
     bool lower_ = true, excluded_ = false;
     std::vector<double> theta_, residual_, x_;
     std::vector<Matrix> present_;
+};
+
+// The lowest states of every symmetry block together (block Davidson: one new trial vector for every state that has not converged).
+// 29.0: with several broken bonds the electrons of every bond (or atom) keep their own spin, although no symmetry of the
+// orbitals shows it. States with different local spins do not mix, their energies are similar, and the determinants of lowest
+// energy belong to higher states (parallel spins avoid the ionic terms). An iteration for one state then converges to the
+// lowest state with the local spins of its start. Nearly free atoms have many states of almost the same energy (6 atoms H: 5
+// singlets, 8: 14), which one trial vector per iteration separates very slowly. Here
+//   - several states are kept, and pseudo-random trial vectors contain all local spins;
+//   - a state is finished if it has converged or is certainly higher than the lowest one. A lower state that is hidden in its vector
+//     with the amplitude a, and lies lower by D, leaves a residual of about a D. A random vector of N elements contains every state
+//     with a = 1 / sqrt(N) or so. So the energy must be higher by more than sqrt(N) residual norms (at least kHidden) and kGroup.
+//     (With 5 residual norms, as in BlockDavidson, a group that started without the SCF determinant missed the ground state in 5 of
+//     260 calculations of stretched H6 to H8, with this rule in none of 520.)
+//   - a block is finished if one of its states is certainly higher; otherwise the number of states is doubled. So the group contains
+//     all states that are as low as the lowest one, and the residual of the lowest state has parts of higher states only: its
+//     energy has an error of residual^2 / kGroup at most.
+template <class Hamiltonian, class Blocks, class Projector>
+class GroupDavidson {
+public:
+    GroupDavidson(const Projector& projector, const FCIOptions& options, double nuclear_repulsion, const FCIProgress& progress,
+                  FCIResultGeneral& result)
+        : projector_(projector), opt_(options), e_nuc_(nuclear_repulsion), progress_(progress), r_(result) {}
+
+    struct Search {
+        std::vector<std::vector<double>> start;            // trial vectors, each with parts in all blocks
+        std::function<void(std::vector<double>&)> restrict;  // removes the parts of a random vector that do not belong to the search
+        std::size_t home = 0;                              // the block preferred if its state is degenerate with the lowest
+        double tol = kGroupResidual;                       // of the residual norm of the lowest state
+        double ceiling = kInfinity;                        // the energy of a state in another space: only lower states matter
+        std::size_t subspace = 10;                         // pairs of vectors that fit into the memory
+    };
+
+    // Returns whether the lowest state has converged; complete(): whether also no other state can be lower.
+    bool run(const Hamiltonian& H, const Blocks& blocks, Search s) {
+        const std::size_t nk = blocks.count(), Nd = H.size();
+        const std::vector<double>& hd = H.diagonal();
+        const bool symmetric = H.same_spin_strings();
+        const int limit = r_.iterations + 2 * opt_.max_iter;  // the last ones need one or two products only
+        // pairs of trial vectors for p states, besides the new vectors and those of the caller; the matrices of all blocks: 64 MB
+        const std::size_t most = std::min(std::max<std::size_t>(s.subspace, 6) - 2,
+                                          std::max<std::size_t>(12, static_cast<std::size_t>(std::sqrt(8.0e6 / static_cast<double>(nk)))));
+        const std::size_t states_limit = std::clamp<std::size_t>(2 * most / 7, 1, kGroupLimit);
+        auto vectors = [&](std::size_t p) { return std::max<std::size_t>(3, std::min(std::max<std::size_t>(10 * p, 120), most - p / 2)); };
+
+        struct Block {
+            std::vector<std::vector<double>> G;  // <b_i| H |b_j>, j <= i, of the trial vectors with a part in this block
+            std::vector<int> position;           // of every trial vector in G, or -1
+            std::vector<double> w;               // Ritz values
+            Matrix y;                            // Ritz vectors (columns)
+            std::size_t roots = 0;
+            bool settled = false, exhausted = false, limited = false, changed = true, stuck = false;
+            double last = kInfinity, residual = kInfinity, hidden = kHidden;  // hidden: 1 / the smallest amplitude of a state
+        };
+        std::vector<Block> block(nk);
+        {
+            std::vector<double> size(nk, 0.0);
+            blocks.each([&](std::size_t, std::size_t k) { size[k] += 1.0; });
+            for (std::size_t k = 0; k < nk; ++k) {
+                block[k].roots = std::min(kGroupStates, states_limit);
+                block[k].hidden = std::max(kHidden, std::sqrt(size[k]));
+            }
+        }
+        std::vector<std::vector<double>> bv, sv;
+        std::vector<double> c(nk);
+
+        auto normalise = [&](std::vector<double>& v, double least) {
+            std::vector<double> n = blocks.dots(v, v);
+            for (double& a : n) a = a > least * least ? std::sqrt(a) : 0.0;
+            blocks.divide(v, n);
+            return n;
+        };
+        // Orthonormal to the trial vectors, of pure spin; then H v. Returns in which blocks a part is new.
+        auto push = [&](std::vector<double>&& v) {
+            if (symmetric) H.symmetrize(v);
+            project_spin(projector_, blocks, v);
+            std::vector<double> n = normalise(v, 0.0);
+            for (int pass = 0; pass < 3; ++pass) {
+                for (const auto& b : bv) {
+                    c = blocks.dots(b, v);
+                    for (double& a : c) a = -a;
+                    blocks.add(c, b, v);
+                }
+                if (pass > 0) {
+                    if (symmetric) H.symmetrize(v);
+                    project_spin(projector_, blocks, v);
+                }
+                n = normalise(v, pass == 0 ? 1.0e-7 : 0.1);
+            }
+            std::vector<char> added(nk, 0);
+            bool any = false;
+            for (std::size_t k = 0; k < nk; ++k) any = (added[k] = n[k] > 0.0) || any;
+            if (!any) return added;
+            bv.push_back(std::move(v));
+            sv.emplace_back();
+            H.apply(bv.back(), sv.back(), symmetric);
+            for (std::size_t k = 0; k < nk; ++k) {
+                Block& b = block[k];
+                b.position.push_back(added[k] ? static_cast<int>(b.G.size()) : -1);
+                if (added[k]) {
+                    b.G.emplace_back(b.G.size() + 1);
+                    b.changed = true;
+                }
+            }
+            for (std::size_t i = 0; i < bv.size(); ++i) {
+                const std::vector<double> g = blocks.dots(bv[i], sv.back());
+                for (std::size_t k = 0; k < nk; ++k)
+                    if (added[k] && block[k].position[i] >= 0) block[k].G.back()[static_cast<std::size_t>(block[k].position[i])] = g[k];
+            }
+            return added;
+        };
+        auto random = [&]() {
+            std::vector<double> v(Nd);
+            for (double& a : v) {
+                seed_ = seed_ * 6364136223846793005ull + 1442695040888963407ull;
+                a = static_cast<double>(seed_ >> 11) / static_cast<double>(1ull << 53) * 2.0 - 1.0;
+            }
+            if (s.restrict) s.restrict(v);
+            return v;
+        };
+        // coefficient of the trial vector i in the Ritz vector a of the block k
+        auto coefficient = [&](std::size_t k, std::size_t a, std::size_t i) {
+            const Block& b = block[k];
+            return i < b.position.size() && b.position[i] >= 0 && a < b.w.size() ? b.y(static_cast<std::size_t>(b.position[i]), a) : 0.0;
+        };
+        // the sum of the Ritz vectors a of all blocks
+        auto ritz = [&](std::size_t a) {
+            std::vector<double> x(Nd, 0.0);
+            for (std::size_t i = 0; i < bv.size(); ++i) {
+                for (std::size_t k = 0; k < nk; ++k) c[k] = coefficient(k, a, i);
+                blocks.add(c, bv[i], x);
+            }
+            return x;
+        };
+
+        for (std::vector<double>& v : s.start) push(std::move(v));
+        std::vector<std::vector<double>>().swap(s.start);
+        for (std::size_t i = 0; i < 1 || bv.size() < std::min(kGroupStates, states_limit); ++i) {
+            const std::vector<char> added = push(random());
+            if (std::none_of(added.begin(), added.end(), [](char a) { return a != 0; })) break;
+        }
+        const double other_tol = std::max(10.0 * kGroupResidual, s.tol);
+        complete_ = converged_ = false;
+        for (;;) {
+            const int it = ++r_.iterations;
+            const std::size_t m = bv.size();
+            for (Block& b : block) {
+                if (b.G.empty()) b.settled = b.exhausted = true;  // no state of this spin
+                if (b.settled || !b.changed) continue;
+                const std::size_t n = b.G.size();
+                Matrix g(n, n);
+                for (std::size_t i = 0; i < n; ++i)
+                    for (std::size_t j = 0; j <= i; ++j) g(i, j) = g(j, i) = b.G[i][j];
+                EigenResult e = symmetric_eigen(g);
+                b.last = b.w.empty() ? kInfinity : b.w[0];
+                b.w = std::move(e.values);
+                b.y = std::move(e.vectors);
+                b.changed = false;
+            }
+            auto theta = [&](std::size_t k) { return block[k].w.empty() ? kInfinity : block[k].w[0]; };
+            double lowest = kInfinity;
+            for (std::size_t k = 0; k < nk; ++k) lowest = std::min(lowest, theta(k));
+            best_ = s.home;
+            if (theta(best_) > lowest + kDegenerate)
+                for (best_ = 0; theta(best_) > lowest + kDegenerate;) ++best_;
+            const double reference = std::min(lowest, s.ceiling) + kGroup;
+
+            // residuals, and the corrections of the states that are neither converged nor certainly higher
+            std::vector<std::vector<double>> fresh;
+            std::vector<char> open(nk, 0), higher(nk, 0), grow(nk, 0), close(nk, 1);  // close: all states certainly near the lowest
+            std::size_t p = 0;
+            for (const Block& b : block)
+                if (!b.settled) p = std::max(p, std::min(b.roots, b.w.size()));
+            for (std::size_t a = 0; a < p; ++a) {
+                std::vector<double> t(Nd, 0.0), d(nk);
+                for (std::size_t i = 0; i < m; ++i) {
+                    for (std::size_t k = 0; k < nk; ++k) {
+                        c[k] = !block[k].settled && a < block[k].roots ? coefficient(k, a, i) : 0.0;
+                        d[k] = c[k] != 0.0 ? -c[k] * block[k].w[a] : 0.0;
+                    }
+                    blocks.add(c, sv[i], t);
+                    blocks.add(d, bv[i], t);
+                }
+                const std::vector<double> rr = blocks.dots(t, t);
+                std::vector<char> needed(nk, 0);
+                bool any = false;
+                for (std::size_t k = 0; k < nk; ++k) {
+                    Block& b = block[k];
+                    if (b.settled || a >= std::min(b.roots, b.w.size())) continue;
+                    const double residual = std::sqrt(rr[k]);
+                    if (a == 0) b.residual = residual;
+                    const bool sure = b.w[a] - b.hidden * residual > reference;
+                    const bool done = a == 0 ? (residual < s.tol && std::fabs(b.w[0] - b.last) < opt_.energy_tol) || residual < 1.0e-3 * s.tol
+                                             : residual < other_tol;
+                    if (sure) higher[k] = 1;
+                    if (!(b.w[a] + 5.0 * residual < reference)) close[k] = 0;
+                    needed[k] = !sure && !done && !b.exhausted && !b.stuck;
+                    if (needed[k]) open[k] = 1;
+                    any = any || needed[k];
+                }
+                if (!any) continue;
+                blocks.each_parallel([&](std::size_t i, std::size_t k) {
+                    if (!needed[k]) {
+                        t[i] = 0.0;
+                        return;
+                    }
+                    double e = hd[i] - block[k].w[a];
+                    if (std::fabs(e) < 1.0e-2) e = e < 0.0 ? -1.0e-2 : 1.0e-2;
+                    t[i] = -t[i] / e;
+                });
+                fresh.push_back(std::move(t));
+            }
+            bool finished = true, more = false;
+            for (std::size_t k = 0; k < nk; ++k) {
+                Block& b = block[k];
+                if (b.settled) continue;
+                if (open[k] && close[k] && !b.exhausted && b.w.size() >= b.roots && b.roots < states_limit) {
+                    // there may be more states as low as these, which keep them from converging
+                    b.roots = std::min(states_limit, 2 * b.roots);
+                    grow[k] = 1;
+                    more = true;
+                } else if (!open[k]) {
+                    if (higher[k] || b.exhausted) {
+                        b.settled = true;
+                    } else if (b.roots >= states_limit && b.w.size() >= b.roots) {
+                        b.settled = b.limited = true;
+                    } else {  // all states of the group are as low as the lowest one: there may be more
+                        if (b.w.size() >= b.roots) b.roots = std::min(states_limit, 2 * b.roots);
+                        b.stuck = false;
+                        grow[k] = 1;
+                        more = true;
+                    }
+                }
+                finished = finished && b.settled;
+            }
+            group_ = 0;
+            for (const Block& b : block) group_ = std::max(group_, b.roots);
+
+            FCIIteration line{it, theta(best_) + e_nuc_, block[best_].residual, static_cast<int>(m), ""};
+            r_.history.push_back(line);
+            report_progress(JobStage::FullCI, it, line.energy, line.residual);
+            check_cancelled();
+            if (progress_) progress_(line);
+            if (finished || it >= limit) {
+                complete_ = finished && std::none_of(block.begin(), block.end(), [](const Block& b) { return b.limited; });
+                converged_ = block[best_].residual < (block[best_].stuck ? 10.0 : 1.0) * s.tol;
+                break;
+            }
+
+            const std::size_t p_now = std::min(group_, states_limit);
+            std::size_t added = fresh.size();
+            for (std::size_t k = 0; k < nk; ++k)
+                if (grow[k]) added = std::max(added, fresh.size() + block[k].roots - std::min(block[k].roots, block[k].w.size()) + (block[k].w.size() >= block[k].roots));
+            if (m + added > vectors(p_now)) {
+                // restart: the lowest Ritz vectors, twice as many as states if possible
+                const std::size_t room = vectors(p_now) > added ? vectors(p_now) - added : 1, keep = std::min(2 * p_now, std::max(room, p_now));
+                std::vector<std::vector<std::vector<double>>> u;
+                for (std::size_t a = 0; a < std::min(keep, m); ++a) {
+                    bool any = false;
+                    std::vector<std::vector<double>> q(nk, std::vector<double>(m, 0.0));
+                    for (std::size_t k = 0; k < nk; ++k) {
+                        if (a >= block[k].w.size() || (block[k].settled && a > 1)) continue;
+                        any = true;
+                        for (std::size_t i = 0; i < m; ++i) q[k][i] = coefficient(k, a, i);
+                    }
+                    if (any) u.push_back(std::move(q));
+                }
+                blocks.combine(u, bv);
+                blocks.combine(u, sv);
+                for (Block& b : block) {
+                    const std::size_t n = std::min({b.w.size(), u.size(), b.settled ? std::size_t{2} : u.size()});
+                    b.w.resize(n);
+                    b.y = Matrix(n, n);
+                    b.G.assign(n, {});
+                    b.position.assign(u.size(), -1);
+                    for (std::size_t i = 0; i < n; ++i) {
+                        b.G[i].assign(i + 1, 0.0);
+                        b.G[i][i] = b.w[i];
+                        b.y(i, i) = 1.0;
+                        b.position[i] = static_cast<int>(i);
+                    }
+                }
+            }
+            std::vector<char> any_new(nk, 0);
+            for (std::vector<double>& t : fresh) {
+                const std::vector<char> now = push(std::move(t));
+                for (std::size_t k = 0; k < nk; ++k) any_new[k] = any_new[k] || now[k];
+            }
+            for (std::size_t k = 0; k < nk; ++k)
+                if (open[k] && !any_new[k]) block[k].stuck = true;  // nothing new: converged as far as the arithmetic allows
+            while (more) {  // random vectors for the additional states
+                std::vector<double> v = random(), part(nk, 0.0);
+                more = false;
+                for (std::size_t k = 0; k < nk; ++k)
+                    if (grow[k]) part[k] = 1.0;
+                blocks.divide(v, part);
+                const std::vector<char> now = push(std::move(v));
+                for (std::size_t k = 0; k < nk; ++k) {
+                    if (!grow[k]) continue;
+                    if (!now[k]) block[k].exhausted = true;
+                    grow[k] = now[k] && block[k].G.size() < block[k].roots;
+                    more = more || grow[k];
+                }
+            }
+        }
+        theta_.assign(nk, kInfinity);
+        residual_.assign(nk, kInfinity);
+        for (std::size_t k = 0; k < nk; ++k)
+            if (!block[k].w.empty()) {
+                theta_[k] = block[k].w[0];
+                residual_[k] = block[k].residual;
+            }
+        next_ = block[best_].w.size() > 1 ? block[best_].w[1] : kInfinity;
+        states_ = ritz(0);
+        return converged_;
+    }
+
+    bool converged() const { return converged_; }
+    bool complete() const { return complete_; }              // no lower state is possible, as far as the residuals tell
+    std::size_t best() const { return best_; }               // the block of the lowest state
+    double energy(std::size_t k) const { return theta_[k]; }
+    double residual(std::size_t k) const { return residual_[k]; }
+    double next() const { return next_; }                    // energy of the second state of the block best()
+    std::size_t group() const { return group_; }             // number of states
+    const std::vector<double>& states() const { return states_; }  // the sum of the lowest states of all blocks
+
+private:
+    const Projector& projector_;
+    const FCIOptions& opt_;
+    const double e_nuc_;
+    const FCIProgress& progress_;
+    FCIResultGeneral& r_;
+    bool complete_ = false, converged_ = false;
+    std::size_t best_ = 0, group_ = 0;
+    std::uint64_t seed_ = 0x2545F4914F6CDD1Dull;
+    double next_ = kInfinity;
+    std::vector<double> theta_, residual_, states_;
 };
 
 // The first trial vector of the search over all blocks. The block of the start determinant starts from this determinant
@@ -522,19 +882,45 @@ struct SearchCeiling {
     bool repeated = false;            // the level of the lowest state occurs more than once in this space
 };
 
+// What lowest_state() needs of the code of the vectors.
+template <class Hamiltonian>
+struct SearchSpace {
+    // an estimate of |V x| for the integrals V that the Hamiltonian leaves out; the Hamiltonian with all integrals (called
+    // after the first one has been released)
+    std::function<double(const std::vector<double>&)> neglected;
+    std::function<std::unique_ptr<Hamiltonian>()> complete;
+    std::function<std::vector<double>(const std::vector<double>&)> occupations;  // of the orbitals in a normalised vector
+    std::function<std::vector<double>()> scf;  // the part of the SCF determinant in this space (empty: none), for the group search
+    int open = 0;                    // 2S
+    double known = kInfinity;        // electronic energy of a determinant: the lowest state cannot lie above it
+    std::size_t subspace = 10;       // pairs of vectors of a search for one state
+    std::size_t group_subspace = 10;  // ... for several states (group_subspace())
+    bool group = false;              // search for several states at once
+};
+
+// The number of effectively unpaired electrons beyond 2S from the occupation numbers of the orbitals, sum_p n_p (2 - n_p) - 2S
+// (K. Takatsuka, T. Fueno, K. Yamaguchi, Theor. Chim. Acta 48, 175 (1978)): 0 for an SCF determinant, 2 for one broken bond, 4
+// for two. The numbers are those of the orbitals of the CI, so it is an upper bound of the value in natural orbitals.
+inline double unpaired_electrons(const std::vector<double>& occupations, int open) {
+    double u = -open;
+    for (double n : occupations) u += n * (2.0 - n);
+    return u;
+}
+inline bool several_broken_bonds(double unpaired, int open) { return unpaired > (open == 0 ? kUnpairedSinglet : kUnpairedOpen); }
+
 // The lowest state of the requested spin over all symmetry blocks: its vector (the energy, the iterations and the notes
-// go into r). At most three searches: over all blocks; for the states that the first one may have missed; and final
-// iterations with everything that can still mix: a second state of almost the same energy, and the integrals that
-// connect the blocks. `H` leaves these integrals out and is replaced by the complete one if they matter.
-// `neglected(x)`: an estimate of |V x| for the integrals V that `H` leaves out; `complete()`: the Hamiltonian with all
-// integrals (called after H has been released). With a ceiling (`above`) the vector is empty if no state at or below
-// it exists.
+// go into r). Ordinary molecules: at most three searches: over all blocks; for the states that the first one may have
+// missed; and final iterations with everything that can still mix: a second state of almost the same energy, and the
+// integrals that connect the blocks. `H` leaves these integrals out and is replaced by the complete one if they matter.
+// The model spaces, with which these searches decide what they may have missed, are not reliable for several broken bonds:
+// their error grows with the number of bonds (0.12 E_h for three stretched H2, 0.24 E_h for four). So a group of states is
+// searched instead (GroupDavidson) if the state found has several broken bonds (several_broken_bonds()), if a second
+// state lies within kNearLevel, or if a determinant of lower energy is known.
+// With a ceiling (`above`) the vector is empty if no state at or below it exists.
 template <class Hamiltonian, class Blocks, class Projector>
 std::vector<double> lowest_state(std::unique_ptr<Hamiltonian>& H, const Blocks& blocks, const std::vector<ModelSpace>& models,
-                                 const Projector& projector, std::size_t max_subspace, double nuclear_repulsion,
-                                 const FCIOptions& opt, const FCIProgress& progress, FCIResultGeneral& r,
-                                 const std::function<double(const std::vector<double>&)>& neglected_by,
-                                 const std::function<std::unique_ptr<Hamiltonian>()>& complete, SearchCeiling* above = nullptr) {
+                                 const Projector& projector, const SearchSpace<Hamiltonian>& space, double nuclear_repulsion,
+                                 const FCIOptions& opt, const FCIProgress& progress, FCIResultGeneral& r, SearchCeiling* above = nullptr) {
     using Davidson = BlockDavidson<Hamiltonian, Blocks, Projector>;
     using Search = typename Davidson::Search;
     const std::size_t Nb = H->beta_strings();
@@ -543,6 +929,8 @@ std::vector<double> lowest_state(std::unique_ptr<Hamiltonian>& H, const Blocks& 
     // errors) limit the residual that makes sense before the final iterations.
     const double tol = blocks.coupling() > 1.0e-7 ? std::max(opt.residual_tol, 3.0 * blocks.coupling()) : opt.residual_tol;
     Davidson davidson(projector, opt, nuclear_repulsion, progress, r);
+    const std::size_t max_subspace = space.subspace;
+    r.symmetry_blocks = blocks.count();
 
     // First search. The start determinant is the one with the lowest diagonal element of all, `home` its block.
     std::size_t start = 0, home = 0;
@@ -568,13 +956,110 @@ std::vector<double> lowest_state(std::unique_ptr<Hamiltonian>& H, const Blocks& 
             first.ceiling = above->energy;
             first.ceiling_model = above->model_energy;
         }
+        first.give_up = [&](const std::vector<double>& v, std::size_t k) {  // the condition of the group search below
+            return (!above || davidson.energy(k) < above->energy + kDegenerate) &&
+                   several_broken_bonds(unpaired_electrons(space.occupations(blocks.part(v, k)), space.open), space.open);
+        };
         r.converged = davidson.run(*H, blocks, std::move(first));
     };
+    std::vector<double> x, partner;  // the lowest state, and one that can still mix with it
+
+    // Several states at once, instead of the second search and the final iterations. `found`: trial vectors besides the SCF determinant,
+    // a mixture of the low states of the model spaces and random vectors. `model`: SearchCeiling::model_here.
+    auto group_search = [&](std::vector<std::vector<double>>&& found, bool converged_before, double energy_before, double model) {
+        std::vector<double> mask(blocks.count(), 1.0);
+        for (std::size_t k = 0; k < blocks.count(); ++k)
+            if (models[k].energies.empty()) mask[k] = 0.0;
+        const Blocks whole(H->alpha_strings(), Nb, resolve_threads(opt.threads));
+        const double limit = std::min(opt.residual_tol, kGroupResidual);
+        const std::vector<double> before = found.empty() ? std::vector<double>() : found[0];
+        std::size_t best = home;
+        if (!before.empty() && converged_before) {
+            const std::vector<double> e = blocks.dots(before, before);
+            for (std::size_t k = 0; k < e.size(); ++k)
+                if (e[k] > 0.5 && !(e[best] > 0.5)) best = k;
+        }
+        GroupDavidson<Hamiltonian, Blocks, Projector> group(projector, opt, nuclear_repulsion, progress, r);
+        r.group_first = r.iterations + 1;
+        r.search_first = r.search_last = 0;
+        std::vector<double> y;
+        // first with the blocks, then, if the integrals between them matter, with all integrals in one block
+        for (bool all = false;; all = true) {
+            typename GroupDavidson<Hamiltonian, Blocks, Projector>::Search g;
+            g.start = std::move(found);
+            if (std::vector<double> scf = space.scf(); !scf.empty()) g.start.push_back(std::move(scf));
+            std::vector<double> mixture(H->size(), 0.0);
+            for (std::size_t k = 0; k < blocks.count(); ++k) {
+                double weight = 1.0;
+                for (std::size_t i = 0; i < std::min(kLow, models[k].energies.size()); ++i, weight *= 0.8) models[k].add_state(i, weight, symmetric, Nb, mixture);
+            }
+            g.start.push_back(std::move(mixture));
+            g.restrict = [&](std::vector<double>& v) { blocks.divide(v, mask); };  // with a chosen representation: nothing of the others
+            for (std::vector<double>& v : g.start) g.restrict(v);
+            g.home = all ? 0 : home;
+            g.tol = limit;
+            if (above) g.ceiling = above->energy;
+            g.subspace = space.group_subspace;
+            r.converged = group.run(*H, all ? whole : blocks, std::move(g));
+            r.electronic_energy = group.energy(group.best());
+            r.check_complete = group.complete();
+            r.group_states = static_cast<int>(group.group());
+            y = all ? group.states() : blocks.part(group.states(), group.best());
+            if (!all) best = group.best();
+            const bool lower = !above || r.electronic_energy < above->energy + kNearLevel;
+            if (all || blocks.count() == 1 || !lower || !(tol > opt.residual_tol || space.neglected(y) > 0.1 * limit)) break;
+            // the states of all blocks that lie close to the lowest one
+            found.clear();
+            found.push_back(std::move(y));
+            std::vector<double> others = group.states();
+            for (std::size_t k = 0; k < blocks.count() && found.size() < 8; ++k)
+                if (k != best && group.energy(k) < r.electronic_energy + kGroup) found.push_back(blocks.part(others, k));
+            found.push_back(std::move(others));
+            H.reset();  // at most one Hamiltonian in memory
+            H = space.complete();
+        }
+        r.group_last = r.iterations;
+        r.converged = r.converged || group.residual(group.best()) < opt.residual_tol;  // the limit asked for; that of the group is tighter
+        // The group did not converge, but the first search did, and there is no lower state so far (within 1e-8 E_h): its result stays.
+        if (!r.converged && converged_before && r.electronic_energy > energy_before - 1.0e-8) {
+            r.converged = true;
+            r.check_complete = false;
+            y = blocks.part(before, best);
+            r.electronic_energy = energy_before;
+            r.history.back().energy = energy_before + nuclear_repulsion;
+        }
+        if (converged_before && r.converged && r.electronic_energy > energy_before - 1.0e-8) {  // no lower state than before
+            r.search_first = r.group_first;
+            r.search_last = r.group_last;
+        }
+        r.unpaired = unpaired_electrons(space.occupations(y), space.open);
+        r.other_symmetry = best != home || std::fabs(y[start]) < 1.0e-5;
+        if (above) {
+            above->energy_here = r.electronic_energy;
+            above->residual_here = group.residual(group.best());
+            above->model_here = model;
+            above->repeated = group.next() - r.electronic_energy < 1.0e-8;
+            above->excluded = r.electronic_energy > above->energy + kDegenerate;
+            if (above->excluded) return std::vector<double>();
+        }
+        return y;
+    };
+    if (space.group) {
+        std::vector<std::vector<double>> found;
+        found.push_back(start_vector(*H, blocks, models, start, home));
+        return group_search(std::move(found), false, 0.0, kInfinity);
+    }
+
     first_search(start_vector(*H, blocks, models, start, home), true);
     std::size_t best = davidson.best();
     double energy = davidson.energy(best), residual = davidson.residual(best);
     std::vector<double> states = davidson.states();  // the lowest states of all blocks, in one vector
-    r.symmetry_blocks = blocks.count();
+    r.unpaired = unpaired_electrons(space.occupations(blocks.part(states, best)), space.open);
+    if (several_broken_bonds(r.unpaired, space.open) && (!above || energy < above->energy + kDegenerate)) {
+        std::vector<std::vector<double>> found;
+        found.push_back(std::move(states));
+        return group_search(std::move(found), r.converged, energy, kInfinity);
+    }
     std::vector<std::pair<double, std::size_t>> other_blocks;  // lowest possible energy, block
     for (std::size_t k = 0; k < blocks.count(); ++k)
         if (k != best) other_blocks.emplace_back(davidson.energy(k) - davidson.residual(k), k);
@@ -639,7 +1124,7 @@ std::vector<double> lowest_state(std::unique_ptr<Hamiltonian>& H, const Blocks& 
         states = davidson.states();
         second = missing();
     }
-    std::vector<double> x, partner;  // the lowest state, and one that can still mix with it
+    double partner_energy = kInfinity;
     if (!second.start.empty()) {
         second.home = best;
         second.tol = tol;
@@ -654,9 +1139,12 @@ std::vector<double> lowest_state(std::unique_ptr<Hamiltonian>& H, const Blocks& 
             energy = davidson.energy(best);
             x = blocks.part(davidson.states(), best);
             partner = blocks.part(states, best);
+            partner_energy = first_energy;
         } else {
-            if (davidson.energy(best) - davidson.residual(best) < energy + 10.0 * residual)
+            if (davidson.energy(best) - davidson.residual(best) < energy + 10.0 * residual) {
                 partner = blocks.part(davidson.states(), best);
+                partner_energy = davidson.energy(best);
+            }
             r.search_first = before + 1;
             r.search_last = r.iterations;
         }
@@ -674,10 +1162,20 @@ std::vector<double> lowest_state(std::unique_ptr<Hamiltonian>& H, const Blocks& 
         if (above->excluded) return {};
     }
     if (x.empty()) x = blocks.part(states, best);
+    // A second state of nearly the same energy, which the residual does not separate (exactly degenerate ones do not matter), or a
+    // determinant of lower energy
+    const bool near = !partner.empty() && std::fabs(partner_energy - energy) > kDegenerate && std::fabs(partner_energy - energy) < kNearLevel;
+    if ((r.converged && near) || energy > space.known + kAboveKnown) {
+        std::vector<std::vector<double>> both;
+        both.push_back(std::move(x));
+        if (!partner.empty()) both.push_back(std::move(partner));
+        both.push_back(std::move(states));
+        return group_search(std::move(both), r.converged, energy, found);
+    }
 
     // Final iterations. The integrals left out change the energy only in second order; if they matter for the residual, all
     // integrals are used now, together with the states of other blocks that they could mix with x.
-    const double neglected = neglected_by(x);
+    const double neglected = space.neglected(x);
     const bool all_integrals = neglected > 0.1 * opt.residual_tol || tol > opt.residual_tol;
     if (r.converged && (all_integrals || !partner.empty())) {
         Search last;
@@ -694,7 +1192,7 @@ std::vector<double> lowest_state(std::unique_ptr<Hamiltonian>& H, const Blocks& 
             std::vector<double>().swap(states);
             const Blocks whole(H->alpha_strings(), Nb, resolve_threads(opt.threads));
             H.reset();  // at most one Hamiltonian in memory
-            H = complete();
+            H = space.complete();
             r.converged = davidson.run(*H, whole, std::move(last));
         } else {
             last.home = best;

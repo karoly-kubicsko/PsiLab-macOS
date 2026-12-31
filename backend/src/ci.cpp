@@ -626,12 +626,10 @@ SpinProjector spin_projector(const StringSpace& A, const StringSpace& B, bool sy
 
 // ---- 29.0: the symmetry blocks of the determinant space (orbital_parities: ci_davidson.h)
 
-// neglected_norm() of a vector of determinants.
-double neglected_part(const MOIntegrals& mo, const std::vector<std::uint64_t>& label, const StringSpace& A,
-                      const StringSpace& B, const std::vector<double>& x) {
-    if (label.empty()) return 0.0;
-    const std::size_t n = static_cast<std::size_t>(mo.n), Nb = B.size();
-    std::vector<double> occupation(n, 0.0), beta(Nb, 0.0);
+// The occupation numbers of the orbitals in a normalised vector of determinants.
+std::vector<double> occupation_numbers(const StringSpace& A, const StringSpace& B, const std::vector<double>& x) {
+    const std::size_t Nb = B.size();
+    std::vector<double> occupation(static_cast<std::size_t>(A.orbitals()), 0.0), beta(Nb, 0.0);
     for (std::size_t I = 0; I < A.size(); ++I) {
         double w = 0.0;
         for (std::size_t J = 0; J < Nb; ++J) {
@@ -643,7 +641,7 @@ double neglected_part(const MOIntegrals& mo, const std::vector<std::uint64_t>& l
     }
     for (std::size_t J = 0; J < Nb; ++J)
         for (int k = 0; k < B.electrons(); ++k) occupation[B.occupation(J)[k]] += beta[J];
-    return neglected_norm(mo, label, occupation);
+    return occupation;
 }
 
 // The blocks of the determinants (I_alpha, I_beta), and block-wise operations on CI vectors.
@@ -1149,14 +1147,28 @@ FCIResultGeneral run_fci_determinants(const MOIntegrals& mo, int na, int nb, dou
         }
         if (!any) throw std::runtime_error("Full-CI: no state of this spin in the representation");
     }
-    const std::function<double(const std::vector<double>&)> neglected = [&](const std::vector<double>& v) {
-        return neglected_part(mo, blocks.parity(), hamiltonian->alpha(), hamiltonian->beta(), v);
+    const StringSpace strings_a(mo.n, na), strings_b(mo.n, nb);
+    SearchSpace<FCIHamiltonian> space;
+    space.occupations = [&](const std::vector<double>& v) { return occupation_numbers(strings_a, strings_b, v); };
+    space.neglected = [&](const std::vector<double>& v) {
+        return blocks.parity().empty() ? 0.0 : neglected_norm(mo, blocks.parity(), space.occupations(v));
     };
-    const std::function<std::unique_ptr<FCIHamiltonian>()> complete = [&] {
-        return std::make_unique<FCIHamiltonian>(mo, na, nb, threads, opt.memory_limit_mb * 1048576.0);
+    space.complete = [&] { return std::make_unique<FCIHamiltonian>(mo, na, nb, threads, opt.memory_limit_mb * 1048576.0); };
+    // the SCF determinant: the lowest orbitals (UHF: closed shells of the alpha orbitals, which are used for both spins)
+    space.scf = [Nd] {
+        std::vector<double> v(Nd, 0.0);
+        v[0] = 1.0;
+        return v;
     };
-    std::vector<double> x = lowest_state(hamiltonian, blocks, models, projector, static_cast<std::size_t>(max_sub),
-                                         nuclear_repulsion, opt, progress, r, neglected, complete);
+    space.open = std::abs(na - nb);
+    if (opt.irrep < 0) space.known = opt.known_energy - nuclear_repulsion;
+    space.subspace = static_cast<std::size_t>(max_sub);
+    space.group_subspace = group_subspace(static_cast<double>(Nd),
+        fixed_fci_bytes(mo.n, static_cast<double>(mo.stride > 0 ? 0.5 * (std::sqrt(8.0 * mo.stride + 1.0) - 1.0) : mo.n),
+                        static_cast<double>(Na), static_cast<double>(Nb), symmetric, ka, kb, hamiltonian->dense()),
+        opt.memory_limit_mb * 1048576.0);
+    std::vector<double> x = lowest_state(hamiltonian, blocks, models, projector, space, nuclear_repulsion, opt, progress, r);
+    r.above_known = std::max(0.0, r.electronic_energy - space.known);
 
     r.total_energy = r.electronic_energy + nuclear_repulsion;
     r.correlation_energy = r.total_energy - rhf_energy;

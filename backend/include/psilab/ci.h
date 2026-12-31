@@ -24,6 +24,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -105,9 +106,12 @@ struct FCIOptions {
     bool keep_vector = false;  // return the CI vector (for density matrices and gradients)
     int threads = 0;
     double memory_limit_mb = 4096.0;
-    int max_iter = 100;  // 29.0: of every search for the lowest state (up to three, see ci_davidson.h)
+    int max_iter = 100;  // 29.0: of every search for the lowest state (up to three; twice as many for several states at once, see ci_davidson.h)
     double residual_tol = 1.0e-6;
     double energy_tol = 1.0e-10;
+    // 29.0: total energy of a determinant with the same M_S (of the SCF or its stability analysis): an upper bound of the lowest
+    // energy of this M_S, so a state above it is searched again (not with a chosen representation)
+    double known_energy = std::numeric_limits<double>::infinity();
 };
 
 struct FCIIteration {
@@ -153,6 +157,12 @@ struct FCIResultGeneral {
     bool other_symmetry = false;
     int search_first = 0, search_last = 0;
     double residual_tol = 1.0e-6, energy_tol = 1.0e-10;  // 29.0: the thresholds of this calculation
+    // 29.0: effectively unpaired electrons beyond 2S (unpaired_electrons(), ci_davidson.h); the iterations that searched for several
+    // states at once (0: not needed), the number of states; false: this search did not end, so a lower state is possible
+    double unpaired = 0.0;
+    int group_first = 0, group_last = 0, group_states = 0;
+    bool check_complete = true;
+    double above_known = 0.0;  // 29.0: by how much the energy lies above FCIOptions::known_energy
     // 29.0, CSF code (csf_ci.h); `iterations`, `history` and the notes above are those of the representation reported
     bool csf_vectors = false;
     std::string group, point_group, axes;      // Abelian group, point group of the molecule, axes in the input frame

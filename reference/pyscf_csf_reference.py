@@ -14,6 +14,7 @@ of its vector). Displacements along orthonormal directions without translations 
 
 Basis sets: ΨLab's own .gbs files. Usage:
   python3 reference/pyscf_csf_reference.py                 # -> backend/tests/data/csf_reference.json
+  python3 reference/pyscf_csf_reference.py --missing       # only states that are not stored yet
   python3 reference/pyscf_csf_reference.py --check --max-det 100000
 """
 import argparse
@@ -87,6 +88,15 @@ STATES = [
     ("H3+ (D3h)", 1, (1, 3), "cc-pVDZ", "C2v",
      [("H", 0.0, 0.0, 0.5), ("H", 0.0, 0.5 / math.sqrt(3.0) * 1.5, -0.25), ("H", 0.0, -0.5 / math.sqrt(3.0) * 1.5, -0.25)]),
     ("H2O", 0, (1,), "6-31G", "C2v", WATER),
+    # 29.0 (review of 29.0, F29-05): several stretched bonds, where the ground state and that of another representation are easily missed
+    ("H6, stretched, C2", 0, (1, 3), "STO-3G", "C2",
+     [("H", 0.5, 1.2, 3.0), ("H", 2.9, 1.7, 2.8), ("H", -0.5, -1.2, 3.0), ("H", -2.9, -1.7, 2.8), ("H", 1.15, 0.3, -1.2), ("H", -1.15, -0.3, -1.2)]),
+    ("H8, stretched, inversion", 0, (1, 3), "STO-3G", "Ci",
+     symmetric(("H", 0.16, -0.98, 1.62), ("H", -1.76, 1.14, 1.26), ("H", 0.51, 0.86, 5.48), ("H", 1.53, 3.82, 5.84))),
+    ("H8, stretched, C2", 0, (1, 3), "STO-3G", "C2",
+     [("H", s * x, s * y, z) for x, y, z in ((2.71, -0.68, 0.97), (2.37, 0.81, 3.42), (7.67, -0.15, -0.28), (7.89, 0.77, -2.72)) for s in (1, -1)]),
+    ("H8, stretched, D2h", 0, (1,), "STO-3G", "D2h",
+     [("H", 0.0, y, z) for z in (-6.9, -2.3, 2.3, 6.9) for y in (-1.1, 1.1)]),
 ]
 
 # name, charge, multiplicity, basis, group, representation, atoms (Å)
@@ -283,13 +293,13 @@ def derivatives(charge, multiplicity, basis, group, irrep, atoms):
                 second_derivatives=[list(map(float, r)) for r in H])
 
 
-def all_states(max_det):
+def all_states(max_det, stored=()):
     out = []
     for name, charge, multiplicities, basis, group, atoms in STATES:
         for multiplicity in multiplicities:
             mol = molecule(in_bohr(atoms), charge, multiplicity, basis)
             size = fci.cistring.num_strings(mol.nao, mol.nelec[0]) * fci.cistring.num_strings(mol.nao, mol.nelec[1])
-            if size > max_det:
+            if size > max_det or (name, multiplicity, basis) in stored:
                 continue
             t = time.time()
             r = state_energies(charge, multiplicity, basis, group, atoms)
@@ -304,7 +314,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true", help="compare with the stored values")
     ap.add_argument("--max-det", type=int, default=10 ** 9)
+    ap.add_argument("--missing", action="store_true", help="add the states that are not stored yet, keep everything else as stored")
     a = ap.parse_args()
+    if a.missing:
+        old = json.loads(OUT.read_text())
+        old["states"] += all_states(a.max_det, {(s["name"], s["multiplicity"], s["basis"]) for s in old["states"]})
+        OUT.write_text(json.dumps(old, indent=1) + "\n")
+        print("written:", OUT)
+        return
     states = all_states(a.max_det)
     derived = []
     for name, charge, multiplicity, basis, group, irrep, atoms in DERIVATIVES:
