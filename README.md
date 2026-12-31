@@ -381,6 +381,17 @@ switches to a quadratically convergent algorithm where DIIS fails, EDIIS, and a 
     fell below that of the ground state; such calculations ended as "not converged". States of similar energy
     converged very slowly: from the 30th iteration on, the restarts now keep more vectors. And corrections
     shorter than 1e-8 were not projected onto the requested spin.
+  - **Several broken bonds, and states of nearly the same energy.** Molecules with two or more stretched bonds, and nearly
+    free atoms, have many states of similar energy that do not mix, because every bond keeps its own spin. If the state found
+    has more than one broken bond (counted from the occupation numbers), or if a second state lies within 10⁻⁵ Eₕ, both Full-CI codes
+    search for the lowest states together, see
+    [the C++ backend](README.md#general-molecules-h2-lih-h2o-version-30). 28.0 returned a higher state for part of these molecules and mixed
+    levels closer than about 10⁻⁶ Eₕ. In a survey of 2,376 calculations of stretched and dissociated molecules (H₄ to H₈, H₂O, NH₃, BH₃, …,
+    radicals next to stretched H₂) every energy agrees with a complete diagonalisation within 10⁻⁹ Eₕ. Such a calculation can need
+    about five times the CI time of a search for one state; ordinary molecules keep their number of iterations.
+  - The output says when several states were searched together, and warns if this search did not end, or if the Full-CI energy lies above
+    that of a UHF solution with the same M_S that the SCF stability analysis found (then a state of higher spin lies lower, e.g. for
+    the C atom as a singlet).
   - The output file and the app name the reference of the calculation. Until 28.0 they wrote "RHF energy" and "RHF
     determinant" for UHF and ROHF too, and "ROHF orbitals" for UHF.
 - **Full-CI in configuration state functions (CSFs), separately for every irreducible representation** of the largest
@@ -2577,7 +2588,25 @@ ROHF, `scf_open.cpp`; 28.0: the stability analysis of the SCF solution, `scf_sta
     arbitrarily turned π orbitals), or states of almost the same energy, which the threshold of the residual does not
     separate. If the spaces of the lowest determinants show such a state (up to 0.1 Eₕ, plus the correlation energy that
     this space misses, above the state found), the blocks concerned are searched once more, in the complement of the
-    states found. Two states of almost the same energy are finally optimised together.
+    states found.
+  - *Several states together.* With several broken bonds the electrons of every bond keep their own spin, although no
+    change of signs shows it. The determinants of lowest energy then have parallel spins in some bonds (they avoid the ionic terms)
+    and no part at all in the ground state, and the order of the states in the small spaces is wrong by 0.1 Eₕ and more. So
+    neither the start nor the second search is reliable. Such a state is recognised by the number of effectively unpaired electrons
+    beyond 2S, Σ n(2 − n) − 2S with the occupation numbers n of the orbitals (Takatsuka, Fueno and Yamaguchi 1978): one broken bond
+    gives 2, two give 4. Above 3 (open shells: 1.8, a triplet bond next to an unpaired electron) the four lowest states of every block
+    are optimised together, one new trial vector for each. They start from the state found, the SCF determinant (in which every bond
+    is a singlet), the low states of the small space and pseudo-random vectors, which contain every state. A state is
+    given up when it is certainly higher: when its distance exceeds √N times the residual, because a random vector of N elements contains a
+    single state with an amplitude of about 1/√N. As long as all states of the group are as low as the lowest one, their number is
+    doubled (up to 64, if the memory allows it). Ordinary molecules near equilibrium have at most 2.4 (O₂, ¹Δg), C₂ and square H₄
+    2.3, and are not affected. The same search runs if a second state lies within 10⁻⁵ Eₕ, or if the energy lies above that of the SCF or
+    of a solution that its stability analysis found.
+  - *Limits.* The energy of the lowest state is right within about 10⁻⁹ Eₕ also for nearly equal levels (tested with 14 states within
+    10⁻⁵ Eₕ), unless more states than the group can hold lie within 10⁻⁴ Eₕ; a warning says so. For more than about 200,000 CSFs or
+    determinants the group is smaller, because the vectors would need more than 64 MB. The estimate before the calculation does not know
+    whether bonds are broken, so its memory can be exceeded by these 64 MB and its time several times. No search of this kind is a strict
+    proof.
   - *Nearly symmetric molecules* (rounded coordinates): the tiny integrals that connect the blocks are left out during
     the search. If they matter for the residual, the final iterations use all integrals.
 - **Limits**: Full-CI is refused, with an explanation, above 2·10⁷ determinants in one irreducible representation (29.0; with
@@ -2622,8 +2651,11 @@ ROHF, `scf_open.cpp`; 28.0: the stability analysis of the SCF solution, `scf_sta
   the orbitals of the one-electron Hamiltonian); the small ones also in turned orbitals, and four in a general
   orientation. PySCF solves every irreducible
   representation separately, small spaces by diagonalising the whole matrix. The gradients and Hessians with both
-  references agree with each other, and the gradients with finite differences. HCN⁺ and the derivatives of CO⁺, CO and
-  BN form the test `psilab_fci_long_tests` (label `long`).
+  references agree with each other, and the gradients with finite differences. HCN⁺, the derivatives of CO⁺, CO and
+  BN, stretched N₂ with determinants and H₁₀ form the test `psilab_fci_long_tests` (label `long`).
+- 29.0: 15 molecules with several stretched or broken bonds, and nearly free atoms with up to 14 states within 10⁻⁵ Eₕ (H₆ to H₈, H₂O,
+  N₂, O₂), agree with complete diagonalisations within 1e-9 Eₕ for both Full-CI codes and every reference. 40 random H₆ clusters and
+  18 nearly symmetric ones are compared with the Slater–Condon matrix of the test program, random H₈ and H₁₀ clusters between the two codes.
 - Full-CI energies agree with PySCF to every printed digit (10 decimals; `reference/pyscf_fci_reference.py`
   → `backend/tests/data/fci_reference.json`): H₂ in aug-cc-pV{D,T,Q,5}Z (reference: PySCF CCSD, which
   is exact for two electrons) and LiH in aug-cc-pVDZ, aug-cc-pCVDZ, aug-cc-pVTZ (PySCF's determinant
@@ -2886,7 +2918,9 @@ source of its QC) and 1982 (open shells), and Bach 1994 except its abstract (a U
 - **The lowest state of all representations.** One Davidson iteration per representation, in the order of their energies in small
   model spaces. A representation is left as soon as its energy and residual exclude a lower state (typically after 3–6 iterations).
   Symmetry that the group does not contain (Σ⁺ and Δ, distant atoms) is treated within each representation as in the determinant
-  code. Of degenerate states (²Π, ³P, ¹Δg) the one in the representation of the SCF determinant is reported, or else the first
+  code. If the lowest state has several broken bonds, every representation is searched for several states together, also as in the determinant
+  code, and is left only when none of them can be lower. Of degenerate states (²Π, ³P, ¹Δg) the one in the representation of the SCF
+  determinant is reported, or else the first
   of the table, and the partners are named.
 - **A chosen representation** (`fci_irrep`). The geometry is made exactly symmetric first, if no atom moves by more than 10⁻³ bohr
   (the shift is printed): even 10⁻⁴ bohr of asymmetry would mix a higher state with lower ones. Optimisations and
@@ -2914,6 +2948,7 @@ source of its QC) and 1982 (open shells), and Bach 1994 except its abstract (a U
   to sextets, with RHF, UHF and ROHF references, in two orientations; the restricted determinant code gives the same values;
 - spin functions (S², orthonormality), random vectors (H C, S², diagonal elements, transition densities) against the determinant code,
   and the numbers of CSFs against the Weyl–Paldus formula for every number of orbitals (up to 12), electrons and spin;
+- several stretched bonds with C₂, Cᵢ and D₂ₕ symmetry (H₆, H₈): every representation, both codes, two thresholds;
 - gradients, second derivatives and dipole moments of chosen higher states against differences of PySCF energies;
 - nearly symmetric and almost linear geometries, any orientation, electric fields, degenerate states, optimisations and scans with a
   chosen representation, limits and error messages.
@@ -3023,6 +3058,19 @@ References (every DOI checked at Crossref):
 	issue     = {1},
 	pages     = {87--94},
 	url       = {https://doi.org/10.1016/0021-9991(75)90065-0}
+}
+
+@article{Takatsuka_1978,
+	doi       = {10.1007/BF00549017},
+	title     = {Distribution of odd electrons in ground-state molecules},
+	author    = {Takatsuka, K. and Fueno, T. and Yamaguchi, K.},
+	publisher = {Springer},
+	journal   = {Theoretica Chimica Acta},
+	year      = {1978},
+	volume    = {48},
+	issue     = {3},
+	pages     = {175--183},
+	url       = {https://doi.org/10.1007/BF00549017}
 }
 
 @article{Paige_1975,
@@ -3802,6 +3850,8 @@ the program of the MSc thesis cited at [20.0](#200).
 | Lowest state | Davidson method, one search for all symmetry blocks | `ci_davidson.h` | Davidson_1975 | variant: one trial vector for all blocks, thick restart |
 | Its start vectors | exact states of a small space of 75 to 125 determinants or CSFs | `ci_davidson.h`, `ci`, `csf_ci` | – | own |
 | No lower state missed | energy bounds from the residual, second search | `ci_davidson.h`, `csf_ci` | – | own; estimates, no strict proof |
+| Several broken bonds, nearly equal levels | block Davidson method for a growing group of states, random start vectors | `ci_davidson.h`, `csf_ci` | Davidson_1975 | variant: size of the group and limit of the residual from the amplitude of a random vector; estimate, no strict proof |
+| Detection of several broken bonds | number of effectively unpaired electrons | `ci_davidson.h` | Takatsuka_1978 | variant: occupation numbers of the CI orbitals, an upper bound |
 | Symmetry without the geometry | sign changes of orbitals that leave all integrals unchanged (linear equations modulo 2) | `ci`, `csf_ci` | – | own |
 | Pure spin with determinants | Löwdin's projector | `ci` | Loewdin_1955 | variant: applied to every Davidson vector |
 | Number of CSFs | Weyl–Paldus formula; per representation from the numbers of determinants | `ci`, `csf_ci` | Paldus_1974 | variant |
